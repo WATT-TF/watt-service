@@ -1,4 +1,4 @@
-# ai/ — watt_ai (담당: AI)
+# ai/ — watt_ai (담당: 강건재·이주영)
 
 > 권장 모델: **Opus** (채점 경로·프롬프트·도구 정의). 공개 20건 실행·요약만 `/run-public`(Sonnet).
 
