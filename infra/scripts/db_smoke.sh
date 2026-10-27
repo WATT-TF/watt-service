@@ -13,7 +13,7 @@
 set -euo pipefail
 
 compose=${COMPOSE:-docker compose}
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$(dirname "$0")/../.." && pwd)  # infra/scripts/ → 저장소 루트
 cd "$root"
 load_id=${1:-}
 
