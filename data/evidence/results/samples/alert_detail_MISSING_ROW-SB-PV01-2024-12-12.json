@@ -1,0 +1,769 @@
+{
+  "schema_version": "alert_detail/0.1",
+  "build_id": "20261021T063836Z-3672598b",
+  "generated_at": "2026-10-21T06:38:36.136907+00:00",
+  "alert_id": "MISSING_ROW-SB-PV01-2024-12-12",
+  "type": "MISSING_ROW",
+  "type_label": "발전량 행 누락",
+  "level": "확인 요청",
+  "facility": {
+    "id": "SB-PV01",
+    "name": "신보령 태양광",
+    "raw_name": "신보령화력태양광",
+    "solar_api_code": "A801:001",
+    "plant_monthly": "신보령태양광 (SB-PV01+SB-PV02 묶음)"
+  },
+  "period": {
+    "start": "2024-12-12",
+    "end": "2024-12-17"
+  },
+  "affected_dates": [
+    "2024-12-12",
+    "2024-12-13",
+    "2024-12-14",
+    "2024-12-15",
+    "2024-12-16",
+    "2024-12-17"
+  ],
+  "summary": {
+    "affected_days": 6,
+    "provided_status_counts": {
+      "행 없음": 6
+    },
+    "solar_api_status_counts": {
+      "값 있음": 6
+    },
+    "cause_status": "원인 미확인"
+  },
+  "observed_fact": "신보령 태양광(SB-PV01)의 2024-12-12~2024-12-17 발전량 행이 제공 데이터에 없습니다(6일).",
+  "comparison_text": "(6일 모두 같음) 제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0).",
+  "next_action": "제공 데이터는 수정하지 않고 행 없음으로 유지합니다(보간·0 채우기 없음). 확인하지 못한 출처가 있어 원천 행 유무를 단정하지 않습니다. 원인은 데이터로 확인되지 않아 담당자 확인을 요청합니다.",
+  "daily_evidence": [
+    {
+      "date": "2024-12-12",
+      "provided": {
+        "status": "행 없음",
+        "generation_kwh": null,
+        "raw_generation": null,
+        "capacity_kw": null,
+        "unit_corrected": null,
+        "anomaly_flag": null,
+        "capacity_change": null
+      },
+      "filedata_api": [
+        {
+          "version": "20260831",
+          "combined": null,
+          "status": "미반환",
+          "status_text": "미반환(수집본에 행 없음)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": true,
+          "unavailable_reason": null,
+          "scope": {
+            "start": "2023-11-01",
+            "end": "2026-08-31",
+            "confirmed": true,
+            "basis": "데이터셋 메타데이터 설명(2023년 11월~2026년 8월)"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20250831",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20250831 적용 범위 시작일 미기재~2025-08-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2025-08-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20241231",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20241231 적용 범위 시작일 미기재~2024-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2024-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20231231",
+          "combined": "SB-PV01+02 합산",
+          "status": "대상 기간 밖",
+          "status_text": "대상 기간 밖(임시 범위)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20231231 적용 범위 시작일 미기재~2023-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2023-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        }
+      ],
+      "solar_api": {
+        "status": "값 있음",
+        "status_text": "API에만 있음(0)",
+        "generation_kwh": 0,
+        "nonzero_hours": 0,
+        "match": null,
+        "comparable": true,
+        "code": null,
+        "unavailable_reason": null,
+        "run_id": "20261021T051550Z",
+        "collected_at": "2026-10-21T05:16:39.833172+00:00",
+        "fallback": false
+      },
+      "evidence_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0).",
+      "summary_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0)."
+    },
+    {
+      "date": "2024-12-13",
+      "provided": {
+        "status": "행 없음",
+        "generation_kwh": null,
+        "raw_generation": null,
+        "capacity_kw": null,
+        "unit_corrected": null,
+        "anomaly_flag": null,
+        "capacity_change": null
+      },
+      "filedata_api": [
+        {
+          "version": "20260831",
+          "combined": null,
+          "status": "미반환",
+          "status_text": "미반환(수집본에 행 없음)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": true,
+          "unavailable_reason": null,
+          "scope": {
+            "start": "2023-11-01",
+            "end": "2026-08-31",
+            "confirmed": true,
+            "basis": "데이터셋 메타데이터 설명(2023년 11월~2026년 8월)"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20250831",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20250831 적용 범위 시작일 미기재~2025-08-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2025-08-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20241231",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20241231 적용 범위 시작일 미기재~2024-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2024-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20231231",
+          "combined": "SB-PV01+02 합산",
+          "status": "대상 기간 밖",
+          "status_text": "대상 기간 밖(임시 범위)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20231231 적용 범위 시작일 미기재~2023-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2023-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        }
+      ],
+      "solar_api": {
+        "status": "값 있음",
+        "status_text": "API에만 있음(0)",
+        "generation_kwh": 0,
+        "nonzero_hours": 0,
+        "match": null,
+        "comparable": true,
+        "code": null,
+        "unavailable_reason": null,
+        "run_id": "20261021T051550Z",
+        "collected_at": "2026-10-21T05:16:39.833172+00:00",
+        "fallback": false
+      },
+      "evidence_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0).",
+      "summary_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0)."
+    },
+    {
+      "date": "2024-12-14",
+      "provided": {
+        "status": "행 없음",
+        "generation_kwh": null,
+        "raw_generation": null,
+        "capacity_kw": null,
+        "unit_corrected": null,
+        "anomaly_flag": null,
+        "capacity_change": null
+      },
+      "filedata_api": [
+        {
+          "version": "20260831",
+          "combined": null,
+          "status": "미반환",
+          "status_text": "미반환(수집본에 행 없음)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": true,
+          "unavailable_reason": null,
+          "scope": {
+            "start": "2023-11-01",
+            "end": "2026-08-31",
+            "confirmed": true,
+            "basis": "데이터셋 메타데이터 설명(2023년 11월~2026년 8월)"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20250831",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20250831 적용 범위 시작일 미기재~2025-08-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2025-08-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20241231",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20241231 적용 범위 시작일 미기재~2024-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2024-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20231231",
+          "combined": "SB-PV01+02 합산",
+          "status": "대상 기간 밖",
+          "status_text": "대상 기간 밖(임시 범위)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20231231 적용 범위 시작일 미기재~2023-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2023-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        }
+      ],
+      "solar_api": {
+        "status": "값 있음",
+        "status_text": "API에만 있음(0)",
+        "generation_kwh": 0,
+        "nonzero_hours": 0,
+        "match": null,
+        "comparable": true,
+        "code": null,
+        "unavailable_reason": null,
+        "run_id": "20261021T051550Z",
+        "collected_at": "2026-10-21T05:16:39.833172+00:00",
+        "fallback": false
+      },
+      "evidence_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0).",
+      "summary_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0)."
+    },
+    {
+      "date": "2024-12-15",
+      "provided": {
+        "status": "행 없음",
+        "generation_kwh": null,
+        "raw_generation": null,
+        "capacity_kw": null,
+        "unit_corrected": null,
+        "anomaly_flag": null,
+        "capacity_change": null
+      },
+      "filedata_api": [
+        {
+          "version": "20260831",
+          "combined": null,
+          "status": "미반환",
+          "status_text": "미반환(수집본에 행 없음)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": true,
+          "unavailable_reason": null,
+          "scope": {
+            "start": "2023-11-01",
+            "end": "2026-08-31",
+            "confirmed": true,
+            "basis": "데이터셋 메타데이터 설명(2023년 11월~2026년 8월)"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20250831",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20250831 적용 범위 시작일 미기재~2025-08-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2025-08-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20241231",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20241231 적용 범위 시작일 미기재~2024-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2024-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20231231",
+          "combined": "SB-PV01+02 합산",
+          "status": "대상 기간 밖",
+          "status_text": "대상 기간 밖(임시 범위)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20231231 적용 범위 시작일 미기재~2023-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2023-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        }
+      ],
+      "solar_api": {
+        "status": "값 있음",
+        "status_text": "API에만 있음(0)",
+        "generation_kwh": 0,
+        "nonzero_hours": 0,
+        "match": null,
+        "comparable": true,
+        "code": null,
+        "unavailable_reason": null,
+        "run_id": "20261021T051550Z",
+        "collected_at": "2026-10-21T05:16:39.833172+00:00",
+        "fallback": false
+      },
+      "evidence_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0).",
+      "summary_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0)."
+    },
+    {
+      "date": "2024-12-16",
+      "provided": {
+        "status": "행 없음",
+        "generation_kwh": null,
+        "raw_generation": null,
+        "capacity_kw": null,
+        "unit_corrected": null,
+        "anomaly_flag": null,
+        "capacity_change": null
+      },
+      "filedata_api": [
+        {
+          "version": "20260831",
+          "combined": null,
+          "status": "미반환",
+          "status_text": "미반환(수집본에 행 없음)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": true,
+          "unavailable_reason": null,
+          "scope": {
+            "start": "2023-11-01",
+            "end": "2026-08-31",
+            "confirmed": true,
+            "basis": "데이터셋 메타데이터 설명(2023년 11월~2026년 8월)"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20250831",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20250831 적용 범위 시작일 미기재~2025-08-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2025-08-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20241231",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20241231 적용 범위 시작일 미기재~2024-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2024-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20231231",
+          "combined": "SB-PV01+02 합산",
+          "status": "대상 기간 밖",
+          "status_text": "대상 기간 밖(임시 범위)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20231231 적용 범위 시작일 미기재~2023-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2023-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        }
+      ],
+      "solar_api": {
+        "status": "값 있음",
+        "status_text": "API에만 있음(0)",
+        "generation_kwh": 0,
+        "nonzero_hours": 0,
+        "match": null,
+        "comparable": true,
+        "code": null,
+        "unavailable_reason": null,
+        "run_id": "20261021T051550Z",
+        "collected_at": "2026-10-21T05:16:39.833172+00:00",
+        "fallback": false
+      },
+      "evidence_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0).",
+      "summary_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0)."
+    },
+    {
+      "date": "2024-12-17",
+      "provided": {
+        "status": "행 없음",
+        "generation_kwh": null,
+        "raw_generation": null,
+        "capacity_kw": null,
+        "unit_corrected": null,
+        "anomaly_flag": null,
+        "capacity_change": null
+      },
+      "filedata_api": [
+        {
+          "version": "20260831",
+          "combined": null,
+          "status": "미반환",
+          "status_text": "미반환(수집본에 행 없음)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": true,
+          "unavailable_reason": null,
+          "scope": {
+            "start": "2023-11-01",
+            "end": "2026-08-31",
+            "confirmed": true,
+            "basis": "데이터셋 메타데이터 설명(2023년 11월~2026년 8월)"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20250831",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20250831 적용 범위 시작일 미기재~2025-08-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2025-08-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20241231",
+          "combined": null,
+          "status": "범위 미확정",
+          "status_text": "확인 불가: 적용 범위 미확정",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20241231 적용 범위 시작일 미기재~2024-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2024-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        },
+        {
+          "version": "20231231",
+          "combined": "SB-PV01+02 합산",
+          "status": "대상 기간 밖",
+          "status_text": "대상 기간 밖(임시 범위)",
+          "generation_raw": null,
+          "capacity_kw": null,
+          "match": null,
+          "capacity_match": null,
+          "comparable": false,
+          "unavailable_reason": "_20231231 적용 범위 시작일 미기재~2023-12-31 (임시 설정)",
+          "scope": {
+            "start": null,
+            "end": "2023-12-31",
+            "confirmed": false,
+            "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+          },
+          "run_id": "20261021T050343Z",
+          "collected_at": "2026-10-21T05:03:48.155961+00:00",
+          "fallback": false
+        }
+      ],
+      "solar_api": {
+        "status": "값 있음",
+        "status_text": "API에만 있음(0)",
+        "generation_kwh": 0,
+        "nonzero_hours": 0,
+        "match": null,
+        "comparable": true,
+        "code": null,
+        "unavailable_reason": null,
+        "run_id": "20261021T051550Z",
+        "collected_at": "2026-10-21T05:16:39.833172+00:00",
+        "fallback": false
+      },
+      "evidence_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0).",
+      "summary_text": "제공 데이터와 원본 파일데이터 API _20260831 버전 수집본에서 행이 확인되지 않음. 원본 파일데이터 API _20241231·_20250831 버전의 적용 범위가 확정되지 않아 원천 행 유무 확인 불가. 원본 파일데이터 API _20231231 버전(SB-PV01+02 합산)의 비교 대상 기간 밖이라 확인 불가(버전명 기준 임시 범위). 제공 데이터에는 행이 없으며 일별 실적 API에는 0 kWh로 기록됨(1~24시 모두 0)."
+    }
+  ],
+  "sources": [
+    {
+      "source": "filedata_gen",
+      "label": "원본 파일데이터 API",
+      "selection_status": "ok",
+      "run_id": "20261021T050343Z",
+      "collected_at": "2026-10-21T05:03:48.155961+00:00",
+      "collected_at_kst": "2026-10-21 14:03 KST",
+      "coverage_label": "전체 확인 가능",
+      "requests": {
+        "required": 4,
+        "recorded": 4,
+        "ok": 4,
+        "api_error": 0,
+        "no_data": 0,
+        "partial": false,
+        "coverage_label": "전체 확인 가능"
+      },
+      "latest_run_id": "20261021T050343Z",
+      "latest_failure_reasons": []
+    },
+    {
+      "source": "solargen",
+      "label": "일별 실적 API",
+      "selection_status": "ok",
+      "run_id": "20261021T051550Z",
+      "collected_at": "2026-10-21T05:16:39.833172+00:00",
+      "collected_at_kst": "2026-10-21 14:15 KST",
+      "coverage_label": "부분 확인 가능",
+      "requests": {
+        "required": 204,
+        "recorded": 204,
+        "ok": 183,
+        "api_error": 21,
+        "no_data": 0,
+        "partial": true,
+        "coverage_label": "부분 확인 가능"
+      },
+      "latest_run_id": "20261021T051550Z",
+      "latest_failure_reasons": []
+    }
+  ],
+  "limitations": [
+    "API의 0 기록만으로 실제 발전이 없었다고 확정할 수 없음",
+    "원본 파일데이터 API _20250831 버전: 적용 범위 미확정으로 확인 불가(_20250831 적용 범위 시작일 미기재~2025-08-31 (임시 설정))",
+    "원본 파일데이터 API _20241231 버전: 적용 범위 미확정으로 확인 불가(_20241231 적용 범위 시작일 미기재~2024-12-31 (임시 설정))",
+    "원본 파일데이터 API _20231231 버전(SB-PV01+02 합산): 대상 기간 밖(_20231231 적용 범위 시작일 미기재~2023-12-31 (임시 설정))"
+  ]
+}

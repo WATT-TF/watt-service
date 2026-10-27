@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# make smoke: 데이터 영역 계정 분리 확인(DEC-20261026-06 3-B, data/db/admin/README.md 3절 6단계와 7절 보완).
+#
+#   bash infra/scripts/db_smoke.sh [load_id]      # load_id를 빼면 가장 최근 적재
+#
+# 1. 권한 점검(관리자, infra/db/db_privilege_check.sql)
+# 2. 적재 판정(watt_readonly, infra/scripts/db_verify_gate.py)
+# 3. watt_app·watt_readonly가 데이터 영역을 읽을 수 있음
+# 4. watt_app·watt_readonly가 데이터 영역에 쓰기·구조 변경을 못 함(permission denied여야 통과).
+#    시도는 조건이 거짓인 문장과 ROLLBACK이라 권한이 있어도 행은 바뀌지 않는다.
+# DB 계약 테스트(data/db/test_db_contract.py)는 여기서 돌리지 않는다(미실행으로 표시). 이 스크립트는 psql 전용 컨테이너만 쓰고,
+# 계약 테스트는 호스트의 uv 환경(psycopg, DEC-20261026-11)에서 watt_app으로 따로 돌린다(data/db/admin/README.md 3절 7단계).
+set -euo pipefail
+
+compose=${COMPOSE:-docker compose}
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+load_id=${1:-}
+
+# shellcheck disable=SC2016  # $변수는 컨테이너 안에서 펼친다
+psql_as() {
+  local user=$1 pw=$2; shift 2
+  $compose run --rm --no-deps -T db-tool sh -c \
+    "PGPASSWORD=\$(printenv $pw) exec psql -X -q -At -v ON_ERROR_STOP=1 -U $user \"\$@\"" psql "$@"
+}
+
+echo "== 1. 권한 점검(관리자)"
+psql_as watt POSTGRES_PASSWORD -f /work/infra/db/db_privilege_check.sql
+
+echo "== 2. 적재 판정(watt_readonly)"
+if [[ -n "$load_id" ]]; then
+  uv run python infra/scripts/db_verify_gate.py --load-id "$load_id" --compose "$compose"
+else
+  uv run python infra/scripts/db_verify_gate.py --latest --compose "$compose"
+fi
+
+echo "== 3. 데이터 영역 읽기"
+for spec in watt_app:WATT_APP_DB_PASSWORD watt_readonly:WATT_READONLY_DB_PASSWORD; do
+  user=${spec%%:*} pw=${spec#*:}
+  n=$(psql_as "$user" "$pw" -c 'SELECT count(*) FROM provided.generation_daily')
+  echo "$user: provided.generation_daily ${n}행 읽기 성공"
+done
+
+echo "== 4. 데이터 영역 쓰기 차단"
+failed=0
+attempts=(
+  "DELETE FROM provided.generation_daily WHERE false"
+  "UPDATE pipeline.loads SET status = status WHERE false"
+  "INSERT INTO monitoring.alerts SELECT * FROM monitoring.alerts WHERE false"
+  "TRUNCATE metadata.gen_evidence_daily"
+  "CREATE TABLE metadata.smoke_should_fail (i int)"
+)
+for spec in watt_app:WATT_APP_DB_PASSWORD watt_readonly:WATT_READONLY_DB_PASSWORD; do
+  user=${spec%%:*} pw=${spec#*:}
+  for stmt in "${attempts[@]}"; do
+    # BEGIN READ WRITE: watt_readonly의 읽기 전용 기본값이 아니라 권한으로 막히는지 본다
+    if err=$(psql_as "$user" "$pw" -c "BEGIN READ WRITE; $stmt; ROLLBACK;" 2>&1); then
+      echo "SMOKE_FAILED: $user 가 실행함: $stmt"; failed=1
+    elif grep -q 'permission denied' <<<"$err"; then
+      echo "$user: 차단됨(permission denied): $stmt"
+    else
+      echo "SMOKE_FAILED: $user 가 권한이 아닌 다른 이유로 실패: $stmt :: $err"; failed=1
+    fi
+  done
+done
+(( failed == 0 )) || exit 1
+
+echo "DB 계약 테스트(data/db/test_db_contract.py): 미실행(smoke 범위 밖. watt_app으로 uv run python -m unittest discover -s data/db -p test_db_contract.py, data/db/admin/README.md 3절 7단계)"
+echo "SMOKE_OK"

@@ -1,0 +1,559 @@
+{
+  "schema_version": "alert_facility_comparison/0.1",
+  "build_id": "20261021T063836Z-3672598b",
+  "generated_at": "2026-10-21T06:38:36.136907+00:00",
+  "alert_id": "MISSING_ROW-SB-PV01-2024-12-12",
+  "type": "MISSING_ROW",
+  "type_label": "발전량 행 누락",
+  "level": "확인 요청",
+  "input_check": {
+    "00_설비마스터.csv": {
+      "sha256": "bfa94166d8fe5146772ff3ecc3dca91b9478ba311864b43ff20f7f3d5defb3d4",
+      "matches_build": true
+    },
+    "01_보령태양광_발전량_일별.csv": {
+      "sha256": "673aec62c0452862af9d3ced8130b37c398f9a0ee0e60ae0ed55b519b67d7c7f",
+      "matches_build": true
+    }
+  },
+  "alert_facility_id": "SB-PV01",
+  "dates": [
+    "2024-12-12",
+    "2024-12-13",
+    "2024-12-14",
+    "2024-12-15",
+    "2024-12-16",
+    "2024-12-17"
+  ],
+  "facilities": [
+    {
+      "facility_id": "BR-PV01",
+      "is_alert_facility": false,
+      "valid_from": "2023-11-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 6,
+      "valid_days": 6,
+      "status_counts": {
+        "값 있음": 6
+      },
+      "sum_kwh": 5564.112,
+      "sum_complete": true,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "값 있음",
+          "generation_kwh": 1773.696,
+          "capacity_kw": 525
+        },
+        {
+          "date": "2024-12-13",
+          "status": "값 있음",
+          "generation_kwh": 300.912,
+          "capacity_kw": 525
+        },
+        {
+          "date": "2024-12-14",
+          "status": "값 있음",
+          "generation_kwh": 735.264,
+          "capacity_kw": 525
+        },
+        {
+          "date": "2024-12-15",
+          "status": "값 있음",
+          "generation_kwh": 174.336,
+          "capacity_kw": 525
+        },
+        {
+          "date": "2024-12-16",
+          "status": "값 있음",
+          "generation_kwh": 689.952,
+          "capacity_kw": 525
+        },
+        {
+          "date": "2024-12-17",
+          "status": "값 있음",
+          "generation_kwh": 1889.952,
+          "capacity_kw": 525
+        }
+      ]
+    },
+    {
+      "facility_id": "BR-PV03",
+      "is_alert_facility": false,
+      "valid_from": "2023-11-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 6,
+      "valid_days": 6,
+      "status_counts": {
+        "값 있음": 6
+      },
+      "sum_kwh": 10397.856,
+      "sum_complete": true,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "값 있음",
+          "generation_kwh": 3034.848,
+          "capacity_kw": 938
+        },
+        {
+          "date": "2024-12-13",
+          "status": "값 있음",
+          "generation_kwh": 729.312,
+          "capacity_kw": 938
+        },
+        {
+          "date": "2024-12-14",
+          "status": "값 있음",
+          "generation_kwh": 1479.552,
+          "capacity_kw": 938
+        },
+        {
+          "date": "2024-12-15",
+          "status": "값 있음",
+          "generation_kwh": 441.312,
+          "capacity_kw": 938
+        },
+        {
+          "date": "2024-12-16",
+          "status": "값 있음",
+          "generation_kwh": 1317.504,
+          "capacity_kw": 938
+        },
+        {
+          "date": "2024-12-17",
+          "status": "값 있음",
+          "generation_kwh": 3395.328,
+          "capacity_kw": 938
+        }
+      ]
+    },
+    {
+      "facility_id": "BR-PV04",
+      "is_alert_facility": false,
+      "valid_from": "2023-11-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 6,
+      "valid_days": 6,
+      "status_counts": {
+        "값 있음": 6
+      },
+      "sum_kwh": 5361.16,
+      "sum_complete": true,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "값 있음",
+          "generation_kwh": 1584.34,
+          "capacity_kw": 427
+        },
+        {
+          "date": "2024-12-13",
+          "status": "값 있음",
+          "generation_kwh": 423.98,
+          "capacity_kw": 427
+        },
+        {
+          "date": "2024-12-14",
+          "status": "값 있음",
+          "generation_kwh": 786.62,
+          "capacity_kw": 427
+        },
+        {
+          "date": "2024-12-15",
+          "status": "값 있음",
+          "generation_kwh": 256.26,
+          "capacity_kw": 427
+        },
+        {
+          "date": "2024-12-16",
+          "status": "값 있음",
+          "generation_kwh": 656.54,
+          "capacity_kw": 427
+        },
+        {
+          "date": "2024-12-17",
+          "status": "값 있음",
+          "generation_kwh": 1653.42,
+          "capacity_kw": 427
+        }
+      ]
+    },
+    {
+      "facility_id": "BR-PV05",
+      "is_alert_facility": false,
+      "valid_from": "2023-11-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 6,
+      "valid_days": 6,
+      "status_counts": {
+        "값 있음": 6
+      },
+      "sum_kwh": 7204.128,
+      "sum_complete": true,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "값 있음",
+          "generation_kwh": 2085.12,
+          "capacity_kw": 1172
+        },
+        {
+          "date": "2024-12-13",
+          "status": "값 있음",
+          "generation_kwh": 651.936,
+          "capacity_kw": 1172
+        },
+        {
+          "date": "2024-12-14",
+          "status": "값 있음",
+          "generation_kwh": 1123.296,
+          "capacity_kw": 1172
+        },
+        {
+          "date": "2024-12-15",
+          "status": "값 있음",
+          "generation_kwh": 411.648,
+          "capacity_kw": 1172
+        },
+        {
+          "date": "2024-12-16",
+          "status": "값 있음",
+          "generation_kwh": 828.96,
+          "capacity_kw": 1172
+        },
+        {
+          "date": "2024-12-17",
+          "status": "값 있음",
+          "generation_kwh": 2103.168,
+          "capacity_kw": 1172
+        }
+      ]
+    },
+    {
+      "facility_id": "BR-PV06",
+      "is_alert_facility": false,
+      "valid_from": "2026-04-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 0,
+      "valid_days": 0,
+      "status_counts": {
+        "설비 기간 밖": 6
+      },
+      "sum_kwh": null,
+      "sum_complete": false,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-13",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-14",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-15",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-16",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-17",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        }
+      ]
+    },
+    {
+      "facility_id": "BR-PV07",
+      "is_alert_facility": false,
+      "valid_from": "2026-04-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 0,
+      "valid_days": 0,
+      "status_counts": {
+        "설비 기간 밖": 6
+      },
+      "sum_kwh": null,
+      "sum_complete": false,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-13",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-14",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-15",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-16",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-17",
+          "status": "설비 기간 밖",
+          "generation_kwh": null,
+          "capacity_kw": null
+        }
+      ]
+    },
+    {
+      "facility_id": "SB-PV01",
+      "is_alert_facility": true,
+      "valid_from": "2023-11-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 6,
+      "valid_days": 0,
+      "status_counts": {
+        "행 없음": 6
+      },
+      "sum_kwh": null,
+      "sum_complete": false,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-13",
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-14",
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-15",
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-16",
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null
+        },
+        {
+          "date": "2024-12-17",
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null
+        }
+      ]
+    },
+    {
+      "facility_id": "SB-PV02",
+      "is_alert_facility": false,
+      "valid_from": "2023-11-01",
+      "valid_to": "2026-08-31",
+      "expected_days": 6,
+      "valid_days": 6,
+      "status_counts": {
+        "값 있음": 6
+      },
+      "sum_kwh": 10405.754,
+      "sum_complete": true,
+      "days": [
+        {
+          "date": "2024-12-12",
+          "status": "값 있음",
+          "generation_kwh": 2997.729,
+          "capacity_kw": 1135
+        },
+        {
+          "date": "2024-12-13",
+          "status": "값 있음",
+          "generation_kwh": 912.142,
+          "capacity_kw": 1135
+        },
+        {
+          "date": "2024-12-14",
+          "status": "값 있음",
+          "generation_kwh": 1385.569,
+          "capacity_kw": 1135
+        },
+        {
+          "date": "2024-12-15",
+          "status": "값 있음",
+          "generation_kwh": 546.707,
+          "capacity_kw": 1135
+        },
+        {
+          "date": "2024-12-16",
+          "status": "값 있음",
+          "generation_kwh": 1485.848,
+          "capacity_kw": 1135
+        },
+        {
+          "date": "2024-12-17",
+          "status": "값 있음",
+          "generation_kwh": 3077.759,
+          "capacity_kw": 1135
+        }
+      ]
+    }
+  ],
+  "by_date": [
+    {
+      "date": "2024-12-12",
+      "facilities_by_status": {
+        "값 있음": [
+          "BR-PV01",
+          "BR-PV03",
+          "BR-PV04",
+          "BR-PV05",
+          "SB-PV02"
+        ],
+        "설비 기간 밖": [
+          "BR-PV06",
+          "BR-PV07"
+        ],
+        "행 없음": [
+          "SB-PV01"
+        ]
+      }
+    },
+    {
+      "date": "2024-12-13",
+      "facilities_by_status": {
+        "값 있음": [
+          "BR-PV01",
+          "BR-PV03",
+          "BR-PV04",
+          "BR-PV05",
+          "SB-PV02"
+        ],
+        "설비 기간 밖": [
+          "BR-PV06",
+          "BR-PV07"
+        ],
+        "행 없음": [
+          "SB-PV01"
+        ]
+      }
+    },
+    {
+      "date": "2024-12-14",
+      "facilities_by_status": {
+        "값 있음": [
+          "BR-PV01",
+          "BR-PV03",
+          "BR-PV04",
+          "BR-PV05",
+          "SB-PV02"
+        ],
+        "설비 기간 밖": [
+          "BR-PV06",
+          "BR-PV07"
+        ],
+        "행 없음": [
+          "SB-PV01"
+        ]
+      }
+    },
+    {
+      "date": "2024-12-15",
+      "facilities_by_status": {
+        "값 있음": [
+          "BR-PV01",
+          "BR-PV03",
+          "BR-PV04",
+          "BR-PV05",
+          "SB-PV02"
+        ],
+        "설비 기간 밖": [
+          "BR-PV06",
+          "BR-PV07"
+        ],
+        "행 없음": [
+          "SB-PV01"
+        ]
+      }
+    },
+    {
+      "date": "2024-12-16",
+      "facilities_by_status": {
+        "값 있음": [
+          "BR-PV01",
+          "BR-PV03",
+          "BR-PV04",
+          "BR-PV05",
+          "SB-PV02"
+        ],
+        "설비 기간 밖": [
+          "BR-PV06",
+          "BR-PV07"
+        ],
+        "행 없음": [
+          "SB-PV01"
+        ]
+      }
+    },
+    {
+      "date": "2024-12-17",
+      "facilities_by_status": {
+        "값 있음": [
+          "BR-PV01",
+          "BR-PV03",
+          "BR-PV04",
+          "BR-PV05",
+          "SB-PV02"
+        ],
+        "설비 기간 밖": [
+          "BR-PV06",
+          "BR-PV07"
+        ],
+        "행 없음": [
+          "SB-PV01"
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "값은 제공 01 기준이며 API 값은 쓰지 않음",
+    "같은 날짜에 다른 설비에도 행 없음·0값이 있어도 공통 원인이라고 판정하지 않음",
+    "설비 기간 밖은 그 설비의 데이터 대상 기간이 아니라는 뜻이며 누락이 아님"
+  ]
+}

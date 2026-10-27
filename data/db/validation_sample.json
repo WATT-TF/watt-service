@@ -1,0 +1,122 @@
+{
+  "load_id": "e222da1415f45cacfac6731ba90a1f90577c0a7fc36a4e645efbba1ff3270556",
+  "evidence_build_id": "20261021T063836Z-3672598b",
+  "evidence_generated_at": "2026-10-21T06:38:36.136907+00:00",
+  "etl_version": "watt-pg-v2",
+  "manifest": [
+    {
+      "area": "provided",
+      "file": "00_설비마스터.csv",
+      "sha256": "bfa94166d8fe5146772ff3ecc3dca91b9478ba311864b43ff20f7f3d5defb3d4",
+      "rows": 8,
+      "quality": {
+        "empty_string_cells": 6
+      }
+    },
+    {
+      "area": "provided",
+      "file": "01_보령태양광_발전량_일별.csv",
+      "sha256": "673aec62c0452862af9d3ced8130b37c398f9a0ee0e60ae0ed55b519b67d7c7f",
+      "rows": 6506,
+      "quality": {
+        "empty_string_cells": 6475,
+        "numeric_zero_cells": 97
+      }
+    },
+    {
+      "area": "provided",
+      "file": "02_보령ASOS_일별집계.csv",
+      "sha256": "63724f57027a84eef62f21c2fbfa1cc00793b00a2a55a9fcbacd4304fb4b4fe9",
+      "rows": 1096,
+      "quality": {
+        "numeric_zero_cells": 1407,
+        "empty_string_cells": 1493
+      }
+    },
+    {
+      "area": "provided",
+      "file": "03_SMP_육지_일별집계_시간별포함.csv",
+      "sha256": "479373d606a53e3d02e0d24e5d53afb6e412d0888e293869483c7a898efc61be",
+      "rows": 1035,
+      "quality": {
+        "numeric_zero_cells": 30
+      }
+    },
+    {
+      "area": "provided",
+      "file": "04_통합_설비일별_발전x기상xSMP.csv",
+      "sha256": "1f8ffd4520d629a0888dd5bbe0df04d7f511c91a4872b243a52f4e37a5ddb030",
+      "rows": 6506,
+      "quality": {
+        "empty_string_cells": 36502,
+        "numeric_zero_cells": 5265
+      }
+    },
+    {
+      "area": "evidence",
+      "file": "facility_crosswalk.csv",
+      "sha256": "5f5870b608360b51d9a743c3df5719b60cfb454f4d0b5d14ee80b634157dc9b1",
+      "rows": 8,
+      "quality": {
+        "empty_string_cells": 6
+      }
+    },
+    {
+      "area": "evidence",
+      "file": "gen_evidence_daily.jsonl",
+      "sha256": "a55dbbeb6bcb2281ce398a35df5067aef0a178e96cdf9c321bea9ce571b5d3a4",
+      "rows": 6516,
+      "quality": {
+        "null_typed_cells": 30
+      }
+    },
+    {
+      "area": "evidence",
+      "file": "capacity_history.csv",
+      "sha256": "132ce677af95be6edfb4a498ed8b21303645281b5f3a1de1bd31b724657de9ea",
+      "rows": 74,
+      "quality": {
+        "empty_string_cells": 140
+      }
+    },
+    {
+      "area": "evidence",
+      "file": "alerts.json",
+      "sha256": "70ec65b91750b2bacc802cdfcd00ab52fe6af48ee1b39ed5e6e4bb05b8c7eb5b",
+      "rows": 39,
+      "quality": {
+        "null_typed_cells": 0
+      }
+    },
+    {
+      "area": "evidence",
+      "file": "build_info.json",
+      "sha256": "c6fa0a1a447f795a566c6ce1d5ed36b22781149c5913c9d9ed8633525d59d4c7"
+    }
+  ],
+  "rows": {
+    "provided.facilities": 8,
+    "provided.generation_daily": 6506,
+    "provided.weather_daily": 1096,
+    "provided.smp_daily": 1035,
+    "provided.integrated_daily": 6506,
+    "evidence.facility_crosswalk": 8,
+    "evidence.gen_evidence_daily": 6516,
+    "evidence.capacity_history": 74,
+    "monitoring.alerts": 39,
+    "provided.smp_hourly": 24840,
+    "monitoring.alert_dates": 1141
+  },
+  "checks_passed": [
+    "provided_00_01_sha256_matches_evidence_inputs",
+    "evidence_build_id_consistent",
+    "build_info_counts",
+    "facility_ids_registered",
+    "evidence_matches_provided_01",
+    "missing_days_match",
+    "alert_affected_dates_valid",
+    "alert_dates_derived"
+  ],
+  "upstream_quality": "UNREVIEWED",
+  "db_execution": "NOT_RUN"
+}

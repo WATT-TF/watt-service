@@ -83,6 +83,15 @@ _REVIEWED_OVERLAPS: dict[tuple[str, str], frozenset[str]] = {
             "5427e8f0863fb9a3abc5bb7aba18276440eacb67a1b585808840cc291bf1db48",
         }
     ),
+    # data/src/watt_data/evidence/build.py 알림 안내 문장("원인은 … 확인되지 않아"). 이전 저장소에서는 검사 범위 밖이던 파일
+    (
+        "data/src/watt_data/evidence/build.py",
+        "a2670e871baf379c65a4a095b326100e4a547880ac842150af06766b13a1b518",
+    ): frozenset(
+        {
+            "a80ac7f40c7174f99805ba2645f8a195f0d6a097a2b6284cab021551d300b533",
+        }
+    ),
     # data/src/watt_data/evidence/provided.py 누락 날짜 계산 docstring
     (
         "data/src/watt_data/evidence/provided.py",
