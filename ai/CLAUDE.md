@@ -17,6 +17,27 @@
 | `serving/embed/` | X | 임베딩 서버(KURE-v1, 확장 경로 compose `work` profile) |
 | `Dockerfile` | — | `grading` 타깃: core 의존성만 담은 채점 이미지 |
 
+## 목표 모듈 구조 (P1에서 분리)
+
+```
+watt_ai/core/
+├─ cli.py            입출력만: 입력 JSONL 파싱 → pipeline 호출 → 답 JSON 쓰기·종료 코드
+├─ pipeline.py       흐름 제어: 힌트 → 계획 → 실행 → 조립 → 검증·재시도 → 로그
+├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
+├─ planning/
+│  ├─ base.py        Planner Protocol, ToolCall 타입
+│  ├─ llm.py         LLM 도구 계획(주 경로)
+│  └─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
+├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가)
+├─ execution.py      ToolCall → watt_data.query 레지스트리 실행
+├─ assembly.py       ToolResult 병합 → 06 답(figures·evidence·status)
+├─ summary.py        템플릿 요약·거부 대안 문장
+├─ answers.py        06 검증(스키마·수치 추적·caveat)
+├─ runlog.py         logs/ JSONL
+├─ config.py         환경변수
+└─ prompts/          plan_v1.md 등(버전 관리)
+```
+
 ## 규칙
 
 - **core는 숫자를 만들지 않는다.** 숫자는 `watt_data.query` 결과에서만 온다. LLM이 쓴 문장 속 숫자는 `figures`에 있는 값이어야 한다(`answers.py`가 검사).

@@ -38,7 +38,21 @@ forbidden_imports = [
 
 [grading_forbidden_literals]
 patterns = [
+  # 평가 기대값(정답 대조용) 폴더는 채점 경로에서 참조 금지 (14 판정기준: 테스트 기대값을 실행 경로에서 읽으면 위반)
+  'eval_expected',
   '(?i)\b(localhost|127\.0\.0\.1|host\.docker\.internal|0\.0\.0\.0)(:\d+)?\b',
   ':11434\b',
   '(?i)https?://\S+/v1\b',
 ]
+
+# 4) module_size: 한 모듈이 여러 책임을 떠안지 않도록 줄 수 상한을 둔다(ruff format 기준).
+#    상한을 넘으면 역할별로 나눈다. exceptions 는 이전 저장소에서 옮긴 파일로, 지금 줄 수를 넘겨 키울 수 없다.
+#    분할 task 가 끝나면 목록에서 지운다.
+[module_size]
+max_lines = 300
+
+[module_size.exceptions]
+"ai/src/watt_ai/core/cli.py" = 501               # P1-A04 에서 pipeline·execution·assembly 로 분할
+"data/src/watt_data/query/calculations.py" = 487 # P1-D01~D05 에서 tools/<도구>.py 로 분할
+"data/src/watt_data/evidence/build.py" = 636     # 확장 경로(근거표 생성기), 이전 코드 유지
+"data/src/watt_data/evidence/presence.py" = 416  # 확장 경로(근거 문장 규칙), 이전 코드 유지
