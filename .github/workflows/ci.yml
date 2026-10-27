@@ -47,6 +47,10 @@ jobs:
         run: uv run pytest
       - name: DB 도구 테스트 (DB 접속 없음 → 접속 테스트는 건너뜀)
         run: uv run python -m unittest discover -s data/db
+      - name: OpenAPI 가 코드와 같은지 (다르면 generated 워크플로나 make openapi)
+        run: |
+          uv run --package watt-be python -m watt_be.export_openapi
+          git diff --exit-code contracts/api/openapi.json
 
   grading-sync:
     name: 채점 경로만 설치 (평가자 절차)
@@ -78,3 +82,31 @@ jobs:
         run: |
           docker run --rm watt-agent:ci python -c "import watt_ai.core.cli, watt_contracts, watt_data.paths; print('import ok')"
           docker run --rm watt-agent:ci python -c "import importlib.util as u, sys; bad=[m for m in ('psycopg','torch','chromadb','fastapi','sentence_transformers') if u.find_spec(m)]; print(bad); sys.exit(1 if bad else 0)"
+
+  api-image:
+    name: 백엔드 이미지 빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -f be/Dockerfile -t watt-api:ci .
+      - run: docker run --rm watt-api:ci python -c "from watt_be.app import app; print(app.title)"
+
+  fe:
+    name: fe (lint·build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: fe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fe/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+      - run: docker build -t watt-web:ci .

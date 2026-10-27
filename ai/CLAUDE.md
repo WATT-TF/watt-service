@@ -6,7 +6,7 @@
 
 | 위치 | 채점 경로 | 내용 |
 |---|---|---|
-| `src/watt_ai/core/cli.py` | O | `run_batch.py` 본체. 입력 1줄 JSONL → 답 JSON 1개. 종료 코드·stderr JSON 계약 |
+| `src/watt_ai/core/cli.py` | O | `run_batch.py` 본체(입력 1줄 JSONL → 답 JSON 1개, 종료 코드·stderr JSON 계약)와 `answer(query_id, question)`(백엔드가 같은 프로세스에서 부르는 진입점) |
 | `src/watt_ai/core/planner.py` | O | 질의 → 구조화 계획(설비·기간·지표·연산·묶음) |
 | `src/watt_ai/core/answers.py` | O | 계산 결과 → 06 스키마 답. 스키마·수치 추적·caveat 적용 검증 |
 | `src/watt_ai/core/config.py` | O | 환경변수(LLM_*)를 읽는 유일한 곳 |

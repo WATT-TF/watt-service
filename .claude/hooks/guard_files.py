@@ -3,7 +3,7 @@
 막는 대상
   - 제공 데이터: data/provided/* (README.md·SHA256SUMS 제외), 00~04_*.csv, 05_questions*.jsonl
   - 비밀정보: .env, .env.* (.env.example 제외)
-  - 자동 생성물: uv.lock, fe/package-lock.json, data/evidence/results/** (생성 스크립트로만 갱신)
+  - 자동 생성물: uv.lock, fe/package-lock.json, contracts/api/openapi.json, data/evidence/results/** (생성 스크립트로만 갱신)
 
 exit 2 → 도구 호출을 막고 stderr 를 Claude 에게 보여 준다.
 """
@@ -21,6 +21,10 @@ RULES = [
     (re.compile(r"(^|/)\.env(\.(?!example$)[^/]*)?$"), ".env 는 직접 다루지 않는다 (.env.example 만 수정)"),
     (re.compile(r"^uv\.lock$"), "uv.lock 은 `uv lock` 으로만 갱신한다"),
     (re.compile(r"^fe/package-lock\.json$"), "package-lock.json 은 npm 으로만 갱신한다"),
+    (
+        re.compile(r"^contracts/api/openapi\.json$"),
+        "openapi.json 은 `make openapi`(watt_be.export_openapi)로만 갱신한다",
+    ),
     (re.compile(r"^data/evidence/results/"), "근거 결과물은 생성 스크립트(watt_data.evidence.build)로만 갱신한다"),
 ]
 

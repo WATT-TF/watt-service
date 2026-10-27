@@ -2,7 +2,7 @@
 #
 # profile
 #   (없음)  agent             채점 경로. DB·외부 서비스 없음. 실행 후 종료
-#   app     postgres, minio   확장 경로 저장소 (api·web은 be·fe 골격과 함께 추가)
+#   app     api, web, postgres, minio   확장 경로: 백엔드(FastAPI)·화면(nginx)·저장소
 #   work    embed             임베딩(KURE-v1, CPU). 메모리를 많이 써서 필요할 때만 켠다
 #   tools   db-init, db-tool, llm-check, embed-check, minio-mc   관리 작업(일회성). make 명령으로 실행
 #
@@ -41,6 +41,36 @@ services:
     # depends_on·healthcheck·restart·ENTRYPOINT 없음
 
   # ── 확장 경로 (profile: app) ──────────────────────────────
+  api:
+    profiles: ["app"]
+    build: { context: ., dockerfile: be/Dockerfile }
+    image: watt-api:local
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      <<: *llm-env
+      WATT_DATA_DIR: /app/data/provided
+      WATT_CORS_ORIGINS: ${WATT_CORS_ORIGINS:-http://localhost:5173}
+    volumes:
+      - ${WATT_DATA_HOST_DIR:-./data/provided}:/app/data/provided:ro
+    ports:
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  web:
+    profiles: ["app"]
+    build: { context: ./fe }
+    image: watt-web:local
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
   postgres:
     profiles: ["app"]
     image: *postgres-image

@@ -1,7 +1,7 @@
 # WATT? 공통 명령. 자세한 규칙은 CLAUDE.md.
 #   make check      PR 전 필수: 경계·위생 검사 + ruff + pytest
 #   make public     공개 20건 실행 (제공 원본 필요)
-#   make up         확장 경로 서비스(postgres·minio) 기동     ← 인프라
+#   make up         확장 경로 서비스(api·web·postgres·minio) 기동  ← 인프라
 #   make db-init → db-prepare → db-grants → db-load → smoke  ← 공용 DB 적재(데이터)
 # GNU Make 3.81(macOS 기본)에서도 동작하도록 기본 기능만 쓴다.
 
@@ -25,7 +25,7 @@ help:
 	@echo "make compose-one  채점 컨테이너로 공개 질문 1건 실행 (N=몇 번째 줄, 기본 1)"
 	@echo "── 인프라 (docker compose) ──"
 	@echo "make config       compose 설정 검사 (모든 profile)"
-	@echo "make up / down    확장 경로 서비스(postgres·minio) 기동·중지 (+ 버킷 준비)"
+	@echo "make up / down    확장 경로 서비스(api·web·postgres·minio) 기동·중지 (+ 버킷 준비)"
 	@echo "make up-all       통합 서버용: 위 + embed (KURE-v1 모델 폴더 EMBED_MODEL_DIR 필요)"
 	@echo "make db-init      서비스 스키마(app·rag·lg)·계정 3개·권한 생성 (반복 실행 안전)"
 	@echo "make db-psql      관리자(watt)로 대상 DB 접속"
@@ -85,7 +85,7 @@ compose-one: agent-build
 	@ls "$(ONE_DIR)/out"/*.json >/dev/null && echo "compose-one OK: $$(ls $(ONE_DIR)/out/*.json)"
 
 # ── 인프라 (docker compose) ─────────────────────────────────────────────────
-APP_SERVICES := postgres minio
+APP_SERVICES := postgres minio api web
 WORK_SERVICES := embed
 STORAGE_BUCKETS := docs reports raw
 MC := $(COMPOSE) run --rm --no-deps -T minio-mc
@@ -161,3 +161,14 @@ embed-check: agent-build embed-up
 
 llm-check: agent-build
 	$(COMPOSE) run --rm --no-deps llm-check
+
+# ── 개발 서버 ────────────────────────────────────────────────────────────────
+.PHONY: api web openapi
+api:
+	$(UV) run --package watt-be uvicorn watt_be.app:app --reload
+
+web:
+	npm --prefix fe run dev
+
+openapi:
+	$(UV) run --package watt-be python -m watt_be.export_openapi

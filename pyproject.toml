@@ -19,22 +19,24 @@ dependencies = ["watt-ai"]
 dev = [
   "pytest>=8.3,<10",
   "ruff>=0.15,<0.17",
+  "httpx>=0.27,<1",  # be 테스트(FastAPI TestClient)
 ]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["contracts", "data", "ai"]
+members = ["contracts", "data", "ai", "be"]
 
 [tool.uv.sources]
 watt-contracts = { workspace = true }
 watt-data = { workspace = true }
 watt-ai = { workspace = true }
+watt-be = { workspace = true }
 
 # ── 테스트 ──────────────────────────────────────────────────────────────────
 [tool.pytest.ini_options]
-testpaths = ["infra/tests", "contracts/tests", "data/tests", "ai/tests"]
+testpaths = ["infra/tests", "contracts/tests", "data/tests", "ai/tests", "be/tests"]
 addopts = "-q --import-mode=importlib"
 markers = [
   "needs_data: 제공 원본 00~05(WATT_DATA_DIR)가 있어야 실행된다. 없으면 건너뛴다",

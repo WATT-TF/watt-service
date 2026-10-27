@@ -21,5 +21,7 @@ COPY pyproject.toml uv.lock .python-version ./
 COPY contracts/ contracts/
 COPY data/ data/
 COPY ai/ ai/
+# workspace 멤버 정의만 필요(설치하지 않음)
+COPY be/pyproject.toml be/pyproject.toml
 COPY run_batch.py ./
 RUN uv sync --locked --no-dev

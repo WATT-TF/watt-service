@@ -1,0 +1,177 @@
+/* ==========================================================================
+   보령 태양광 PoC 화면 UI 키트 — 디자인 토큰 v1.0 (2026.10.21)
+   제공: ㈜에임위드 · 이 PoC 화면에만 사용 · 재배포 금지 (사용 가이드 1장 참고)
+
+   - 모든 색은 의미 토큰으로 씁니다. 컴포넌트에 HEX 값을 직접 쓰지 않습니다.
+   - 라이트가 기본, 다크는 OS 설정(prefers-color-scheme) 또는
+     <html data-theme="dark"> 로 켭니다. data-theme="light" 는 라이트 고정.
+   - 서체: npm i pretendard 후
+     import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+   ========================================================================== */
+
+:root {
+  /* ---- 면 ---- */
+  --poc-surface: #f5f8fc;          /* 페이지 배경 */
+  --poc-surface-raised: #ffffff;   /* 카드, 표, 모달, 메뉴 */
+  --poc-surface-sunken: #ebf0f6;   /* 표 머리행, 사이드바, 코드·인용 블록 */
+
+  /* ---- 선 ---- */
+  --poc-line: #dfe6ef;             /* 장식용 구분선 전용(표 행 구분, 카드 내부 구획) */
+  --poc-border: #74839a;           /* 입력창·보조 버튼 테두리, 영역 구분선 (3:1 이상) */
+
+  /* ---- 글자 ---- */
+  --poc-ink: #0f1d2e;              /* 본문, 제목 */
+  --poc-ink-muted: #526073;        /* 캡션, 메타 정보, 보조 열, 안내문 (4.5:1 이상) */
+
+  /* ---- 주 강조: 누르는 것 (주요 버튼, 링크, 선택 상태) ---- */
+  --poc-accent: #036dbb;
+  --poc-accent-hover: #025da0;
+  --poc-accent-soft: #e8f2fc;      /* 선택된 행·탭, 안내 박스 바탕 */
+  --poc-on-accent: #ffffff;        /* accent 채움 위 글자 — 흰색을 직접 쓰지 말고 이 토큰 */
+
+  /* ---- 보조 강조: 보게 하는 것 (핵심 수치 하나). 한 화면에 한 곳만 ---- */
+  --poc-highlight: #ffa852;
+  --poc-on-highlight: #0f1d2e;     /* highlight 채움 위 글자 — 흰 글자 금지 */
+  --poc-highlight-ink: #b0500f;    /* 강조 숫자·키워드 글자색 */
+  --poc-highlight-soft: #fff1e6;   /* 핵심 요약 콜아웃 바탕 */
+
+  /* ---- 상태 (항상 아이콘이나 단어와 함께) ---- */
+  --poc-success: #40ce5c;
+  --poc-on-success: #0f1d2e;
+  --poc-success-ink: #157a3a;
+  --poc-warning: #f5b524;
+  --poc-on-warning: #0f1d2e;
+  --poc-warning-ink: #865600;
+  --poc-danger: #b3251a;
+  --poc-on-danger: #ffffff;
+  --poc-danger-ink: #b3251a;
+
+  /* ---- 포커스 ---- */
+  --poc-focus: #036dbb;
+  --poc-focus-ring: 0 0 0 2px #f5f8fc, 0 0 0 4px #036dbb;
+
+  /* ---- 차트 계열 순서: 1 → 2 → 3 → 4, 나머지는 '기타'(chart-other)로 묶음 ---- */
+  --poc-chart-1: #037cd5;          /* 파랑 */
+  --poc-chart-2: #2dc3d8;          /* 청록 — 넓은 막대·면에만, 가는 선 금지 */
+  --poc-chart-3: #40ce5c;          /* 초록 — 넓은 막대·면에만, 가는 선 금지 */
+  --poc-chart-4: #0c4b8b;          /* 네이비 */
+  --poc-chart-other: #526073;
+  --poc-chart-grid: #dfe6ef;
+  --poc-chart-target: #526073;     /* 목표선·기준선(점선) */
+
+  /* ---- 그림자 ---- */
+  --poc-shadow-sm: 0 1px 2px #0f1d2e14, 0 1px 3px #0f1d2e1a;   /* 평상시 카드, 입력창 */
+  --poc-shadow-md: 0 4px 12px -2px #0f1d2e1f;                   /* hover 카드, 드롭다운 */
+  --poc-shadow-lg: 0 16px 40px -8px #0f1d2e33;                  /* 모달, 팝오버 */
+
+  /* ---- 서체 ---- */
+  --poc-font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --poc-font-mono: ui-monospace, "SFMono-Regular", Consolas, "D2Coding", monospace;
+
+  /* 크기 / 행간 / 굵기 / 자간 */
+  --poc-title-size: 28px;      --poc-title-lh: 38px;      --poc-title-weight: 700;      --poc-title-ls: -0.02em;
+  --poc-heading-size: 20px;    --poc-heading-lh: 30px;    --poc-heading-weight: 600;    --poc-heading-ls: -0.01em;
+  --poc-subheading-size: 17px; --poc-subheading-lh: 26px; --poc-subheading-weight: 600; --poc-subheading-ls: -0.01em;
+  --poc-body-size: 16px;       --poc-body-lh: 26px;       --poc-body-weight: 400;       --poc-body-ls: -0.01em;
+  --poc-body-sm-size: 14px;    --poc-body-sm-lh: 22px;    --poc-body-sm-weight: 400;    --poc-body-sm-ls: -0.005em;
+  --poc-label-size: 14px;      --poc-label-lh: 20px;      --poc-label-weight: 600;
+  --poc-caption-size: 12px;    --poc-caption-lh: 18px;    --poc-caption-weight: 500;   /* 최소 크기 */
+
+  /* ---- 간격 (4px 단위만) ---- */
+  --poc-space-1: 4px;    /* 아이콘-글자 사이, 칩 내부 세로 */
+  --poc-space-2: 8px;    /* 버튼·입력창 내부 세로, 촘촘한 목록 */
+  --poc-space-3: 12px;   /* 버튼·입력창 내부 가로 */
+  --poc-space-4: 16px;   /* 촘촘한 카드·표·대시보드 내부, 폼 필드 사이 */
+  --poc-space-6: 24px;   /* 카드 내부(기본), 카드 사이 */
+  --poc-space-8: 32px;   /* 섹션 내부 블록 사이 */
+  --poc-space-12: 48px;  /* 섹션 사이 */
+  --poc-space-16: 64px;  /* 페이지 상단 여백 */
+
+  /* ---- 모서리 ---- */
+  --poc-radius-sm: 4px;      /* 체크박스, 작은 태그, 툴팁 */
+  --poc-radius-md: 8px;      /* 버튼, 입력창, 드롭다운 */
+  --poc-radius-lg: 12px;     /* 카드, 표 컨테이너, 모달 */
+  --poc-radius-full: 9999px; /* 상태 칩, 토글 */
+
+  /* ---- 크기 ---- */
+  --poc-control-sm: 32px;    /* 표 안 버튼, 필터 칩 */
+  --poc-control-md: 40px;    /* 기본 버튼·입력창 */
+  --poc-control-lg: 48px;
+  --poc-target-min: 24px;    /* 클릭 가능한 요소 최소 크기 */
+
+  /* ---- 움직임 ---- */
+  --poc-duration-fast: 300ms;   /* 칩·체크 표시 */
+  --poc-duration-base: 500ms;   /* 카드·패널 등장 */
+  --poc-ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+
+  color-scheme: light;
+}
+
+/* ---- 다크 테마: OS 설정을 따르되, data-theme="light" 이면 라이트 유지 ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --poc-surface: #0b1522;
+    --poc-surface-raised: #132131;
+    --poc-surface-sunken: #070f19;
+    --poc-line: #23344a;
+    --poc-border: #677a93;
+    --poc-ink: #e9eff6;
+    --poc-ink-muted: #9fb0c4;
+    --poc-accent: #4da8ee;
+    --poc-accent-hover: #74bcf2;
+    --poc-accent-soft: #0f2d4a;
+    --poc-on-accent: #06192b;
+    --poc-on-highlight: #0b1522;
+    --poc-highlight-ink: #ffa852;
+    --poc-highlight-soft: #3a2414;
+    --poc-on-success: #0b1522;
+    --poc-success-ink: #4fd477;
+    --poc-on-warning: #0b1522;
+    --poc-warning-ink: #f5b524;
+    --poc-danger-ink: #ff8a7d;
+    --poc-focus: #4da8ee;
+    --poc-focus-ring: 0 0 0 2px #0b1522, 0 0 0 4px #4da8ee;
+    --poc-chart-4: #1493de;          /* 다크에서는 네이비 대신 하늘색 */
+    --poc-chart-other: #9fb0c4;
+    --poc-chart-grid: #23344a;
+    --poc-chart-target: #9fb0c4;
+    --poc-shadow-sm: 0 1px 3px #00000099;
+    --poc-shadow-md: 0 6px 16px -2px #000000b3;
+    --poc-shadow-lg: 0 16px 40px -8px #000000cc;
+    color-scheme: dark;
+  }
+}
+
+/* ---- 다크 테마: 화면 안 토글로 강제 (값은 위와 동일) ---- */
+:root[data-theme="dark"] {
+  --poc-surface: #0b1522;
+  --poc-surface-raised: #132131;
+  --poc-surface-sunken: #070f19;
+  --poc-line: #23344a;
+  --poc-border: #677a93;
+  --poc-ink: #e9eff6;
+  --poc-ink-muted: #9fb0c4;
+  --poc-accent: #4da8ee;
+  --poc-accent-hover: #74bcf2;
+  --poc-accent-soft: #0f2d4a;
+  --poc-on-accent: #06192b;
+  --poc-on-highlight: #0b1522;
+  --poc-highlight-ink: #ffa852;
+  --poc-highlight-soft: #3a2414;
+  --poc-on-success: #0b1522;
+  --poc-success-ink: #4fd477;
+  --poc-on-warning: #0b1522;
+  --poc-warning-ink: #f5b524;
+  --poc-danger-ink: #ff8a7d;
+  --poc-focus: #4da8ee;
+  --poc-focus-ring: 0 0 0 2px #0b1522, 0 0 0 4px #4da8ee;
+  --poc-chart-4: #1493de;
+  --poc-chart-other: #9fb0c4;
+  --poc-chart-grid: #23344a;
+  --poc-chart-target: #9fb0c4;
+  --poc-shadow-sm: 0 1px 3px #00000099;
+  --poc-shadow-md: 0 6px 16px -2px #000000b3;
+  --poc-shadow-lg: 0 16px 40px -8px #000000cc;
+  color-scheme: dark;
+}
