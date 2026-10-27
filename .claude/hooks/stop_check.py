@@ -28,10 +28,10 @@ def main() -> int:
         return 0
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or ".").resolve()
     changed = changed_files(root)
-    if not any(name.endswith((".py", ".toml", ".env.example")) for name in changed):
+    if not any(name.endswith((".py", ".toml", ".env.example")) or name.startswith("docs/phases/") for name in changed):
         return 0
     failures = []
-    for script in ("check_architecture.py", "check_repo.py"):
+    for script in ("check_architecture.py", "check_repo.py", "check_phases.py"):
         path = root / "infra" / "checks" / script
         if not path.exists():
             continue

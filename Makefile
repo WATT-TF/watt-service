@@ -46,6 +46,7 @@ sync-all:
 
 check:
 	$(PY) infra/checks/check_repo.py
+	$(PY) infra/checks/check_phases.py
 	$(PY) infra/checks/check_architecture.py
 	$(UV) run ruff check .
 	$(UV) run ruff format --check .

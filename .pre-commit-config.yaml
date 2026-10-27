@@ -9,6 +9,12 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: check-phases
+        name: phase·task 문서 형식
+        entry: python infra/checks/check_phases.py
+        language: system
+        files: ^docs/phases/
+        pass_filenames: false
       - id: check-architecture
         name: 영역 경계·채점 경로 격리
         entry: python infra/checks/check_architecture.py
