@@ -19,7 +19,7 @@
 
 ```
 watt_data/query/
-├─ common.py         ToolResult·Evidence·Usage 타입, 공통 인자(설비 그룹 전개·day_filter·segments·정렬)
+├─ common.py         ToolResult·Evidence·Usage 타입, 설비 펼침·members, 입력 오류, 비교용 순수 함수
 ├─ frames.py         제공 CSV 로딩·열 이름 해석(1회 로드, 실행 내 메모이제이션)
 ├─ tools/
 │  ├─ facilities.py  list_facilities
@@ -28,9 +28,12 @@ watt_data/query/
 │  ├─ settlement.py  get_settlement
 │  ├─ weather.py     get_weather
 │  ├─ smp.py         get_smp
+│  ├─ ranking.py     get_daily_ranking
+│  ├─ monthly.py     get_monthly_series
+│  ├─ conditional.py get_conditional_summary
 │  └─ refuse.py      refuse
 ├─ caveats.py        usage → caveat 코드(README 조건표를 규칙 함수 목록으로)
-└─ registry.py       도구 이름 → 함수·인자 스키마(ai 가 도구 정의를 여기서 만든다)
+└─ registry.py       도구 이름 → 함수·인자 스키마, 도구 선언 JSON 한 벌(ai 도구 정의·gemma 학습이 같은 파일을 쓴다)
 ```
 
 `calculations.py`(이전 코드)는 도구로 옮긴 뒤 삭제한다.
@@ -50,7 +53,7 @@ watt_data/query/
 
 ## 작업 절차
 
-**계산 함수(도구) 추가·수정** — 도구 6종: `list_facilities`·`get_generation`·`get_capacity_factor`·`get_settlement`·`get_weather`·`get_smp`
+**계산 함수(도구) 추가·수정** — 조회 9종: `list_facilities`·`get_generation`·`get_capacity_factor`·`get_settlement`·`get_weather`·`get_smp`·`get_daily_ranking`·`get_monthly_series`·`get_conditional_summary` + 거부 `refuse` ([DEC-20261027-04](../docs/decisions/DEC-20261027-04-도구-9종-refuse.md)). 이름·인자·설명을 바꾸면 gemma 재학습이 필요하므로 [스키마 초안](../docs/guides/도구_인자_스키마_초안.md)과 ai 담당 확인을 먼저 거친다
 1. `src/watt_data/query/`에 함수를 둔다. 인자는 설비 ID 목록·기간·묶음(일·월·설비)·연산(합·평균·순위)·조건 필터처럼 구조화된 값만 받는다.
 2. 결과에 `evidence`(source_file·filter·columns·row_count)와 해당 caveat 판정을 붙인다. 계산 관례(기간 양끝 포함, 이용률 단순평균, 기상 날짜당 1개, NaN 날 제외, 0은 포함)를 따른다.
 3. `data/tests/`에 **합성 입력** 테스트를 쓴다(공개 질문 값 금지). 경계: 2025H1 보정 경계일, 일사 시작일, 용량 변경일, 행 없는 날.
