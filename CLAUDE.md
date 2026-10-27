@@ -13,7 +13,7 @@
 6. **LLM 접속정보(주소·모델·키·temperature)는 환경변수로만 읽는다.**
 7. **제공 데이터 밖 기능은 만들지 않는다** (외부 예보 수집, 데이터 버전 관리, REC 계산).
 
-애매하면 멘토 확인 후 `docs/decisions/`에 기록한다(`/dec`). 4·5·6번 일부는 `infra/checks/`가 자동으로 막는다.
+애매하면 멘토 확인 후 `docs/decisions/`에 기록한다(`/dec`). 지금 단계·우선순위는 [`docs/guides/로드맵.md`](docs/guides/로드맵.md), 멘토 확인사항은 `docs/decisions/DEC-20261027-02`. 4·5·6번 일부는 `infra/checks/`가 자동으로 막는다.
 
 ## 저장소 지도
 
