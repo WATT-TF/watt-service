@@ -13,7 +13,7 @@ set -euo pipefail
 input=${1:?원본 00~04 폴더(WATT_POC_INPUT)를 지정하세요}
 out=${2:?출력 폴더를 지정하세요}
 compose=${COMPOSE:-docker compose}
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$(dirname "$0")/../.." && pwd)  # infra/scripts/ → 저장소 루트
 cd "$root"
 
 if [[ -e "$out" ]]; then
