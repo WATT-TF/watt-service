@@ -1,0 +1,23 @@
+# 빌드 컨텍스트(저장소 루트)에서 뺄 것. 데이터·근거·실행 기록은 이미지에 넣지 않고 마운트한다.
+.git
+.github
+.claude
+.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+.env
+.env.*
+!.env.example
+
+out/
+reports/
+docs/
+fe/
+data/provided/*
+!data/provided/README.md
+!data/provided/SHA256SUMS
+data/evidence/results/
+**/tests/

@@ -1,0 +1,36 @@
+{
+  "query_id": "EX-REFUSED",
+  "question": "보령 #1태양광의 2026년 9월 발전량은 얼마인가요?",
+  "status": "refused",
+  "answer_summary": "보유 데이터는 2026년 8월 31일까지라 2026년 9월 발전량은 답할 수 없습니다. 보령 #1태양광(BR-PV01)의 가장 최근 월인 2026년 8월 발전량은 조회할 수 있습니다.",
+  "figures": [],
+  "evidence": [
+    {
+      "source_file": "01_보령태양광_발전량_일별.csv",
+      "filter": "설비ID == 'BR-PV01' and 일자 >= 2026-09-01",
+      "columns": [
+        "일자",
+        "발전량_kWh"
+      ],
+      "row_count": 0
+    }
+  ],
+  "data_caveats": [
+    "OUT_OF_SCOPE"
+  ],
+  "interpretation": null,
+  "chart": null,
+  "meta": {
+    "model": "<기준 모델>",
+    "prompt_version": "v0.1",
+    "generated_at": "2026-10-20T10:00:00+09:00",
+    "latency_ms": 2300,
+    "retry_count": 0
+  },
+  "validation": {
+    "schema_ok": true,
+    "figures_traceable": true,
+    "caveats_applied": true,
+    "rule_errors": []
+  }
+}
