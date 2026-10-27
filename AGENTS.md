@@ -4,6 +4,7 @@
 
 1. 루트 [`CLAUDE.md`](CLAUDE.md) — 과제 불변 규칙, 저장소 지도, 명령, 작업 방식
 2. 작업하는 폴더의 `CLAUDE.md` — `data/`, `ai/`, `be/`, `fe/`, `infra/`
-3. 변경 후 `make check` (영역 경계·위생 검사 + ruff + pytest). 결과는 통과·실패·미실행으로 나눠 보고한다.
+3. 담당자별 사용법: [`docs/guides/하네스_사용법.md`](docs/guides/하네스_사용법.md)
+4. 변경 후 `make check` (영역 경계·위생 검사 + ruff + pytest). 결과는 통과·실패·미실행으로 나눠 보고한다.
 
 push·PR 병합·공용 DB 작업은 지시받은 범위에서만 한다.
