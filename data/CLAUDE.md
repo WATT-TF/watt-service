@@ -9,8 +9,8 @@
 | `src/watt_data/paths.py` | O | 제공 파일 위치(`WATT_DATA_DIR`) 해석, 00~04 접두어로 파일 찾기, SHA-256 확인 |
 | `src/watt_data/query/` | O | 조회·계산 함수(합계·평균·순위·월별·이용률·정산 추정·기상). 결과 = 값 + 근거(filter·columns·row_count) + caveat |
 | `src/watt_data/evidence/` | X | 공공 API 대조 근거표·이상 알림 생성과 조회 (`evidence/results/`가 결과물) |
-| `src/watt_data/db/` | X | 공용 DB 적재(ETL)·조회 repository. `psycopg`는 여기서만 (`watt-data[db]`) |
-| `db/` | X | SQL: 스키마·마이그레이션·관리자 스크립트·검증 쿼리 |
+| `evidence/` | X | 근거 결과물(`results/`, 생성 스크립트로만 갱신)·`README.md`·알림 API 계약 `ALERT_API.md` |
+| `db/` | X | 공용 DB 도구: ETL(`etl.py`)·조회(`repository.py`, psycopg)·SQL 스키마·마이그레이션·관리자 스크립트·검증. 단독 스크립트 폴더(unittest) |
 | `provided/` | — | 제공 원본을 두는 곳(gitignore). `README.md`·`SHA256SUMS`만 커밋 |
 
 ## 규칙
@@ -24,4 +24,4 @@
 
 ## 테스트
 
-`uv run pytest data/tests`. 제공 원본이 필요한 테스트는 `@pytest.mark.needs_data` (원본이 없으면 건너뜀, CI에는 원본이 없다).
+`uv run pytest data/tests`. DB 도구 테스트는 `uv run python -m unittest discover -s data/db` (DB 접속 테스트는 `DATABASE_URL`·`LOAD_ID`가 없으면 건너뜀). 제공 원본이 필요한 테스트는 `@pytest.mark.needs_data` (원본이 없으면 건너뜀, CI에는 원본이 없다).

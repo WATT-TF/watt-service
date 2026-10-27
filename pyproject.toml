@@ -50,5 +50,13 @@ extend-exclude = ["fe", "data/provided"]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 ignore = ["E731"]
 
+[tool.ruff.lint.per-file-ignores]
+# 이전 저장소에서 옮긴 데이터 도구 코드: 동작을 바꾸지 않으려고 스타일 규칙 일부를 예외로 둔다.
+# (zip strict·루프 변수명 등은 고치면 의미가 바뀔 수 있어 담당자가 확인하며 정리)
+"data/db/**" = ["E402", "E741", "B007", "B904", "B905"]
+"data/src/watt_data/evidence/**" = ["E402", "B007", "B905"]
+"data/tests/**" = ["E402"]
+"infra/scripts/**" = ["B905"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["watt_contracts", "watt_data", "watt_ai", "watt_be"]

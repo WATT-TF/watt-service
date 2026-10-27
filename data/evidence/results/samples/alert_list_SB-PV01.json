@@ -1,0 +1,218 @@
+{
+  "schema_version": "alert_list/0.1",
+  "build_id": "20261021T063836Z-3672598b",
+  "generated_at": "2026-10-21T06:38:36.136907+00:00",
+  "filters": {
+    "facility_id": [
+      "SB-PV01"
+    ]
+  },
+  "count": 8,
+  "items": [
+    {
+      "alert_id": "MISSING_ROW-SB-PV01-2024-08-07",
+      "type": "MISSING_ROW",
+      "type_label": "발전량 행 누락",
+      "level": "확인 요청",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2024-08-07",
+        "end": "2024-08-08"
+      },
+      "affected_days": 2,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "일별 실적 API",
+          "collected_at_kst": "2026-10-21 14:15 KST",
+          "coverage_label": "부분 확인 가능"
+        }
+      ]
+    },
+    {
+      "alert_id": "MISSING_ROW-SB-PV01-2024-12-12",
+      "type": "MISSING_ROW",
+      "type_label": "발전량 행 누락",
+      "level": "확인 요청",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2024-12-12",
+        "end": "2024-12-17"
+      },
+      "affected_days": 6,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "일별 실적 API",
+          "collected_at_kst": "2026-10-21 14:15 KST",
+          "coverage_label": "부분 확인 가능"
+        }
+      ]
+    },
+    {
+      "alert_id": "ZERO_GEN-SB-PV01-2023-12-20",
+      "type": "ZERO_GEN",
+      "type_label": "발전량 0 기록",
+      "level": "확인 요청",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2023-12-20",
+        "end": "2023-12-22"
+      },
+      "affected_days": 3,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "일별 실적 API",
+          "collected_at_kst": "2026-10-21 14:15 KST",
+          "coverage_label": "부분 확인 가능"
+        }
+      ]
+    },
+    {
+      "alert_id": "ZERO_GEN-SB-PV01-2024-10-26",
+      "type": "ZERO_GEN",
+      "type_label": "발전량 0 기록",
+      "level": "확인 요청",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2024-10-26",
+        "end": "2024-10-27"
+      },
+      "affected_days": 2,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "일별 실적 API",
+          "collected_at_kst": "2026-10-21 14:15 KST",
+          "coverage_label": "부분 확인 가능"
+        }
+      ]
+    },
+    {
+      "alert_id": "ZERO_GEN-SB-PV01-2024-12-18",
+      "type": "ZERO_GEN",
+      "type_label": "발전량 0 기록",
+      "level": "확인 요청",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2024-12-18",
+        "end": "2024-12-18"
+      },
+      "affected_days": 1,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "일별 실적 API",
+          "collected_at_kst": "2026-10-21 14:15 KST",
+          "coverage_label": "부분 확인 가능"
+        }
+      ]
+    },
+    {
+      "alert_id": "SOURCE_MISMATCH-SB-PV01-2026-05-31",
+      "type": "SOURCE_MISMATCH",
+      "type_label": "일별 실적 API와 값 다름",
+      "level": "확인 요청",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2026-05-31",
+        "end": "2026-05-31"
+      },
+      "affected_days": 1,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "일별 실적 API",
+          "collected_at_kst": "2026-10-21 14:15 KST",
+          "coverage_label": "부분 확인 가능"
+        }
+      ]
+    },
+    {
+      "alert_id": "CAPACITY_CHANGE-SB-PV01-2026-04-01",
+      "type": "CAPACITY_CHANGE",
+      "type_label": "설비용량 기록값 변경",
+      "level": "정보",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2026-04-01",
+        "end": "2026-04-01"
+      },
+      "affected_days": 1,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "사업현황 API",
+          "collected_at_kst": "2026-10-21 14:19 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "설비현황 API",
+          "collected_at_kst": "2026-10-21 14:19 KST",
+          "coverage_label": "전체 확인 가능"
+        }
+      ]
+    },
+    {
+      "alert_id": "UNIT_CORRECTED-SB-PV01-2025-01-01",
+      "type": "UNIT_CORRECTED",
+      "type_label": "단위 보정 구간",
+      "level": "정보",
+      "facility_id": "SB-PV01",
+      "facility_name": "신보령 태양광",
+      "period": {
+        "start": "2025-01-01",
+        "end": "2025-06-30"
+      },
+      "affected_days": 181,
+      "evidence_collected_at": [
+        {
+          "label": "원본 파일데이터 API",
+          "collected_at_kst": "2026-10-21 14:03 KST",
+          "coverage_label": "전체 확인 가능"
+        },
+        {
+          "label": "일별 실적 API",
+          "collected_at_kst": "2026-10-21 14:15 KST",
+          "coverage_label": "부분 확인 가능"
+        }
+      ]
+    }
+  ]
+}

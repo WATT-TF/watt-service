@@ -1,0 +1,42 @@
+{
+  "BR-PV01": {
+    "rows": 1035,
+    "generation_kwh_sum": "1702572.240",
+    "zero_rows": 12
+  },
+  "BR-PV03": {
+    "rows": 1034,
+    "generation_kwh_sum": "3486983.836",
+    "zero_rows": 1
+  },
+  "BR-PV04": {
+    "rows": 1035,
+    "generation_kwh_sum": "1790175.589",
+    "zero_rows": 1
+  },
+  "BR-PV05": {
+    "rows": 1035,
+    "generation_kwh_sum": "3346491.659",
+    "zero_rows": 5
+  },
+  "BR-PV06": {
+    "rows": 153,
+    "generation_kwh_sum": "37891.74",
+    "zero_rows": 0
+  },
+  "BR-PV07": {
+    "rows": 153,
+    "generation_kwh_sum": "355212.6",
+    "zero_rows": 2
+  },
+  "SB-PV01": {
+    "rows": 1027,
+    "generation_kwh_sum": "9633850.847",
+    "zero_rows": 6
+  },
+  "SB-PV02": {
+    "rows": 1034,
+    "generation_kwh_sum": "4067627.107",
+    "zero_rows": 4
+  }
+}

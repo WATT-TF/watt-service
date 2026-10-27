@@ -1,0 +1,143 @@
+{
+  "build_id": "20261021T063836Z-3672598b",
+  "generated_at": "2026-10-21T06:38:36.136907+00:00",
+  "inputs": {
+    "00_설비마스터.csv": {
+      "path": "/mnt/c/Users/Admin/Downloads/교육생 PoC용 자료_에임위드 (1)/교육생 PoC용 자료/00_설비마스터.csv",
+      "sha256": "bfa94166d8fe5146772ff3ecc3dca91b9478ba311864b43ff20f7f3d5defb3d4"
+    },
+    "01_보령태양광_발전량_일별.csv": {
+      "path": "/mnt/c/Users/Admin/Downloads/교육생 PoC용 자료_에임위드 (1)/교육생 PoC용 자료/01_보령태양광_발전량_일별.csv",
+      "sha256": "673aec62c0452862af9d3ced8130b37c398f9a0ee0e60ae0ed55b519b67d7c7f"
+    }
+  },
+  "files": {
+    "alerts": "alerts.json",
+    "daily": "gen_evidence_daily.jsonl",
+    "crosswalk": "facility_crosswalk.csv"
+  },
+  "collection_runs": {
+    "filedata_gen": {
+      "label": "원본 파일데이터 API",
+      "status": "ok",
+      "run_id": "20261021T050343Z",
+      "collected_at": "2026-10-21T05:03:48.155961+00:00",
+      "requests": {
+        "required": 4,
+        "recorded": 4,
+        "ok": 4,
+        "api_error": 0,
+        "no_data": 0,
+        "partial": false,
+        "coverage_label": "전체 확인 가능"
+      },
+      "latest_run_id": "20261021T050343Z",
+      "latest_reasons": [],
+      "skipped_runs": []
+    },
+    "solargen": {
+      "label": "일별 실적 API",
+      "status": "ok",
+      "run_id": "20261021T051550Z",
+      "collected_at": "2026-10-21T05:16:39.833172+00:00",
+      "requests": {
+        "required": 204,
+        "recorded": 204,
+        "ok": 183,
+        "api_error": 21,
+        "no_data": 0,
+        "partial": true,
+        "coverage_label": "부분 확인 가능"
+      },
+      "latest_run_id": "20261021T051550Z",
+      "latest_reasons": [],
+      "skipped_runs": []
+    },
+    "filedata_biz": {
+      "label": "사업현황 API",
+      "status": "ok",
+      "run_id": "20261021T051917Z",
+      "collected_at": "2026-10-21T05:19:18.378658+00:00",
+      "requests": {
+        "required": 4,
+        "recorded": 4,
+        "ok": 4,
+        "api_error": 0,
+        "no_data": 0,
+        "partial": false,
+        "coverage_label": "전체 확인 가능"
+      },
+      "latest_run_id": "20261021T051917Z",
+      "latest_reasons": [],
+      "skipped_runs": []
+    },
+    "filedata_fac": {
+      "label": "설비현황 API",
+      "status": "ok",
+      "run_id": "20261021T051918Z",
+      "collected_at": "2026-10-21T05:19:19.178549+00:00",
+      "requests": {
+        "required": 4,
+        "recorded": 4,
+        "ok": 4,
+        "api_error": 0,
+        "no_data": 0,
+        "partial": false,
+        "coverage_label": "전체 확인 가능"
+      },
+      "latest_run_id": "20261021T051918Z",
+      "latest_reasons": [],
+      "skipped_runs": []
+    }
+  },
+  "filedata_gen_scope": {
+    "20231231": {
+      "start": null,
+      "end": "2023-12-31",
+      "confirmed": false,
+      "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+    },
+    "20241231": {
+      "start": null,
+      "end": "2024-12-31",
+      "confirmed": false,
+      "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+    },
+    "20250831": {
+      "start": null,
+      "end": "2025-08-31",
+      "confirmed": false,
+      "basis": "종료일은 버전명 기준일로 둔 임시 설정, 시작일 미기재"
+    },
+    "20260831": {
+      "start": "2023-11-01",
+      "end": "2026-08-31",
+      "confirmed": true,
+      "basis": "데이터셋 메타데이터 설명(2023년 11월~2026년 8월)"
+    }
+  },
+  "filedata_gen_scope_warnings": {},
+  "missing_days": [
+    "BR-PV03 2025-04-17",
+    "SB-PV01 2024-08-07",
+    "SB-PV01 2024-08-08",
+    "SB-PV01 2024-12-12",
+    "SB-PV01 2024-12-13",
+    "SB-PV01 2024-12-14",
+    "SB-PV01 2024-12-15",
+    "SB-PV01 2024-12-16",
+    "SB-PV01 2024-12-17",
+    "SB-PV02 2025-12-11"
+  ],
+  "facility_crosswalk_rows": 8,
+  "gen_evidence_daily_rows": 6516,
+  "evidence_rows_with_note": 1579,
+  "capacity_history_rows": 74,
+  "alerts": {
+    "MISSING_ROW": 4,
+    "ZERO_GEN": 14,
+    "SOURCE_MISMATCH": 10,
+    "CAPACITY_CHANGE": 5,
+    "UNIT_CORRECTED": 6
+  }
+}

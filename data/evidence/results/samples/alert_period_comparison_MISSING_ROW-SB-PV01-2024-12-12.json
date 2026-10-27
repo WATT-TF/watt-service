@@ -1,0 +1,274 @@
+{
+  "schema_version": "alert_period_comparison/0.1",
+  "build_id": "20261021T063836Z-3672598b",
+  "generated_at": "2026-10-21T06:38:36.136907+00:00",
+  "alert_id": "MISSING_ROW-SB-PV01-2024-12-12",
+  "type": "MISSING_ROW",
+  "type_label": "발전량 행 누락",
+  "level": "확인 요청",
+  "input_check": {
+    "00_설비마스터.csv": {
+      "sha256": "bfa94166d8fe5146772ff3ecc3dca91b9478ba311864b43ff20f7f3d5defb3d4",
+      "matches_build": true
+    },
+    "01_보령태양광_발전량_일별.csv": {
+      "sha256": "673aec62c0452862af9d3ced8130b37c398f9a0ee0e60ae0ed55b519b67d7c7f",
+      "matches_build": true
+    }
+  },
+  "facility": {
+    "id": "SB-PV01",
+    "name": "신보령 태양광",
+    "valid_from": "2023-11-01",
+    "valid_to": "2026-08-31"
+  },
+  "window_days": 7,
+  "affected_dates": [
+    "2024-12-12",
+    "2024-12-13",
+    "2024-12-14",
+    "2024-12-15",
+    "2024-12-16",
+    "2024-12-17"
+  ],
+  "segments": [
+    {
+      "name": "before",
+      "label": "이전",
+      "start": "2024-12-05",
+      "end": "2024-12-11",
+      "calendar_days": 7,
+      "expected_days": 7,
+      "valid_days": 7,
+      "status_counts": {
+        "값 있음": 7
+      },
+      "sum_kwh": 46354.662,
+      "sum_complete": true,
+      "not_comparable_reason": null,
+      "days": [
+        {
+          "date": "2024-12-05",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 5294.962,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-06",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 8051.881,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-07",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 1738.471,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-08",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 11666.224,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-09",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 2073.052,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-10",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 10621.503,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-11",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 6908.569,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        }
+      ]
+    },
+    {
+      "name": "event",
+      "label": "사건",
+      "start": "2024-12-12",
+      "end": "2024-12-17",
+      "calendar_days": 6,
+      "expected_days": 6,
+      "valid_days": 0,
+      "status_counts": {
+        "행 없음": 6
+      },
+      "sum_kwh": null,
+      "sum_complete": false,
+      "not_comparable_reason": "제공 발전량 값이 있는 날이 없음(행 없음 6일)",
+      "days": [
+        {
+          "date": "2024-12-12",
+          "in_alert": true,
+          "in_facility_period": true,
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null,
+          "unit_corrected": null
+        },
+        {
+          "date": "2024-12-13",
+          "in_alert": true,
+          "in_facility_period": true,
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null,
+          "unit_corrected": null
+        },
+        {
+          "date": "2024-12-14",
+          "in_alert": true,
+          "in_facility_period": true,
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null,
+          "unit_corrected": null
+        },
+        {
+          "date": "2024-12-15",
+          "in_alert": true,
+          "in_facility_period": true,
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null,
+          "unit_corrected": null
+        },
+        {
+          "date": "2024-12-16",
+          "in_alert": true,
+          "in_facility_period": true,
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null,
+          "unit_corrected": null
+        },
+        {
+          "date": "2024-12-17",
+          "in_alert": true,
+          "in_facility_period": true,
+          "status": "행 없음",
+          "generation_kwh": null,
+          "capacity_kw": null,
+          "unit_corrected": null
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "label": "이후",
+      "start": "2024-12-18",
+      "end": "2024-12-24",
+      "calendar_days": 7,
+      "expected_days": 7,
+      "valid_days": 7,
+      "status_counts": {
+        "0값": 1,
+        "값 있음": 6
+      },
+      "sum_kwh": 34049.887,
+      "sum_complete": true,
+      "not_comparable_reason": null,
+      "days": [
+        {
+          "date": "2024-12-18",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "0값",
+          "generation_kwh": 0,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-19",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 4040.041,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-20",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 1230.093,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-21",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 1641.567,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-22",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 11588.846,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-23",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 6376.323,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        },
+        {
+          "date": "2024-12-24",
+          "in_alert": null,
+          "in_facility_period": true,
+          "status": "값 있음",
+          "generation_kwh": 9173.017,
+          "capacity_kw": 2903,
+          "unit_corrected": false
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "값은 제공 01 기준이며 API 값은 쓰지 않음",
+    "구간 합계는 값이 있는 날(값 있음·0값)만 더한 값이며 행 없음·값 결측일은 0으로 보지 않음",
+    "구간끼리 합계를 비교하려면 양쪽 모두 sum_complete가 true여야 함. 증감률은 계산하지 않음",
+    "기간 비교는 원인 판정이 아님"
+  ]
+}

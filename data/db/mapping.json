@@ -1,0 +1,462 @@
+[
+  {
+    "table": "provided.facilities",
+    "area": "provided",
+    "file": "00_설비마스터.csv",
+    "keys": [
+      "설비ID"
+    ],
+    "columns": {
+      "설비ID": "text",
+      "발전설비명_원본": "text",
+      "사업현황_사업명": "text",
+      "발전본부": "text",
+      "설치유형_추정": "text",
+      "기간시작": "date",
+      "기간종료": "date",
+      "일수": "integer",
+      "설비용량_kW": "numeric",
+      "평균이용률": "numeric",
+      "ASOS지점": "text",
+      "ASOS지점명": "text",
+      "SMP지역": "text",
+      "소재지": "text",
+      "비고": "text",
+      "설비용량_변경이력": "text"
+    },
+    "input_headers": [
+      "설비ID",
+      "발전설비명_원본",
+      "사업현황_사업명",
+      "발전본부",
+      "설치유형_추정",
+      "기간시작",
+      "기간종료",
+      "일수",
+      "설비용량_kW",
+      "평균이용률",
+      "ASOS지점",
+      "ASOS지점명",
+      "SMP지역",
+      "소재지",
+      "비고",
+      "설비용량_변경이력"
+    ],
+    "format": "csv"
+  },
+  {
+    "table": "provided.generation_daily",
+    "area": "provided",
+    "file": "01_보령태양광_발전량_일별.csv",
+    "keys": [
+      "설비ID",
+      "일자"
+    ],
+    "columns": {
+      "설비ID": "text",
+      "발전설비명_원본": "text",
+      "발전본부": "text",
+      "설치유형_추정": "text",
+      "일자": "date",
+      "설비용량_kW": "numeric",
+      "발전량_kWh": "numeric",
+      "이용률": "numeric",
+      "단위보정": "text",
+      "발전량_원본_kWh": "numeric",
+      "발전량_이상플래그": "text"
+    },
+    "input_headers": [
+      "설비ID",
+      "발전설비명_원본",
+      "발전본부",
+      "설치유형_추정",
+      "일자",
+      "설비용량_kW",
+      "발전량_kWh",
+      "이용률",
+      "단위보정",
+      "발전량_원본_kWh",
+      "발전량_이상플래그"
+    ],
+    "format": "csv"
+  },
+  {
+    "table": "provided.weather_daily",
+    "area": "provided",
+    "file": "02_보령ASOS_일별집계.csv",
+    "keys": [
+      "ASOS지점",
+      "일자"
+    ],
+    "columns": {
+      "ASOS지점": "text",
+      "일자": "date",
+      "평균기온_C": "numeric",
+      "최고기온_C": "numeric",
+      "최저기온_C": "numeric",
+      "강수량_mm": "numeric",
+      "평균풍속_ms": "numeric",
+      "평균습도_pct": "numeric",
+      "일조합_hr": "numeric",
+      "일사합_MJm2": "numeric",
+      "일사관측시간수": "integer",
+      "평균전운량": "numeric",
+      "적설최대_cm": "numeric",
+      "관측시간수": "integer",
+      "주간평균전운량": "numeric",
+      "주간평균기온_C": "numeric",
+      "일사데이터유무": "text"
+    },
+    "input_headers": [
+      "ASOS지점",
+      "일자",
+      "평균기온_C",
+      "최고기온_C",
+      "최저기온_C",
+      "강수량_mm",
+      "평균풍속_ms",
+      "평균습도_pct",
+      "일조합_hr",
+      "일사합_MJm2",
+      "일사관측시간수",
+      "평균전운량",
+      "적설최대_cm",
+      "관측시간수",
+      "주간평균전운량",
+      "주간평균기온_C",
+      "일사데이터유무"
+    ],
+    "format": "csv"
+  },
+  {
+    "table": "provided.smp_daily",
+    "area": "provided",
+    "file": "03_SMP_육지_일별집계_시간별포함.csv",
+    "keys": [
+      "SMP지역",
+      "일자"
+    ],
+    "columns": {
+      "일자": "date",
+      "SMP지역": "text",
+      "SMP_주간평균_07to18": "numeric",
+      "SMP_일가중평균_KPX": "numeric",
+      "SMP_단순평균": "numeric",
+      "SMP_최대": "numeric",
+      "SMP_최소": "numeric"
+    },
+    "input_headers": [
+      "일자",
+      "SMP지역",
+      "SMP_주간평균_07to18",
+      "SMP_일가중평균_KPX",
+      "SMP_단순평균",
+      "SMP_최대",
+      "SMP_최소",
+      "01시",
+      "02시",
+      "03시",
+      "04시",
+      "05시",
+      "06시",
+      "07시",
+      "08시",
+      "09시",
+      "10시",
+      "11시",
+      "12시",
+      "13시",
+      "14시",
+      "15시",
+      "16시",
+      "17시",
+      "18시",
+      "19시",
+      "20시",
+      "21시",
+      "22시",
+      "23시",
+      "24시"
+    ],
+    "format": "csv"
+  },
+  {
+    "table": "provided.integrated_daily",
+    "area": "provided",
+    "file": "04_통합_설비일별_발전x기상xSMP.csv",
+    "keys": [
+      "설비ID",
+      "일자"
+    ],
+    "columns": {
+      "설비ID": "text",
+      "발전설비명_원본": "text",
+      "발전본부": "text",
+      "설치유형_추정": "text",
+      "일자": "date",
+      "설비용량_kW": "numeric",
+      "발전량_kWh": "numeric",
+      "이용률": "numeric",
+      "단위보정": "text",
+      "발전량_원본_kWh": "numeric",
+      "발전량_이상플래그": "text",
+      "평균기온_C": "numeric",
+      "최고기온_C": "numeric",
+      "최저기온_C": "numeric",
+      "강수량_mm": "numeric",
+      "평균풍속_ms": "numeric",
+      "평균습도_pct": "numeric",
+      "일조합_hr": "numeric",
+      "일사합_MJm2": "numeric",
+      "일사관측시간수": "integer",
+      "평균전운량": "numeric",
+      "적설최대_cm": "numeric",
+      "관측시간수": "integer",
+      "주간평균전운량": "numeric",
+      "주간평균기온_C": "numeric",
+      "일사데이터유무": "text",
+      "SMP_주간평균_07to18": "numeric",
+      "SMP_일가중평균_KPX": "numeric",
+      "SMP_최대": "numeric",
+      "SMP_최소": "numeric",
+      "추정정산액_원": "numeric",
+      "기상데이터유무": "text"
+    },
+    "input_headers": [
+      "설비ID",
+      "발전설비명_원본",
+      "발전본부",
+      "설치유형_추정",
+      "일자",
+      "설비용량_kW",
+      "발전량_kWh",
+      "이용률",
+      "단위보정",
+      "발전량_원본_kWh",
+      "발전량_이상플래그",
+      "평균기온_C",
+      "최고기온_C",
+      "최저기온_C",
+      "강수량_mm",
+      "평균풍속_ms",
+      "평균습도_pct",
+      "일조합_hr",
+      "일사합_MJm2",
+      "일사관측시간수",
+      "평균전운량",
+      "적설최대_cm",
+      "관측시간수",
+      "주간평균전운량",
+      "주간평균기온_C",
+      "일사데이터유무",
+      "SMP_주간평균_07to18",
+      "SMP_일가중평균_KPX",
+      "SMP_최대",
+      "SMP_최소",
+      "추정정산액_원",
+      "기상데이터유무"
+    ],
+    "format": "csv"
+  },
+  {
+    "table": "metadata.facility_crosswalk",
+    "area": "evidence",
+    "file": "facility_crosswalk.csv",
+    "keys": [
+      "설비ID"
+    ],
+    "columns": {
+      "설비ID": "text",
+      "표시명": "text",
+      "발전설비명_원본(00·01·원본API)": "text",
+      "사업현황_사업명(00)": "text",
+      "원본API_20231231_설비명": "text",
+      "원본API_20231231_대응근거": "text",
+      "일별실적API_코드(발전소:호기)": "text",
+      "일별실적API_발전소명": "text",
+      "일별실적API_대응근거": "text",
+      "발전실적조회_발전소": "text",
+      "사업현황API_사업명": "text",
+      "설비현황API_설비명": "text",
+      "실시간API_본부:설비명": "text",
+      "비고": "text"
+    },
+    "input_headers": [
+      "설비ID",
+      "표시명",
+      "발전설비명_원본(00·01·원본API)",
+      "사업현황_사업명(00)",
+      "원본API_20231231_설비명",
+      "원본API_20231231_대응근거",
+      "일별실적API_코드(발전소:호기)",
+      "일별실적API_발전소명",
+      "일별실적API_대응근거",
+      "발전실적조회_발전소",
+      "사업현황API_사업명",
+      "설비현황API_설비명",
+      "실시간API_본부:설비명",
+      "비고"
+    ],
+    "format": "csv"
+  },
+  {
+    "table": "metadata.gen_evidence_daily",
+    "area": "evidence",
+    "file": "gen_evidence_daily.jsonl",
+    "format": "jsonl",
+    "keys": [
+      "facility_id",
+      "date"
+    ],
+    "columns": {
+      "facility_id": [
+        "facility_id",
+        "text"
+      ],
+      "date": [
+        "date",
+        "date"
+      ],
+      "provided_status": [
+        "provided.status",
+        "text"
+      ],
+      "provided_generation_kwh": [
+        "provided.generation_kwh",
+        "numeric"
+      ],
+      "provided_raw_generation": [
+        "provided.raw_generation",
+        "numeric"
+      ],
+      "provided_capacity_kw": [
+        "provided.capacity_kw",
+        "numeric"
+      ],
+      "solar_api_status": [
+        "solar_api.status",
+        "text"
+      ],
+      "evidence_build_id": [
+        "build_id",
+        "text"
+      ]
+    },
+    "required_fields": [
+      "build_id",
+      "facility_id",
+      "date",
+      "provided",
+      "filedata_api",
+      "solar_api",
+      "evidence_text",
+      "summary_text"
+    ]
+  },
+  {
+    "table": "metadata.capacity_history",
+    "area": "evidence",
+    "file": "capacity_history.csv",
+    "keys": [
+      "설비ID",
+      "출처",
+      "버전",
+      "적용_시작",
+      "적용_종료"
+    ],
+    "columns": {
+      "설비ID": "text",
+      "출처": "text",
+      "버전": "text",
+      "설비용량_kW": "numeric",
+      "적용_시작": "date",
+      "적용_종료": "date",
+      "일수": "integer",
+      "원래_단위": "text",
+      "용도": "text"
+    },
+    "input_headers": [
+      "설비ID",
+      "출처",
+      "버전",
+      "설비용량_kW",
+      "적용_시작",
+      "적용_종료",
+      "일수",
+      "원래_단위",
+      "용도"
+    ],
+    "format": "csv"
+  },
+  {
+    "table": "monitoring.alerts",
+    "area": "evidence",
+    "file": "alerts.json",
+    "format": "json_array",
+    "keys": [
+      "알림ID"
+    ],
+    "columns": {
+      "알림ID": [
+        "알림ID",
+        "text"
+      ],
+      "순번": [
+        "#position",
+        "integer"
+      ],
+      "유형코드": [
+        "유형코드",
+        "text"
+      ],
+      "구분": [
+        "구분",
+        "text"
+      ],
+      "설비ID": [
+        "설비ID",
+        "text"
+      ],
+      "시작": [
+        "시작",
+        "date"
+      ],
+      "종료": [
+        "종료",
+        "date"
+      ],
+      "일수": [
+        "일수",
+        "integer"
+      ],
+      "원인판정": [
+        "원인판정",
+        "text"
+      ],
+      "evidence_build_id": [
+        "build_id",
+        "text"
+      ]
+    },
+    "required_fields": [
+      "알림ID",
+      "build_id",
+      "유형코드",
+      "유형",
+      "구분",
+      "설비ID",
+      "설비명",
+      "시작",
+      "종료",
+      "일수",
+      "해당일자",
+      "관측사실",
+      "비교근거",
+      "다음행동",
+      "원인판정",
+      "한계",
+      "근거_출처키",
+      "근거_수집본"
+    ]
+  }
+]

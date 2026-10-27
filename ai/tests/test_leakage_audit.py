@@ -233,19 +233,22 @@ def test_registered_exceptions_cover_only_the_reviewed_lines():
 
     assert sorted((path, len(lines)) for (path, _), lines in _REVIEWED_OVERLAPS.items()) == [
         ("data/db/test_db_contract.py", 1),
+        ("data/src/watt_data/evidence/build.py", 1),
         ("data/src/watt_data/evidence/provided.py", 2),
     ]
     rows = _public_rows()
     audit = audit_generation_sources(ROOT, rows)
     assert sorted((item["file"], item["token_count"]) for item in audit["reviewed_overlaps"]) == [
         ("data/db/test_db_contract.py", 1),
+        ("data/src/watt_data/evidence/build.py", 1),
         ("data/src/watt_data/evidence/provided.py", 1),
     ]
-    # 예외 없이 검사하면 등록한 두 파일의 단어 하나씩만 남는다(예외가 그 밖의 일치를 덮지 않음)
+    # 예외 없이 검사하면 등록한 세 파일의 단어 하나씩만 남는다(예외가 그 밖의 일치를 덮지 않음)
     bare = audit_generation_sources(ROOT, rows, reviewed={})
     assert sorted(
         (item["file"].replace("\\", "/"), item["kind"], len(item.get("tokens", []))) for item in bare["findings"]
     ) == [
         ("data/db/test_db_contract.py", "token_overlap", 1),
+        ("data/src/watt_data/evidence/build.py", "token_overlap", 1),
         ("data/src/watt_data/evidence/provided.py", "token_overlap", 1),
     ]
