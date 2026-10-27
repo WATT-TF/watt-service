@@ -1,4 +1,5 @@
 ---
+model: opus
 description: 팀 결정로그(DEC) 초안을 docs/decisions/에 만든다
 argument-hint: "<결정 주제 한 줄>"
 ---

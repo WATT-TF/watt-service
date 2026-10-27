@@ -1,5 +1,7 @@
 # ai/ — watt_ai (담당: AI)
 
+> 권장 모델: **Opus** (채점 경로·프롬프트·도구 정의). 공개 20건 실행·요약만 `/run-public`(Sonnet).
+
 질의를 해석해 data의 계산 함수를 호출하고, 06 스키마 답을 만든다. **import 가능: `watt_contracts`, `watt_data`.**
 
 ## 구조

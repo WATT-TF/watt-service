@@ -1,5 +1,7 @@
 # infra/ (담당: Infra)
 
+> 권장 모델: Sonnet. 단 `checks/` 규칙(architecture.toml) 변경과 compose 경로 구조 변경은 Opus.
+
 실행 환경·공용 DB·점검 도구. 파이썬 패키지가 아니다.
 
 | 위치 | 내용 |

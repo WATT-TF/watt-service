@@ -1,5 +1,7 @@
 # fe/ (담당: FE)
 
+> 권장 모델: 화면 구성 **설계**는 Opus, UI 키트를 따르는 화면 구현은 Sonnet.
+
 React + Vite(JSX). 백엔드와는 HTTP(`/api`)로만 통신하고, 엔드포인트·본문 형식은 `contracts/api/openapi.json`(자동 생성)을 따른다.
 
 - 화면 시안·사용가이드는 `design-ref/`(에임위드 UI 키트 v1.0, 이 PoC 화면에만 사용). 색·간격은 `src/styles/tokens.css`·`poc-ui.css` 변수만 쓴다.
