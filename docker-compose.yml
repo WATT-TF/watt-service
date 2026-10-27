@@ -16,6 +16,10 @@ x-llm-env: &llm-env
   LLM_MODEL: ${LLM_MODEL:-}
   LLM_API_KEY: ${LLM_API_KEY:-ollama}
   LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+  # 역할별 모델(비우면 LLM_MODEL). 평가자는 위 4개만 넘길 수 있다 — DEC-20261027-02
+  LLM_TOOL_MODEL: ${LLM_TOOL_MODEL:-}
+  LLM_COMPOSER_MODEL: ${LLM_COMPOSER_MODEL:-}
+  LLM_VERIFIER_MODEL: ${LLM_VERIFIER_MODEL:-}
 
 x-postgres-image: &postgres-image
   # 멀티 아키텍처 index digest (맥 arm64·WSL amd64 공용)
@@ -194,7 +198,6 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       <<: *llm-env
-      LLM_COMPOSER_MODEL: ${LLM_COMPOSER_MODEL:-}
       LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-none}
       EXT_LLM_BASE_URL: ${EXT_LLM_BASE_URL:-}
       EXT_LLM_MODEL: ${EXT_LLM_MODEL:-}

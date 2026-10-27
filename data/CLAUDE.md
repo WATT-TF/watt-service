@@ -25,3 +25,13 @@
 ## 테스트
 
 `uv run pytest data/tests`. DB 도구 테스트는 `uv run python -m unittest discover -s data/db` (DB 접속 테스트는 `DATABASE_URL`·`LOAD_ID`가 없으면 건너뜀). 제공 원본이 필요한 테스트는 `@pytest.mark.needs_data` (원본이 없으면 건너뜀, CI에는 원본이 없다).
+
+## 작업 절차
+
+**계산 함수(도구) 추가·수정** — 도구 6종: `list_facilities`·`get_generation`·`get_capacity_factor`·`get_settlement`·`get_weather`·`get_smp`
+1. `src/watt_data/query/`에 함수를 둔다. 인자는 설비 ID 목록·기간·묶음(일·월·설비)·연산(합·평균·순위)·조건 필터처럼 구조화된 값만 받는다.
+2. 결과에 `evidence`(source_file·filter·columns·row_count)와 해당 caveat 판정을 붙인다. 계산 관례(기간 양끝 포함, 이용률 단순평균, 기상 날짜당 1개, NaN 날 제외, 0은 포함)를 따른다.
+3. `data/tests/`에 **합성 입력** 테스트를 쓴다(공개 질문 값 금지). 경계: 2025H1 보정 경계일, 일사 시작일, 용량 변경일, 행 없는 날.
+4. ai 담당에게 함수 이름·인자를 알린다(ai가 도구로 연결). `make check` → `/run-public`으로 분포 변화 확인.
+
+**근거표·알림 재생성**: `uv run python -m watt_data.evidence.build --input <원본 폴더>` → `data/evidence/results/` 바뀐 파일과 build_id를 PR에 적는다. 공용 DB 재적재는 `make db-load`(인프라와 시간 합의).

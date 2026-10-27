@@ -22,3 +22,14 @@
 - LLM 호출은 `config.py`가 읽은 환경변수로만 한다. 프롬프트는 버전을 붙여 `core/prompts/`에 두고 `meta.prompt_version`에 기록한다.
 - 채점 경로를 바꾸면 `uv run python -m watt_ai.eval.run_public --report out/public.json`으로 공개 20건을 돌려 분포를 PR에 적는다.
 - 공개 질문 원문·정답을 테스트 기대값으로 쓰지 않는다. 테스트는 합성 질의(패러프레이즈)와 독립 계산으로 만든다. `eval/leakage.py`가 검사한다.
+
+## 작업 절차
+
+**도구 연결·질의 해석 변경**
+1. 필요한 계산이 `watt_data.query`에 없으면 data 담당에게 요청한다(ai에서 직접 계산하지 않는다).
+2. 도구 정의(이름·인자 스키마·설명)와 질의 → 도구 계획을 `core/`에 둔다. 복합 질의는 도구를 여러 번 부르고 figures·evidence를 합친다.
+3. LLM은 `config.llm_settings().model_for("tool"|"composer"|"verifier")`로만 고른다. 프롬프트 파일은 `core/prompts/<이름>_v<번호>.md`, 바꾸면 버전을 올린다.
+4. 합성 패러프레이즈 테스트(공개 질문 원문 금지)를 추가하고 `make check`.
+5. `/run-public`으로 공개 20건 분포·오류·응답시간을 PR에 적는다. 채점 경로 PR은 `rule-auditor`로 판정기준 점검, 수치가 바뀌었으면 `data-verifier`로 재계산 대조.
+
+**모델 비교**: 같은 커밋·같은 프롬프트로 모델만 바꿔 `run_public`을 돌리고 정확도·한계·거부·스키마 통과·평균 응답시간을 한 표로 남긴다(리포트용, 멘토 요구).
