@@ -1,5 +1,7 @@
 # data/ — watt_data (담당: Data)
 
+> 권장 모델: `query/`·`paths.py`(채점 경로)·caveat 판정은 **Opus**, `evidence/`·`db/` 절차 실행과 문서는 Sonnet.
+
 제공 데이터를 읽고, 계산하고, 근거를 남기는 영역. **import 가능: `watt_contracts`만.**
 
 ## 구조

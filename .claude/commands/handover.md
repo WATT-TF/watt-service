@@ -1,4 +1,5 @@
 ---
+model: sonnet
 description: 지금 브랜치 작업을 다음 사람이 이어받을 수 있게 인계 요약을 만든다
 ---
 

@@ -1,4 +1,5 @@
 ---
+model: sonnet
 description: 바뀐 영역을 찾아 필요한 검사를 돌리고 통과/실패/미실행으로 보고한다
 argument-hint: "[비교 기준 브랜치, 기본 origin/main]"
 ---

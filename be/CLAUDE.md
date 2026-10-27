@@ -1,5 +1,7 @@
 # be/ — watt_be (담당: Infra/BE)
 
+> 권장 모델: 엔드포인트·이력 저장 **설계**는 Opus, 정해진 설계대로 구현·테스트는 Sonnet.
+
 FastAPI 백엔드. **import 가능: `watt_contracts`, `watt_data`, `watt_ai`.**
 
 - ai는 `watt_be.ports.AgentPort` 인터페이스로만 호출한다. 지금은 같은 프로세스(`InProcessAgent`), 서비스 분리 시 HTTP 어댑터로 교체한다.

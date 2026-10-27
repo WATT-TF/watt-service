@@ -47,6 +47,23 @@ uv run python -m watt_ai.eval.run_public --report out/public.json   # 공개 20�
 저장소에 커밋하지 않는다. `WATT_DATA_DIR`(기본 `data/provided/`)에 00~06 파일을 두고, 바이트 일치는 `data/provided/SHA256SUMS`로 확인한다.
 제공 파일은 읽기만 한다(hook이 수정을 막는다).
 
+## 모델 선택 (Opus · Sonnet)
+
+원칙: **결과 품질이 조금이라도 달라지는 일은 Opus, 정해진 절차를 실행·요약하는 일은 Sonnet.** 세션 모델은 `/model`로 바꾼다.
+
+| Opus | Sonnet |
+|---|---|
+| 채점 경로 코드(`ai/core`, `data/query`, `data/paths`, `contracts`) 설계·구현·디버깅 | 명령 실행과 결과 요약: `/check`, `/run-public`, `/handover`(자동 Sonnet) |
+| LLM 도구 정의·프롬프트·질의 해석, 검증기·caveat 규칙 | 기존 패턴을 따르는 be API·fe 화면 구현(UI 키트 사용) |
+| 수치 불일치·실패 원인 분석, 판정기준 해석 | compose·Makefile·CI 수정, 의존성 추가, 린트 수정 |
+| 영역 경계를 넘는 구조 변경, `contracts` 변경 | 문서 정리·서식, 커밋·PR 본문, 로그·리포트 정리 |
+| 결정로그 작성 `/dec`, 서브에이전트 `rule-auditor`·`data-verifier`(자동 Opus) | DB 적재 절차 실행(`make db-*`) |
+| 새 화면·새 API의 **설계**(어떤 화면·엔드포인트가 필요한지) | — |
+
+- 지금 세션 모델이 위 표와 다르면 **작업을 시작하기 전에 한 줄로 알린다**(예: "채점 경로 작업이라 Opus 권장"). 사용자가 그대로 하라면 진행한다.
+- Opus 세션에서도 테스트·공개 20건 실행처럼 출력이 긴 일은 `/check`·`/run-public`으로 돌린다(Sonnet이 처리해 Opus 토큰을 아낀다).
+- 애매하면 Opus. 두 모델이 같은 결과를 낼 것이 분명한 반복 작업만 Sonnet.
+
 ## 작업 방식
 
 - 브랜치 `feat|fix|chore|docs/<영역>-<주제>` (예: `feat/ai-tool-calling`). main 직접 push 금지, PR로만.

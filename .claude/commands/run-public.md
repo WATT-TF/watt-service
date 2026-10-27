@@ -1,4 +1,5 @@
 ---
+model: sonnet
 description: 공개 질문 20건을 채점 경로로 실행하고 이전 결과와 비교한다
 argument-hint: "[비교할 이전 리포트 경로(선택)]"
 ---
