@@ -1,0 +1,26 @@
+# 설치: uv tool install pre-commit && pre-commit install
+# Claude Code를 쓰지 않는 팀원도 같은 검사를 커밋 전에 받는다.
+repos:
+  - repo: local
+    hooks:
+      - id: check-repo
+        name: 저장소 위생 (비밀정보·크기·제공 데이터)
+        entry: python infra/checks/check_repo.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-architecture
+        name: 영역 경계·채점 경로 격리
+        entry: python infra/checks/check_architecture.py
+        language: system
+        types: [python]
+      - id: ruff
+        name: ruff check
+        entry: uv run ruff check
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]

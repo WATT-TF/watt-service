@@ -1,0 +1,10 @@
+[project]
+name = "watt-contracts"
+version = "0.1.0"
+description = "WATT? 영역 간 계약: 답변 스키마(06), 공용 코드표, API 스키마"
+requires-python = ">=3.12"
+dependencies = ["jsonschema>=4.18,<5"]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"

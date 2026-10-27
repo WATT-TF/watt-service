@@ -1,0 +1,54 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# WATT? 저장소 루트 = uv workspace 루트 + 제출 계약 층
+#
+#   평가자는 루트에서 `uv sync` → `uv run python run_batch.py ...` 를 실행한다.
+#   그래서 루트 프로젝트는 "채점 경로(watt-ai)만" 의존한다. be·확장 경로는 각 패키지에서 따로 설치한다.
+#     - 채점(기본):   uv sync
+#     - 전체 개발:    uv sync --all-packages
+#     - 백엔드만:     uv sync --package watt-be
+# ─────────────────────────────────────────────────────────────────────────────
+[project]
+name = "watt-service"
+version = "0.1.0"
+description = "WATT? — 보령·신보령 태양광 근거형 질의응답 Agent (WATT-TF)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = ["watt-ai"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3,<10",
+  "ruff>=0.15,<0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["contracts", "data", "ai"]
+
+[tool.uv.sources]
+watt-contracts = { workspace = true }
+watt-data = { workspace = true }
+watt-ai = { workspace = true }
+
+# ── 테스트 ──────────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["infra/tests", "contracts/tests", "data/tests", "ai/tests"]
+addopts = "-q --import-mode=importlib"
+markers = [
+  "needs_data: 제공 원본 00~05(WATT_DATA_DIR)가 있어야 실행된다. 없으면 건너뛴다",
+]
+
+# ── 린트·포맷 ────────────────────────────────────────────────────────────────
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["fe", "data/provided"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = ["E731"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["watt_contracts", "watt_data", "watt_ai", "watt_be"]
