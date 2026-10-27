@@ -26,6 +26,8 @@ jobs:
         run: python infra/checks/check_repo.py
       - name: 영역 경계·채점 경로 격리
         run: python infra/checks/check_architecture.py
+      - name: phase·task 문서 형식
+        run: python infra/checks/check_phases.py
 
   python:
     name: python (lint·test)

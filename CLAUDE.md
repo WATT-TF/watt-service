@@ -66,7 +66,8 @@ uv run python -m watt_ai.eval.run_public --report out/public.json   # 공개 20�
 
 ## 작업 방식
 
-- 브랜치 `feat|fix|chore|docs/<영역>-<주제>` (예: `feat/ai-tool-calling`). main 직접 push 금지, PR로만.
+- **개발 task는 [`docs/phases/`](docs/phases/README.md)가 단일 출처**(Jira는 일감 등록용). 착수는 `/task <ID>`, 현황은 `/tasks [담당자|단계]`. PR 제목은 `[P1-D02] …`, task 완료 처리는 그 PR 안에서 상태를 `완료`로 바꾼다.
+- 브랜치 `feat|fix|chore|docs/<영역>-<id>-<주제>` (예: `feat/data-p1-d02-get-generation`). main 직접 push 금지, PR로만.
 - 커밋 `type(영역): 요약` (예: `fix(data): 2025H1 단위 보정 경계일`). 영역 = contracts|data|ai|be|fe|infra|docs.
 - 다른 영역 파일을 고치면 PR 본문에 적고 그 영역 담당 리뷰를 받는다(CODEOWNERS). `contracts/` 변경은 전원 공유.
 - **완료 기준:** `make check` 통과. 채점 경로를 바꿨으면 공개 20건을 돌려 status 분포 변화를 PR에 적는다.

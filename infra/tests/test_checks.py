@@ -91,3 +91,25 @@ def test_guard_hook_blocks_provided_data(tmp_path, monkeypatch):
         payload = json.dumps({"tool_input": {"file_path": str(tmp_path / relative)}})
         result = subprocess.run([sys.executable, str(hook)], input=payload, text=True, capture_output=True)
         assert result.returncode == expected, relative
+
+
+def test_phase_checker_detects_problems(tmp_path, monkeypatch):
+    module = _load("check_phases")
+    phases = tmp_path / "docs" / "phases"
+    phases.mkdir(parents=True)
+    (phases / "P1.md").write_text(
+        "| ID | 담당 | 할 일 | 선행 | 완료 조건 | 기한 | 상태 |\n"
+        "|---|---|---|---|---|---|---|\n"
+        "| P1-D01 | 담당 | 일 | - | 조건 | 10/28 | 대기 |\n"
+        "| P1-D02 | 담당 | 일 | P1-D09 | 조건 | 10/28 | 진행 |\n"
+        "| P1-D01 | 담당 | 일 | - | 조건 | 10/28 | 대기 |\n"
+        "| P1-A01 | 담당 | 일 | P1-D01 | 조건 | 10/28 | 완료 |\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "PHASES", phases)
+    assert module.main() == 1
+
+
+def test_repository_phase_files_are_valid():
+    assert _load("check_phases").main() == 0
