@@ -63,3 +63,16 @@ jobs:
           if grep -i -E '^(psycopg|fastapi|torch|sentence-transformers|chromadb|faiss|langchain)' installed.txt; then
             echo "채점 경로에 확장 의존성이 들어 있다"; exit 1
           fi
+
+  grading-image:
+    name: 채점 이미지 빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: docker build (ai/Dockerfile, grading)
+        run: docker build -f ai/Dockerfile --target grading -t watt-agent:ci .
+      - name: 채점 모듈 import, 확장 의존성 없음
+        run: |
+          docker run --rm watt-agent:ci python -c "import watt_ai.core.cli, watt_contracts, watt_data.paths; print('import ok')"
+          docker run --rm watt-agent:ci python -c "import importlib.util as u, sys; bad=[m for m in ('psycopg','torch','chromadb','fastapi','sentence_transformers') if u.find_spec(m)]; print(bad); sys.exit(1 if bad else 0)"

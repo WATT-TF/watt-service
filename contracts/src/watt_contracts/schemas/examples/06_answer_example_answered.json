@@ -1,0 +1,67 @@
+{
+  "query_id": "EX-ANSWERED",
+  "question": "2025년 9월 보령 #3태양광의 총 발전량은 얼마인가요?",
+  "status": "answered",
+  "answer_summary": "2025년 9월 보령 #3태양광(BR-PV03)의 총 발전량은 69,589.2 kWh입니다(30일 합계). 해당 월은 단위 보정 구간이 아닌 원본 값 그대로입니다.",
+  "figures": [
+    {
+      "name": "월 발전량",
+      "value": 69589.248,
+      "unit": "kWh",
+      "facility_id": "BR-PV03",
+      "period_start": "2025-09-01",
+      "period_end": "2025-09-30",
+      "formula": "sum(발전량_kWh)",
+      "source_ref": 0
+    }
+  ],
+  "evidence": [
+    {
+      "source_file": "01_보령태양광_발전량_일별.csv",
+      "filter": "설비ID == 'BR-PV03' and 2025-09-01 <= 일자 <= 2025-09-30",
+      "columns": [
+        "일자",
+        "발전량_kWh",
+        "단위보정"
+      ],
+      "row_count": 30
+    }
+  ],
+  "data_caveats": [],
+  "interpretation": null,
+  "chart": {
+    "type": "line",
+    "x": "일자",
+    "y": [
+      "발전량_kWh"
+    ],
+    "title": "BR-PV03 2025-09 일별 발전량 (앞 3일 표시)",
+    "data": [
+      {
+        "일자": "2025-09-01",
+        "발전량_kWh": 1540.032
+      },
+      {
+        "일자": "2025-09-02",
+        "발전량_kWh": 3146.688
+      },
+      {
+        "일자": "2025-09-03",
+        "발전량_kWh": 4545.312
+      }
+    ]
+  },
+  "meta": {
+    "model": "<기준 모델>",
+    "prompt_version": "v0.1",
+    "generated_at": "2026-10-01T10:00:00+09:00",
+    "latency_ms": 4200,
+    "retry_count": 0
+  },
+  "validation": {
+    "schema_ok": true,
+    "figures_traceable": true,
+    "caveats_applied": true,
+    "rule_errors": []
+  }
+}

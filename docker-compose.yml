@@ -1,0 +1,26 @@
+# WATT? docker compose
+#
+# profile
+#   (없음)  agent   채점 경로. DB·외부 서비스 없음. 실행 후 종료
+#
+# LLM은 도커 밖 Ollama 하나를 쓴다. 모델·주소는 환경변수로만 고른다(코드에 없음).
+# 제공 데이터는 WATT_DATA_HOST_DIR(기본 ./data/provided)을 읽기 전용으로 마운트한다.
+
+x-llm-env: &llm-env
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+  LLM_MODEL: ${LLM_MODEL:-}
+  LLM_API_KEY: ${LLM_API_KEY:-ollama}
+  LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+
+services:
+  # ── 채점 경로 ─────────────────────────────────────────────
+  agent:
+    build: { context: ., dockerfile: ai/Dockerfile, target: grading }
+    image: watt-agent:grading
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      <<: *llm-env
+      WATT_DATA_DIR: /app/data/provided
+    volumes:
+      - ${WATT_DATA_HOST_DIR:-./data/provided}:/app/data/provided:ro
+    # depends_on·healthcheck·restart·ENTRYPOINT 없음
