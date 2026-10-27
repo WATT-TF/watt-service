@@ -1,1 +1,59 @@
-# watt-service
+# WATT? — 보령·신보령 태양광 근거형 질의응답 Agent
+
+보령·신보령 태양광 설비의 일별 발전량·기상·SMP 데이터만 근거로, 현업 담당자의 자연어 질의에 **출처·수치·데이터 한계**를 밝혀 답하고 정해진 JSON 스키마(06)로 출력한다. 팀 WATT-TF · 에임위드 PoC.
+
+- 수치 계산은 코드가 하고 LLM은 서술만 한다.
+- 데이터에 없는 수치는 만들지 않는다(`partial`·`refused`).
+- 모든 답은 스키마 검증을 통과해야 출력된다.
+
+## 평가자 실행 방법
+
+필요: Git, [uv](https://docs.astral.sh/uv/). Python 3.12는 uv가 맞춰 준다.
+
+```bash
+git clone https://github.com/WATT-TF/watt-service.git
+cd watt-service
+uv sync
+```
+
+1. **제공 데이터 배치** — 「교육생 PoC용 자료」의 파일을 `data/provided/`에 그대로 복사한다(또는 `WATT_DATA_DIR`에 그 폴더 경로 지정). 확인: `uv run python -m watt_data.paths --verify`
+2. **환경변수** — `cp .env.example .env` 후 값을 채운다(LLM 접속정보 등).
+3. **1문항 실행**
+
+```bash
+uv run python run_batch.py --input <질문 1건.jsonl> --output <출력 폴더>
+```
+
+입력은 `{"query_id": "...", "question": "..."}` 한 줄. 출력 폴더에 `<query_id>.json`이 생긴다. 오류는 0이 아닌 종료 코드와 stderr의 JSON 한 줄로 알린다.
+
+**Docker로 실행 (DB 없음)**
+
+```bash
+docker compose build agent
+docker compose run --rm agent python run_batch.py --input /app/in/q.jsonl --output /app/out
+```
+
+## 저장소 구조
+
+| 폴더 | 내용 |
+|---|---|
+| `contracts/` | 영역 간 계약: 06 답변 스키마, 공용 코드표, API 스키마 |
+| `data/` | 제공 데이터 로더·조회/계산 함수·근거표·알림·ETL·DB 스키마 |
+| `ai/` | `core` 채점 경로(질의 해석·답 생성·검증), `ext` 확장(RAG 등), `eval` 평가 도구 |
+| `be/` | FastAPI 백엔드 |
+| `fe/` | React 프런트엔드 |
+| `infra/` | DB 초기화, 점검 스크립트, 영역 경계·위생 검사 |
+| `docs/` | 결정로그(`decisions/`), 안내(`guides/`) |
+
+각 영역은 독립 패키지(uv workspace)이고 의존 방향은 `contracts ← data ← ai ← be`로 고정돼 있다(`infra/checks/`가 검사).
+
+## 개발
+
+```bash
+uv sync --all-packages     # 전체 개발 환경
+make check                 # 경계·위생 검사 + ruff + pytest (PR 전 필수)
+make public                # 공개 20건 일괄 실행 → out/
+```
+
+작업 규칙은 [CLAUDE.md](CLAUDE.md)(사람·에이전트 공통), 결정 기록은 [docs/decisions/](docs/decisions/).
+이전 저장소: [WATT-TF/WATT_SERVICE](https://github.com/WATT-TF/WATT_SERVICE) (2026-10-27 이전 이력).

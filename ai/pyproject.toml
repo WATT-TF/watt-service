@@ -1,0 +1,14 @@
+[project]
+name = "watt-ai"
+version = "0.1.0"
+description = "WATT? AI 영역: 질의 해석·도구 호출 에이전트(core, 채점 경로), 확장(ext), 평가(eval)"
+requires-python = ">=3.12"
+dependencies = ["watt-contracts", "watt-data"]
+
+[project.optional-dependencies]
+# 확장 경로(RAG·임베딩). 채점 경로(core)는 이 의존성 없이 돌아가야 한다.
+ext = []
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"

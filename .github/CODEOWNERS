@@ -1,0 +1,9 @@
+# 폴더별 담당 리뷰어. 아래에 없는 경로는 기본 담당(*)이 리뷰한다.
+# GitHub 아이디를 모르는 팀원은 확인되는 대로 채운다(형식: @아이디).
+*                       @jujuju0
+
+/data/                  @EOCHAEEUN
+/contracts/             @jujuju0 @EOCHAEEUN
+/infra/checks/          @jujuju0
+/CLAUDE.md              @jujuju0
+/.claude/               @jujuju0

@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: 경계·위생 검사
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 저장소 위생 (비밀정보·크기·제공 데이터)
+        run: python infra/checks/check_repo.py
+      - name: 영역 경계·채점 경로 격리
+        run: python infra/checks/check_architecture.py
+
+  python:
+    name: python (lint·test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: 의존성 (lock 일치 확인)
+        run: uv sync --locked --all-packages
+      - name: ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: pytest (제공 원본 없음 → needs_data 건너뜀)
+        run: uv run pytest
+
+  grading-sync:
+    name: 채점 경로만 설치 (평가자 절차)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          python-version: "3.12"
+      - name: uv sync (루트, 기본 그룹)
+        run: uv sync --locked --no-dev
+      - name: 채점 경로에 확장 의존성이 없는지
+        run: |
+          uv pip list | tee installed.txt
+          if grep -i -E '^(psycopg|fastapi|torch|sentence-transformers|chromadb|faiss|langchain)' installed.txt; then
+            echo "채점 경로에 확장 의존성이 들어 있다"; exit 1
+          fi

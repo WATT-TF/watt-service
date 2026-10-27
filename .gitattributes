@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+# 제공 CSV는 커밋하지 않지만, 혹시 들어오더라도 바이트를 바꾸지 않는다(해시 검증 대상)
+*.csv -text
+*.png binary
+*.jpg binary
+*.pdf binary
+*.docx binary
+*.xlsx binary

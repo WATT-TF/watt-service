@@ -1,0 +1,44 @@
+# 영역 경계 규칙 — infra/checks/check_architecture.py 가 읽는다. (hooks·pre-commit·CI 공통)
+#
+# 1) layers: 패키지마다 import 해도 되는 다른 1st-party 패키지. 여기에 없는 방향은 금지.
+#    의존 방향:  watt_contracts ← watt_data ← watt_ai ← watt_be
+#    (fe는 be의 OpenAPI만 본다. 파이썬 import 없음)
+#
+# 2) grading: 채점 경로(평가자가 run_batch.py로 실행하는 코드). 과제 판정기준상
+#    벡터DB·임베딩·RAG·DB 접속을 쓰면 안 되므로 해당 라이브러리 import를 막는다.
+#
+# 3) grading_forbidden_literals: 채점 경로 문자열 상수에 LLM 접속정보를 하드코딩하지 않는다
+#    (주소·포트는 환경변수로만 읽는다).
+
+[layers]
+watt_contracts = []
+watt_data = ["watt_contracts"]
+watt_ai = ["watt_contracts", "watt_data"]
+watt_be = ["watt_contracts", "watt_data", "watt_ai"]
+
+[grading]
+# 채점 경로에 속하는 모듈 접두어
+modules = [
+  "watt_contracts",
+  "watt_data.paths",
+  "watt_data.query",
+  "watt_ai.core",
+]
+# 채점 경로에서 import 금지 (접두어 일치)
+forbidden_imports = [
+  # 같은 저장소의 비채점 영역
+  "watt_ai.ext", "watt_ai.eval", "watt_data.db", "watt_data.evidence", "watt_be",
+  # 벡터DB·임베딩·RAG
+  "chromadb", "faiss", "pgvector", "qdrant_client", "pymilvus", "lancedb", "weaviate",
+  "sentence_transformers", "transformers", "torch", "langchain", "langchain_core",
+  "langchain_community", "llama_index", "haystack",
+  # DB·스토리지·웹 서버
+  "psycopg", "psycopg2", "sqlalchemy", "asyncpg", "minio", "boto3", "fastapi", "starlette",
+]
+
+[grading_forbidden_literals]
+patterns = [
+  '(?i)\b(localhost|127\.0\.0\.1|host\.docker\.internal|0\.0\.0\.0)(:\d+)?\b',
+  ':11434\b',
+  '(?i)https?://\S+/v1\b',
+]
