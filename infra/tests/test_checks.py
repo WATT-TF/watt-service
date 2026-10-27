@@ -113,3 +113,17 @@ def test_phase_checker_detects_problems(tmp_path, monkeypatch):
 
 def test_repository_phase_files_are_valid():
     assert _load("check_phases").main() == 0
+
+
+def test_module_size_limit(arch, monkeypatch):
+    module, roots = arch
+    path = _write(roots["watt_ai"], "watt_ai/core/big.py", "x = 1\n" * 301)
+    assert any("[size]" in m for m in _messages(module, path))
+    small = _write(roots["watt_ai"], "watt_ai/core/small.py", "x = 1\n" * 10)
+    assert _messages(module, small) == []
+
+
+def test_grading_path_cannot_reference_expected_values(arch):
+    module, roots = arch
+    path = _write(roots["watt_ai"], "watt_ai/core/x.py", "PATH = 'ai/eval_expected/public.json'\n")
+    assert any("[grading]" in m for m in _messages(module, path))

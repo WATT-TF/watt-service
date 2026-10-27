@@ -1,6 +1,6 @@
 """영역 경계·채점 경로 격리 검사 (표준 라이브러리만 사용).
 
-규칙은 같은 폴더의 architecture.toml 에 있다. 같은 검사를 세 곳에서 쓴다.
+규칙(의존 방향·채점 경로 격리·접속정보 리터럴·모듈 크기)은 같은 폴더의 architecture.toml 에 있다. 같은 검사를 세 곳에서 쓴다.
   - Claude Code hooks (.claude/hooks/*)      : 파일을 고친 직후, 작업을 마치기 전
   - pre-commit                                : 커밋 전
   - GitHub Actions (.github/workflows/ci.yml) : PR
@@ -156,6 +156,22 @@ def check_file(path: Path, config: dict) -> list[Violation]:
         for line, value in string_constants(path):
             if any(p.search(value) for p in patterns):
                 violations.append(Violation(path, line, "[grading] 접속 주소·포트 하드코딩 금지 — 환경변수로 읽는다"))
+
+    # 4) 모듈 크기
+    size = config.get("module_size", {})
+    if size:
+        try:
+            relative = path.resolve().relative_to(ROOT).as_posix()
+        except ValueError:
+            relative = str(path)
+        limit = size.get("exceptions", {}).get(relative, size.get("max_lines", 0))
+        lines = len(path.read_text(encoding="utf-8").splitlines())
+        if limit and lines > limit:
+            violations.append(
+                Violation(
+                    path, lines, f"[size] {lines}줄 > 상한 {limit}줄 — 역할별 모듈로 분리한다(CLAUDE.md 코드 구조 원칙)"
+                )
+            )
 
     # 중복 제거(같은 줄의 `from x import y`가 두 번 잡히는 경우)
     unique: dict[tuple[int, str], Violation] = {(v.line, v.message): v for v in violations}

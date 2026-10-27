@@ -15,6 +15,26 @@
 | `db/` | X | 공용 DB 도구: ETL(`etl.py`)·조회(`repository.py`, psycopg)·SQL 스키마·마이그레이션·관리자 스크립트·검증. 단독 스크립트 폴더(unittest) |
 | `provided/` | — | 제공 원본을 두는 곳(gitignore). `README.md`·`SHA256SUMS`만 커밋 |
 
+## 목표 모듈 구조 (P1에서 분리)
+
+```
+watt_data/query/
+├─ common.py         ToolResult·Evidence·Usage 타입, 공통 인자(설비 그룹 전개·day_filter·segments·정렬)
+├─ frames.py         제공 CSV 로딩·열 이름 해석(1회 로드, 실행 내 메모이제이션)
+├─ tools/
+│  ├─ facilities.py  list_facilities
+│  ├─ generation.py  get_generation
+│  ├─ capacity.py    get_capacity_factor
+│  ├─ settlement.py  get_settlement
+│  ├─ weather.py     get_weather
+│  ├─ smp.py         get_smp
+│  └─ refuse.py      refuse
+├─ caveats.py        usage → caveat 코드(README 조건표를 규칙 함수 목록으로)
+└─ registry.py       도구 이름 → 함수·인자 스키마(ai 가 도구 정의를 여기서 만든다)
+```
+
+`calculations.py`(이전 코드)는 도구로 옮긴 뒤 삭제한다.
+
 ## 규칙
 
 - `query/`는 LLM을 모른다. 질의 문장을 받지 않고 **구조화된 인자(설비·기간·지표·연산)**만 받는다.
