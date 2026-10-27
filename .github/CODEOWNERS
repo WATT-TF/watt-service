@@ -1,9 +1,31 @@
-# 폴더별 담당 리뷰어. 아래에 없는 경로는 기본 담당(*)이 리뷰한다.
-# GitHub 아이디를 모르는 팀원은 확인되는 대로 채운다(형식: @아이디).
-*                       @jujuju0
+# 폴더별 담당 리뷰어. 아래에서 마지막으로 일치하는 줄이 적용된다.
+#   @ordermilyu-arch 오희택(PM·FE) · @EOCHAEEUN 어채은(Data) · @kgj200401 강건재(AI)
+#   @triunee 양세윤(AI·Infra·BE) · @jujuju0 (AI·Infra, 하네스)
 
+*                       @ordermilyu-arch @jujuju0
+
+# 영역
 /data/                  @EOCHAEEUN
-/contracts/             @jujuju0 @EOCHAEEUN
-/infra/checks/          @jujuju0
+/ai/                    @kgj200401 @jujuju0
+/be/                    @triunee
+/fe/                    @ordermilyu-arch
+/infra/                 @triunee @jujuju0
+/docs/                  @ordermilyu-arch
+
+# 영역 간 계약: 전원 공유
+/contracts/             @EOCHAEEUN @kgj200401 @triunee @ordermilyu-arch @jujuju0
+
+# 제출 요건(루트) — 채점 경로·실행 환경
+/run_batch.py           @kgj200401 @jujuju0
+/pyproject.toml         @triunee @jujuju0
+/uv.lock                @triunee @jujuju0
+/docker-compose.yml     @triunee @jujuju0
+/.env.example           @triunee @jujuju0
+/Makefile               @triunee @jujuju0
+
+# 하네스·CI·검사 규칙
 /CLAUDE.md              @jujuju0
+/AGENTS.md              @jujuju0
 /.claude/               @jujuju0
+/.github/               @triunee @jujuju0
+/infra/checks/          @jujuju0

@@ -1,7 +1,7 @@
 # WATT? — 보령·신보령 태양광 근거형 질의응답 Agent
 
 현업 담당자의 자연어 질의에 제공 데이터(발전량·기상·SMP)만 근거로 답하고, 답을 06 스키마 JSON으로 낸다.
-팀 WATT-TF(에임위드 PoC). 영역별 규칙은 각 폴더의 `CLAUDE.md`에 있다 — 그 폴더를 작업할 때 함께 읽는다.
+팀 WATT-TF(에임위드 PoC). 리뷰 담당은 `.github/CODEOWNERS`. 영역별 규칙은 각 폴더의 `CLAUDE.md`에 있다 — 그 폴더를 작업할 때 함께 읽는다.
 
 ## 과제 불변 규칙 — 어기면 해당 문항 0점
 
@@ -19,13 +19,13 @@
 
 | 폴더 | 패키지 | 담당 | 내용 |
 |---|---|---|---|
-| `contracts/` | `watt_contracts` | 공동 | 06 답변 스키마·예시, 공용 코드표(status·caveat), API 스키마 |
-| `data/` | `watt_data` | Data | 제공 데이터 경로·해시 확인, 조회·계산 함수, 근거표·알림, ETL·DB 스키마 |
-| `ai/` | `watt_ai` | AI | `core` 채점 경로(질의 해석·계산 연결·검증·CLI), `ext` 확장(RAG·임베딩), `eval` 평가 도구 |
-| `be/` | `watt_be` | Infra/BE | FastAPI. `AgentPort`로 ai 호출, DB `app` 스키마 소유 |
-| `fe/` | (npm) | FE | React + Vite. be의 OpenAPI만 사용 |
-| `infra/` | — | Infra | DB 초기화·권한, 점검 스크립트, `checks/`(경계·위생 검사) |
-| `docs/` | — | 공동 | `decisions/` 결정로그, `guides/` 안내 |
+| `contracts/` | `watt_contracts` | 전원 | 06 답변 스키마·예시, 공용 코드표(status·caveat), API 스키마 |
+| `data/` | `watt_data` | 어채은 | 제공 데이터 경로·해시 확인, 조회·계산 함수, 근거표·알림, ETL·DB 스키마 |
+| `ai/` | `watt_ai` | 강건재·AI | `core` 채점 경로(질의 해석·계산 연결·검증·CLI), `ext` 확장(RAG·임베딩), `eval` 평가 도구 |
+| `be/` | `watt_be` | 양세윤 | FastAPI. `AgentPort`로 ai 호출, DB `app` 스키마 소유 |
+| `fe/` | (npm) | 오희택 | React + Vite. be의 OpenAPI만 사용 |
+| `infra/` | — | 양세윤·Infra | DB 초기화·권한, 점검 스크립트, `checks/`(경계·위생 검사) |
+| `docs/` | — | 전원 | `decisions/` 결정로그, `guides/` 안내 |
 
 루트의 `run_batch.py`·`pyproject.toml`·`uv.lock`·`docker-compose.yml`·`.env.example`·`README.md`는 **제출 요건**이라 루트에 둔다.
 
