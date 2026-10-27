@@ -1,0 +1,205 @@
+/* ==========================================================================
+   보령 태양광 PoC 화면 UI 키트 — 부품 클래스 v1.0 (2026.10.21)
+   tokens.css 다음에 불러옵니다. 클래스는 모두 poc- 로 시작합니다.
+   React에서는 className="poc-btn poc-btn--primary" 처럼 씁니다.
+   ========================================================================== */
+
+/* ---------- 기본 ---------- */
+.poc-app {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--poc-surface);
+  color: var(--poc-ink);
+  font-family: var(--poc-font-sans);
+  font-size: var(--poc-body-size);
+  line-height: var(--poc-body-lh);
+  letter-spacing: var(--poc-body-ls);
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;          /* 국문은 어절 단위로 줄바꿈 */
+  overflow-wrap: break-word;
+}
+.poc-app *, .poc-app *::before, .poc-app *::after { box-sizing: border-box; }
+.poc-app :focus-visible { outline: none; box-shadow: var(--poc-focus-ring); border-radius: var(--poc-radius-sm); }
+.poc-app a:not([class]) { color: var(--poc-accent); }
+
+/* ---------- 글자 ---------- */
+.poc-title      { margin: 0; font-size: var(--poc-title-size); line-height: var(--poc-title-lh); font-weight: var(--poc-title-weight); letter-spacing: var(--poc-title-ls); }
+.poc-heading    { margin: 0; font-size: var(--poc-heading-size); line-height: var(--poc-heading-lh); font-weight: var(--poc-heading-weight); letter-spacing: var(--poc-heading-ls); }
+.poc-subheading { margin: 0; font-size: var(--poc-subheading-size); line-height: var(--poc-subheading-lh); font-weight: var(--poc-subheading-weight); letter-spacing: var(--poc-subheading-ls); }
+.poc-body       { font-size: var(--poc-body-size); line-height: var(--poc-body-lh); letter-spacing: var(--poc-body-ls); }
+.poc-body-sm    { font-size: var(--poc-body-sm-size); line-height: var(--poc-body-sm-lh); letter-spacing: var(--poc-body-sm-ls); }
+.poc-label      { font-size: var(--poc-label-size); line-height: var(--poc-label-lh); font-weight: var(--poc-label-weight); }
+.poc-caption    { font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); font-weight: var(--poc-caption-weight); color: var(--poc-ink-muted); }
+.poc-muted      { color: var(--poc-ink-muted); }
+.poc-num        { font-variant-numeric: tabular-nums; white-space: nowrap; }          /* 수치: 표에서 오른쪽 정렬 */
+.poc-nowrap     { font-variant-numeric: tabular-nums; white-space: nowrap; }          /* 날짜·기간: 왼쪽 정렬 유지 */
+.poc-mono       { font-family: var(--poc-font-mono); font-size: 0.9em; }
+.poc-key        { color: var(--poc-highlight-ink); font-weight: 700; font-variant-numeric: tabular-nums; } /* 핵심 수치 하나 */
+
+/* ---------- 화면 틀: 머리글 + 왼쪽 메뉴 + 본문 ---------- */
+.poc-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+.poc-header {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--poc-space-4);
+  min-height: 56px;
+  padding-block: var(--poc-space-2);
+  padding-inline: var(--poc-space-6);
+  background: var(--poc-surface-raised);
+  border-bottom: 1px solid var(--poc-line);
+}
+.poc-header__name { font-size: var(--poc-subheading-size); font-weight: 700; letter-spacing: var(--poc-subheading-ls); }
+.poc-sidebar {
+  display: flex; flex-direction: column; gap: var(--poc-space-1);
+  padding: var(--poc-space-4) var(--poc-space-3);
+  background: var(--poc-surface-sunken);
+  border-right: 1px solid var(--poc-line);
+}
+.poc-nav-item {
+  display: flex; align-items: center; gap: var(--poc-space-2);
+  min-height: var(--poc-control-md);
+  padding-inline: var(--poc-space-3);
+  border-radius: var(--poc-radius-md);
+  color: var(--poc-ink); text-decoration: none;
+  font-size: var(--poc-label-size); font-weight: 500;
+}
+.poc-nav-item:hover { background: var(--poc-surface-raised); }
+.poc-nav-item[aria-current="page"] { background: var(--poc-accent-soft); color: var(--poc-accent); font-weight: 600; }
+.poc-main { min-width: 0; padding: var(--poc-space-8) var(--poc-space-6) var(--poc-space-16); display: grid; gap: var(--poc-space-6); align-content: start; }
+@media (max-width: 768px) {
+  .poc-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .poc-sidebar { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--poc-line); padding: var(--poc-space-2) var(--poc-space-4); }
+  .poc-nav-item { flex: none; }
+  .poc-main { padding-inline: var(--poc-space-4); }
+}
+
+/* ---------- 카드 ---------- */
+.poc-card {
+  background: var(--poc-surface-raised);
+  border: 1px solid var(--poc-line);
+  border-radius: var(--poc-radius-lg);
+  box-shadow: var(--poc-shadow-sm);
+  padding: var(--poc-space-6);
+  display: grid; gap: var(--poc-space-4);
+  min-width: 0;
+}
+.poc-card--dense { padding: var(--poc-space-4); gap: var(--poc-space-3); }
+.poc-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--poc-space-3); flex-wrap: wrap; }
+
+/* ---------- 버튼: 한 화면에 주요 버튼은 하나 ---------- */
+.poc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--poc-space-2);
+  min-height: var(--poc-control-md);
+  padding-inline: var(--poc-space-4);
+  border-radius: var(--poc-radius-md);
+  border: 1px solid transparent;
+  font: inherit; font-size: var(--poc-label-size); line-height: var(--poc-label-lh); font-weight: var(--poc-label-weight);
+  cursor: pointer; white-space: nowrap;
+  transition: background-color var(--poc-duration-fast) var(--poc-ease-out), border-color var(--poc-duration-fast) var(--poc-ease-out);
+}
+.poc-btn--primary   { background: var(--poc-accent); color: var(--poc-on-accent); }
+.poc-btn--primary:hover { background: var(--poc-accent-hover); }
+.poc-btn--secondary { background: var(--poc-surface-raised); color: var(--poc-ink); border-color: var(--poc-border); }
+.poc-btn--secondary:hover { background: var(--poc-surface-sunken); }
+.poc-btn--ghost     { background: transparent; color: var(--poc-accent); }
+.poc-btn--ghost:hover { background: var(--poc-accent-soft); }
+.poc-btn--danger    { background: var(--poc-danger); color: var(--poc-on-danger); }
+.poc-btn--sm        { min-height: var(--poc-control-sm); padding-inline: var(--poc-space-3); }
+.poc-btn:disabled   { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- 입력 ---------- */
+.poc-field { display: grid; gap: var(--poc-space-1); min-width: 0; }
+.poc-input, .poc-textarea, .poc-select {
+  width: 100%;
+  min-height: var(--poc-control-md);
+  padding: var(--poc-space-2) var(--poc-space-3);
+  border: 1px solid var(--poc-border);
+  border-radius: var(--poc-radius-md);
+  background: var(--poc-surface-raised);
+  color: var(--poc-ink);
+  font: inherit; font-size: var(--poc-body-size); line-height: var(--poc-body-lh);
+}
+.poc-textarea { min-height: 96px; resize: vertical; }
+.poc-input::placeholder, .poc-textarea::placeholder { color: var(--poc-ink-muted); }
+.poc-help  { font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); color: var(--poc-ink-muted); }
+.poc-error { font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); color: var(--poc-danger-ink); display: flex; gap: var(--poc-space-1); align-items: center; }
+.poc-input[aria-invalid="true"], .poc-textarea[aria-invalid="true"] { border-color: var(--poc-danger-ink); }
+
+/* ---------- 상태 칩: 답변 status 3종 + 검증 실패 ---------- */
+.poc-chip {
+  display: inline-flex; align-items: center; gap: var(--poc-space-1);
+  min-height: 24px;
+  padding: 2px var(--poc-space-3) 2px var(--poc-space-2);
+  border-radius: var(--poc-radius-full);
+  border: 1px solid transparent;
+  font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); font-weight: 700;
+  white-space: nowrap;
+}
+.poc-chip svg { width: 14px; height: 14px; flex: none; }
+.poc-chip--answered { background: var(--poc-success); color: var(--poc-on-success); }        /* 답변 */
+.poc-chip--partial  { background: var(--poc-warning); color: var(--poc-on-warning); }        /* 일부 답변 */
+.poc-chip--refused  { background: var(--poc-surface-sunken); color: var(--poc-ink); border-color: var(--poc-border); } /* 답변 불가: 정상 동작이므로 중립색 */
+.poc-chip--failed   { background: var(--poc-danger); color: var(--poc-on-danger); }          /* 검증 실패: 이력·로그 화면에서만 */
+
+/* ---------- 데이터 한계 배지 ---------- */
+.poc-caveat {
+  display: inline-flex; align-items: center; gap: var(--poc-space-1);
+  min-height: 24px;
+  padding: 2px var(--poc-space-2);
+  border-radius: var(--poc-radius-sm);
+  background: var(--poc-surface-sunken);
+  border: 1px solid var(--poc-line);
+  color: var(--poc-ink);
+  font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); font-weight: 600;
+  white-space: nowrap;
+}
+.poc-caveat svg { width: 14px; height: 14px; flex: none; color: var(--poc-warning-ink); }
+.poc-caveat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--poc-space-2); }
+.poc-caveat-list li { display: flex; gap: var(--poc-space-3); align-items: baseline; flex-wrap: wrap; font-size: var(--poc-body-sm-size); line-height: var(--poc-body-sm-lh); }
+
+/* ---------- '추정' 표시 ---------- */
+.poc-tag-estimate {
+  display: inline-flex; align-items: center;
+  padding: 0 6px;
+  border: 1px solid var(--poc-border);
+  border-radius: var(--poc-radius-sm);
+  color: var(--poc-ink-muted);
+  font-size: var(--poc-caption-size); line-height: 18px; font-weight: 600;
+  vertical-align: 1px;
+}
+
+/* ---------- 박스 ---------- */
+.poc-callout { background: var(--poc-highlight-soft); color: var(--poc-ink); border-radius: var(--poc-radius-lg); padding: var(--poc-space-4) var(--poc-space-6); } /* 핵심 요약 */
+.poc-info    { background: var(--poc-accent-soft); color: var(--poc-ink); border-radius: var(--poc-radius-lg); padding: var(--poc-space-4) var(--poc-space-6); }    /* 안내 */
+.poc-note    { background: var(--poc-surface-sunken); color: var(--poc-ink); border-radius: var(--poc-radius-lg); padding: var(--poc-space-4) var(--poc-space-6); } /* 해석(추정) */
+
+/* ---------- 표 ---------- */
+.poc-table-wrap {
+  overflow-x: auto;
+  background: var(--poc-surface-raised);
+  border: 1px solid var(--poc-line);
+  border-radius: var(--poc-radius-lg);
+}
+.poc-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: var(--poc-body-sm-size); line-height: var(--poc-body-sm-lh); }
+.poc-table th, .poc-table td { padding: var(--poc-space-2) var(--poc-space-4); border-bottom: 1px solid var(--poc-line); text-align: left; vertical-align: top; }
+.poc-table th { background: var(--poc-surface-sunken); color: var(--poc-ink-muted); font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); font-weight: 600; white-space: nowrap; }
+.poc-table tbody tr:last-child td { border-bottom: 0; }
+.poc-table tbody tr:hover td { background: var(--poc-surface); }
+.poc-table tr[aria-selected="true"] td { background: var(--poc-accent-soft); }
+.poc-table .poc-num, .poc-table th.poc-num { text-align: right; }
+
+/* ---------- 근거 목록 ---------- */
+.poc-evidence { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--poc-space-3); }
+.poc-evidence li { display: grid; gap: 2px; padding-bottom: var(--poc-space-3); border-bottom: 1px solid var(--poc-line); font-size: var(--poc-body-sm-size); line-height: var(--poc-body-sm-lh); min-width: 0; overflow-wrap: anywhere; }
+.poc-evidence li:last-child { border-bottom: 0; padding-bottom: 0; }
+
+/* ---------- 메타 줄 (모델·응답시간·생성 시각) ---------- */
+.poc-meta { display: flex; flex-wrap: wrap; gap: var(--poc-space-1) var(--poc-space-4); font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); color: var(--poc-ink-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .poc-app *, .poc-app *::before, .poc-app *::after { transition: none !important; animation: none !important; }
+}

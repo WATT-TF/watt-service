@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PoC 화면 UI 키트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="poc-ui.css">
+<style>
+/* 가이드 페이지 자체의 틀 — 키트(poc-)와 구분하려고 g- 로 시작합니다 */
+:root { --poc-font-sans: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+body { margin: 0; background: var(--poc-surface); color: var(--poc-ink); font-family: var(--poc-font-sans); font-size: var(--poc-body-size); line-height: var(--poc-body-lh); letter-spacing: var(--poc-body-ls); -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: break-word; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--poc-surface-raised); }
+.g-wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.g-top { background: var(--poc-surface-raised); border-bottom: 1px solid var(--poc-line); }
+.g-top .g-wrap { padding-block: var(--poc-space-12) var(--poc-space-8); display: grid; gap: var(--poc-space-3); }
+.g-eyebrow { font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); font-weight: 600; letter-spacing: 0.04em; color: var(--poc-ink-muted); }
+.g-top h1 { margin: 0; font-size: 2rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+.g-top p { margin: 0; max-width: 64ch; color: var(--poc-ink-muted); }
+.g-toolbar { display: flex; flex-wrap: wrap; gap: var(--poc-space-2) var(--poc-space-4); align-items: center; }
+nav.g-toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--poc-surface-raised); border-bottom: 1px solid var(--poc-line); }
+nav.g-toc .g-wrap { display: flex; gap: var(--poc-space-1); overflow-x: auto; padding-block: var(--poc-space-2); }
+nav.g-toc a { flex: none; text-decoration: none; color: var(--poc-ink-muted); font-size: var(--poc-label-size); padding: 6px 12px; border-radius: var(--poc-radius-full); white-space: nowrap; }
+nav.g-toc a:hover { background: var(--poc-surface-sunken); color: var(--poc-ink); }
+main.g-main .g-wrap { display: grid; gap: var(--poc-space-16); padding-block: var(--poc-space-12) var(--poc-space-16); }
+.g-sec { display: grid; gap: var(--poc-space-6); scroll-margin-top: 64px; min-width: 0; }
+.g-sec > header { display: grid; gap: var(--poc-space-2); }
+.g-num { font-size: var(--poc-caption-size); font-weight: 700; color: var(--poc-accent); letter-spacing: 0.04em; }
+.g-sec h2 { margin: 0; font-size: 1.5rem; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+.g-sec h3 { margin: 0; font-size: var(--poc-subheading-size); line-height: var(--poc-subheading-lh); font-weight: 600; }
+.g-lead { margin: 0; max-width: 64ch; color: var(--poc-ink-muted); }
+.g-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--poc-space-4); }
+.g-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--poc-space-3); }
+.g-rules li { background: var(--poc-surface-raised); border: 1px solid var(--poc-line); border-radius: var(--poc-radius-lg); padding: var(--poc-space-4) var(--poc-space-6); display: grid; gap: var(--poc-space-1); }
+.g-rules b { font-weight: 700; }
+.g-why { font-size: var(--poc-body-sm-size); line-height: var(--poc-body-sm-lh); color: var(--poc-ink-muted); }
+pre.g-code { margin: 0; overflow-x: auto; background: var(--poc-surface-sunken); border: 1px solid var(--poc-line); border-radius: var(--poc-radius-lg); padding: var(--poc-space-4); font-family: var(--poc-font-mono); font-size: 13px; line-height: 1.6; color: var(--poc-ink); }
+code { font-family: var(--poc-font-mono); font-size: 0.88em; }
+.g-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--poc-space-4); counter-reset: s; }
+.g-steps > li { display: grid; gap: var(--poc-space-2); counter-increment: s; min-width: 0; }
+.g-steps > li > p::before { content: counter(s) ". "; font-weight: 700; color: var(--poc-accent); }
+.g-steps p { margin: 0; }
+.g-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--poc-space-3); }
+.g-sw { display: grid; grid-template-columns: 44px 1fr; gap: var(--poc-space-3); align-items: center; background: var(--poc-surface-raised); border: 1px solid var(--poc-line); border-radius: var(--poc-radius-lg); padding: var(--poc-space-3); min-width: 0; }
+.g-sw i { width: 44px; height: 44px; border-radius: var(--poc-radius-md); border: 1px solid var(--poc-line); }
+.g-sw div { display: grid; gap: 2px; min-width: 0; }
+.g-sw code { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.g-sw span { font-size: var(--poc-caption-size); line-height: var(--poc-caption-lh); color: var(--poc-ink-muted); }
+.g-group { display: grid; gap: var(--poc-space-3); }
+.g-type { display: grid; gap: 0; background: var(--poc-surface-raised); border: 1px solid var(--poc-line); border-radius: var(--poc-radius-lg); overflow: hidden; }
+.g-type > div { display: grid; grid-template-columns: 240px 1fr; gap: var(--poc-space-4); align-items: baseline; padding: var(--poc-space-4) var(--poc-space-6); border-bottom: 1px solid var(--poc-line); min-width: 0; }
+.g-type > div:last-child { border-bottom: 0; }
+.g-type code { font-size: 12px; color: var(--poc-ink-muted); }
+.g-scale { display: flex; flex-wrap: wrap; gap: var(--poc-space-4); align-items: flex-end; }
+.g-scale div { display: grid; gap: var(--poc-space-1); justify-items: center; }
+.g-scale i { display: block; background: var(--poc-accent-soft); border: 1px solid var(--poc-accent); }
+.g-radius i { width: 64px; height: 44px; background: var(--poc-surface-raised); border: 1px solid var(--poc-border); }
+.g-row { display: flex; flex-wrap: wrap; gap: var(--poc-space-3); align-items: center; }
+.g-frame { border: 1px solid var(--poc-border); border-radius: var(--poc-radius-lg); overflow: hidden; background: var(--poc-surface); }
+.g-frame .poc-shell { min-height: 0; }
+.g-frame .poc-main { padding-block: var(--poc-space-6); }
+.g-sample { font-size: var(--poc-caption-size); color: var(--poc-ink-muted); }
+.g-do { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--poc-space-2); }
+.g-do li { display: flex; gap: var(--poc-space-2); align-items: flex-start; }
+.g-do svg { width: 18px; height: 18px; flex: none; margin-top: 4px; }
+.g-ok svg { color: var(--poc-success-ink); }
+.g-no svg { color: var(--poc-danger-ink); }
+.g-chartdemo { display: grid; gap: var(--poc-space-3); background: var(--poc-surface-raised); border: 1px solid var(--poc-line); border-radius: var(--poc-radius-lg); padding: var(--poc-space-6); min-width: 0; }
+.g-chartdemo svg { width: 100%; height: auto; display: block; }
+.g-legend { display: flex; flex-wrap: wrap; gap: var(--poc-space-1) var(--poc-space-4); font-size: var(--poc-caption-size); color: var(--poc-ink-muted); }
+.g-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+footer.g-foot { border-top: 1px solid var(--poc-line); }
+footer.g-foot .g-wrap { padding-block: var(--poc-space-6) var(--poc-space-12); font-size: var(--poc-caption-size); color: var(--poc-ink-muted); display: grid; gap: var(--poc-space-1); }
+@media (max-width: 640px) {
+  .g-top h1 { font-size: 1.5rem; }
+  .g-sec h2 { font-size: 1.25rem; }
+  .g-type > div { grid-template-columns: 1fr; gap: var(--poc-space-1); padding-inline: var(--poc-space-4); }
+  .g-rules li { padding-inline: var(--poc-space-4); }
+}
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<style>[hidden]{display:none!important} img{max-width:100%}</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m5 5 14 14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></symbol>
+</svg>
+
+<header class="g-top">
+  <div class="g-wrap">
+    <p class="g-eyebrow">보령 태양광 근거형 질의응답 PoC · 화면 UI 키트 v1.0 · 2026.10.21 · ㈜에임위드 제공</p>
+    <h1>화면 UI 키트 사용 가이드</h1>
+    <p>React 화면(질의·상세 답변·이력·리포트)을 에임위드 디자인 결에 맞춰 만들 수 있도록, 사내 디자인 시스템에서 이 PoC 화면에 필요한 부분만 추렸습니다. 색·서체·간격 토큰(<code>tokens.css</code>)과 부품 클래스(<code>poc-ui.css</code>)로 구성됩니다.</p>
+    <div class="g-toolbar">
+      <button class="poc-btn poc-btn--secondary poc-btn--sm" id="g-theme" type="button" aria-pressed="false">다크 테마로 보기</button>
+      <span class="poc-caption">이 페이지의 예시는 모두 키트 파일로 그렸습니다.</span>
+    </div>
+  </div>
+</header>
+
+<nav class="g-toc" aria-label="목차">
+  <div class="g-wrap">
+    <a href="#rules">사용 조건</a>
+    <a href="#setup">설치</a>
+    <a href="#color">색</a>
+    <a href="#type">서체·간격</a>
+    <a href="#parts">답변 부품</a>
+    <a href="#screen">화면 예시</a>
+    <a href="#chart">차트</a>
+    <a href="#copy">화면 문구</a>
+    <a href="#check">점검표</a>
+  </div>
+</nav>
+
+<main class="g-main poc-app" style="min-height:0">
+<div class="g-wrap">
+
+<section class="g-sec" id="rules" aria-labelledby="h-rules">
+  <header><span class="g-num">01</span><h2 id="h-rules">먼저 지킬 사용 조건</h2>
+  <p class="g-lead">키트는 이 PoC 화면을 위해 제공합니다. 아래 조건 안에서 자유롭게 쓰면 됩니다.</p></header>
+  <ul class="g-rules">
+    <li><b>이 PoC 화면에만 씁니다.</b><span class="g-why">키트 파일을 다른 프로젝트에 쓰거나 다시 배포하지 않습니다. 저장소에는 그대로 두어도 됩니다.</span></li>
+    <li><b>화면에 회사·제품 로고와 제품명을 넣지 않습니다.</b><span class="g-why">「11_산출물 권리 및 공개 가이드라인」에 따라 기관·기업 로고는 운영기관 발표 양식 외에는 쓰지 않습니다. 머리글에는 로고 대신 과제명 "보령 태양광 근거형 질의응답 PoC"를 글자로 씁니다.</span></li>
+    <li><b>외부 공개는 12/1 이후, 통지된 범위 안에서만 합니다.</b><span class="g-why">화면 캡처·데모 영상도 공개 자료에 포함됩니다. 공개 전에 범위를 확인받습니다.</span></li>
+    <li><b>React 화면은 10/27 2회차 관문을 통과한 뒤 시작합니다.</b><span class="g-why">화면은 채점과 무관합니다. 필수 문항과 실행 구조(<code>run_batch.py</code>)가 먼저입니다.</span></li>
+    <li><b>토큰 값을 바꾸지 않습니다.</b><span class="g-why">필요한 색이 없으면 HEX를 새로 만들지 말고 상시 채널에 요청합니다. 대비(4.5:1)를 맞춘 값이라 바꾸면 읽기 어려워집니다.</span></li>
+  </ul>
+</section>
+
+<section class="g-sec" id="setup" aria-labelledby="h-setup">
+  <header><span class="g-num">02</span><h2 id="h-setup">구성과 설치</h2>
+  <p class="g-lead">파일은 세 개입니다. <code>tokens.css</code>(색·서체·간격 변수), <code>poc-ui.css</code>(부품 클래스), <code>examples/</code>(상태·한계 라벨과 답변 카드 React 예시).</p></header>
+  <ol class="g-steps">
+    <li><p>서체 Pretendard를 npm으로 설치합니다. 번들에 포함되므로 외부 CDN을 호출하지 않습니다.</p>
+<pre class="g-code">npm i pretendard</pre></li>
+    <li><p>키트 CSS를 <code>src/styles/</code>에 복사하고, 진입 파일에서 이 순서로 불러옵니다.</p>
+<pre class="g-code">// src/main.jsx
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "./styles/tokens.css";
+import "./styles/poc-ui.css";</pre></li>
+    <li><p>최상위 요소에 <code>poc-app</code>을 붙입니다. 배경·글자색·서체가 한 번에 적용됩니다.</p>
+<pre class="g-code">&lt;body class="poc-app"&gt;   &lt;!-- 또는 &lt;div className="poc-app"&gt; --&gt;</pre></li>
+    <li><p>다크 테마는 OS 설정을 따릅니다. 화면에서 바꾸려면 루트에 <code>data-theme</code>를 넣습니다.</p>
+<pre class="g-code">document.documentElement.dataset.theme = "dark";   // "light" 로 고정, 지우면 OS 설정</pre></li>
+    <li><p>Tailwind를 쓴다면 색을 변수로 연결합니다. 나머지 토큰도 같은 방식입니다.</p>
+<pre class="g-code">// tailwind.config.js
+theme: { extend: { colors: {
+  surface: "var(--poc-surface)", raised: "var(--poc-surface-raised)",
+  ink: "var(--poc-ink)", muted: "var(--poc-ink-muted)", accent: "var(--poc-accent)",
+} } }</pre></li>
+  </ol>
+  <p class="poc-help">아이콘은 단색 선형 한 세트로 통일합니다. 권장: <code>lucide-react</code>, 크기 16·20·24px, 색은 <code>ink</code>·<code>ink-muted</code>·<code>accent</code>만.</p>
+</section>
+
+<section class="g-sec" id="color" aria-labelledby="h-color">
+  <header><span class="g-num">03</span><h2 id="h-color">색</h2>
+  <p class="g-lead">파랑은 행동(누르는 것), 오렌지는 주목(보게 하는 것)입니다. 상태는 색만으로 나타내지 않고 아이콘과 단어를 함께 둡니다. 화면 위 토글로 다크 값을 확인할 수 있습니다.</p></header>
+
+  <div class="g-group"><h3>면 · 선 · 글자</h3>
+  <div class="g-swatches">
+    <div class="g-sw"><i style="background:var(--poc-surface)"></i><div><code>--poc-surface</code><span>페이지 배경</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-surface-raised)"></i><div><code>--poc-surface-raised</code><span>카드, 표, 모달</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-surface-sunken)"></i><div><code>--poc-surface-sunken</code><span>표 머리행, 사이드바</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-line)"></i><div><code>--poc-line</code><span>장식용 구분선 전용</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-border)"></i><div><code>--poc-border</code><span>입력창·보조 버튼 테두리</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-ink)"></i><div><code>--poc-ink</code><span>본문, 제목</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-ink-muted)"></i><div><code>--poc-ink-muted</code><span>캡션, 메타, 안내문</span></div></div>
+  </div></div>
+
+  <div class="g-group"><h3>강조</h3>
+  <div class="g-swatches">
+    <div class="g-sw"><i style="background:var(--poc-accent)"></i><div><code>--poc-accent</code><span>주요 버튼, 링크, 선택 상태</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-accent-soft)"></i><div><code>--poc-accent-soft</code><span>선택된 행·메뉴, 안내 박스</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-highlight-ink)"></i><div><code>--poc-highlight-ink</code><span>핵심 수치 글자 — 한 화면에 한 곳</span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-highlight-soft)"></i><div><code>--poc-highlight-soft</code><span>핵심 요약 박스 바탕</span></div></div>
+  </div></div>
+
+  <div class="g-group"><h3>상태</h3>
+  <div class="g-swatches">
+    <div class="g-sw"><i style="background:var(--poc-success)"></i><div><code>--poc-success</code><span>채움 · 글자는 <code>on-success</code></span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-warning)"></i><div><code>--poc-warning</code><span>채움 · 글자는 <code>on-warning</code></span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-danger)"></i><div><code>--poc-danger</code><span>채움 · 글자는 <code>on-danger</code></span></div></div>
+    <div class="g-sw"><i style="background:var(--poc-warning-ink)"></i><div><code>--poc-*-ink</code><span>상태를 글자·작은 아이콘으로 쓸 때</span></div></div>
+  </div></div>
+</section>
+
+<section class="g-sec" id="type" aria-labelledby="h-type">
+  <header><span class="g-num">04</span><h2 id="h-type">서체 · 간격 · 모서리</h2>
+  <p class="g-lead">Pretendard 한 가족으로 위계를 만듭니다. 본문은 16px, 표·대시보드는 14px, 12px보다 작은 글자는 쓰지 않습니다.</p></header>
+  <div class="g-type">
+    <div><code>.poc-title · 28/38 · 700</code><span class="poc-title">보령 태양광 질의응답</span></div>
+    <div><code>.poc-heading · 20/30 · 600</code><span class="poc-heading">답변 근거</span></div>
+    <div><code>.poc-subheading · 17/26 · 600</code><span class="poc-subheading">데이터 한계</span></div>
+    <div><code>.poc-body · 16/26 · 400</code><span class="poc-body">요청하신 기간의 발전량 합계와 추정 정산액입니다.</span></div>
+    <div><code>.poc-body-sm · 14/22 · 400</code><span class="poc-body-sm">표 본문, 보조 설명, 밀도 높은 대시보드</span></div>
+    <div><code>.poc-label · 14/20 · 600</code><span class="poc-label">질의하기</span></div>
+    <div><code>.poc-caption · 12/18 · 500</code><span class="poc-caption">2026.10.27 14:05 · 응답 21.4초</span></div>
+  </div>
+  <div class="g-grid2">
+    <div class="g-group"><h3>간격 — 4px 단위만</h3>
+      <div class="g-scale">
+        <div><i style="width:4px;height:4px"></i><span class="poc-caption">1 · 4</span></div>
+        <div><i style="width:8px;height:8px"></i><span class="poc-caption">2 · 8</span></div>
+        <div><i style="width:12px;height:12px"></i><span class="poc-caption">3 · 12</span></div>
+        <div><i style="width:16px;height:16px"></i><span class="poc-caption">4 · 16</span></div>
+        <div><i style="width:24px;height:24px"></i><span class="poc-caption">6 · 24</span></div>
+        <div><i style="width:32px;height:32px"></i><span class="poc-caption">8 · 32</span></div>
+        <div><i style="width:48px;height:48px"></i><span class="poc-caption">12 · 48</span></div>
+      </div>
+      <p class="poc-help">카드 내부 24, 표·대시보드 16, 섹션 사이 48.</p>
+    </div>
+    <div class="g-group"><h3>모서리</h3>
+      <div class="g-scale g-radius">
+        <div><i style="border-radius:var(--poc-radius-sm)"></i><span class="poc-caption">sm 4 · 태그</span></div>
+        <div><i style="border-radius:var(--poc-radius-md)"></i><span class="poc-caption">md 8 · 버튼·입력</span></div>
+        <div><i style="border-radius:var(--poc-radius-lg)"></i><span class="poc-caption">lg 12 · 카드·표</span></div>
+        <div><i style="border-radius:var(--poc-radius-full)"></i><span class="poc-caption">full · 상태 칩</span></div>
+      </div>
+      <p class="poc-help">버튼·입력창 높이 40px, 표 안 버튼 32px.</p>
+    </div>
+  </div>
+</section>
+
+<section class="g-sec" id="parts" aria-labelledby="h-parts">
+  <header><span class="g-num">05</span><h2 id="h-parts">답변 화면 부품</h2>
+  <p class="g-lead">답변 JSON(06 스키마)의 필드를 화면에 옮기는 규칙입니다. 원칙은 하나입니다. 검증을 통과한 답만 보여주고, 데이터 한계는 숨기지 않습니다.</p></header>
+
+  <div class="g-group"><h3>상태 칩 — <code>status</code></h3>
+  <div class="poc-table-wrap"><table class="poc-table">
+    <thead><tr><th>표시</th><th>값</th><th>언제</th><th>아이콘(lucide)</th></tr></thead>
+    <tbody>
+      <tr><td><span class="poc-chip poc-chip--answered"><svg><use href="#i-check"/></svg>답변</span></td><td><code>answered</code></td><td>질의 전부를 데이터로 답함</td><td><code>CircleCheck</code></td></tr>
+      <tr><td><span class="poc-chip poc-chip--partial"><svg><use href="#i-alert"/></svg>일부 답변</span></td><td><code>partial</code></td><td>일부만 데이터로 답함</td><td><code>CircleAlert</code></td></tr>
+      <tr><td><span class="poc-chip poc-chip--refused"><svg><use href="#i-ban"/></svg>답변 불가</span></td><td><code>refused</code></td><td>범위 밖·데이터 없음. 정상 동작이라 빨간색을 쓰지 않습니다</td><td><code>Ban</code></td></tr>
+      <tr><td><span class="poc-chip poc-chip--failed"><svg><use href="#i-x"/></svg>검증 실패</span></td><td><code>validation</code> false</td><td>이력·로그 화면에서만. 답변 화면에는 내보내지 않습니다</td><td><code>CircleX</code></td></tr>
+    </tbody>
+  </table></div></div>
+
+  <div class="g-group"><h3>데이터 한계 배지 — <code>data_caveats</code></h3>
+  <p class="g-lead">화면에는 국문 라벨을 쓰고 코드값은 상세 보기에 둡니다. 답변 카드에서는 라벨과 설명을 항상 펼쳐 보여줍니다(툴팁에 숨기지 않음).</p>
+  <div class="poc-table-wrap"><table class="poc-table">
+    <thead><tr><th>배지</th><th>코드</th><th>설명 문구</th></tr></thead>
+    <tbody>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>2025년 상반기 단위 보정</span></td><td><code>UNIT_CORRECTED_2025H1</code></td><td>2025.01~06 발전량은 원본을 1,000으로 나눈 보정값입니다.</td></tr>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>2024.03 이전 일사 없음</span></td><td><code>NO_IRRADIANCE_BEFORE_2024_03</code></td><td>일사 관측은 2024.03.07부터 있습니다.</td></tr>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>2026년 기상 없음</span></td><td><code>NO_WEATHER_2026</code></td><td>기상 데이터는 2025.12.31까지입니다.</td></tr>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>운영 기간 짧은 설비</span></td><td><code>SHORT_HISTORY_FACILITY</code></td><td>BR-PV06·BR-PV07은 2026.04.01 이후 데이터만 있습니다.</td></tr>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>추정 정산액</span></td><td><code>ESTIMATED_SETTLEMENT</code></td><td>발전량 × SMP 주간 평균으로 계산한 근사치이며 실제 정산액과 다릅니다.</td></tr>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>단순 이용률</span></td><td><code>CAPACITY_FACTOR_SIMPLE</code></td><td>발전량 ÷ 용량 ÷ 24로 계산했으며 방위·경사·인버터 손실은 반영하지 않았습니다.</td></tr>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>0·누락일 포함</span></td><td><code>ZERO_OR_MISSING_DAYS</code></td><td>계산 기간에 발전량 0인 날이나 데이터가 없는 날이 있습니다(원인 미확인).</td></tr>
+      <tr><td><span class="poc-caveat"><svg><use href="#i-tri"/></svg>데이터 범위 밖</span></td><td><code>OUT_OF_SCOPE</code></td><td>제공 데이터에 없는 항목이거나 데이터 기간(2023.11.01~2026.08.31) 밖입니다.</td></tr>
+    </tbody>
+  </table></div></div>
+
+  <div class="g-grid2">
+    <div class="g-group"><h3>수치 — <code>figures</code></h3>
+      <ul class="g-do">
+        <li class="g-ok"><svg><use href="#i-check"/></svg><span>값은 오른쪽 정렬, 천 단위 쉼표, 고정폭 숫자(<code>.poc-num</code>).</span></li>
+        <li class="g-ok"><svg><use href="#i-check"/></svg><span>숫자와 단위는 띄어 씁니다(12,345 kWh, 1,234,567 원). %와 °C는 붙여 씁니다(14.8%, 31.2°C).</span></li>
+        <li class="g-ok"><svg><use href="#i-check"/></svg><span>정산액에는 <span class="poc-tag-estimate">추정</span>을 붙입니다.</span></li>
+        <li class="g-ok"><svg><use href="#i-check"/></svg><span>표시 자릿수는 단위별로 고정하고, 원래 값과 <code>formula</code>는 상세 보기에 둡니다.</span></li>
+      </ul>
+    </div>
+    <div class="g-group"><h3>버튼 · 입력</h3>
+      <div class="g-row">
+        <button class="poc-btn poc-btn--primary" type="button"><svg width="16" height="16"><use href="#i-send"/></svg>질의하기</button>
+        <button class="poc-btn poc-btn--secondary" type="button">다시 실행하기</button>
+        <button class="poc-btn poc-btn--ghost" type="button">근거 보기</button>
+      </div>
+      <div class="poc-field">
+        <label class="poc-label" for="g-q">질의</label>
+        <textarea class="poc-textarea" id="g-q" placeholder="설비명, 기간, 지표를 넣어 질문하세요"></textarea>
+        <span class="poc-help">설비명, 기간, 지표를 함께 적어 주세요.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="g-sec" id="screen" aria-labelledby="h-screen">
+  <header><span class="g-num">06</span><h2 id="h-screen">화면 예시 — 상세 답변</h2>
+  <p class="g-lead">머리글 + 왼쪽 메뉴 + 본문 틀에 답변 카드를 올린 모습입니다. 좁은 화면에서는 메뉴가 위로 올라갑니다.</p>
+  <p class="g-sample">아래 수치는 화면 예시용 가짜 값이며 실제 데이터와 무관합니다.</p></header>
+
+  <div class="g-frame">
+    <div class="poc-shell">
+      <div class="poc-header">
+        <span class="poc-header__name">보령 태양광 근거형 질의응답 PoC</span>
+        <span class="poc-caption">기준 모델 · 오프라인</span>
+      </div>
+      <nav class="poc-sidebar" aria-label="예시 메뉴">
+        <a class="poc-nav-item" href="#screen" aria-current="page">질의</a>
+        <a class="poc-nav-item" href="#screen">이력</a>
+        <a class="poc-nav-item" href="#screen">리포트</a>
+      </nav>
+      <div class="poc-main">
+        <article class="poc-card">
+          <div class="poc-card__head">
+            <h3 class="poc-heading">BR-PV01의 2025년 2월 발전량과 추정 정산액은?</h3>
+            <span class="poc-chip poc-chip--answered"><svg><use href="#i-check"/></svg>답변</span>
+          </div>
+          <div class="poc-callout poc-body">2025년 2월 BR-PV01 발전량은 <span class="poc-key">12,345 kWh</span>이고, 추정 정산액은 1,234,567 원입니다. 이 기간 발전량은 단위 보정값이며 정산액은 SMP 주간 평균으로 계산한 추정치입니다.</div>
+
+          <div class="poc-table-wrap"><table class="poc-table">
+            <thead><tr><th>항목</th><th class="poc-num">값</th><th>단위</th><th>기간</th></tr></thead>
+            <tbody>
+              <tr><td>발전량 합계</td><td class="poc-num">12,345</td><td>kWh</td><td class="poc-nowrap">2025.02.01 ~ 2025.02.28</td></tr>
+              <tr><td>추정 정산액 <span class="poc-tag-estimate">추정</span></td><td class="poc-num">1,234,567</td><td>원</td><td class="poc-nowrap">2025.02.01 ~ 2025.02.28</td></tr>
+            </tbody>
+          </table></div>
+
+          <div class="g-grid2">
+            <div style="display:grid;gap:var(--poc-space-3);min-width:0;align-content:start">
+              <h4 class="poc-subheading">데이터 한계</h4>
+              <ul class="poc-caveat-list">
+                <li><span class="poc-caveat"><svg><use href="#i-tri"/></svg>2025년 상반기 단위 보정</span><span>2025.01~06 발전량은 원본을 1,000으로 나눈 보정값입니다.</span></li>
+                <li><span class="poc-caveat"><svg><use href="#i-tri"/></svg>추정 정산액</span><span>발전량 × SMP 주간 평균으로 계산한 근사치입니다.</span></li>
+              </ul>
+            </div>
+            <div style="display:grid;gap:var(--poc-space-3);min-width:0;align-content:start">
+              <h4 class="poc-subheading">근거</h4>
+              <ul class="poc-evidence">
+                <li><span class="poc-label">04_통합_설비일별_발전x기상xSMP.csv</span>
+                  <span class="poc-muted">설비ID in [BR-PV01] and 2025-02-01 ≤ 일자 ≤ 2025-02-28</span>
+                  <span class="poc-caption">열: 발전량_kWh, SMP_주간평균_07to18 · 28행</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="poc-note poc-body-sm"><span class="poc-tag-estimate">추정</span> 겨울철이라 일조 시간이 짧아 발전량이 적었을 가능성이 있습니다.</div>
+
+          <div class="poc-card__head">
+            <div class="poc-meta"><span>기준 모델</span><span>응답 21.4초</span><span>2026.10.27 14:05</span><span>검증 통과</span></div>
+            <div class="g-row"><button class="poc-btn poc-btn--ghost poc-btn--sm" type="button">JSON 보기</button><button class="poc-btn poc-btn--secondary poc-btn--sm" type="button">다시 실행하기</button></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="g-sec" id="chart" aria-labelledby="h-chart">
+  <header><span class="g-num">07</span><h2 id="h-chart">차트</h2>
+  <p class="g-lead">계열 색은 순서대로 씁니다. 다섯 번째부터는 '기타'로 묶습니다.</p></header>
+  <div class="g-grid2">
+    <div class="g-chartdemo">
+      <span class="poc-label">설비별 월 발전량 <span class="poc-caption">(예시)</span></span>
+      <svg viewBox="0 0 320 150" role="img" aria-label="계열 색 순서 예시 막대 차트">
+        <line x1="28" y1="20" x2="312" y2="20" stroke="var(--poc-chart-grid)"/><line x1="28" y1="65" x2="312" y2="65" stroke="var(--poc-chart-grid)"/><line x1="28" y1="110" x2="312" y2="110" stroke="var(--poc-chart-grid)"/>
+        <line x1="28" y1="50" x2="312" y2="50" stroke="var(--poc-chart-target)" stroke-dasharray="4 4"/>
+        <g><rect x="44" y="40" width="14" height="70" fill="var(--poc-chart-1)" rx="2"/><rect x="60" y="56" width="14" height="54" fill="var(--poc-chart-2)" rx="2"/><rect x="76" y="48" width="14" height="62" fill="var(--poc-chart-3)" rx="2"/><rect x="92" y="70" width="14" height="40" fill="var(--poc-chart-4)" rx="2"/></g>
+        <g><rect x="140" y="30" width="14" height="80" fill="var(--poc-chart-1)" rx="2"/><rect x="156" y="44" width="14" height="66" fill="var(--poc-chart-2)" rx="2"/><rect x="172" y="38" width="14" height="72" fill="var(--poc-chart-3)" rx="2"/><rect x="188" y="62" width="14" height="48" fill="var(--poc-chart-4)" rx="2"/></g>
+        <g><rect x="236" y="46" width="14" height="64" fill="var(--poc-chart-1)" rx="2"/><rect x="252" y="60" width="14" height="50" fill="var(--poc-chart-2)" rx="2"/><rect x="268" y="52" width="14" height="58" fill="var(--poc-chart-3)" rx="2"/><rect x="284" y="76" width="14" height="34" fill="var(--poc-chart-4)" rx="2"/></g>
+        <text x="75" y="128" font-size="11" fill="var(--poc-ink-muted)" text-anchor="middle">4월</text><text x="171" y="128" font-size="11" fill="var(--poc-ink-muted)" text-anchor="middle">5월</text><text x="267" y="128" font-size="11" fill="var(--poc-ink-muted)" text-anchor="middle">6월</text>
+        <text x="312" y="44" font-size="11" fill="var(--poc-ink-muted)" text-anchor="end">기준선</text>
+      </svg>
+      <div class="g-legend"><span><i style="background:var(--poc-chart-1)"></i>chart-1</span><span><i style="background:var(--poc-chart-2)"></i>chart-2</span><span><i style="background:var(--poc-chart-3)"></i>chart-3</span><span><i style="background:var(--poc-chart-4)"></i>chart-4</span></div>
+    </div>
+    <ul class="g-do">
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>순서: <code>chart-1</code> 파랑 → <code>chart-2</code> 청록 → <code>chart-3</code> 초록 → <code>chart-4</code> 네이비(다크에서는 하늘색), 나머지는 <code>chart-other</code>.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>청록·초록은 밝아서 막대·면에만 씁니다. 가는 선·작은 점에는 쓰지 않고, 값 라벨이나 범례를 붙입니다.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>계열 하나를 강조할 땐 그 계열만 <code>highlight-ink</code>, 나머지는 <code>border</code>.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>격자선 <code>chart-grid</code>, 목표·기준선은 <code>chart-target</code> 점선, 이상치는 <code>danger</code>.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>축 라벨은 12px <code>ink-muted</code>, 축 제목에 단위를 적습니다(발전량, kWh).</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="g-sec" id="copy" aria-labelledby="h-copy">
+  <header><span class="g-num">08</span><h2 id="h-copy">화면 문구</h2></header>
+  <div class="g-grid2">
+    <ul class="g-do">
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>안내 문구는 "~합니다/~하세요" 존댓말로 씁니다.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>버튼은 동사로 끝냅니다: 질의하기, 다시 실행하기, 리포트 내려받기.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>날짜는 2025.04.01, 기간은 2025.04.01 ~ 2025.04.30.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>오류 문구는 무엇이 안 됐고 무엇을 하면 되는지 함께: "모델 연결에 실패했습니다. Ollama 실행 여부를 확인하세요."</span></li>
+      <li class="g-no"><svg><use href="#i-x"/></svg><span>이모지는 쓰지 않습니다. 상태는 색 + 아이콘 + 단어로 나타냅니다.</span></li>
+    </ul>
+    <div class="poc-table-wrap"><table class="poc-table">
+      <thead><tr><th>쓸 표현</th><th>쓰지 않을 표현</th></tr></thead>
+      <tbody>
+        <tr><td>기대 발전량 추정(과거 기간)</td><td>발전량 예측</td></tr>
+        <tr><td>효율 저하일 탐지(원인 미확인)</td><td>고장 진단, 이상 원인 분석</td></tr>
+        <tr><td>추정 정산액</td><td>정산액, 수익</td></tr>
+        <tr><td>보령 태양광 근거형 질의응답 PoC</td><td>회사명·제품명을 붙인 화면 이름</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="g-sec" id="check" aria-labelledby="h-check">
+  <header><span class="g-num">09</span><h2 id="h-check">제출 전 점검표</h2></header>
+  <div class="g-grid2">
+    <ul class="g-do">
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>컴포넌트에 HEX 값이 없고 모두 <code>var(--poc-…)</code>입니다.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>라이트·다크 두 테마에서 글자가 읽힙니다.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>주요 버튼은 화면마다 하나, 오렌지 강조도 한 곳입니다.</span></li>
+      <li class="g-ok"><svg><use href="#i-check"/></svg><span>답변 카드에 상태 칩, 데이터 한계, 근거가 모두 보입니다.</span></li>
+    </ul>
+    <ul class="g-do">
+      <li class="g-no"><svg><use href="#i-x"/></svg><span>로고·회사명·제품명이 화면, 파비콘, 페이지 제목에 들어가 있지 않습니다.</span></li>
+      <li class="g-no"><svg><use href="#i-x"/></svg><span>검증 실패 응답이 답변 화면에 나오지 않습니다.</span></li>
+      <li class="g-no"><svg><use href="#i-x"/></svg><span>화면이 외부 CDN·API를 호출하지 않습니다(서체도 번들).</span></li>
+      <li class="g-no"><svg><use href="#i-x"/></svg><span>보관된 답변을 질의 처리 경로에서 다시 읽지 않습니다(이력 화면 전용).</span></li>
+    </ul>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer class="g-foot">
+  <div class="g-wrap">
+    <span>보령 태양광 근거형 질의응답 PoC · 화면 UI 키트 v1.0 · 2026.10.21</span>
+    <span>문의는 상시 채널(디스코드)로 합니다. 키트 값이 바뀌면 버전을 올려 다시 배포합니다.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var btn = document.getElementById("g-theme");
+  var root = document.documentElement;
+  function isDark() {
+    var t = root.getAttribute("data-theme");
+    if (t) return t === "dark";
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  function sync() {
+    var d = isDark();
+    btn.textContent = d ? "라이트 테마로 보기" : "다크 테마로 보기";
+    btn.setAttribute("aria-pressed", d ? "true" : "false");
+  }
+  btn.addEventListener("click", function () {
+    root.setAttribute("data-theme", isDark() ? "light" : "dark");
+    sync();
+  });
+  sync();
+})();
+</script>
+</body>
+</html>

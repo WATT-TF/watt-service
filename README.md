@@ -53,6 +53,9 @@ docker compose run --rm agent python run_batch.py --input /app/in/q.jsonl --outp
 uv sync --all-packages     # 전체 개발 환경
 make check                 # 경계·위생 검사 + ruff + pytest (PR 전 필수)
 make public                # 공개 20건 일괄 실행 → out/
+make api                   # 백엔드 개발 서버 (FastAPI, :8000)
+make web                   # 화면 개발 서버 (Vite, :5173, /api → :8000) — 먼저 npm --prefix fe install
+make up                    # 확장 경로 전체(docker): api·web·postgres·minio
 ```
 
 작업 규칙은 [CLAUDE.md](CLAUDE.md)(사람·에이전트 공통), 결정 기록은 [docs/decisions/](docs/decisions/).

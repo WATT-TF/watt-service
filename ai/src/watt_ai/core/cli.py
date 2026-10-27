@@ -442,6 +442,38 @@ def publish_answer(output: Path, answer: dict[str, Any]) -> None:
             pass
 
 
+class AnswerError(Exception):
+    """답을 만들지 못함. code·exit_code 는 run_batch 의 stderr JSON·종료 코드 계약과 같다."""
+
+    def __init__(self, code: str, message: str, classification: str | None, exit_code: int) -> None:
+        super().__init__(message)
+        self.code, self.message, self.classification, self.exit_code = code, message, classification, exit_code
+
+
+NOT_IMPLEMENTED_MESSAGE = "\ud574\ub2f9 \ubc94\uc704\uc758 \ub2f5\ubcc0 \uae30\ub2a5\uc774 \uc544\uc9c1 \uad6c\ud604\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4."
+
+
+def answer(query_id: str, question: str) -> dict[str, Any]:
+    """질문 하나에 06 스키마 답을 만든다(파일 입출력 없음). 백엔드가 같은 프로세스에서 부르는 진입점.
+
+    실패하면 AnswerError(not_implemented·other_error·schema_invalid)를 던진다.
+    """
+    started = time.perf_counter()
+    classification, result = classify(question)
+    if result == "refused":
+        built = make_refused_answer(query_id, question, started)
+    else:
+        try:
+            built = grounded_answer(query_id, question, started)
+        except Exception as exc:
+            raise AnswerError("other_error", str(exc), classification, 7) from exc
+        if built is None:
+            raise AnswerError("not_implemented", NOT_IMPLEMENTED_MESSAGE, classification, 3)
+    if not built["validation"]["schema_ok"]:
+        raise AnswerError("schema_invalid", "generated answer does not match the source schema", classification, 5)
+    return built
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
@@ -451,29 +483,13 @@ def main() -> int:
     if parsed[0] is None:
         return emit_error("invalid_input", parsed[1], None, "invalid", 2)
     query_id, question = parsed
-    started = time.perf_counter()
-    classification, result = classify(question)
-    if result == "refused":
-        answer = make_refused_answer(query_id, question, started)
-    else:
-        try:
-            answer = grounded_answer(query_id, question, started)
-        except Exception as exc:
-            return emit_error("other_error", str(exc), query_id, classification, 7)
-        if answer is None:
-            return emit_error(
-                "not_implemented",
-                "\ud574\ub2f9 \ubc94\uc704\uc758 \ub2f5\ubcc0 \uae30\ub2a5\uc774 \uc544\uc9c1 \uad6c\ud604\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4.",
-                query_id,
-                classification,
-                3,
-            )
-    if not answer["validation"]["schema_ok"]:
-        return emit_error(
-            "schema_invalid", "generated answer does not match the source schema", query_id, classification, 5
-        )
     try:
-        publish_answer(Path(args.output), answer)
+        built = answer(query_id, question)
+    except AnswerError as exc:
+        return emit_error(exc.code, exc.message, query_id, exc.classification, exc.exit_code)
+    classification = classify(question)[0]
+    try:
+        publish_answer(Path(args.output), built)
     except RuntimeError:
         return emit_error("output_conflict", "output file already exists", query_id, classification, 4)
     except Exception as exc:
