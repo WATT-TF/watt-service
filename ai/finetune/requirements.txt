@@ -6,3 +6,5 @@ peft==0.16.0
 accelerate==1.9.0
 datasets==3.6.0
 safetensors>=0.4
+numpy               # safetensors.torch.save_file가 쓴다(quantize_fp8)
+huggingface_hub     # 기준 FP8 메타데이터 조회(get_safetensors_metadata)·업로드

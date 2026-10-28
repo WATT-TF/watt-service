@@ -47,9 +47,9 @@ export RUN_ID=p3a01-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
 vllm serve Qwen/Qwen3-8B --revision <커밋> --host 127.0.0.1 --port 8000 \
   --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 &        # 적재 3~5분
 export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_MODEL=Qwen/Qwen3-8B EXT_LLM_TEMPERATURE=0
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-qwen3-8b-gpu --limit 20 --out out/plan_accuracy/smoke.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-qwen3-8b-gpu --out out/plan_accuracy/base_gpu_synthetic.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-qwen3-8b-gpu --out out/plan_accuracy/base_gpu_public.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-bf16-gpu --limit 20 --out out/plan_accuracy/smoke.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-bf16-gpu --out out/plan_accuracy/base_bf16_gpu_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-bf16-gpu --out out/plan_accuracy/base_bf16_gpu_public.json
 ```
 
 - 시간: 합성 800문항 × 문항당 0.5~1.5초(프롬프트 약 4천 토큰 prefill + 짧은 출력, 순차 요청) = 400~1,200초 ≈ 7~20분, 공개 20문항 1분 미만.
@@ -58,14 +58,39 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/f
 ## 2. `train_lora.py --check-only` (5~10분)
 
 ```bash
-python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revision <커밋> --out out/lora --check-only
+python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revision <커밋> --out out/lora_e1 --epochs 1 --check-only
 ```
 
 - 확인: 템플릿 일치(50건), `preflight.json`의 `lengths`(가장 긴 샘플·평균·p99 토큰, 정해진 `max_seq_length`).
 - `preflight.json`의 `training_estimate`가 **실측 평균 토큰**으로 예상 학습 시간을 낸다(처리량은 `--throughput` 가정값, 기본 2000·4000 토큰/초).
   3단계 시간은 이 값으로 다시 잡는다.
+- `lengths.total_max`가 4단계 빌드의 `--max-model-len 8192` 안에 드는지도 본다(넘으면 빌드 옵션을 다시 정한다).
 
-## 3. 학습(1 epoch) → 병합 → 병합 모델 평가
+## 2-1. FP8 양자화 스크립트 검증: 베이스 → FP8 ↔ 공식 `Qwen/Qwen3-8B-FP8` (30~50분, 1단계 평가와 병행 가능)
+
+RNGD `fxb build` 레지스트리에는 Qwen3-8B가 FP8(공식 형식)으로만 등록돼 있다(BF16 베이스는 dry-run에서 `quant_method=None`으로 실패,
+`Qwen/Qwen3-8B-FP8`·`furiosa-ai/Qwen3-8B-FP8`은 통과). 그래서 병합본을 `quantize_fp8.py`로 공식 FP8 형식에 맞춰 양자화한 뒤 빌드한다.
+학습 전에 베이스로 이 스크립트가 공식 형식을 재현하는지 먼저 확인한다.
+
+```bash
+huggingface-cli download Qwen/Qwen3-8B     --revision <커밋> --local-dir /workspace/models/Qwen3-8B
+huggingface-cli download Qwen/Qwen3-8B-FP8 --revision <커밋> --local-dir /workspace/models/Qwen3-8B-FP8
+python ai/finetune/quantize_fp8.py quantize --source /workspace/models/Qwen3-8B \
+  --reference /workspace/models/Qwen3-8B-FP8 --out out/base_fp8 --device cuda
+python ai/finetune/quantize_fp8.py verify --candidate out/base_fp8 --reference /workspace/models/Qwen3-8B-FP8 \
+  --original /workspace/models/Qwen3-8B --report out/base_fp8_verify.json
+```
+
+- 시간: 다운로드 약 24GB(BF16 16GB + FP8 8GB) 10~20분, 양자화(GPU) 5~10분, 검증(텐서 단위 비교) 10~20분 — 추정.
+- 통과 기준: `metadata.match = true`(텐서 이름 집합·dtype·shape가 공식과 같음, 종료 코드 0), `kept_exact.rate = 1.0`.
+  `fp8_byte_match`·`scale_rel_error`는 기록한다(반올림 방식 차이로 100%가 아닐 수 있다).
+  `dequant_rel_error`의 candidate와 reference가 비슷하면(같은 자릿수) 스케일 해석(복원 = q × s)이 공식과 같다는 근거다.
+- 목표 형식(어떤 텐서를 FP8로, 스케일 이름·dtype·shape, 그대로 두는 텐서)은 공식 폴더의 config·헤더에서 읽는다.
+  `quantize_manifest.json`의 `plan`에 그 결과(스케일 dtype·접미어, 그대로 두는 텐서 목록)가 남는다.
+- `out/base_fp8`은 4단계 RNGD 빌드 입력으로 그대로 쓴다(병합본과 같은 스크립트·같은 정밀도).
+- 공식 양자화 도구(Furiosa SDK 등): 저장소 문서·P3-I02 기록에서 찾지 못함 — **대안 미확인**. 그래서 이 스크립트를 쓰고, 공식본과의 일치는 위 검증과 4단계 관문으로 확인한다.
+
+## 3. 학습(1 epoch) → 병합 → GPU에서 BF16·FP8 각각 평가
 
 **학습 시간 계산(추정, `--check-only` 실측으로 다시 계산).**
 
@@ -82,40 +107,109 @@ python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revi
 ```bash
 python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revision <커밋> --out out/lora_e1 --epochs 1
 python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter out/lora_e1/adapter --out out/merged_e1
-vllm serve out/merged_e1 --host 127.0.0.1 --port 8000 --served-model-name lora-e1-qwen3-8b \
+# 병합본 → 공식 FP8 형식(RNGD 빌드 입력, GPU FP8 평가 입력). 기준은 2-1에서 받은 공식 폴더
+python ai/finetune/quantize_fp8.py quantize --source out/merged_e1 \
+  --reference /workspace/models/Qwen3-8B-FP8 --out out/merged_e1_fp8 --device cuda
+
+# lora-bf16-gpu: 병합 BF16
+vllm serve out/merged_e1 --host 127.0.0.1 --port 8000 --served-model-name lora-bf16 \
   --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 &
-export EXT_LLM_MODEL=lora-e1-qwen3-8b
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-e1-gpu --out out/plan_accuracy/lora_e1_gpu_synthetic.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-e1-gpu --out out/plan_accuracy/lora_e1_gpu_public.json
-uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/base_gpu_*.json out/plan_accuracy/lora_e1_gpu_*.json --out out/plan_accuracy/compare_gpu.md
+export EXT_LLM_MODEL=lora-bf16
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-bf16-gpu --out out/plan_accuracy/lora_bf16_gpu_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-bf16-gpu --out out/plan_accuracy/lora_bf16_gpu_public.json
+
+# lora-fp8-gpu: 같은 병합본을 FP8로 양자화한 것 (서버를 내리고 다시 띄운다)
+vllm serve out/merged_e1_fp8 --host 127.0.0.1 --port 8000 --served-model-name lora-fp8 \
+  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 &
+export EXT_LLM_MODEL=lora-fp8
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-fp8-gpu --out out/plan_accuracy/lora_fp8_gpu_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-fp8-gpu --out out/plan_accuracy/lora_fp8_gpu_public.json
 ```
 
-- 시간(1 epoch): 학습 A100 약 2.3시간 / H100 약 1.15시간 + 병합 10분 + 업로드 10~20분(병합본 약 16GB) + 평가 20~30분.
+- 시간(1 epoch): 학습 A100 약 2.3시간 / H100 약 1.15시간 + 병합 10분 + 양자화 5~10분 + 업로드 15~30분(병합본 약 16GB + FP8 약 8GB) + 평가 2회 40~60분.
+- **양자화 손실 분리**: `lora-bf16-gpu` 대 `lora-fp8-gpu`(같은 GPU·같은 vLLM·같은 병합본, 정밀도만 다름). 파인튜닝 효과는 `base-bf16-gpu` 대 `lora-bf16-gpu`.
+- FP8 블록 양자화 서빙은 GPU·vLLM 버전에 따라 지원이 다르다(H100·L40S 등 FP8 지원 GPU 권장). A100이면 먼저 `--limit 20` smoke로 뜨는지 확인하고,
+  안 되면 `lora-fp8-gpu` 열은 "미측정(GPU 미지원)"으로 남긴다.
 - 학습 시작 직전 프롬프트 마스킹 확인이 실패하면 멈춘다(TRL 버전 확인).
 - **2 epoch를 더 돌릴지**: 1 epoch 결과에서 합성 홀드아웃 strict 인자 완전 일치율이 베이스보다 충분히 오르지 않았고,
   학습 손실이 아직 내려가는 중이면 `--epochs 2 --out out/lora_e2`로 처음부터 다시 학습한다(추가 A100 약 4.6시간 / H100 약 2.3시간).
-  홀드아웃은 오르는데 공개 질문 결과가 떨어지면 과적합을 의심하고 늘리지 않는다. 같은 방식으로 병합·평가하고 `lora-e2-gpu` 라벨로 비교표에 더한다.
+  홀드아웃은 오르는데 공개 질문 결과가 떨어지면 과적합을 의심하고 늘리지 않는다. 같은 방식으로 병합·양자화·평가하고 라벨에 `-e2`를 붙인다.
 
-## 4. RNGD `fxb build` → 서빙 → 같은 평가 (컴파일 시간 미측정 + 1시간 안팎)
+## 4. RNGD: 관문(공식 FP8 대 우리 base_fp8) → 기준선·파인튜닝 빌드·평가
 
-`ai/serving/rngd/README.md` 4절 순서대로 한다. 요약:
+`ai/serving/rngd/README.md` 4절 순서대로 한다. 빌드는 **모두 같은 옵션**이다:
+`-tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir <캐시 경로>`.
+서빙 장치는 P3-I02(PR #22)의 8B 설정과 같다: 1장 `--devices "npu:4"`.
+
+**4-A. 관문 — 양자화 스크립트가 공식 FP8과 같은 품질을 내는가.** 공식 `Qwen/Qwen3-8B-FP8`과 우리 `base_fp8`을 같은 옵션으로 빌드·평가해
+strict 지표를 비교한다. **strict 도구 이름 일치율·인자 완전 일치율·스키마 유효율(합성 홀드아웃) 중 하나라도 차이가 1%p를 넘으면
+파인튜닝 모델의 RNGD 비교(4-B)를 보류**하고 양자화 스크립트·검증 리포트(`base_fp8_verify.json`)부터 다시 본다.
 
 ```bash
-# RNGD 서버에서: 병합본 받기 → 해시 대조 → 컴파일(옵션은 fxb build --help로 확인, 아직 미검증)
-sha256sum <병합 폴더>/*.safetensors
-fxb build <병합 폴더> -o <FXB 폴더> <정밀도·병렬 옵션>
-fxb build <베이스 Qwen3-8B 폴더> -o <베이스 FXB 폴더> <같은 옵션>      # 같은 정밀도 기준선
-furiosa-llm serve <FXB 폴더> --devices "npu:4" --host 127.0.0.1 --port <포트> \
+# Pod → RNGD 서버: FP8 폴더를 HF private에 올리고 서버에서 받는다(공식본은 서버에서 HF에서 바로 받는다)
+huggingface-cli upload "$HF_REPO_ID" out/base_fp8      "$RUN_ID/base_fp8"      --private
+huggingface-cli upload "$HF_REPO_ID" out/merged_e1_fp8 "$RUN_ID/merged_e1_fp8" --private
+# RNGD 서버에서
+huggingface-cli download "$HF_REPO_ID" --include "$RUN_ID/*_fp8/*" --local-dir <받을 폴더>
+huggingface-cli download Qwen/Qwen3-8B-FP8 --revision <2-1과 같은 커밋> --local-dir <받을 폴더>/official_fp8
+for d in base_fp8 merged_e1_fp8; do (cd <받을 폴더>/$RUN_ID/$d && python3 -c "import json,hashlib,pathlib; m=json.load(open('quantize_manifest.json'))['shards']; print('$d', all(hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()==h for f,h in m.items()))"); done
+BUILD_OPTS="-tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir <캐시 경로>"
+fxb build <받을 폴더>/official_fp8           <FXB 출력>/official_fp8  $BUILD_OPTS
+fxb build <받을 폴더>/$RUN_ID/base_fp8      <FXB 출력>/base_fp8      $BUILD_OPTS
+fxb build <받을 폴더>/$RUN_ID/merged_e1_fp8 <FXB 출력>/merged_e1_fp8 $BUILD_OPTS
+# 서빙(모델마다 하나씩 띄우고 평가한 뒤 내린다)
+furiosa-llm serve <FXB 출력>/<official_fp8|base_fp8|merged_e1_fp8> --devices "npu:4" --host 127.0.0.1 --port <포트> \
   --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 \
   --default-chat-template-kwargs '{"enable_thinking": false}'
-# 노트북에서: SSH 터널 → .env EXT_LLM_* → make llm-check → smoke(--limit 20) → 전체 평가
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-rngd --out out/plan_accuracy/lora_rngd_synthetic.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-rngd --out out/plan_accuracy/lora_rngd_public.json
-uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/*.json --out out/plan_accuracy/compare_all.md
 ```
 
-- 시간: 컴파일은 처음이라 미측정(기록 대상), 서빙 적재 5~10분, 평가는 SSH 터널 경유 순차 요청이라 20~40분(추정).
+```bash
+# 노트북에서: SSH 터널 → .env EXT_LLM_*(모델 id는 /v1/models 값) → make llm-check → smoke(--limit 20) → 전체 평가
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label official-fp8-rngd --out out/plan_accuracy/official_fp8_rngd_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-fp8-rngd     --out out/plan_accuracy/base_fp8_rngd_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-fp8-rngd     --out out/plan_accuracy/base_fp8_rngd_public.json
+uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/official_fp8_rngd_synthetic.json out/plan_accuracy/base_fp8_rngd_synthetic.json --out out/plan_accuracy/gate_rngd.md
+python3 - <<'PY'
+import json
+a = json.load(open("out/plan_accuracy/official_fp8_rngd_synthetic.json"))["metrics"]["strict"]["overall"]
+b = json.load(open("out/plan_accuracy/base_fp8_rngd_synthetic.json"))["metrics"]["strict"]["overall"]
+diff = {k: round((b[k] - a[k]) * 100, 2) for k in ("tool_match", "args_exact", "schema_valid")}
+print("strict 차이(%p, base_fp8 − 공식):", diff, "→", "보류" if any(abs(v) > 1 for v in diff.values()) else "통과")
+PY
+```
+
+**4-B. (관문 통과 시) 파인튜닝 모델.** `merged_e1_fp8`을 띄우고 평가한다.
+
+```bash
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-fp8-rngd --out out/plan_accuracy/lora_fp8_rngd_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-fp8-rngd --out out/plan_accuracy/lora_fp8_rngd_public.json
+```
+
+- 시간: 컴파일은 처음이라 미측정(빌드 3회, `--compiler-cache-dir` 공유, 기록 대상), 서빙 적재 5~10분 × 3, 평가는 SSH 터널 경유 순차 요청이라 모델당 20~40분(추정).
 - 4-3 일치 확인: `summary.json`의 `render.thinking` = 서빙 `enable_thinking`, 파서 hermes, `prompt_version` 동일.
+
+## 5. 최종 비교표
+
+열 순서는 `compare`에 넘기는 파일 순서다. 합성 홀드아웃과 공개 질문을 따로 만든다.
+
+```bash
+for set in synthetic public; do
+  uv run python -m watt_ai.eval.plan_accuracy compare \
+    out/plan_accuracy/base_bf16_gpu_$set.json out/plan_accuracy/lora_bf16_gpu_$set.json out/plan_accuracy/lora_fp8_gpu_$set.json \
+    out/plan_accuracy/base_fp8_rngd_$set.json out/plan_accuracy/lora_fp8_rngd_$set.json \
+    --out out/plan_accuracy/compare_final_$set.md
+done
+```
+
+| 열 | 정밀도·장치 | 읽는 법 |
+|---|---|---|
+| `base-bf16-gpu` | 베이스 BF16, GPU vLLM | 출발점 |
+| `lora-bf16-gpu` | 병합 BF16, GPU vLLM | 파인튜닝 효과(대 base-bf16-gpu) |
+| `lora-fp8-gpu` | 병합 FP8(우리 양자화), GPU vLLM | 양자화 손실(대 lora-bf16-gpu) |
+| `base-fp8-rngd` | 베이스 FP8(우리 양자화), RNGD | RNGD 기준선(관문 4-A 통과분) |
+| `lora-fp8-rngd` | 병합 FP8(우리 양자화), RNGD | RNGD에서의 파인튜닝 효과(대 base-fp8-rngd). 관문 미통과면 "보류" |
+
+관문 결과(`gate_rngd.md`, `official-fp8-rngd` 대 `base-fp8-rngd`)는 최종표 아래에 따로 붙인다.
 
 ## 산출물 저장
 
@@ -125,7 +219,8 @@ uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/*.json --o
 |---|---|
 | 생성 데이터 `summary.json`, `preflight.json`, `manifest.json`, 어댑터 사본 | MinIO `raw/finetune/$RUN_ID/` |
 | run JSON, `compare_*.md`, `llm_check` 출력 | MinIO `reports/plan_accuracy/$RUN_ID/` |
-| 어댑터, 병합본(safetensors + `merge_manifest.json`), FXB | HF private `$HF_REPO_ID` (아래 폴더 구성과 같음) |
+| 어댑터, 병합본(safetensors + `merge_manifest.json`), FP8(`base_fp8`·`merged_e1_fp8` + `quantize_manifest.json`), FXB | HF private `$HF_REPO_ID` (아래 폴더 구성과 같음) |
+| `base_fp8_verify.json`(양자화 스크립트 검증 리포트) | MinIO `reports/plan_accuracy/$RUN_ID/` 또는 HF `$RUN_ID/plan_accuracy/` |
 
 **대체 경로: Pod에서 MinIO에 닿지 않으면 HF private 저장소 하나에 모두 둔다.** 토큰·저장소 이름은 환경변수로만 넘긴다.
 
@@ -133,11 +228,13 @@ uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/*.json --o
 export HF_TOKEN=<쓰기 토큰> HF_REPO_ID=<조직>/<저장소>        # 셸·.env에만. 명령·문서에 값을 쓰지 않는다
 huggingface-cli upload "$HF_REPO_ID" out/lora_e1/adapter  "$RUN_ID/adapter"  --private
 huggingface-cli upload "$HF_REPO_ID" out/merged_e1        "$RUN_ID/merged"   --private
+huggingface-cli upload "$HF_REPO_ID" out/base_fp8         "$RUN_ID/base_fp8"      --private
+huggingface-cli upload "$HF_REPO_ID" out/merged_e1_fp8    "$RUN_ID/merged_e1_fp8" --private
 huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy" --private
 huggingface-cli upload "$HF_REPO_ID" out/lora_e1 "$RUN_ID/lora_meta" --include "preflight.json" --include "manifest.json" --private
 huggingface-cli upload "$HF_REPO_ID" out/finetune "$RUN_ID/data" --include "summary.json" --private
 ```
 
-- 저장소 폴더 구성: `<RUN_ID>/{adapter,merged,plan_accuracy,lora_meta,data}/`. 학습 데이터 원본(`train/eval.jsonl`)은 같은 커밋·시드로 다시 만들 수 있으므로 올리지 않는다(해시만 기록).
+- 저장소 폴더 구성: `<RUN_ID>/{adapter,merged,base_fp8,merged_e1_fp8,plan_accuracy,lora_meta,data}/`. 학습 데이터 원본(`train/eval.jsonl`)은 같은 커밋·시드로 다시 만들 수 있으므로 올리지 않는다(해시만 기록).
 - `huggingface_hub` 새 CLI면 `huggingface-cli upload` 대신 `hf upload`(인자 같음). 저장소가 없으면 `--private`로 새로 만든다.
 - 공개 질문 문장이 들어 있는 public run JSON도 private 저장소에만 둔다.

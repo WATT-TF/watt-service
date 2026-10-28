@@ -36,7 +36,15 @@ python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter o
 ```
 
 bf16 베이스에 병합하고 모든 가중치 bf16·LoRA 키 없음을 확인한 뒤 safetensors(+토크나이저·채팅 템플릿)로 저장한다.
-이 폴더가 RNGD `fxb build`의 입력이다(컴파일·서빙 절차는 `ai/serving/rngd/README.md` 4절, 전체 실행 순서는 `RUNBOOK.md`).
+RNGD `fxb build` 레지스트리에는 Qwen3-8B가 FP8로만 있어서, 이 폴더를 공식 `Qwen/Qwen3-8B-FP8` 형식으로 양자화해 빌드 입력으로 쓴다:
+
+```bash
+python ai/finetune/quantize_fp8.py quantize --source out/merged --reference <공식 Qwen3-8B-FP8 폴더 또는 HF id> --out out/merged_fp8 --device cuda
+python ai/finetune/quantize_fp8.py verify --candidate <베이스를 양자화한 폴더> --reference <공식 FP8 폴더> --original <베이스 BF16 폴더>
+```
+
+목표 형식(FP8로 바꿀 텐서, 스케일 이름·dtype·shape, `quantization_config`)은 기준 모델의 config·safetensors 헤더에서 읽는다(`fp8_spec.py`).
+컴파일·서빙 절차는 `ai/serving/rngd/README.md` 4절, 전체 실행 순서는 `RUNBOOK.md`.
 
 ## 3. 도구 계획 정확도 평가 (파인튜닝 전후·모델 비교)
 
@@ -50,11 +58,11 @@ vllm serve Qwen/Qwen3-8B --revision <커밋> --host 127.0.0.1 --port 8000 \
   --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
 export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_MODEL=Qwen/Qwen3-8B EXT_LLM_TEMPERATURE=0
 
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-qwen3-8b --out out/plan_accuracy/base_synthetic.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-qwen3-8b --out out/plan_accuracy/base_public.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-bf16-gpu --out out/plan_accuracy/base_bf16_gpu_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-bf16-gpu --out out/plan_accuracy/base_bf16_gpu_public.json
 ```
 
-파인튜닝 후: 병합 모델(`out/merged`)을 같은 옵션으로 띄우고 `--label lora-qwen3-8b`로 같은 두 명령을 돌린다.
+파인튜닝 후의 비교 경로(BF16·FP8, GPU·RNGD, 관문)와 최종 비교표 열은 `RUNBOOK.md` 3~5단계를 따른다.
 RNGD: `ai/serving/rngd/README.md`대로 띄우고 `EXT_LLM_BASE_URL`·`EXT_LLM_MODEL`만 바꾼다(코드 변경 없음).
 Ollama: `EXT_LLM_BASE_URL=http://<호스트>:11434/v1`. thinking 끄는 옵션은 서버마다 달라 `EXT_LLM_EXTRA_BODY`로 넘긴다.
 
