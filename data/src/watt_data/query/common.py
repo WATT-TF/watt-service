@@ -32,7 +32,9 @@ EXCLUDE_REASONS: tuple[str, ...] = ("no_data_in_period",)
 RAW_CHECKS: tuple[str, ...] = ("ok", "not_applicable", "raw_missing", "zero_denominator")
 # 계산에서 뺀 날의 사유. 값을 0으로 채우지 않고 빼서 그 일수를 남긴다(도구를 추가할 때 사유를 더한다)
 #   smp_missing: 그날 SMP 값이 없어 정산 계산에서 뺌
-EXCLUDED_DAY_REASONS: tuple[str, ...] = ("smp_missing",)
+#   metric_missing: 그날 행은 있지만 그 항목 값이 비어 있어 뺌(일사·일조 결측 등)
+#   no_row: 요청 기간의 그날에 행 자체가 없어 뺌(예: 제공 기상 기간 밖)
+EXCLUDED_DAY_REASONS: tuple[str, ...] = ("smp_missing", "metric_missing", "no_row")
 
 
 @dataclass(frozen=True)

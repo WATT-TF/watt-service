@@ -44,8 +44,10 @@ FACILITY_METRICS = (
     # 반올림 전 값을 쓰려고 01·03에서 직접 계산한다
     Metric("추정정산액", GENERATION, None, "원", True, formula="sum(일별 발전량_kWh × 같은 일자 SMP_주간평균_07to18)"),
 )
+# 일사량 열. 이 열을 쓰는 지표는 일사 관측 시작일 이전 기간에 값이 없다(caveat 판정 재료 `irradiance_requested`)
+IRRADIANCE_COLUMN = "일사합_MJm2"
 WEATHER_OUTPUT_METRICS = (
-    Metric("일사량", WEATHER, "일사합_MJm2", "MJ/m2", False),
+    Metric("일사량", WEATHER, IRRADIANCE_COLUMN, "MJ/m2", False),
     Metric("일조시간", WEATHER, "일조합_hr", "hr", False),
     Metric("강수량", WEATHER, "강수량_mm", "mm", False),
     Metric("평균기온", WEATHER, "평균기온_C", "°C", False),
@@ -87,6 +89,10 @@ HEADQUARTERS = ("보령발전본부", "신보령발전본부")
 INSTALL_TYPES = ("지상형", "수상형", "건물형")
 REFUSE_REASONS = ("item_not_in_data", "period_out_of_range")
 RANKING_N_MIN, RANKING_N_MAX, RANKING_N_DEFAULT = 1, 31, 10
+
+
+def uses_irradiance(metric: Metric) -> bool:
+    return metric.column == IRRADIANCE_COLUMN
 
 
 def names(metrics: tuple[Metric, ...]) -> list[str]:
