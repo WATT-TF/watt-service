@@ -53,9 +53,50 @@ def _push_event() -> dict:
     }
 
 
-def test_only_merge_is_announced_among_pr_events(notify):
-    for action, extra in [("opened", {}), ("opened", {"draft": True}), ("ready_for_review", {}), ("closed", {})]:
+def test_draft_open_closed_without_merge_and_other_actions_are_silent(notify):
+    for action, extra in [("opened", {"draft": True}), ("closed", {}), ("synchronize", {}), ("edited", {})]:
         assert notify.message_for("pull_request_target", _pr_event(action, **extra), fetch=None) is None
+
+
+@pytest.mark.parametrize(
+    ("action", "head", "color"),
+    [("opened", "🟢 PR 열림", "COLOR_OPENED"), ("ready_for_review", "👀 리뷰 요청", "COLOR_REVIEW")],
+)
+def test_open_and_review_request_cards(notify, action, head, color):
+    calls = []
+
+    def fetch(path):
+        calls.append(path)
+        return {"users": [{"login": "rev1"}, {"login": "rev2"}], "teams": [{"slug": "infra"}]}
+
+    event = _pr_event(action, changed_files=3, additions=40, deletions=5, updated_at="2026-10-28T05:00:00Z")
+    embed = notify.message_for("pull_request_target", event, fetch)
+    assert embed["title"] == f"{head} · #7 [P1-I01] chore(infra): 합성 제목"
+    assert embed["color"] == getattr(notify, color) and embed["url"] == "https://example.invalid/pr/7"
+    assert embed["timestamp"] == "2026-10-28T05:00:00Z"
+    assert _fields(embed) == {
+        "Base": "`main`",
+        "Compare": "`chore/infra-p1-i01-sample`",
+        "Task": "`P1-I01`",
+        "리뷰어": "rev1, rev2, infra(팀)",
+        "변경": "파일 3개 · +40 −5",
+    }
+    assert calls == ["pulls/7/requested_reviewers"]
+
+
+def test_reviewers_fall_back_to_event_when_api_fails(notify):
+    def broken(path):
+        raise OSError("down")
+
+    embed = notify.message_for(
+        "pull_request_target", _pr_event("opened", requested_reviewers=[{"login": "rev1"}]), broken
+    )
+    assert _fields(embed)["리뷰어"] == "rev1" and "변경" not in _fields(embed)
+    embed = notify.message_for("pull_request_target", _pr_event("opened"), lambda _: {"users": [], "teams": []})
+    assert _fields(embed)["리뷰어"] == "없음"
+
+
+def test_merge_card(notify):
     embed = notify.message_for("pull_request_target", _pr_event("closed", merged=True), lambda _: [])
     assert "병합" in embed["title"] and "#7" in embed["title"]
     assert embed["url"] == "https://example.invalid/pr/7" and embed["color"] == notify.COLOR_MERGED
