@@ -25,32 +25,57 @@ furiosa-llm serve --help       # 아래 옵션 이름(--devices, --tool-call-par
 
 작은 모델부터 올리며 단계마다 `llm_check`와 `bench.py`를 돌린다. 모델은 RNGD용으로 컴파일된 FP8 아티팩트를 쓴다.
 
-| 단계 | 모델 | NPU | `--tool-call-parser` | `--reasoning-parser` | 비고 |
+| 단계 | 모델(`/v1/models` id) | NPU | `--tool-call-parser` | `--reasoning-parser` | 비고 |
 |---|---|---|---|---|---|
-| 1 | Qwen3-8B-FP8 | 1장 (`npu:4`) | `hermes` | `qwen3` | thinking 끄기 필요 |
-| 2 | Qwen3-8B-FP8 데이터 병렬 | 4장 (`npu:4`~`npu:7`) | `hermes` | `qwen3` | 동시 처리량 비교용 |
-| 3 | EXAONE-4.0-32B-FP8 또는 Qwen3-32B-FP8 | 4장 | Qwen3: `hermes` / EXAONE: `serve --help`·모델 카드로 확인 | Qwen3: `qwen3` / EXAONE: 확인 필요 | 32B급 품질 확인 |
-| 4 | Llama-3.3-70B-Instruct-FP8 | 4장 | `llama3_json` | 확인 필요 | 최대 모델 |
+| 1 | `furiosa-ai/Qwen3-8B-FP8` | 1장 (`npu:4`) | `hermes` | `qwen3` | thinking 끄기 필요 |
+| 2 | `furiosa-ai/Qwen3-8B-FP8` 데이터 병렬 | 4장 (`npu:4`~`npu:7`), `-dp 4` | `hermes` | `qwen3` | 동시 처리량 비교용 |
+| 3 | `furiosa-ai/Qwen3-32B-FP8` (EXAONE-4.0-32B-FP8은 선택) | 4장, 텐서 병렬 고정 | Qwen3: `hermes` / EXAONE: `serve --help`·모델 카드로 확인 | Qwen3: `qwen3` / EXAONE: `exaone4` | 32B급 |
+| 4 | `furiosa-ai/Llama-3.3-70B-Instruct-FP8-dynamic` | 4장, 텐서 병렬 고정 | `llama3_json` | 주지 않음(추론 모델 아님) | 최대 모델 |
 
 실행 형태(옵션 이름은 0단계 `--help` 결과에 맞춘다). Qwen3 예:
 
 ```bash
 furiosa-llm serve <모델 아티팩트> \
   --devices "npu:4" \
-  --host 0.0.0.0 --port <포트> \
+  --host 127.0.0.1 --port <포트> \
   --enable-auto-tool-choice --tool-call-parser hermes \
-  --reasoning-parser qwen3
+  --reasoning-parser qwen3 \
+  --default-chat-template-kwargs '{"enable_thinking": false}'
 ```
 
-- **Qwen3는 `--reasoning-parser qwen3`를 꼭 준다.** 안 주면 `<think>…</think>`가 `content`에 섞여 나온다(1단계에서 확인).
+- **공용 서버는 `--host 127.0.0.1`로 띄운다.** 외부에 포트를 열지 않고, 접속은 SSH 터널로만 한다(2절).
+- **`--reasoning-parser`를 꼭 준다**(Qwen3 `qwen3`, EXAONE 4.0 `exaone4`). 안 주면 `<think>…</think>`가 `content`에 섞여 나온다(1단계에서 확인).
+- **32B·70B는 미리 컴파일된 아티팩트(FXB)가 4장 텐서 병렬로 고정**돼 있다. 4장을 다 쓰므로 다른 모델과 장을 나눠 쓸 수 없다.
+  서버 시작 직후 사전 프로파일링 동안은 전력이 높게 나오니, `furiosa-smi info`에서 장당 ~40W로 떨어진 뒤 측정한다.
 
 - **4장 사용**: `--devices "npu:4,npu:5,npu:6,npu:7"`. 2단계(8B 데이터 병렬)는 `-dp 4`로 한 주소에 띄운다.
 - **데이터 병렬 라우팅** `--data-parallel-routing-policy`: 기본값 `scoring`은 프리픽스 캐시 지역성을 우선해,
   비슷한 프롬프트를 반복하는 벤치마크에서는 요청이 한 장에 쏠린다(2단계에서 4장 중 1장만 부하 확인).
   **처리량 측정은 `round-robin`으로** 한다. 측정 중에는 다른 창에서 `watch -n1 furiosa-smi info`로 장별 전력을 보고
   부하가 실제로 나뉘는지 확인한다.
-- **Qwen3 thinking 끄기**: 요청 본문에 `"chat_template_kwargs": {"enable_thinking": false}`를 넣는다.
-  벤치마크는 `BENCH_EXTRA_BODY`로 넣는다(아래 3절). 끄지 않으면 TTFT·토큰 수에 thinking이 섞여 GPU와 비교가 안 된다.
+- **Qwen3 thinking 끄기**: 서버에서 `--default-chat-template-kwargs '{"enable_thinking": false}'`로 기본값을 끄거나,
+  요청마다 본문에 `"chat_template_kwargs": {"enable_thinking": false}`를 넣는다. 벤치마크는 `BENCH_EXTRA_BODY`로 넣는다(아래 3절).
+  끄지 않으면 TTFT·토큰 수에 thinking이 섞여 GPU와 비교가 안 된다.
+- **모델 캐시**: 공용 서버에는 모델이 `/root/.cache/huggingface`에 미리 받아져 있을 수 있다.
+  단 furiosa-ai 모델은 기본 revision이 release 태그라, 캐시에 그 ref가 없으면 `HF_HUB_OFFLINE=1` 로드가
+  `LocalEntryNotFoundError`로 실패한다(실제 확인). 아래 "70B 띄우기" 방법으로 계정 전용 캐시에 온라인으로 받는다.
+
+**70B 띄우기(실제 사용한 방법).** 계정 홈 디스크(125GB, 여유 61GB)는 70B(약 70GB)에 부족했다.
+그래서 3.5TB 공용 디스크(`/root/.cache`)에 계정 전용 캐시를 만들어 온라인으로 받는다.
+
+```bash
+# (root로 한 번) 계정 전용 캐시 폴더
+mkdir -p /root/.cache/<계정>-hf && chown <계정>:<계정> /root/.cache/<계정>-hf && chmod o+x /root/.cache
+
+# (계정, tmux 안에서) 다운로드가 길어 노트북 연결이 끊겨도 계속되게 tmux를 쓴다
+tmux new -s llm
+unset HF_HUB_OFFLINE
+export HF_HOME=/root/.cache/<계정>-hf      # 이 쉘에서만 유효하다. 새 쉘이면 다시 export
+furiosa-llm serve furiosa-ai/Llama-3.3-70B-Instruct-FP8-dynamic \
+  --devices "npu:4,npu:5,npu:6,npu:7" \
+  --host 127.0.0.1 --port 8000 \
+  --enable-auto-tool-choice --tool-call-parser llama3_json
+```
 - 서버는 원격이므로 접속은 SSH 터널로 한다(DEC-20261028-01, 2절).
 
 ## 2. 확장 경로 연결과 `llm_check`
