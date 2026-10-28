@@ -190,6 +190,7 @@ _SUPPORTING_CODE_DIRS = (
     "ai/src",
     "ai/tests",
     "ai/serving",
+    "ai/finetune",
     "be/src",
     "be/tests",
 )

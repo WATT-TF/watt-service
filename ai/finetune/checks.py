@@ -1,0 +1,123 @@
+"""학습 전·중 점검: 템플릿 일치, 토큰 길이 → max_seq_length, 프롬프트 마스킹.
+
+토크나이저·배치는 인자로 받는다(torch 없이 가짜 객체로 테스트). 어긋나면 예외로 학습을 멈춘다.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+IGNORE_INDEX = -100
+
+
+class CheckError(RuntimeError):
+    """학습을 시작하면 안 되는 불일치."""
+
+
+# ── 1. 템플릿 일치 ────────────────────────────────────────────────────
+def check_template(
+    records: Sequence[Mapping[str, Any]],
+    apply_chat_template: Callable[..., str],
+    tools: Sequence[Mapping[str, Any]],
+    *,
+    thinking: bool,
+    limit: int = 50,
+) -> int:
+    """우리가 렌더링한 prompt+completion이 토크나이저 채팅 템플릿과 같은지 앞 limit건 확인. 확인한 건수를 돌려준다.
+
+    completion은 `<|im_end|>`로 끝나고 템플릿은 그 뒤에 줄바꿈 하나를 더 붙인다.
+    """
+    checked = 0
+    for index, record in enumerate(records[:limit]):
+        expected = apply_chat_template(
+            record["messages"], tools=list(tools), tokenize=False, add_generation_prompt=False, enable_thinking=thinking
+        )
+        ours = record["prompt"] + record["completion"] + "\n"
+        if ours != expected:
+            at = next(
+                (i for i, (a, b) in enumerate(zip(ours, expected, strict=False)) if a != b),
+                min(len(ours), len(expected)),
+            )
+            raise CheckError(
+                f"템플릿 불일치(샘플 {index}, {at}번째 문자): ours={ours[at - 40 : at + 40]!r} "
+                f"template={expected[at - 40 : at + 40]!r}"
+            )
+        checked += 1
+    return checked
+
+
+# ── 2. 토큰 길이 ──────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class LengthReport:
+    count: int
+    prompt_max: int
+    completion_max: int
+    total_max: int
+    total_mean: float
+    total_p99: int
+    max_seq_length: int
+
+
+def measure_lengths(
+    records: Sequence[Mapping[str, Any]],
+    count_tokens: Callable[[str], int],
+    *,
+    requested: int | None = None,
+    margin: int = 32,
+    multiple: int = 64,
+    model_limit: int | None = None,
+) -> LengthReport:
+    """prompt·completion을 따로 센다(TRL도 따로 토큰화해 이어 붙인다). 잘리는 샘플이 하나도 없게 max_seq_length를 정한다.
+
+    requested가 있으면 그 값을 쓰되 가장 긴 샘플보다 짧으면 멈춘다(조용히 자르지 않는다).
+    """
+    if not records:
+        raise CheckError("측정할 샘플이 없다")
+    prompts = [count_tokens(r["prompt"]) for r in records]
+    completions = [count_tokens(r["completion"]) for r in records]
+    totals = sorted(p + c for p, c in zip(prompts, completions, strict=True))
+    longest = totals[-1]
+    if requested is not None:
+        if requested < longest:
+            raise CheckError(f"max_seq_length {requested} < 가장 긴 샘플 {longest} 토큰")
+        chosen = requested
+    else:
+        chosen = math.ceil((longest + margin) / multiple) * multiple
+    if model_limit is not None and chosen > model_limit:
+        raise CheckError(f"max_seq_length {chosen} > 모델 한도 {model_limit}")
+    return LengthReport(
+        count=len(records),
+        prompt_max=max(prompts),
+        completion_max=max(completions),
+        total_max=longest,
+        total_mean=round(sum(totals) / len(totals), 1),
+        total_p99=totals[min(len(totals) - 1, math.ceil(0.99 * len(totals)) - 1)],
+        max_seq_length=chosen,
+    )
+
+
+# ── 3. 프롬프트 마스킹 ────────────────────────────────────────────────
+def check_label_mask(
+    labels: Sequence[Sequence[int]],
+    input_ids: Sequence[Sequence[int]],
+    completion_token_counts: Sequence[int],
+    prompt_token_counts: Sequence[int],
+) -> None:
+    """손실이 assistant 응답(completion) 토큰에만 걸리는지: 라벨이 살아 있는 위치가
+    프롬프트 바로 뒤에서 시작해 completion 토큰 수만큼만 이어지고, 그 값이 입력 토큰과 같아야 한다."""
+    for row, (row_labels, row_ids, n_completion, n_prompt) in enumerate(
+        zip(labels, input_ids, completion_token_counts, prompt_token_counts, strict=True)
+    ):
+        live = [i for i, label in enumerate(row_labels) if label != IGNORE_INDEX]
+        if not live:
+            raise CheckError(f"행 {row}: 손실이 걸린 토큰이 없다")
+        if live[0] != n_prompt or len(live) != n_completion or live != list(range(n_prompt, n_prompt + n_completion)):
+            raise CheckError(
+                f"행 {row}: 손실 위치 {live[0]}~{live[-1]}({len(live)}개), "
+                f"기대 {n_prompt}~{n_prompt + n_completion - 1}({n_completion}개) — 프롬프트 마스킹이 맞지 않는다"
+            )
+        if any(row_labels[i] != row_ids[i] for i in live):
+            raise CheckError(f"행 {row}: 라벨이 입력 토큰과 다르다")

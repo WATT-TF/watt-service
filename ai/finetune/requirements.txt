@@ -1,0 +1,8 @@
+# GPU Pod 학습용(채점 경로·uv 워크스페이스 의존성 아님). torch는 Pod 이미지의 CUDA 빌드를 쓴다.
+# 버전은 Qwen3 지원(transformers ≥ 4.51)과 SFTConfig.max_length·completion_only_loss가 있는 TRL 기준. Pod에서 처음 설치할 때 확인한다.
+transformers==4.53.2
+trl==0.19.1
+peft==0.16.0
+accelerate==1.9.0
+datasets==3.6.0
+safetensors>=0.4
