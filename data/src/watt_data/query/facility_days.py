@@ -56,10 +56,11 @@ def filter_text(facility_ids: Sequence[str], window: Period | None) -> str:
 
 
 def facility_coverage(call: ToolCall, has_values: bool) -> Coverage:
-    """설비 도구의 coverage. 값이 없으면 none, 기간이 잘렸거나 넣은 설비 중 일부 기간만 데이터가 있으면 partial.
+    """기간 조회 설비 도구의 coverage. 값이 없으면 none, 기간이 잘렸거나 넣은 설비 중 일부 기간만 데이터가 있으면 partial.
 
-    데이터가 없어 뺀 설비(`members.excluded`)는 coverage를 낮추지 않는다. 그 설비가 질의 대상인지에 따른
-    status·caveat(예: 짧은 이력 설비)는 `members`와 `usage`를 보고 caveat 판정이 정한다.
+    기간 조회 도구에 한해, 요청 기간에 데이터가 없어 뺀 설비(`members.excluded`) 자체는 coverage를 낮추지 않는다.
+    coverage가 유지돼도 최종 status·caveat에는 제외 사실을 반영한다(`members`·`usage`를 보고 caveat 판정이 정한다).
+    `list_facilities`는 이 함수를 쓰지 않고, 숫자 없는 설비가 있으면 partial로 둔다.
     """
     if not has_values:
         return "none"
