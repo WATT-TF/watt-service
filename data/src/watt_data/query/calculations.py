@@ -180,29 +180,29 @@ def _missing_requested_dates(rows, dk, start=None, end=None) -> bool:
 
 
 def _generation_caveats(rows, dk, gk, start=None, end=None, **kwargs):
-    caveats = _caveats(rows, dk, **kwargs)
-    if any(number(row, gk) is None for row in rows):
-        caveats.append("UNOBSERVED_GENERATION")
-    if _missing_requested_dates(rows, dk, start, end):
-        caveats.append("MISSING_REQUESTED_DATES")
+    # Blank values and row-less dates are skipped, never zero: ZERO_OR_MISSING_DAYS per the data dictionary.
+    caveats, fac = _caveats(rows, dk, **kwargs), kwargs.get("facilities")
+    late = fac and all(str(f).endswith(("06", "07")) for f in fac)  # absent dates precede the data, not gaps
+    gaps = _missing_requested_dates(rows, dk, start, end) and not late
+    if (gaps or any(number(row, gk) is None for row in rows)) and "ZERO_OR_MISSING_DAYS" not in caveats:
+        caveats.append("ZERO_OR_MISSING_DAYS")
     return caveats
 
 
-def _no_rows(dk, start=None, end=None, empty=None):
-    """No supplied rows matched the filter.
-
-    For a closed requested interval this means every requested date is absent from the supplied
-    data: a partial answer without figures, flagged MISSING_REQUESTED_DATES (never a zero). Without
-    an interval there is nothing to answer from, which stays an out-of-scope refusal.
-    """
-    if start and end:
-        return CalculationResult(empty, [], _evidence("generation", [], dk), ["MISSING_REQUESTED_DATES"], "partial")
+def _no_rows(dk, start=None, end=None, empty=None, facilities=None):
+    """No rows matched: partial without figures for a closed interval (never a zero), else a refusal."""
+    if start and end:  # refused-or-partial for this case is decided in P1-X04
+        late = [f for f in facilities or [] if str(f).endswith(("06", "07"))]  # before its data starts
+        codes = ["SHORT_HISTORY_FACILITY"] * bool(late) + ["ZERO_OR_MISSING_DAYS"] * (
+            len(late) < len(facilities or "-")
+        )
+        return CalculationResult(empty, [], _evidence("generation", [], dk), codes, "partial")
     return CalculationResult(empty, [], _evidence("generation", [], dk), ["OUT_OF_SCOPE"], "refused")
 
 
 # Caveats that still describe an answer without figures. Value caveats such as
-# UNIT_CORRECTED_2025H1 or ZERO_OR_MISSING_DAYS only apply when a value was used.
-_NO_FIGURE_CAVEATS = ("UNOBSERVED_GENERATION", "MISSING_REQUESTED_DATES")
+# UNIT_CORRECTED_2025H1 only apply when a value was used.
+_NO_FIGURE_CAVEATS = ("SHORT_HISTORY_FACILITY", "ZERO_OR_MISSING_DAYS")
 
 
 def _unobserved(rows, dk, fk, gk, start=None, end=None, empty=None, facilities=None):
@@ -218,7 +218,7 @@ def _unobserved(rows, dk, fk, gk, start=None, end=None, empty=None, facilities=N
 def generation_sum(data, start=None, end=None, facilities=None):
     rows, dk, fk = _filtered(data, start, end, facilities)
     if not rows:
-        return _no_rows(dk, start, end)
+        return _no_rows(dk, start, end, facilities=facilities)
     gk, ck, ok = _generation_setup(rows)
     values = [_gen(r, gk, ck, ok) for r in rows]
     observed = [value for value in values if value is not None]
@@ -239,7 +239,7 @@ def generation_sum(data, start=None, end=None, facilities=None):
 def daily_generation(data, start=None, end=None, facilities=None):
     rows, dk, fk = _filtered(data, start, end, facilities)
     if not rows:
-        return _no_rows(dk, start, end, {})
+        return _no_rows(dk, start, end, {}, facilities)
     gk, ck, ok = _generation_setup(rows)
     grouped = defaultdict(float)
     for r in rows:
@@ -360,7 +360,7 @@ def rank_generation_groups(data, start=None, end=None, facilities=None, grouping
 def average_utilization(data, start=None, end=None, facilities=None):
     rows, dk, fk = _filtered(data, start, end, facilities)
     if not rows:
-        return _no_rows(dk, start, end)
+        return _no_rows(dk, start, end, facilities=facilities)
     uk = next((k for k in rows[0] if "이용률" in k or k.casefold() == "utilization"), None)
     values = []
     gk = _key(rows, "generation_kwh", "발전량_kWh", "발전량", index=6)
@@ -388,7 +388,7 @@ def rank_facilities(data, start=None, end=None, limit=None, facilities=None):
     """Facilities ordered by total generation, highest first; ties by facility ID ascending."""
     rows, dk, fk = _filtered(data, start, end, facilities)
     if not rows:
-        return _no_rows(dk, start, end, [])
+        return _no_rows(dk, start, end, [], facilities)
     gk, ck, ok = _generation_setup(rows)
     totals = defaultdict(float)
     for r in rows:
@@ -470,13 +470,13 @@ def weekly_smp_average(data, start=None, end=None):
 def estimated_settlement(generation_data, smp_data, start=None, end=None, facilities=None):
     gen, dk, fk = _filtered(generation_data, start, end, facilities)
     if not gen:
-        return _no_rows(dk, start, end)
+        return _no_rows(dk, start, end, facilities=facilities)
     gk, ck, ok = _generation_setup(gen)
     smp = _rows(smp_data)
     sd = _key(smp, "date", "일자", index=0)
     sk = _key(smp, "SMP_weekday_07to18", "SMP_주간평균_07to18", index=2)
     by_day = {r[sd]: number(r, sk) for r in date_filter(smp, sd, start, end)}
-    # Unobserved generation is skipped, not read as zero, and reported as UNOBSERVED_GENERATION.
+    # Unobserved generation is skipped, not read as zero, and reported as ZERO_OR_MISSING_DAYS.
     observed = [(r, value) for r in gen if (value := _gen(r, gk, ck, ok)) is not None]
     if not observed:
         return _unobserved(gen, dk, fk, gk, start, end, facilities=facilities)

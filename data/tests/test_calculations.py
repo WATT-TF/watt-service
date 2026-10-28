@@ -1,5 +1,6 @@
 import pytest
 
+from watt_contracts import CAVEAT_CODES
 from watt_data.paths import find_data_dir
 from watt_data.paths import provided_files as _data_files
 from watt_data.query.calculations import (
@@ -56,8 +57,9 @@ def test_generation_distinguishes_blank_null_zero_and_missing_requested_days():
     result = generation_sum(rows, "2025-01-01", "2025-01-04")
     assert result.value == 0
     assert result.status == "answered"
-    assert "UNOBSERVED_GENERATION" in result.data_caveats
-    assert "MISSING_REQUESTED_DATES" in result.data_caveats
+    # Blank, null and row-less days are all ZERO_OR_MISSING_DAYS (official 06 code), listed once.
+    assert result.data_caveats.count("ZERO_OR_MISSING_DAYS") == 1
+    assert set(result.data_caveats) <= set(CAVEAT_CODES)
 
 
 def test_generation_with_only_unobserved_values_is_partial_not_zero():
@@ -70,7 +72,7 @@ def test_generation_with_only_unobserved_values_is_partial_not_zero():
     )
     assert result.value is None
     assert result.status == "partial"
-    assert "UNOBSERVED_GENERATION" in result.data_caveats
+    assert result.data_caveats == ["ZERO_OR_MISSING_DAYS"]
 
 
 def test_batch_data_root_requires_one_csv_per_public_prefix(tmp_path):
@@ -80,3 +82,44 @@ def test_batch_data_root_requires_one_csv_per_public_prefix(tmp_path):
     (tmp_path / "00_duplicate.csv").write_text("x\n", encoding="utf-8")
     with pytest.raises(FileNotFoundError, match="00: "):
         _data_files(tmp_path)
+
+
+def _gen_rows(facility, *days):
+    return [{"facility_id": facility, "date": d, "generation_kwh": "10"} for d in days]
+
+
+def test_requested_range_without_rows_is_partial_missing_days_not_zero():
+    result = generation_sum(_gen_rows("SB-PV01", "2024-12-11", "2024-12-18"), "2024-12-12", "2024-12-17", ["SB-PV01"])
+    assert (result.value, result.figures, result.status) == (None, [], "partial")
+    assert result.data_caveats == ["ZERO_OR_MISSING_DAYS"]
+
+
+def test_range_before_short_history_data_is_short_history_not_missing_days():
+    rows = _gen_rows("BR-PV06", "2026-04-01", "2026-04-02")
+    empty = generation_sum(rows, "2026-03-01", "2026-03-31", ["BR-PV06"])
+    assert (empty.status, empty.data_caveats) == ("partial", ["SHORT_HISTORY_FACILITY"])
+    overlap = generation_sum(rows, "2026-03-30", "2026-04-02", ["BR-PV06"])
+    assert overlap.value == 20.0
+    assert "SHORT_HISTORY_FACILITY" in overlap.data_caveats
+    assert "ZERO_OR_MISSING_DAYS" not in overlap.data_caveats
+
+
+def test_mixed_facilities_without_rows_get_both_official_codes():
+    rows = _gen_rows("BR-PV06", "2026-04-01") + _gen_rows("SB-PV01", "2024-12-11")
+    result = generation_sum(rows, "2024-12-12", "2024-12-17", ["BR-PV06", "SB-PV01"])
+    assert result.data_caveats == ["SHORT_HISTORY_FACILITY", "ZERO_OR_MISSING_DAYS"]
+
+
+def test_generation_caveats_stay_inside_the_official_schema():
+    rows = [
+        {"facility_id": "A", "date": "2025-01-01", "generation_kwh": ""},
+        {"facility_id": "A", "date": "2025-01-03", "generation_kwh": "0"},
+    ]
+    smp = [{"date": "2025-01-01", "SMP_weekday_07to18": "100"}, {"date": "2025-01-03", "SMP_weekday_07to18": "100"}]
+    for result in (
+        generation_sum(rows, "2025-01-01", "2025-01-04"),
+        estimated_settlement(rows, smp, "2025-01-01", "2025-01-04"),
+        generation_sum(rows, "2025-02-01", "2025-02-02", ["A"]),
+    ):
+        assert set(result.data_caveats) <= set(CAVEAT_CODES)
+        assert len(result.data_caveats) == len(set(result.data_caveats))

@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 �
 
 ROOT = Path(__file__).resolve().parents[2]
 _REVIEWED_FILES_PRESENT = all(
-    (ROOT / path).is_file() for path in ("data/db/test_db_contract.py", "data/src/watt_data/evidence/provided.py")
+    (ROOT / path).is_file() for path in ("data/db/test_db_contract.py", "data/src/watt_data/evidence/build.py")
 )
 
 
@@ -234,21 +234,60 @@ def test_registered_exceptions_cover_only_the_reviewed_lines():
     assert sorted((path, len(lines)) for (path, _), lines in _REVIEWED_OVERLAPS.items()) == [
         ("data/db/test_db_contract.py", 1),
         ("data/src/watt_data/evidence/build.py", 1),
-        ("data/src/watt_data/evidence/provided.py", 2),
+        ("data/src/watt_data/query/metrics.py", 1),
+        ("data/tests/test_tool_declarations.py", 1),
     ]
     rows = _public_rows()
     audit = audit_generation_sources(ROOT, rows)
     assert sorted((item["file"], item["token_count"]) for item in audit["reviewed_overlaps"]) == [
         ("data/db/test_db_contract.py", 1),
         ("data/src/watt_data/evidence/build.py", 1),
-        ("data/src/watt_data/evidence/provided.py", 1),
+        ("data/src/watt_data/query/metrics.py", 1),
+        ("data/tests/test_tool_declarations.py", 1),
     ]
-    # 예외 없이 검사하면 등록한 세 파일의 단어 하나씩만 남는다(예외가 그 밖의 일치를 덮지 않음)
+    # 예외 없이 검사하면 등록한 파일마다 단어 하나씩만 남는다(예외가 그 밖의 일치를 덮지 않음)
     bare = audit_generation_sources(ROOT, rows, reviewed={})
     assert sorted(
         (item["file"].replace("\\", "/"), item["kind"], len(item.get("tokens", []))) for item in bare["findings"]
     ) == [
         ("data/db/test_db_contract.py", "token_overlap", 1),
         ("data/src/watt_data/evidence/build.py", "token_overlap", 1),
-        ("data/src/watt_data/evidence/provided.py", "token_overlap", 1),
+        ("data/src/watt_data/query/metrics.py", "token_overlap", 1),
+        ("data/tests/test_tool_declarations.py", "token_overlap", 1),
     ]
+
+
+# --- 일반 집계어 허용(DEC-20261028-03). 합성 질문만 쓴다 -------------------------------------------
+# 탐지 조건: 기준 질문과 겹치는 정규화 토큰 중 일반어도 아니고 검토 등록도 아닌 것이 하나라도 있으면 실패
+# (최소 겹침 수 기준 없음). 질문과 겹치지 않는 단어는 낯설어도 탐지 대상이 아니다.
+
+
+def _generic_audit(tmp_path, question, source):
+    _write_files(tmp_path, {_SYN_FILE: source})
+    records = [{"query_id": "synthetic-qid-7", "question": question}]
+    return audit_generation_sources(tmp_path, records, reviewed={})
+
+
+def test_generic_aggregation_words_alone_pass(tmp_path):
+    audit = _generic_audit(tmp_path, "제타발전소의 평균을 설비별 순위를", "# 평균은 설비별 순위를 본다\n")
+    assert audit["passed"] is True, audit["findings"]
+
+
+def test_generic_word_does_not_allow_compound_metric_name(tmp_path):
+    # 토큰 완전 일치: 일반어를 허용해도 그 단어로 시작하는 합성 지표명은 따로 탐지한다
+    audit = _generic_audit(tmp_path, "평균은 몰라도 평균퀘타량이 높은 날", "# 평균은 기준이고 평균퀘타량은 지표다\n")
+    assert _overlap_tokens(audit) == {(_SYN_FILE, "평균퀘타량")}
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("# 평균은 설비별 순위를 제타발전소 기준으로\n", {(_SYN_FILE, "제타발전소")}),
+        ("# 평균은 설비별 순위를 오메가창고 기준으로\n", set()),
+    ],
+    ids=["question-token-mixed-in", "unfamiliar-word-not-in-question"],
+)
+def test_only_question_tokens_outside_allowlist_are_detected(tmp_path, source, expected):
+    audit = _generic_audit(tmp_path, "제타발전소의 평균을 설비별 순위를", source)
+    assert _overlap_tokens(audit) == expected
+    assert audit["passed"] is (not expected)

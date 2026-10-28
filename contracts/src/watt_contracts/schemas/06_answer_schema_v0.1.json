@@ -161,8 +161,6 @@
           "ESTIMATED_SETTLEMENT",
           "CAPACITY_FACTOR_SIMPLE",
           "ZERO_OR_MISSING_DAYS",
-          "UNOBSERVED_GENERATION",
-          "MISSING_REQUESTED_DATES",
           "OUT_OF_SCOPE"
         ]
       }

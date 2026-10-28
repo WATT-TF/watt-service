@@ -1,0 +1,110 @@
+"""도구 등록부: 도구 이름 → 선언·실행 함수, 선언 JSON 한 벌, 공통 처리를 거친 호출.
+
+새 도구 = `tools/<도구>.py` 1개 + 아래 `TOOLS`에 1줄. 이름으로 분기(`if name == …`)하지 않는다.
+`call`은 선언과 같은 JSON Schema로 인자를 검사하고, 기간 해석·설비 펼침·members를 한 번에 해서 도구에 넘긴다.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Any
+
+from jsonschema import Draft202012Validator
+
+from .common import ToolError, ToolResult
+from .declaration import Tool, ToolCall
+from .frames import Frames
+from .selection import FacilitySelection, clip, expand_facilities, parse_period, split_members
+from .tools import capacity, conditional, facilities, generation, monthly, ranking, refuse, settlement, smp, weather
+
+TOOLS: tuple[Tool, ...] = (
+    facilities.TOOL,
+    generation.TOOL,
+    capacity.TOOL,
+    settlement.TOOL,
+    weather.TOOL,
+    smp.TOOL,
+    ranking.TOOL,
+    monthly.TOOL,
+    conditional.TOOL,
+    refuse.TOOL,
+)
+_BY_NAME = {tool.spec.name: tool for tool in TOOLS}
+if len(_BY_NAME) != len(TOOLS):
+    raise RuntimeError("도구 이름이 겹친다")
+_VALIDATORS = {name: Draft202012Validator(tool.spec.parameters) for name, tool in _BY_NAME.items()}
+
+
+def tool_names() -> list[str]:
+    return list(_BY_NAME)
+
+
+def declarations() -> list[dict[str, Any]]:
+    """OpenAI 호환 `tools` 선언(등록 순서). ai 도구 정의와 gemma v4.1 학습이 이 목록을 쓴다."""
+    return [tool.spec.declaration() for tool in TOOLS]
+
+
+def call(name: str, args: Any, frames: Frames) -> ToolResult | ToolError:
+    """도구 호출. 잘못된 이름·인자는 예외 대신 `ToolError`로 돌려준다(LLM 재계획용)."""
+    tool = _BY_NAME.get(name)
+    if tool is None:
+        return ToolError("unknown_tool", f"없는 도구: {name}", "name", tuple(_BY_NAME))
+    prepared = prepare(tool, args, frames)
+    if isinstance(prepared, ToolError):
+        return prepared
+    if tool.run is None:
+        return ToolError("not_implemented", f"{name}은 아직 구현되지 않았다")
+    return tool.run(prepared, frames)
+
+
+def prepare(tool: Tool, args: Any, frames: Frames) -> ToolCall | ToolError:
+    """인자 검사·기본값 채우기·기간·설비·members 공통 처리. 도구별 계산은 하지 않는다."""
+    spec = tool.spec
+    if not isinstance(args, Mapping):
+        return ToolError("bad_arguments", "인자는 JSON 객체여야 한다")
+    error = _schema_error(spec.name, args)
+    if error:
+        return error
+    filled = {**{k: s["default"] for k, s in spec.properties.items() if "default" in s}, **args}
+    for group in spec.all_or_none:
+        given = [k for k in group if k in args]
+        if given and len(given) != len(group):
+            return ToolError("bad_arguments", f"{'·'.join(group)}는 함께 주거나 함께 생략한다", given[0])
+    call = ToolCall(spec.name, MappingProxyType(filled))
+    if "start_date" not in spec.properties:
+        return call
+    period = parse_period(filled["start_date"], filled["end_date"])
+    if isinstance(period, ToolError):
+        return period
+    window, clipped = clip(period)
+    call = ToolCall(spec.name, call.args, period, window, clipped)
+    if "facility_ids" not in spec.properties:
+        return call
+    selection = expand_facilities(filled.get("facility_ids"), frames.facilities)
+    if isinstance(selection, ToolError):
+        return selection
+    return _with_members(call, selection, frames)
+
+
+def _with_members(call: ToolCall, selection: FacilitySelection, frames: Frames) -> ToolCall:
+    members, parts = split_members(selection.facility_ids, frames.facility_periods, call.window)
+    return ToolCall(
+        call.tool, call.args, call.period, call.window, call.clipped, selection, members, member_coverage=parts
+    )
+
+
+def _schema_error(name: str, args: Mapping[str, Any]) -> ToolError | None:
+    errors = sorted(_VALIDATORS[name].iter_errors(dict(args)), key=lambda e: list(e.absolute_path))
+    if not errors:
+        return None
+    first = errors[0]
+    field = str(first.absolute_path[0]) if first.absolute_path else None
+    if first.validator == "additionalProperties":
+        extra = sorted(set(args) - set(_BY_NAME[name].spec.properties))
+        field = extra[0] if extra else field
+        return ToolError("bad_arguments", f"{name}에 없는 인자: {', '.join(extra)}", field)
+    valid: tuple[str, ...] = ()
+    if first.validator == "enum":
+        valid = tuple(str(v) for v in first.validator_value)
+    return ToolError("bad_arguments", f"{field or '인자'}: {first.message}", field, valid)
