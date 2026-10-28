@@ -37,3 +37,34 @@ python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter o
 
 bf16 베이스에 병합하고 모든 가중치 bf16·LoRA 키 없음을 확인한 뒤 safetensors(+토크나이저·채팅 템플릿)로 저장한다.
 이 폴더가 RNGD `fxb build`의 입력이다(컴파일·서빙 절차는 `ai/serving/rngd/README.md`에 추가 예정).
+
+## 3. 도구 계획 정확도 평가 (파인튜닝 전후·모델 비교)
+
+같은 코드로 OpenAI 호환 엔드포인트면 어디든 잰다(Ollama·GPU vLLM·RNGD furiosa-llm). 접속정보는 `EXT_LLM_*`(`.env`)로만 넘긴다.
+평가 세트: 합성 홀드아웃(`out/finetune/eval.jsonl`, 정답 호출 있음)과 공개 질문(평가 전용, 정답 호출 없음 → 스키마 유효·거부·응답시간만).
+
+**Pod에서 베이스 Qwen3-8B부터** (vLLM, 학습 데이터와 같은 hermes 파서·thinking 꺼짐):
+
+```bash
+vllm serve Qwen/Qwen3-8B --revision <커밋> --host 127.0.0.1 --port 8000 \
+  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
+export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_MODEL=Qwen/Qwen3-8B EXT_LLM_TEMPERATURE=0
+
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-qwen3-8b --out out/plan_accuracy/base_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-qwen3-8b --out out/plan_accuracy/base_public.json
+```
+
+파인튜닝 후: 병합 모델(`out/merged`)을 같은 옵션으로 띄우고 `--label lora-qwen3-8b`로 같은 두 명령을 돌린다.
+RNGD: `ai/serving/rngd/README.md`대로 띄우고 `EXT_LLM_BASE_URL`·`EXT_LLM_MODEL`만 바꾼다(코드 변경 없음).
+Ollama: `EXT_LLM_BASE_URL=http://<호스트>:11434/v1`. thinking 끄는 옵션은 서버마다 달라 `EXT_LLM_EXTRA_BODY`로 넘긴다.
+
+비교표:
+
+```bash
+uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/*.json --out out/plan_accuracy/compare.md
+```
+
+- 요청 본문에 `chat_template_kwargs.enable_thinking`을 생성 데이터의 thinking 값으로 넣는다(모르는 서버는 무시).
+- 한 run JSON에 모델·엔드포인트(키·쿼리 제거)·temperature·프롬프트 버전·데이터 시드·정규화 규칙(`norm_v1`)·지표·문항별 결과가 남는다.
+  같은 커밋·같은 데이터(`summary.json`)로 모델만 바꿔 비교한다. 결과 파일은 커밋하지 않는다(PR 본문·DEC에 표만 붙인다).
+- `--limit N`으로 먼저 몇 문항만 돌려 접속·파서를 확인한다(`parse_sources.content`가 0이 아니면 서버 tool-call 파서 설정 문제).
