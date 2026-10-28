@@ -94,8 +94,7 @@ def test_unflagged_zero_and_missing_values():
     rows = [_row("2024-07-01", "10", "10", "N"), _row("2024-07-02", "0", "0", "N"), _row("2024-07-03", "", "", "N")]
     result = generation_sum(rows, "2024-07-01", "2024-07-03")
     assert result.value == pytest.approx(10.0)
-    assert "UNOBSERVED_GENERATION" in result.data_caveats
-    assert "ZERO_OR_MISSING_DAYS" in result.data_caveats
+    assert result.data_caveats.count("ZERO_OR_MISSING_DAYS") == 1
 
 
 def test_mixed_period_across_both_correction_boundaries():

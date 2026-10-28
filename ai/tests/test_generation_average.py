@@ -121,7 +121,7 @@ def test_zero_day_counts_and_missing_day_is_not_interpolated(answer_for):
     answer = answer_for(rows, AVERAGE_Q)
     figure = _only_figure(answer)
     assert figure["value"] == 15.0  # (0 + 30) / 2 observed days; 07-02 has no row
-    assert {"ZERO_OR_MISSING_DAYS", "MISSING_REQUESTED_DATES"} <= set(answer["data_caveats"])
+    assert answer["data_caveats"].count("ZERO_OR_MISSING_DAYS") == 1
 
 
 def test_single_day_average_equals_that_day(answer_for):
@@ -140,7 +140,7 @@ def test_monthly_daily_average_per_month_with_its_own_period(answer_for):
     assert {f["formula"] for f in answer["figures"]} == {"average(generation) by month"}
     assert {f["unit"] for f in answer["figures"]} == {"kWh"}
     assert {f["facility_id"] for f in answer["figures"]} == {"BR-PV01"}
-    assert {"ZERO_OR_MISSING_DAYS", "UNOBSERVED_GENERATION", "MISSING_REQUESTED_DATES"} <= set(answer["data_caveats"])
+    assert answer["data_caveats"].count("ZERO_OR_MISSING_DAYS") == 1
 
 
 def test_monthly_total_keeps_sums(answer_for):
@@ -203,7 +203,7 @@ def test_requested_dates_without_rows_are_partial_not_zero(answer_for, question)
     answer = answer_for(ONE_FACILITY, question)
     assert answer["status"] == "partial"
     assert answer["figures"] == []
-    assert answer["data_caveats"] == ["MISSING_REQUESTED_DATES"]
+    assert answer["data_caveats"] == ["ZERO_OR_MISSING_DAYS"]
     assert [e["row_count"] for e in answer["evidence"]] == [0]
     assert answer["validation"] == VALID
 
@@ -225,8 +225,7 @@ def test_rows_without_any_observed_value_are_partial_not_zero(answer_for, tmp_pa
     answer = answer_for(rows, ask.format(y=year), smp=[f"{year}-03-0{d},육지,100" for d in (1, 2)])
     assert answer is not None
     assert (answer["status"], answer["figures"]) == ("partial", [])
-    assert "UNOBSERVED_GENERATION" in answer["data_caveats"]
-    assert set(answer["data_caveats"]) <= {"UNOBSERVED_GENERATION", "MISSING_REQUESTED_DATES"}
+    assert answer["data_caveats"] == ["ZERO_OR_MISSING_DAYS"]
     assert answer["validation"] == VALID
 
 

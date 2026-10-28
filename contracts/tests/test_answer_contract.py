@@ -26,3 +26,17 @@ def test_unknown_field_is_rejected():
     example = json.loads((EXAMPLES / "06_answer_example_answered.json").read_text(encoding="utf-8"))
     example["extra"] = 1
     assert schema_errors(example)
+
+
+def test_caveat_codes_are_exactly_the_supplied_eight():
+    # 06 is the Aimwith-supplied file, byte for byte. Codes outside it fail the evaluator's schema check.
+    assert CAVEAT_CODES == (
+        "UNIT_CORRECTED_2025H1",
+        "NO_IRRADIANCE_BEFORE_2024_03",
+        "NO_WEATHER_2026",
+        "SHORT_HISTORY_FACILITY",
+        "ESTIMATED_SETTLEMENT",
+        "CAPACITY_FACTOR_SIMPLE",
+        "ZERO_OR_MISSING_DAYS",
+        "OUT_OF_SCOPE",
+    )
