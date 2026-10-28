@@ -177,8 +177,9 @@ class ToolResult:
     """도구 반환.
 
     - `values`: 답변 수치(figures) 후보.
-    - `diagnostics`: 진단용 값(예: 원본÷보정 배율). **figures 후보가 아니다.** 답 조립은 이 값을 figures에 넣지 않고,
-      출력 허용 여부는 별도 확인 뒤 정한다. 값이 `values`와 섞이지 않게 필드를 나눴다.
+    - `diagnostics`: 진단용 값(예: 원본÷보정 배율). **figures 후보가 아니다.** 답 조립은 이 값을 figures에 넣지 않고
+      `answer_summary`에도 숫자로 인용하지 않는다(요약은 figures 값만 인용). 출력 허용 여부는 별도 확인 뒤 정한다.
+      값이 `values`와 섞이지 않게 필드를 나눴다.
     """
 
     tool: str
