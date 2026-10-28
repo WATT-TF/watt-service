@@ -202,6 +202,7 @@ services:
       EXT_LLM_BASE_URL: ${EXT_LLM_BASE_URL:-}
       EXT_LLM_MODEL: ${EXT_LLM_MODEL:-}
       EXT_LLM_REASONING_EFFORT: ${EXT_LLM_REASONING_EFFORT:-}
+      EXT_LLM_API_KEY: ${EXT_LLM_API_KEY:-}    # 비우면 키 없이 접속. LLM_API_KEY를 다른 호스트로 보내지 않는다
     volumes:
       - ./infra/scripts/llm_check.py:/opt/llm_check.py:ro
     command: ["python", "/opt/llm_check.py"]
