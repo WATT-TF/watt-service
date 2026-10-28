@@ -1,10 +1,12 @@
-"""make llm-check: 도커 밖 Ollama(OpenAI 호환 API) 연결 확인.
+"""make llm-check: 도커 밖 LLM 서버(OpenAI 호환 API: Ollama·furiosa-llm 등) 연결 확인.
 
 컨테이너 안에서 실행해 host.docker.internal 경로까지 확인한다.
 확인 대상(같은 주소·모델은 한 번만):
   채점  LLM_BASE_URL + LLM_MODEL, (설정했으면) LLM_COMPOSER_MODEL
   확장  EXT_LLM_BASE_URL + EXT_LLM_MODEL (비우면 LLM_*와 같음)
-LLM_REASONING_EFFORT(확장은 EXT_LLM_REASONING_EFFORT)가 있으면 reasoning_effort로 보낸다.
+reasoning_effort는 LLM_REASONING_EFFORT(확장은 EXT_LLM_REASONING_EFFORT, 비우면 채점값)를
+Ollama 서버에만 보낸다. 다른 서버(furiosa-llm 등)는 값이 있어도 보내지 않는다.
+서버 종류는 주소의 /v1을 뗀 루트에 GET /api/version이 응답하는지로 판별한다(Ollama 전용 API).
 주소마다 GET /models, 모델마다 짧은 질문 1회. 첫 질문 시간에는 모델 적재 시간이 포함된다.
 주소·모델명은 코드에 쓰지 않고 환경변수로만 받는다.
 """
@@ -33,6 +35,14 @@ def _request(url: str, api_key: str, payload: dict | None = None) -> dict:
         req.add_header("Authorization", f"Bearer {api_key}")
     with urllib.request.urlopen(req, timeout=300) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _is_ollama(base_url: str, api_key: str) -> bool:
+    root = base_url.removesuffix("/v1")
+    try:
+        return "version" in _request(f"{root}/api/version", api_key)
+    except REQUEST_ERRORS:
+        return False
 
 
 def _targets() -> list[tuple[str, str, str, str]]:
@@ -67,6 +77,7 @@ def main() -> int:
 
     failed = False
     listed: dict[str, list[str]] = {}
+    ollama: dict[str, bool] = {}
     for label, base_url, model, reasoning in _targets():
         if base_url not in listed:
             try:
@@ -75,12 +86,19 @@ def main() -> int:
             except REQUEST_ERRORS as exc:
                 print(f"LLM_CHECK_FAILED: 모델 목록 조회 실패 ({base_url}/models): {exc}", file=sys.stderr)
                 return 1
-            print(f"models @ {base_url}: {', '.join(listed[base_url]) or '(없음)'}")
+            ollama[base_url] = _is_ollama(base_url, api_key)
+            server = "Ollama" if ollama[base_url] else "OpenAI 호환(Ollama 아님)"
+            print(f"models @ {base_url} [{server}]: {', '.join(listed[base_url]) or '(없음)'}")
 
         if model not in listed[base_url]:
-            print(f"[{label}] {model}: 모델 목록에 없음 (ollama pull/create 필요)", file=sys.stderr)
+            print(
+                f"[{label}] {model}: 서버 모델 목록에 없음 (서버에 그 이름으로 모델을 올렸는지 확인)",
+                file=sys.stderr,
+            )
             failed = True
             continue
+        if reasoning and not ollama[base_url]:
+            reasoning = ""  # Ollama 밖 서버는 reasoning_effort를 모르거나 다르게 해석한다
         payload = {
             "model": model,
             "messages": [{"role": "user", "content": "1+1은? 숫자만 답하세요."}],
