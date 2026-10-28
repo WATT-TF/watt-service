@@ -6,10 +6,17 @@ from collections.abc import Callable, Sequence
 
 import pytest
 
+from watt_data.query import metrics
 from watt_data.query.frames import Frames
 
 MASTER_HEADER = "설비ID,발전설비명_원본,사업현황_사업명,발전본부,설치유형_추정"
-SMP_HEADER = "일자,SMP_주간평균_07to18"
+SMP_COLUMNS = ("SMP_주간평균_07to18", "SMP_일가중평균_KPX", "SMP_단순평균", "SMP_최대", "SMP_최소")
+SMP_HEADER = "일자," + ",".join(SMP_COLUMNS)
+# 02 기상 열: 지표 표에서 읽는다. 표의 열 이름이 실제 파일과 맞는지는 실제 데이터 테스트(needs_data)가 확인한다
+WEATHER_COLUMNS = tuple(
+    metric.column for metric in (*metrics.WEATHER_OUTPUT_METRICS, *metrics.WEATHER_CONDITION_ONLY) if metric.column
+)
+WEATHER_HEADER = "ASOS지점,일자," + ",".join(WEATHER_COLUMNS)
 GEN_HEADER = "설비ID,발전설비명_원본,발전본부,설치유형_추정,일자,설비용량_kW,발전량_kWh,이용률,단위보정,발전량_원본_kWh,발전량_이상플래그"
 # 합성 설비 3기: 가본부 2기(지상형·건물형), 나본부 1기
 MASTER_ROWS = (
@@ -37,12 +44,12 @@ def _gen_row(
 
 @pytest.fixture
 def make_frames(tmp_path) -> Callable[..., Frames]:
-    def build(generation_rows: Sequence[str], smp_rows: Sequence[str] = ()) -> Frames:
-        """`smp_rows`: 03 행 `일자,SMP_주간평균_07to18`(예: "2024-01-01,120.5", 값이 빈 행은 "2024-01-01,")."""
+    def build(generation_rows: Sequence[str], smp_rows: Sequence[str] = (), weather_rows: Sequence[str] = ()) -> Frames:
+        """`smp_rows`: 03 행(`smp_row` 또는 "일자,SMP_주간평균" 앞쪽 열만), `weather_rows`: 02 행(`weather_row`)."""
         texts = {
             "00": "\n".join((MASTER_HEADER, *MASTER_ROWS)),
             "01": "\n".join((GEN_HEADER, *generation_rows)),
-            "02": "ASOS지점,일자",
+            "02": "\n".join((WEATHER_HEADER, *weather_rows)),
             "03": "\n".join((SMP_HEADER, *smp_rows)),
             "04": "설비ID,일자",
         }
@@ -60,3 +67,29 @@ def make_frames(tmp_path) -> Callable[..., Frames]:
 def gen_row() -> Callable[..., str]:
     """01 한 행을 만드는 함수(`_gen_row`)."""
     return _gen_row
+
+
+@pytest.fixture
+def weather_row() -> Callable[..., str]:
+    """02 한 행. `values`는 {열 이름: 값}, 주지 않은 열은 빈 값."""
+
+    def build(day: str, values: dict[str, str] | None = None) -> str:
+        values = values or {}
+        unknown = set(values) - set(WEATHER_COLUMNS)
+        assert not unknown, unknown
+        return ",".join(["235", day, *(values.get(column, "") for column in WEATHER_COLUMNS)])
+
+    return build
+
+
+@pytest.fixture
+def smp_row() -> Callable[..., str]:
+    """03 한 행. `values`는 {열 이름: 값}, 주지 않은 열은 빈 값."""
+
+    def build(day: str, values: dict[str, str] | None = None) -> str:
+        values = values or {}
+        unknown = set(values) - set(SMP_COLUMNS)
+        assert not unknown, unknown
+        return ",".join([day, *(values.get(column, "") for column in SMP_COLUMNS)])
+
+    return build

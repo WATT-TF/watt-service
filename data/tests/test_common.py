@@ -134,3 +134,11 @@ def test_excluded_days_reason_and_count():
         ExcludedDays("unknown", 1)
     with pytest.raises(ValueError):
         ExcludedDays("smp_missing", 0)  # 뺀 날이 없으면 만들지 않는다
+
+
+def test_excluded_day_reasons_cover_all_tools():
+    from watt_data.query.common import EXCLUDED_DAY_REASONS, ExcludedDays
+
+    assert EXCLUDED_DAY_REASONS == ("smp_missing", "metric_missing", "no_row")
+    for reason in EXCLUDED_DAY_REASONS:
+        assert ExcludedDays(reason, 1).reason == reason
