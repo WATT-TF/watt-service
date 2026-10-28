@@ -138,12 +138,47 @@ def test_aggregate_and_summary(bench, report, tmp_path):
     lines = table.splitlines()
     assert lines[1].count("---") == lines[0].count("|") - 1
     assert "| npu-test | m | 2 |" in table and "1/3" in table and "성공" in table
+    assert "KST" in table
     assert report.summary_markdown([]) == "(결과 JSON 없음)"
 
 
 def test_main_summary_option(bench, tmp_path, capsys):
     assert bench.main(["--summary", "--out", str(tmp_path)]) == 0
     assert "결과 JSON 없음" in capsys.readouterr().out
+
+
+def _bench_env(monkeypatch, base_url: str):
+    monkeypatch.setenv("BENCH_BASE_URL", base_url)
+    monkeypatch.setenv("BENCH_MODEL", "fake-model")
+    monkeypatch.setenv("BENCH_LABEL", "fake")
+    monkeypatch.setenv("BENCH_DEVICE", "none")
+    for name in ("BENCH_API_KEY", "BENCH_EXTRA_BODY", "BENCH_POWER_CMD", "BENCH_POWER_MATCH"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_all_failed_first_level_leaves_no_file(bench, monkeypatch, tmp_path, capsys):
+    _bench_env(monkeypatch, "http://127.0.0.1:9/v1")
+    argv = ["--concurrency", "2,4", "--requests", "2", "--warmup", "0", "--timeout", "2", "--out", str(tmp_path)]
+    assert bench.main(argv) == 2
+    assert list(tmp_path.iterdir()) == []
+    assert "BENCH_FAILED" in capsys.readouterr().err
+
+
+def test_successful_run_writes_kst_json(bench, target, monkeypatch, tmp_path):
+    _bench_env(monkeypatch, target.base_url)
+    argv = ["--concurrency", "1", "--requests", "1", "--warmup", "0", "--timeout", "10", "--out", str(tmp_path)]
+    assert bench.main(argv) == 0
+    [path] = list(tmp_path.glob("fake-*.json"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["measured_at"].endswith("+09:00")
+    assert data["levels"][0]["errors"] == 0 and data["tool_call"]["ok"] is True
+
+
+def test_to_kst(report):
+    assert report.to_kst("2026-10-28T02:19:00+0000") == "2026-10-28 11:19 KST"
+    assert report.to_kst("2026-10-28T11:28:00+09:00") == "2026-10-28 11:28 KST"
+    assert report.to_kst("2026-10-28T11:28:00") == "2026-10-28T11:28:00"
+    assert report.to_kst("알 수 없음") == "알 수 없음"
 
 
 def test_parse_watts(power):

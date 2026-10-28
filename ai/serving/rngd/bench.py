@@ -11,7 +11,8 @@
   BENCH_EXTRA_BODY 요청에 덧붙일 JSON(예: thinking 끄기 '{"chat_template_kwargs":{"enable_thinking":false}}')
 
 측정: 동시 요청 수준마다 스트리밍으로 TTFT·요청별 토큰/초·전체 처리량, 구간 전력,
-그리고 도구 호출 1건(tool_calls 이름·인자 확인) 성공 여부. 결과는 out/bench/<label>-<시각>.json.
+그리고 도구 호출 1건(tool_calls 이름·인자 확인) 성공 여부. 결과는 out/bench/<label>-<시각>.json(시각은 KST).
+첫 동시 수준의 요청이 전부 실패하면(서버 꺼짐·주소 오류) 결과 파일을 남기지 않고 종료 코드 2로 끝낸다.
   python ai/serving/rngd/bench.py --concurrency 1,4,8,16
   python ai/serving/rngd/bench.py --summary            # out/bench/*.json → 마크다운 비교표
 """
@@ -27,6 +28,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -60,6 +62,10 @@ TOOL = {
     },
 }
 TOOL_PROMPT = "가상설비A의 2024-05-01 하루 합계 발전량을 조회해 줘."
+
+
+class AllFailedError(RuntimeError):
+    """첫 동시 수준의 요청이 전부 실패했다. 이런 결과는 비교표에 섞이면 안 된다."""
 
 
 @dataclass(frozen=True)
@@ -213,16 +219,19 @@ def run(args) -> Path:
     idle = power.idle_watts(cmd, match)
     for _ in range(args.warmup):
         stream_once(target, PROMPTS[0], args.max_tokens, args.timeout)  # 적재·컴파일 시간을 측정에서 뺀다
+    measured_at = datetime.now(report.KST)
     levels = []
     for c in args.concurrency:
         level = run_level(target, cmd, match, c, args.requests or max(8, 2 * c), args)
         print(json.dumps(level, ensure_ascii=False), file=sys.stderr)
+        if not levels and level["errors"] == level["requests"]:
+            raise AllFailedError(f"동시 {c}: {level['requests']}건 전부 실패 {level['error_examples']}")
         levels.append(level)
     result = {
         "label": target.label,
         "model": target.model,
         "device": target.device,
-        "measured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "measured_at": measured_at.isoformat(timespec="seconds"),
         "settings": {
             "max_tokens": args.max_tokens,
             "warmup": args.warmup,
@@ -236,7 +245,7 @@ def run(args) -> Path:
     }
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{target.label}-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    path = out_dir / f"{target.label}-{measured_at.strftime('%Y%m%d-%H%M%S')}.json"
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return path
 
@@ -258,7 +267,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary:
         print(report.summary_markdown(sorted(Path(args.out).glob("*.json"))))
         return 0
-    print(run(args))
+    try:
+        print(run(args))
+    except AllFailedError as exc:
+        print(f"BENCH_FAILED: {exc} — 결과 파일을 남기지 않음", file=sys.stderr)
+        return 2
     return 0
 
 

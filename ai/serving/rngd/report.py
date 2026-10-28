@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+KST = timezone(timedelta(hours=9), "KST")
 
 
 def percentile(values: list[float], q: float) -> float | None:
@@ -46,6 +49,18 @@ def aggregate(concurrency: int, samples: list, wall_s: float, power_summary: dic
     }
 
 
+def to_kst(text: str) -> str:
+    """측정 시각(오프셋 포함 ISO) → 'YYYY-MM-DD HH:MM KST'. 이전 결과는 UTC(+0000)로 기록돼 있어 여기서 맞춘다.
+    오프셋이 없거나 읽을 수 없으면 원문 그대로."""
+    try:
+        moment = datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return str(text)
+    if moment.tzinfo is None:
+        return str(text)
+    return moment.astimezone(KST).strftime("%Y-%m-%d %H:%M KST")
+
+
 def _cell(value) -> str:
     return "-" if value is None else str(value)
 
@@ -65,7 +80,9 @@ def summary_markdown(paths: list[Path]) -> str:
         data = json.loads(path.read_text(encoding="utf-8"))
         tool = data.get("tool_call") or {}
         tool_cell = "성공" if tool.get("ok") else f"실패({tool.get('error', '')})"
-        idle.append(f"- {data['label']}: 유휴 전력 {_cell(data.get('idle_power_w'))} W, 측정 {data['measured_at']}")
+        idle.append(
+            f"- {data['label']}: 유휴 전력 {_cell(data.get('idle_power_w'))} W, 측정 {to_kst(data['measured_at'])}"
+        )
         for level in data["levels"]:
             cells = [
                 data["label"],
@@ -82,4 +99,5 @@ def summary_markdown(paths: list[Path]) -> str:
                 tool_cell,
             ]
             rows.append("| " + " | ".join(_cell(c) for c in cells) + " |")
-    return "\n".join(rows + [""] + idle)
+    note = "- 측정 시각은 KST(+09:00)로 바꿔 표시한다(JSON 원문의 오프셋 기준)."
+    return "\n".join(rows + [""] + idle + [note])
