@@ -9,6 +9,7 @@ import pytest
 from watt_data.query.frames import Frames
 
 MASTER_HEADER = "설비ID,발전설비명_원본,사업현황_사업명,발전본부,설치유형_추정"
+SMP_HEADER = "일자,SMP_주간평균_07to18"
 GEN_HEADER = "설비ID,발전설비명_원본,발전본부,설치유형_추정,일자,설비용량_kW,발전량_kWh,이용률,단위보정,발전량_원본_kWh,발전량_이상플래그"
 # 합성 설비 3기: 가본부 2기(지상형·건물형), 나본부 1기
 MASTER_ROWS = (
@@ -35,13 +36,14 @@ def _gen_row(
 
 
 @pytest.fixture
-def make_frames(tmp_path) -> Callable[[Sequence[str]], Frames]:
-    def build(generation_rows: Sequence[str]) -> Frames:
+def make_frames(tmp_path) -> Callable[..., Frames]:
+    def build(generation_rows: Sequence[str], smp_rows: Sequence[str] = ()) -> Frames:
+        """`smp_rows`: 03 행 `일자,SMP_주간평균_07to18`(예: "2024-01-01,120.5", 값이 빈 행은 "2024-01-01,")."""
         texts = {
             "00": "\n".join((MASTER_HEADER, *MASTER_ROWS)),
             "01": "\n".join((GEN_HEADER, *generation_rows)),
             "02": "ASOS지점,일자",
-            "03": "일자",
+            "03": "\n".join((SMP_HEADER, *smp_rows)),
             "04": "설비ID,일자",
         }
         paths = {}

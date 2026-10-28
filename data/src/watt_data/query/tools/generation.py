@@ -14,7 +14,7 @@ from .. import metrics as m
 from ..common import Evidence, ToolResult, Usage, ValueRow
 from ..csv_io import number
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, enum, frozen
-from ..facility_days import facility_coverage, filter_text, select_rows
+from ..facility_days import facility_coverage, facility_notes, filter_text, rank_by_facility, select_rows
 from ..frames import COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_RAW_GENERATION, COL_UNIT_FLAG, Frames, Row
 
 SPEC = ToolSpec(
@@ -78,7 +78,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
     notes = _notes(usage)
     if not observed:
         return ToolResult(SPEC.name, (), (evidence,), usage, facility_coverage(call, False), members, notes)
-    values = (_total(observed, bounds), *_by_facility(observed), _daily_mean(observed, bounds))
+    values = (_total(observed, bounds), *rank_by_facility(observed, UNIT, F_FACILITY), _daily_mean(observed, bounds))
     # 원본 진단을 요청했는데 배율을 만들지 못했으면 요청의 일부를 답할 수 없으므로 partial
     coverage = "partial" if raw_check in RAW_FAILED else facility_coverage(call, True)
     return ToolResult(SPEC.name, values, (evidence,), usage, coverage, members, notes, diagnostics)
@@ -93,20 +93,6 @@ def _total(observed: Observed, bounds: Bounds) -> ValueRow:
     days = {row[COL_DATE] for row, _ in observed}
     total = sum(value for _, value in observed)
     return ValueRow("기간 합계", total, UNIT, F_TOTAL, None, *bounds, None, len(days))
-
-
-def _by_facility(observed: Observed) -> list[ValueRow]:
-    """설비별 합계 내림차순. 같으면 설비ID 오름차순."""
-    totals: dict[str, float] = defaultdict(float)
-    days: dict[str, set[str]] = defaultdict(set)
-    for row, value in observed:
-        totals[row[COL_FACILITY_ID]] += value
-        days[row[COL_FACILITY_ID]].add(row[COL_DATE])
-    ordered = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
-    return [
-        ValueRow(facility_id, total, UNIT, F_FACILITY, facility_id, rank=rank, observed_days=len(days[facility_id]))
-        for rank, (facility_id, total) in enumerate(ordered, 1)
-    ]
 
 
 def _daily_mean(observed: Observed, bounds: Bounds) -> ValueRow:
@@ -146,15 +132,7 @@ _RAW_NOTES = {
 
 def _notes(usage: Usage) -> tuple[str, ...]:
     """숫자 없는 문장만 쓴다. 요약이 notes를 옮겨도 숫자 추적(요약 숫자 ⊂ figures)이 끊기지 않게 한다."""
-    notes = []
-    if usage.unit_corrected_rows:
-        notes.append("단위 보정 구간 행은 원본(Wh로 추정)을 kWh로 환산한 보정값이다")
-    if usage.zero_days:
-        notes.append("발전량이 영으로 기록된 행을 결측으로 보지 않고 포함했다(원인 불명)")
-    if usage.missing_days:
-        notes.append("발전량 값이 비었거나 행이 없는 설비-일이 있다(보간하지 않음)")
-    if usage.clipped:
-        notes.append("요청 기간을 제공 데이터 기간으로 잘랐다")
+    notes = facility_notes(usage)
     if usage.raw_check in _RAW_NOTES:
         notes.append(_RAW_NOTES[usage.raw_check])
     return tuple(notes)

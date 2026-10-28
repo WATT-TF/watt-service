@@ -122,3 +122,15 @@ def test_raw_check_codes():
         assert _usage(raw_check=code).raw_check == code
     with pytest.raises(ValueError):
         _usage(raw_check="failed")
+
+
+def test_excluded_days_reason_and_count():
+    from watt_data.query.common import ExcludedDays
+
+    usage = _usage(excluded_days=(ExcludedDays("smp_missing", 2),))
+    assert usage.to_dict()["excluded_days"] == [{"reason": "smp_missing", "days": 2}]
+    assert _usage().to_dict()["excluded_days"] == []
+    with pytest.raises(ValueError):
+        ExcludedDays("unknown", 1)
+    with pytest.raises(ValueError):
+        ExcludedDays("smp_missing", 0)  # 뺀 날이 없으면 만들지 않는다
