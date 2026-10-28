@@ -36,7 +36,18 @@ def test_tool_result_to_dict_matches_schema_shape():
         ("메모",),
     )
     out = result.to_dict()
-    assert list(out) == ["tool", "values", "members", "evidence", "usage", "coverage", "notes", "diagnostics"]
+    assert list(out) == [
+        "tool",
+        "values",
+        "members",
+        "evidence",
+        "usage",
+        "coverage",
+        "notes",
+        "diagnostics",
+        "facilities",
+    ]
+    assert out["facilities"] == []
     assert out["diagnostics"] == [] and out["usage"]["raw_check"] is None
     assert out["values"][0] == {
         "label": "2024-01",

@@ -29,6 +29,7 @@ COL_DATE = "일자"
 COL_GENERATION = "발전량_kWh"
 COL_RAW_GENERATION = "발전량_원본_kWh"
 COL_UNIT_FLAG = "단위보정"
+COL_CAPACITY = "설비용량_kW"  # 날짜별 등록 용량(2026-04-01부터 일부 설비 변경)
 
 
 class Frames:
