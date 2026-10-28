@@ -44,8 +44,11 @@ furiosa-llm serve <모델 아티팩트> \
 
 - **Qwen3는 `--reasoning-parser qwen3`를 꼭 준다.** 안 주면 `<think>…</think>`가 `content`에 섞여 나온다(1단계에서 확인).
 
-- **4장 사용**: `--devices "npu:4,npu:5,npu:6,npu:7"`. 2단계(8B 데이터 병렬)는 이 버전에 데이터 병렬 옵션이 있으면 그것으로 한 주소에 띄운다.
-  없으면 1장짜리 서버 4개를 포트만 바꿔 띄우고 각각 측정한다(한 `EXT_LLM_BASE_URL`로 묶이지 않으므로 PR에 그렇게 적는다).
+- **4장 사용**: `--devices "npu:4,npu:5,npu:6,npu:7"`. 2단계(8B 데이터 병렬)는 `-dp 4`로 한 주소에 띄운다.
+- **데이터 병렬 라우팅** `--data-parallel-routing-policy`: 기본값 `scoring`은 프리픽스 캐시 지역성을 우선해,
+  비슷한 프롬프트를 반복하는 벤치마크에서는 요청이 한 장에 쏠린다(2단계에서 4장 중 1장만 부하 확인).
+  **처리량 측정은 `round-robin`으로** 한다. 측정 중에는 다른 창에서 `watch -n1 furiosa-smi info`로 장별 전력을 보고
+  부하가 실제로 나뉘는지 확인한다.
 - **Qwen3 thinking 끄기**: 요청 본문에 `"chat_template_kwargs": {"enable_thinking": false}`를 넣는다.
   벤치마크는 `BENCH_EXTRA_BODY`로 넣는다(아래 3절). 끄지 않으면 TTFT·토큰 수에 thinking이 섞여 GPU와 비교가 안 된다.
 - 서버는 원격이므로 접속은 SSH 터널로 한다(DEC-20261028-01, 2절).
@@ -126,4 +129,8 @@ python3 ai/serving/rngd/bench.py --summary
 
 고정 조건: `--max-tokens 256`, `temperature 0`, 워밍업 2회(적재·컴파일 시간 제외), 수준별 요청 수 `max(8, 2×동시)`.
 프롬프트는 일반 서술형 합성 문장이다(공개 질문 원문 아님). 조건을 바꾸면 비교표에 적는다.
+
+**고동시성 주의**: `bench.py` 한 프로세스(스레드 기반)는 동시 64 수준에서 클라이언트 자체가 병목이 될 수 있다.
+필요하면 `BENCH_LABEL`만 바꾼 프로세스 여러 개로 동시 수를 나눠 같은 시각에 시작하고 처리량을 합산한다.
+시작 시각이 완전히 겹치지 않으면 합계는 상한값이므로 그렇게 적는다. 전력은 프로세스 하나에서만 재거나 `BENCH_DEVICE=none`으로 끈다.
 결과는 `out/bench/<label>-<시각>.json`(gitignore)에 쌓인다.
