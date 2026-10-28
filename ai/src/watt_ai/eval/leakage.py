@@ -16,6 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from watt_data.paths import provided_files
+from watt_data.query import registry
+
+from .leakage_vocab import data_dictionary_sources
 
 _TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_:-]{2,}|[^\W\d_]{3,}", re.UNICODE)
 _GENERIC = {
@@ -98,24 +101,8 @@ _REVIEWED_OVERLAPS: dict[tuple[str, str], frozenset[str]] = {
         }
     ),
     # (data/src/watt_data/evidence/provided.py의 등록 2줄은 그 단어가 일반 집계어가 되어 지웠다, DEC-20261028-03)
-    # 02 기상 조건 지표명(제공 열 이름이자 확정 도구 스키마의 조건 enum, DEC-20261028-03).
-    # 지표 표 한 줄과 선언 계약 테스트의 기대값 한 줄만 허용한다. 프롬프트·예시 등 다른 줄에 나오면 다시 검토한다.
-    (
-        "data/src/watt_data/query/metrics.py",
-        "88012e62c0efbf7d3a4417f7ec629207b14ca8b4418bc2e1e9e8b447729fd012",
-    ): frozenset(
-        {
-            "2d4365a7397b10ca8ba36ce611e47fb028ce12869ac7e2c471c9927b9502ff18",
-        }
-    ),
-    (
-        "data/tests/test_tool_declarations.py",
-        "88012e62c0efbf7d3a4417f7ec629207b14ca8b4418bc2e1e9e8b447729fd012",
-    ): frozenset(
-        {
-            "6a46a76f6a66210bb524bda3f1cc73af6959df9bd3a927c890752698e81c289f",
-        }
-    ),
+    # (02 기상 열 이름 등록 2줄 — metrics.py 지표 표, test_tool_declarations.py 기대값 — 은 01~04 열 이름이
+    #  데이터 사전 어휘로 허용되어 지웠다, DEC-20261028-04)
 }
 
 _KOREAN_SUFFIXES = (
@@ -192,6 +179,8 @@ def _literal_strings(path: Path) -> Iterable[str]:
 
 
 # 검사 대상: 영역 패키지 소스·테스트, DB 도구, 루트 진입점. 새 영역을 만들면 여기에 추가한다.
+# 프롬프트 파일(`core/prompts/*.md` 등)은 .py가 아니어도 생성 경로이므로 ai/src 아래 .md도 본다.
+_PROMPT_DIRS = ("ai/src",)
 _SUPPORTING_CODE_DIRS = (
     "contracts/src",
     "contracts/tests",
@@ -213,6 +202,10 @@ def _generation_source_paths(root: Path) -> list[Path]:
         directory = root / directory_name
         if directory.is_dir():
             paths.update(directory.rglob("*.py"))
+    for directory_name in _PROMPT_DIRS:
+        directory = root / directory_name
+        if directory.is_dir():
+            paths.update(directory.rglob("*.md"))
     return sorted(path for path in paths if path.is_file())
 
 
@@ -221,17 +214,14 @@ def audit_generation_sources(
 ) -> dict[str, Any]:
     """Return a deterministic, non-gold leakage audit for a public run.
 
-    Facility names and field vocabulary are explicitly allowed from 00 CSV;
+    Data-dictionary vocabulary (00 CSV, 01-04 column names, tool enum values,
+    period units; see leakage_vocab) is explicitly allowed;
     source findings therefore indicate only public-specific lexical overlap.
     Exact question text and exact query IDs are always checked separately.
     """
     all_paths = _generation_source_paths(root)
-    dictionary_tokens: set[str] = set()
-    for path in [provided_files()["00"]]:
-        try:
-            dictionary_tokens |= _tokens(path.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeError):
-            pass
+    dictionary = data_dictionary_sources(provided_files(), registry.declarations())
+    dictionary_tokens: set[str] = set().union(*(_tokens(text) for text in dictionary.values()))
     allowed = dictionary_tokens | _GENERIC
     ids = {str(row.get("query_id", "")) for row in records}
     questions = {str(row.get("question", "")) for row in records}
@@ -267,7 +257,10 @@ def audit_generation_sources(
     return {
         "checked_files": [str(path.relative_to(root)) for path in all_paths],
         "checked_contract_roots": ["run_*.py", *_SUPPORTING_CODE_DIRS],
-        "allowlist": {"data_dictionary": True, "generic_schema_vocabulary": sorted(_GENERIC)},
+        "allowlist": {
+            "data_dictionary": sorted(source for source, text in dictionary.items() if text),
+            "generic_schema_vocabulary": sorted(_GENERIC),
+        },
         "exact_question_matches": sum(item["kind"] == "exact_question" for item in findings),
         "exact_query_id_matches": sum(item["kind"] == "exact_query_id" for item in findings),
         "unallowlisted_token_matches": sum(item["kind"] == "token_overlap" for item in findings),

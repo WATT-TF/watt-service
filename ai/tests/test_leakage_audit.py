@@ -234,16 +234,12 @@ def test_registered_exceptions_cover_only_the_reviewed_lines():
     assert sorted((path, len(lines)) for (path, _), lines in _REVIEWED_OVERLAPS.items()) == [
         ("data/db/test_db_contract.py", 1),
         ("data/src/watt_data/evidence/build.py", 1),
-        ("data/src/watt_data/query/metrics.py", 1),
-        ("data/tests/test_tool_declarations.py", 1),
     ]
     rows = _public_rows()
     audit = audit_generation_sources(ROOT, rows)
     assert sorted((item["file"], item["token_count"]) for item in audit["reviewed_overlaps"]) == [
         ("data/db/test_db_contract.py", 1),
         ("data/src/watt_data/evidence/build.py", 1),
-        ("data/src/watt_data/query/metrics.py", 1),
-        ("data/tests/test_tool_declarations.py", 1),
     ]
     # 예외 없이 검사하면 등록한 파일마다 단어 하나씩만 남는다(예외가 그 밖의 일치를 덮지 않음)
     bare = audit_generation_sources(ROOT, rows, reviewed={})
@@ -252,8 +248,6 @@ def test_registered_exceptions_cover_only_the_reviewed_lines():
     ) == [
         ("data/db/test_db_contract.py", "token_overlap", 1),
         ("data/src/watt_data/evidence/build.py", "token_overlap", 1),
-        ("data/src/watt_data/query/metrics.py", "token_overlap", 1),
-        ("data/tests/test_tool_declarations.py", "token_overlap", 1),
     ]
 
 
@@ -291,3 +285,30 @@ def test_only_question_tokens_outside_allowlist_are_detected(tmp_path, source, e
     audit = _generic_audit(tmp_path, "제타발전소의 평균을 설비별 순위를", source)
     assert _overlap_tokens(audit) == expected
     assert audit["passed"] is (not expected)
+
+
+# --- 데이터 사전 어휘 허용(DEC-20261028-04). 열 이름·도구 enum·기간 단위만, 질문 원문·ID 검사는 그대로 ------
+
+
+def test_column_name_and_period_unit_are_allowed(tmp_path):
+    audit = _generic_audit(tmp_path, "제타발전소 평균전운량 상반기 기준", "# 조건: 평균전운량, 기간: 상반기\n")
+    assert audit["passed"] is True, audit["findings"]
+    assert {"02_columns", "tool_enums", "period_units"} <= set(audit["allowlist"]["data_dictionary"])
+
+
+def test_dictionary_words_do_not_cover_other_question_words(tmp_path):
+    audit = _generic_audit(tmp_path, "제타발전소 평균전운량 퀘타단어", "# 평균전운량 퀘타단어\n")
+    assert _overlap_tokens(audit) == {(_SYN_FILE, "퀘타단어")}
+
+
+def test_exact_question_made_only_of_dictionary_words_is_still_caught(tmp_path):
+    question = "평균전운량 상반기 일사합"
+    audit = _generic_audit(tmp_path, question, f"Q = '{question}'\n")
+    assert any(item["kind"] == "exact_question" for item in audit["findings"])
+
+
+def test_prompt_markdown_files_are_scanned(tmp_path):
+    records = [{"query_id": "synthetic-qid-6", "question": "synthetic prompt question"}]
+    _write_files(tmp_path, {"ai/src/pkg/prompts/plan_v9.md": "예시: synthetic prompt question\n"})
+    audit = audit_generation_sources(tmp_path, records, reviewed={})
+    assert any(item["kind"] == "exact_question" and item["file"].endswith("plan_v9.md") for item in audit["findings"])
