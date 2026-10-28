@@ -4,7 +4,7 @@
 대상은 환경변수로만 바꾼다(주소·모델을 코드에 쓰지 않는다):
   BENCH_BASE_URL   (비우면 EXT_LLM_BASE_URL)   예: .../v1
   BENCH_MODEL      (비우면 EXT_LLM_MODEL)
-  BENCH_API_KEY    (비우면 LLM_API_KEY)
+  BENCH_API_KEY    (비우면 EXT_LLM_API_KEY. 채점 키 LLM_API_KEY는 쓰지 않는다)
   BENCH_LABEL      결과 이름(예: gpu-ollama-8b, npu-8b-dp4). 비우면 모델명
   BENCH_DEVICE     npu | gpu | none  전력 기본 명령 선택
   BENCH_POWER_CMD  전력 명령 직접 지정(선택), BENCH_POWER_MATCH 줄 필터 정규식(선택)
@@ -100,7 +100,7 @@ def load_target() -> Target:
     return Target(
         base_url=base,
         model=model,
-        api_key=_env("BENCH_API_KEY", "LLM_API_KEY"),
+        api_key=_env("BENCH_API_KEY", "EXT_LLM_API_KEY"),
         label=_env("BENCH_LABEL") or model.replace("/", "_"),
         device=_env("BENCH_DEVICE") or "none",
         extra_body=json.loads(extra) if extra else {},

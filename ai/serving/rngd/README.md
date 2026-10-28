@@ -55,6 +55,7 @@ furiosa-llm serve <모델 아티팩트> \
   부하가 실제로 나뉘는지 확인한다.
 - **Qwen3 thinking 끄기**: 서버에서 `--default-chat-template-kwargs '{"enable_thinking": false}'`로 기본값을 끄거나,
   요청마다 본문에 `"chat_template_kwargs": {"enable_thinking": false}`를 넣는다. 벤치마크는 `BENCH_EXTRA_BODY`로 넣는다(아래 3절).
+  서버 옵션 방식은 아직 검증 전이다(측정은 요청마다 껐음). 이 옵션으로 띄운 뒤 `make llm-check`에서 `thinking 0자`가 나오는지 확인한다.
   끄지 않으면 TTFT·토큰 수에 thinking이 섞여 GPU와 비교가 안 된다.
 - **모델 캐시**: 공용 서버에는 모델이 `/root/.cache/huggingface`에 미리 받아져 있을 수 있다.
   단 furiosa-ai 모델은 기본 revision이 release 태그라, 캐시에 그 ref가 없으면 `HF_HUB_OFFLINE=1` 로드가
@@ -80,14 +81,20 @@ furiosa-llm serve furiosa-ai/Llama-3.3-70B-Instruct-FP8-dynamic \
 
 ## 2. 확장 경로 연결과 `llm_check`
 
-**SSH 터널(노트북에서 실행).** `make llm-check`는 컨테이너 안에서 `host.docker.internal`로 접속하므로
-터널을 루프백(`127.0.0.1`)이 아닌 `0.0.0.0`에 연다. 로컬 8000은 api가 쓰므로 8001을 쓴다.
+**SSH 터널(노트북에서 실행).** `make llm-check`는 컨테이너 안에서 `host.docker.internal`로 접속하므로,
+터널은 컨테이너에서 닿되 LAN에는 열리지 않는 주소에 연다. 로컬 8000은 api가 쓰므로 8001을 쓴다.
 
 ```bash
-ssh -N -L 0.0.0.0:8001:localhost:<serve 포트> -p <SSH 포트> <계정>@<서버>
+ssh -N -o ExitOnForwardFailure=yes -L <바인드 주소>:8001:localhost:<serve 포트> -p <SSH 포트> <계정>@<서버>
 ```
 
-> 주의: WSL2 nat 모드에서는 `0.0.0.0`이 LAN에 노출되지 않는다. **mirrored 모드면 LAN에 열리므로 측정이 끝나면 터널을 끈다.**
+| 환경 | `<바인드 주소>` | 이유 |
+|---|---|---|
+| 맥 (Docker Desktop) | `127.0.0.1` | Docker Desktop은 루프백으로 열어도 `host.docker.internal`이 닿는다 |
+| WSL·리눅스 (docker 엔진) | docker0 주소, 기본 `172.17.0.1` (`ip -4 addr show docker0`로 확인) | compose의 `host-gateway`가 이 주소로 풀린다 |
+
+> 주의: **`0.0.0.0`에 열지 않는다.** furiosa-llm은 키 없이 뜨므로, 맥에서는 LAN·공용 와이파이에 그대로 열리고
+> WSL2 mirrored 모드도 LAN에 열린다. LAN에 여는 것은 SSH 하나뿐이라는 원칙을 따른다(DEC-20261028-01). 측정이 끝나면 터널을 끈다.
 
 `.env`에 확장 경로만 넣는다(`LLM_*`는 바꾸지 않는다).
 
@@ -95,6 +102,7 @@ ssh -N -L 0.0.0.0:8001:localhost:<serve 포트> -p <SSH 포트> <계정>@<서버
 EXT_LLM_BASE_URL=http://host.docker.internal:8001/v1
 EXT_LLM_MODEL=<serve가 /v1/models에 내는 id 그대로>   # 예: furiosa-ai/Qwen3-8B-FP8
 EXT_LLM_REASONING_EFFORT=        # 비워 둔다
+EXT_LLM_API_KEY=                 # 서버에 키가 없으면 비워 둔다. 비우면 키를 보내지 않는다(LLM_API_KEY를 물려받지 않음)
 ```
 
 ```bash
@@ -121,7 +129,7 @@ scp -P <SSH 포트> -r ai/serving/rngd <계정>@<서버>:rngd
 | 변수 | 뜻 |
 |---|---|
 | `BENCH_BASE_URL`·`BENCH_MODEL` | 대상(비우면 `EXT_LLM_*`) |
-| `BENCH_API_KEY` | 키(비우면 `LLM_API_KEY`) |
+| `BENCH_API_KEY` | 키(비우면 `EXT_LLM_API_KEY`. 채점 키 `LLM_API_KEY`는 쓰지 않는다) |
 | `BENCH_LABEL` | 결과 이름. 표의 "대상" 열 (예: `gpu-ollama-8b`, `npu-qwen3-8b-1`) |
 | `BENCH_DEVICE` | `npu`(furiosa-smi) · `gpu`(nvidia-smi) · `none` |
 | `BENCH_POWER_CMD`·`BENCH_POWER_MATCH` | 전력 명령 직접 지정 · 더할 줄 정규식(선택) |
