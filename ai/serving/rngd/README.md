@@ -11,47 +11,61 @@ furiosa-llm의 OpenAI 호환 엔드포인트를 **확장 경로**(`EXT_LLM_*`)�
 설치는 하지 않는다. 서버에 이미 깔린 SDK/펌웨어(2026.4.0)와 장치(RNGD 4장, `npu4`~`npu7`)를 확인만 한다.
 
 ```bash
-furiosa-llm --version          # 2026.4.0 계열인지
+furiosa-llm version            # 2026.4.0 계열인지 (서브커맨드다. --version은 오류)
 furiosa-smi info               # npu4~npu7 4장, 펌웨어 버전, 전력(W) 열이 보이는지
 furiosa-llm serve --help       # 아래 옵션 이름(--devices, --tool-call-parser 등)이 이 버전에 있는지
 ```
 
 `furiosa-smi info` 출력에서 전력 열의 형식(예: `40.0 W`)을 확인해 둔다. `bench.py`는 출력의 `<숫자> W`를 더한다.
-다른 장치(다른 사람이 쓰는 NPU)가 같은 출력에 나오면 `BENCH_POWER_MATCH='npu[4-7]'`로 줄을 거른다.
+다른 장치(다른 사람이 쓰는 NPU)가 같은 출력에 나오면 `BENCH_POWER_MATCH`로 줄을 거른다(3절).
+
+서버에 직접 만든 계정을 쓰면 홈 폴더 소유권(`chown`)과 NPU 장치 그룹 권한을 먼저 확인한다.
 
 ## 1. 모델 단계
 
 작은 모델부터 올리며 단계마다 `llm_check`와 `bench.py`를 돌린다. 모델은 RNGD용으로 컴파일된 FP8 아티팩트를 쓴다.
 
-| 단계 | 모델 | NPU | `--tool-call-parser` | 비고 |
-|---|---|---|---|---|
-| 1 | Qwen3-8B-FP8 | 1장 (`npu:4`) | `hermes` | thinking 끄기 필요 |
-| 2 | Qwen3-8B-FP8 데이터 병렬 | 4장 (`npu:4`~`npu:7`) | `hermes` | 동시 처리량 비교용 |
-| 3 | EXAONE-4.0-32B-FP8 또는 Qwen3-32B-FP8 | 4장 | Qwen3: `hermes` / EXAONE: `serve --help`·모델 카드로 확인 | 32B급 품질 확인 |
-| 4 | Llama-3.3-70B-Instruct-FP8 | 4장 | `llama3_json` | 최대 모델 |
+| 단계 | 모델 | NPU | `--tool-call-parser` | `--reasoning-parser` | 비고 |
+|---|---|---|---|---|---|
+| 1 | Qwen3-8B-FP8 | 1장 (`npu:4`) | `hermes` | `qwen3` | thinking 끄기 필요 |
+| 2 | Qwen3-8B-FP8 데이터 병렬 | 4장 (`npu:4`~`npu:7`) | `hermes` | `qwen3` | 동시 처리량 비교용 |
+| 3 | EXAONE-4.0-32B-FP8 또는 Qwen3-32B-FP8 | 4장 | Qwen3: `hermes` / EXAONE: `serve --help`·모델 카드로 확인 | Qwen3: `qwen3` / EXAONE: 확인 필요 | 32B급 품질 확인 |
+| 4 | Llama-3.3-70B-Instruct-FP8 | 4장 | `llama3_json` | 확인 필요 | 최대 모델 |
 
-실행 형태(옵션 이름은 0단계 `--help` 결과에 맞춘다):
+실행 형태(옵션 이름은 0단계 `--help` 결과에 맞춘다). Qwen3 예:
 
 ```bash
 furiosa-llm serve <모델 아티팩트> \
   --devices "npu:4" \
   --host 0.0.0.0 --port <포트> \
-  --enable-auto-tool-choice --tool-call-parser hermes
+  --enable-auto-tool-choice --tool-call-parser hermes \
+  --reasoning-parser qwen3
 ```
+
+- **Qwen3는 `--reasoning-parser qwen3`를 꼭 준다.** 안 주면 `<think>…</think>`가 `content`에 섞여 나온다(1단계에서 확인).
 
 - **4장 사용**: `--devices "npu:4,npu:5,npu:6,npu:7"`. 2단계(8B 데이터 병렬)는 이 버전에 데이터 병렬 옵션이 있으면 그것으로 한 주소에 띄운다.
   없으면 1장짜리 서버 4개를 포트만 바꿔 띄우고 각각 측정한다(한 `EXT_LLM_BASE_URL`로 묶이지 않으므로 PR에 그렇게 적는다).
 - **Qwen3 thinking 끄기**: 요청 본문에 `"chat_template_kwargs": {"enable_thinking": false}`를 넣는다.
   벤치마크는 `BENCH_EXTRA_BODY`로 넣는다(아래 3절). 끄지 않으면 TTFT·토큰 수에 thinking이 섞여 GPU와 비교가 안 된다.
-- 서버는 원격이므로 접속은 SSH 터널로 한다(DEC-20261028-01).
+- 서버는 원격이므로 접속은 SSH 터널로 한다(DEC-20261028-01, 2절).
 
 ## 2. 확장 경로 연결과 `llm_check`
+
+**SSH 터널(노트북에서 실행).** `make llm-check`는 컨테이너 안에서 `host.docker.internal`로 접속하므로
+터널을 루프백(`127.0.0.1`)이 아닌 `0.0.0.0`에 연다. 로컬 8000은 api가 쓰므로 8001을 쓴다.
+
+```bash
+ssh -N -L 0.0.0.0:8001:localhost:<serve 포트> -p <SSH 포트> <계정>@<서버>
+```
+
+> 주의: WSL2 nat 모드에서는 `0.0.0.0`이 LAN에 노출되지 않는다. **mirrored 모드면 LAN에 열리므로 측정이 끝나면 터널을 끈다.**
 
 `.env`에 확장 경로만 넣는다(`LLM_*`는 바꾸지 않는다).
 
 ```bash
-EXT_LLM_BASE_URL=<터널 주소>/v1
-EXT_LLM_MODEL=<serve가 /v1/models에 내는 모델 id>
+EXT_LLM_BASE_URL=http://host.docker.internal:8001/v1
+EXT_LLM_MODEL=<serve가 /v1/models에 내는 id 그대로>   # 예: furiosa-ai/Qwen3-8B-FP8
 EXT_LLM_REASONING_EFFORT=        # 비워 둔다
 ```
 
@@ -66,7 +80,15 @@ make llm-check
 ## 3. 측정 방법 (`bench.py`)
 
 GPU·NPU를 **같은 스크립트·같은 설정**으로 재고, 대상만 환경변수로 바꾼다. 전력 명령은 가속기가 있는 호스트에서만 읽히므로
-각 서버 호스트(또는 전력 명령이 되는 곳)에서 실행한다. 표준 라이브러리만 써서 `python3`만 있으면 된다.
+NPU 측정은 **RNGD 서버에서** 실행한다(GPU는 GPU 호스트에서). 표준 라이브러리만 써서 `python3`만 있으면 된다.
+
+서버로 폴더 복사(최신 scp는 SFTP라 `:~/경로`의 `~`를 못 풀어 실패한다. 홈 상대경로 `:rngd`를 쓴다):
+
+```bash
+scp -P <SSH 포트> -r ai/serving/rngd <계정>@<서버>:rngd
+```
+
+`BENCH_POWER_MATCH`는 쓰는 장수에 맞춘다: 1장이면 `'npu4'`, 4장부터 `'npu[4-7]'`.
 
 | 변수 | 뜻 |
 |---|---|
@@ -78,17 +100,18 @@ GPU·NPU를 **같은 스크립트·같은 설정**으로 재고, 대상만 환�
 | `BENCH_EXTRA_BODY` | 요청 본문에 덧붙일 JSON (thinking 끄기 등) |
 
 ```bash
-# NPU (Qwen3 thinking 끔)
-BENCH_LABEL=npu-qwen3-8b-1 BENCH_DEVICE=npu BENCH_POWER_MATCH='npu[4-7]' \
+# NPU 1장 (서버에서, Qwen3 thinking 끔)
+BENCH_BASE_URL=http://localhost:<serve 포트>/v1 BENCH_MODEL=furiosa-ai/Qwen3-8B-FP8 \
+BENCH_LABEL=npu-qwen3-8b-1 BENCH_DEVICE=npu BENCH_POWER_MATCH='npu4' \
 BENCH_EXTRA_BODY='{"chat_template_kwargs":{"enable_thinking":false}}' \
-  python3 ai/serving/rngd/bench.py --concurrency 1,4,8,16
+  python3 rngd/bench.py --concurrency 1,4,8,16 --out rngd/out
 
 # GPU (Ollama, 같은 계열 모델로 thinking 끔)
 BENCH_BASE_URL=<Ollama 주소>/v1 BENCH_MODEL=<모델> BENCH_LABEL=gpu-ollama-8b BENCH_DEVICE=gpu \
 BENCH_EXTRA_BODY='{"reasoning_effort":"none"}' \
   python3 ai/serving/rngd/bench.py --concurrency 1,4,8,16
 
-# 비교표(마크다운) → PR 본문·DEC에 붙인다
+# 비교표(마크다운) → PR 본문·DEC에 붙인다 (서버 결과 JSON은 out/bench로 가져와 함께 묶는다)
 python3 ai/serving/rngd/bench.py --summary
 ```
 
