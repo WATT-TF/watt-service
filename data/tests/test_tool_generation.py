@@ -23,6 +23,10 @@ def _ranked(result):
     return [(v.facility_id, v.value, v.rank) for v in result.values if v.rank is not None]
 
 
+def _has_number(note):
+    return any(ch.isdigit() for ch in note)
+
+
 def test_period_includes_both_ends_only(make_frames, gen_row):
     frames = make_frames(
         [
@@ -72,7 +76,7 @@ def test_zero_counts_as_zero_blank_and_absent_rows_are_missing(make_frames, gen_
     assert _value(result, "일 평균").value == 4.0  # (5 + 0 + 7) / 3
     assert (result.usage.zero_days, result.usage.missing_days) == (1, 2)
     assert result.evidence[0].row_count == 4  # 읽은 행(빈 값 행 포함)
-    assert any("0 행" in n for n in result.notes) and any("보간하지 않음" in n for n in result.notes)
+    assert any("영으로 기록된 행" in n for n in result.notes) and any("보간하지 않음" in n for n in result.notes)
 
 
 def test_facility_ranking_desc_ties_by_id(make_frames, gen_row):
@@ -183,7 +187,24 @@ def test_raw_diagnosis_outcomes_are_reported(make_frames, gen_row, rows, check, 
     result = _call(frames, start_date=day, end_date=day, facility_ids=["XA-PV01"], value_basis="원본")
     assert result.usage.raw_check == check and result.coverage == coverage
     assert result.diagnostics == () and any(note in n for n in result.notes)
+    assert not any(_has_number(n) for n in result.notes)
     assert _value(result, "기간 합계").value == float(rows[0][1])  # 보정 합계는 그대로 준다
+
+
+def test_notes_have_no_numbers(make_frames, gen_row):
+    """notes는 요약에 옮겨질 수 있으므로 숫자를 담지 않는다(요약 숫자 ⊂ figures 검사와 충돌 방지)."""
+    frames = make_frames(
+        [
+            gen_row("XA-PV01", "2023-11-01", "0"),  # 영 행
+            gen_row("XA-PV01", "2025-01-01", "3", flag="Y(÷1000)", raw=""),  # 보정 행, 원본 빔
+            # 2023-11-02~2024-12-31 행 없음
+        ]
+    )
+    result = _call(frames, start_date="2023-10-01", end_date="2025-01-01", facility_ids=["XA-PV01"], value_basis="원본")
+    usage = result.usage
+    assert (usage.unit_corrected_rows, usage.zero_days, usage.clipped, usage.raw_check) == (1, 1, True, "raw_missing")
+    assert usage.missing_days > 0 and len(result.notes) == 5  # notes 분기 전부
+    assert not any(_has_number(n) for n in result.notes)
 
 
 @pytest.mark.needs_data

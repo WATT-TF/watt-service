@@ -140,20 +140,21 @@ def _raw_diagnosis(corrected: Observed, bounds: Bounds) -> tuple[str, tuple[Valu
 _RAW_NOTES = {
     "not_applicable": "요청 범위에 단위 보정 행이 없어 원본÷보정 배율을 만들지 않았다",
     "raw_missing": "단위 보정 행 중 원본 값이 빈 행이 있어 원본÷보정 배율을 만들지 않았다",
-    "zero_denominator": "단위 보정 행의 보정값 합이 0이라 원본÷보정 배율을 정의할 수 없다",
+    "zero_denominator": "단위 보정 행의 보정값 합이 영이라 원본÷보정 배율을 정의할 수 없다",
 }
 
 
 def _notes(usage: Usage) -> tuple[str, ...]:
+    """숫자 없는 문장만 쓴다. 요약이 notes를 옮겨도 숫자 추적(요약 숫자 ⊂ figures)이 끊기지 않게 한다."""
     notes = []
     if usage.unit_corrected_rows:
-        notes.append("2025-01-01~06-30 행은 원본(Wh로 추정)을 1,000으로 나눈 보정값이다")
+        notes.append("단위 보정 구간 행은 원본(Wh로 추정)을 kWh로 환산한 보정값이다")
     if usage.zero_days:
-        notes.append("발전량 0 행을 0으로 포함했다(원인 불명)")
+        notes.append("발전량이 영으로 기록된 행을 결측으로 보지 않고 포함했다(원인 불명)")
     if usage.missing_days:
         notes.append("발전량 값이 비었거나 행이 없는 설비-일이 있다(보간하지 않음)")
     if usage.clipped:
-        notes.append("요청 기간을 제공 데이터 기간(2023-11-01~2026-08-31)으로 잘랐다")
+        notes.append("요청 기간을 제공 데이터 기간으로 잘랐다")
     if usage.raw_check in _RAW_NOTES:
         notes.append(_RAW_NOTES[usage.raw_check])
     return tuple(notes)
