@@ -91,8 +91,7 @@ def caveats_are_applicable(answer: Mapping[str, Any]) -> bool:
             "NO_WEATHER_2026",
             "SHORT_HISTORY_FACILITY",
             "NO_IRRADIANCE_BEFORE_2024_03",
-            "UNOBSERVED_GENERATION",
-            "MISSING_REQUESTED_DATES",
+            "ZERO_OR_MISSING_DAYS",
         }
     if "OUT_OF_SCOPE" in caveats:
         return False
@@ -134,11 +133,7 @@ def caveats_are_applicable(answer: Mapping[str, Any]) -> bool:
         "SHORT_HISTORY_FACILITY": any(str(f).endswith(("06", "07")) for f in facilities if f),
     }
     expected = {key for key, applies in rules.items() if applies}
-    return set(caveats) <= set(rules) | {
-        "ZERO_OR_MISSING_DAYS",
-        "UNOBSERVED_GENERATION",
-        "MISSING_REQUESTED_DATES",
-    } and expected <= set(caveats)
+    return set(caveats) <= set(rules) | {"ZERO_OR_MISSING_DAYS"} and expected <= set(caveats)
 
 
 def validate_answer(answer: Mapping[str, Any]) -> dict[str, Any]:
