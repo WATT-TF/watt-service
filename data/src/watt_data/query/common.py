@@ -194,10 +194,39 @@ class Usage:
 
 
 @dataclass(frozen=True)
+class FacilityRecord:
+    """설비 하나의 정보(`list_facilities`). 숫자 값(용량·일수)은 `values`에 따로 있다.
+
+    - `install_type`: 00 마스터의 추정 분류. `data_start`·`data_end`: 01에 행이 있는 첫날·마지막 날
+    - `short_history`: 데이터 기간이 공통 지원 범위 전체를 덮지 않음(설비 ID가 아니라 데이터 기간으로 판정)
+    """
+
+    facility_id: str
+    name: str
+    headquarters: str
+    install_type: str
+    data_start: date | None
+    data_end: date | None
+    short_history: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "facility_id": self.facility_id,
+            "name": self.name,
+            "headquarters": self.headquarters,
+            "install_type": self.install_type,
+            "data_start": _iso(self.data_start),
+            "data_end": _iso(self.data_end),
+            "short_history": self.short_history,
+        }
+
+
+@dataclass(frozen=True)
 class ToolResult:
     """도구 반환.
 
     - `values`: 답변 수치(figures) 후보.
+    - `facilities`: 설비 정보(이름·본부·설치유형·데이터 기간). `list_facilities`만 채운다.
     - `diagnostics`: 진단용 값(예: 원본÷보정 배율). **figures 후보가 아니다.** 답 조립은 이 값을 figures에 넣지 않고
       `answer_summary`에도 숫자로 인용하지 않는다(요약은 figures 값만 인용). 출력 허용 여부는 별도 확인 뒤 정한다.
       값이 `values`와 섞이지 않게 필드를 나눴다.
@@ -211,6 +240,7 @@ class ToolResult:
     members: Members | None = None
     notes: tuple[str, ...] = field(default=())
     diagnostics: tuple[ValueRow, ...] = field(default=())
+    facilities: tuple[FacilityRecord, ...] = field(default=())
 
     def __post_init__(self) -> None:
         if self.coverage not in COVERAGES:
@@ -228,6 +258,7 @@ class ToolResult:
             "coverage": self.coverage,
             "notes": list(self.notes),
             "diagnostics": [v.to_dict() for v in self.diagnostics],
+            "facilities": [f.to_dict() for f in self.facilities],
         }
 
 

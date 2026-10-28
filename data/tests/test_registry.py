@@ -115,9 +115,12 @@ def test_condition_triple_given_together_passes():
     assert isinstance(call, ToolCall) and call.args["n"] == 10 and call.args["order"] == "top"
 
 
-def test_call_unknown_tool_and_not_implemented():
+def test_call_unknown_tool_and_not_implemented(monkeypatch):
     error = registry.call("get_rec", {}, FRAMES)
     assert error.code == "unknown_tool" and "refuse" in error.valid
+    # 실행 함수가 없는 도구는 not_implemented. 실제 도구가 구현돼도 깨지지 않게 가짜 등록으로 본다
+    tools = {**registry._BY_NAME, "list_facilities": Tool(TOOLS["list_facilities"].spec)}
+    monkeypatch.setattr(registry, "_BY_NAME", tools)
     assert registry.call("list_facilities", {}, FRAMES).code == "not_implemented"
 
 
