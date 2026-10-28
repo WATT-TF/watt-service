@@ -150,6 +150,14 @@ def test_excluded_days_reason_and_count():
 def test_excluded_day_reasons_cover_all_tools():
     from watt_data.query.common import EXCLUDED_DAY_REASONS, ExcludedDays
 
-    assert EXCLUDED_DAY_REASONS == ("smp_missing", "metric_missing", "no_row")
+    assert EXCLUDED_DAY_REASONS == (
+        "smp_missing",
+        "metric_missing",
+        "no_row",
+        "irradiance_missing",
+        "irradiance_zero",
+        "generation_missing",
+        "capacity_missing",
+    )
     for reason in EXCLUDED_DAY_REASONS:
         assert ExcludedDays(reason, 1).reason == reason
