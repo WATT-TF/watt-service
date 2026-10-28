@@ -26,6 +26,10 @@ ERROR_CODES: tuple[str, ...] = (
     "not_implemented",
 )
 EXCLUDE_REASONS: tuple[str, ...] = ("no_data_in_period",)
+# 원본 대 보정 진단 결과(`get_generation` value_basis=원본). None = 진단을 요청하지 않음
+#   ok: 배율 계산함 · not_applicable: 범위에 보정 행이 없음 · raw_missing: 보정 행의 원본 값이 빔
+#   zero_denominator: 보정 행의 보정값 합이 0이라 배율을 정의할 수 없음
+RAW_CHECKS: tuple[str, ...] = ("ok", "not_applicable", "raw_missing", "zero_denominator")
 
 
 @dataclass(frozen=True)
@@ -145,6 +149,11 @@ class Usage:
     unit_corrected_rows: int = 0
     clipped: bool = False
     install_type_used: bool = False
+    raw_check: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.raw_check is not None and self.raw_check not in RAW_CHECKS:
+            raise ValueError(f"알 수 없는 원본 진단 결과: {self.raw_check}")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -159,11 +168,19 @@ class Usage:
             "unit_corrected_rows": self.unit_corrected_rows,
             "clipped": self.clipped,
             "install_type_used": self.install_type_used,
+            "raw_check": self.raw_check,
         }
 
 
 @dataclass(frozen=True)
 class ToolResult:
+    """도구 반환.
+
+    - `values`: 답변 수치(figures) 후보.
+    - `diagnostics`: 진단용 값(예: 원본÷보정 배율). **figures 후보가 아니다.** 답 조립은 이 값을 figures에 넣지 않고,
+      출력 허용 여부는 별도 확인 뒤 정한다. 값이 `values`와 섞이지 않게 필드를 나눴다.
+    """
+
     tool: str
     values: tuple[ValueRow, ...]
     evidence: tuple[Evidence, ...]
@@ -171,11 +188,12 @@ class ToolResult:
     coverage: Coverage
     members: Members | None = None
     notes: tuple[str, ...] = field(default=())
+    diagnostics: tuple[ValueRow, ...] = field(default=())
 
     def __post_init__(self) -> None:
         if self.coverage not in COVERAGES:
             raise ValueError(f"알 수 없는 coverage: {self.coverage}")
-        if self.coverage == "none" and any(v.value is not None for v in self.values):
+        if self.coverage == "none" and any(v.value is not None for v in (*self.values, *self.diagnostics)):
             raise ValueError("coverage=none인데 값이 있다")
 
     def to_dict(self) -> dict[str, Any]:
@@ -187,6 +205,7 @@ class ToolResult:
             "usage": self.usage.to_dict(),
             "coverage": self.coverage,
             "notes": list(self.notes),
+            "diagnostics": [v.to_dict() for v in self.diagnostics],
         }
 
 

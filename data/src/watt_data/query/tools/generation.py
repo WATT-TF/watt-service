@@ -41,10 +41,12 @@ UNIT = "kWh"
 F_TOTAL = f"sum({COL_GENERATION})"
 F_FACILITY = f"sum({COL_GENERATION}) by {COL_FACILITY_ID}"
 F_DAILY_MEAN = f"mean over {COL_DATE} of sum({COL_GENERATION}) by {COL_DATE}"
-F_RAW_RATIO = f"sum({COL_RAW_GENERATION}) / sum({COL_GENERATION}) where {COL_UNIT_FLAG}=Y"
+F_RAW_RATIO = f"sum({COL_RAW_GENERATION}) / sum({COL_GENERATION}) where trim({COL_UNIT_FLAG}) LIKE 'Y%'"
 RAW_BASIS = m.VALUE_BASES[1]
+RAW_FAILED = ("raw_missing", "zero_denominator")  # 원본 진단을 요청했지만 배율을 만들지 못한 경우
 
 Observed = Sequence[tuple[Row, float]]
+Bounds = tuple[date | None, date | None]
 
 
 def run(call: ToolCall, frames: Frames) -> ToolResult:
@@ -57,6 +59,8 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
     columns = (COL_FACILITY_ID, COL_DATE, COL_GENERATION, *((COL_UNIT_FLAG, COL_RAW_GENERATION) if raw else ()))
     evidence = Evidence(frames.file_name(m.GENERATION), filter_text(included, call.window), columns, len(picked.rows))
     corrected = [(row, value) for row, value in observed if _is_corrected(row)]
+    bounds: Bounds = (call.window.start, call.window.end) if call.window else (None, None)
+    raw_check, diagnostics = _raw_diagnosis(corrected, bounds) if raw else (None, ())
     selection = call.selection
     span = call.window or call.period
     usage = Usage(
@@ -69,22 +73,23 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
         unit_corrected_rows=len(corrected),
         clipped=call.clipped,
         install_type_used=selection.install_type_used if selection else False,
+        raw_check=raw_check,
     )
     notes = _notes(usage)
     if not observed:
         return ToolResult(SPEC.name, (), (evidence,), usage, facility_coverage(call, False), members, notes)
-    bounds = (call.window.start, call.window.end) if call.window else (None, None)
-    values = [_total(observed, bounds), *_by_facility(observed), _daily_mean(observed, bounds)]
-    if raw:
-        values.extend(_raw_ratio(corrected, bounds))
-    return ToolResult(SPEC.name, tuple(values), (evidence,), usage, facility_coverage(call, True), members, notes)
+    values = (_total(observed, bounds), *_by_facility(observed), _daily_mean(observed, bounds))
+    # 원본 진단을 요청했는데 배율을 만들지 못했으면 요청의 일부를 답할 수 없으므로 partial
+    coverage = "partial" if raw_check in RAW_FAILED else facility_coverage(call, True)
+    return ToolResult(SPEC.name, values, (evidence,), usage, coverage, members, notes, diagnostics)
 
 
 def _is_corrected(row: Row) -> bool:
-    return str(row.get(COL_UNIT_FLAG, "")).strip().upper().startswith("Y")
+    """단위 보정 행. 제공 값은 `Y(÷1000)`이다(앞뒤 공백 제거 후 Y로 시작, F_RAW_RATIO의 조건과 같다)."""
+    return str(row.get(COL_UNIT_FLAG, "")).strip().startswith("Y")
 
 
-def _total(observed: Observed, bounds: tuple[date | None, date | None]) -> ValueRow:
+def _total(observed: Observed, bounds: Bounds) -> ValueRow:
     days = {row[COL_DATE] for row, _ in observed}
     total = sum(value for _, value in observed)
     return ValueRow("기간 합계", total, UNIT, F_TOTAL, None, *bounds, None, len(days))
@@ -104,7 +109,7 @@ def _by_facility(observed: Observed) -> list[ValueRow]:
     ]
 
 
-def _daily_mean(observed: Observed, bounds: tuple[date | None, date | None]) -> ValueRow:
+def _daily_mean(observed: Observed, bounds: Bounds) -> ValueRow:
     """날짜별 설비 합의 날짜 평균. 값이 있는 행이 하나라도 있는 날만 센다(행 없는 날을 0으로 채우지 않음)."""
     per_day: dict[str, float] = defaultdict(float)
     for row, value in observed:
@@ -113,29 +118,44 @@ def _daily_mean(observed: Observed, bounds: tuple[date | None, date | None]) -> 
     return ValueRow("일 평균", mean, UNIT, F_DAILY_MEAN, None, *bounds, None, len(per_day))
 
 
-def _raw_ratio(corrected: Observed, bounds: tuple[date | None, date | None]) -> list[ValueRow]:
-    """진단용: 보정 행의 원본÷보정 배율. 원본 합계는 단위가 섞여(보정 구간은 Wh) 06 단위로 낼 수 없어 내지 않는다."""
-    corrected_total = sum(value for _, value in corrected)
-    if not corrected or corrected_total == 0:
-        return []
+def _raw_diagnosis(corrected: Observed, bounds: Bounds) -> tuple[str, tuple[ValueRow, ...]]:
+    """원본 대 보정 진단: (결과 코드, 진단 값). 코드는 `common.RAW_CHECKS`.
+
+    원본 합계는 내지 않는다. 보정 구간 원본은 Wh로 추정되는 값이라 kWh 행과 섞으면 06 단위로 표현할 수 없다.
+    대신 보정 행의 원본÷보정 배율을 진단 값(`diagnostics`, figures 후보 아님)으로 준다. 값을 추정해 채우지 않는다.
+    """
+    if not corrected:
+        return "not_applicable", ()
     raw_values = [number(row, COL_RAW_GENERATION) for row, _ in corrected]
     if any(value is None for value in raw_values):
-        return []  # 원본 값이 빈 보정 행이 있으면 배율을 만들지 않는다(추정하지 않음)
+        return "raw_missing", ()
+    corrected_total = sum(value for _, value in corrected)
+    if corrected_total == 0:
+        return "zero_denominator", ()
     days = {row[COL_DATE] for row, _ in corrected}
-    ratio = sum(raw_values) / corrected_total
-    return [ValueRow("원본÷보정 배율(진단용)", ratio, "배", F_RAW_RATIO, None, *bounds, None, len(days))]
+    ratio = sum(v for v in raw_values if v is not None) / corrected_total
+    return "ok", (ValueRow("원본÷보정 배율", ratio, "배", F_RAW_RATIO, None, *bounds, None, len(days)),)
+
+
+_RAW_NOTES = {
+    "not_applicable": "요청 범위에 단위 보정 행이 없어 원본÷보정 배율을 만들지 않았다",
+    "raw_missing": "단위 보정 행 중 원본 값이 빈 행이 있어 원본÷보정 배율을 만들지 않았다",
+    "zero_denominator": "단위 보정 행의 보정값 합이 0이라 원본÷보정 배율을 정의할 수 없다",
+}
 
 
 def _notes(usage: Usage) -> tuple[str, ...]:
     notes = []
     if usage.unit_corrected_rows:
-        notes.append("2025-01-01~06-30 행은 원본을 1,000으로 나눈 보정값이다")
+        notes.append("2025-01-01~06-30 행은 원본(Wh로 추정)을 1,000으로 나눈 보정값이다")
     if usage.zero_days:
         notes.append("발전량 0 행을 0으로 포함했다(원인 불명)")
     if usage.missing_days:
-        notes.append("설비 데이터 기간 안에 행이 없는 날이 있다(보간하지 않음)")
+        notes.append("발전량 값이 비었거나 행이 없는 설비-일이 있다(보간하지 않음)")
     if usage.clipped:
         notes.append("요청 기간을 제공 데이터 기간(2023-11-01~2026-08-31)으로 잘랐다")
+    if usage.raw_check in _RAW_NOTES:
+        notes.append(_RAW_NOTES[usage.raw_check])
     return tuple(notes)
 
 

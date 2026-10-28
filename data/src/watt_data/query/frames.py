@@ -25,7 +25,7 @@ COL_HEADQUARTERS = "발전본부"
 COL_INSTALL_TYPE = "설치유형_추정"
 # 01~04 공통
 COL_DATE = "일자"
-# 01 발전량. `발전량_kWh`는 2025-01-01~06-30 단위 보정을 반영한 값, 원본은 `발전량_원본_kWh`(그 구간은 실제 단위 Wh)
+# 01 발전량. `발전량_kWh`는 2025-01-01~06-30 단위 보정을 반영한 값, 원본은 `발전량_원본_kWh`(그 구간은 Wh로 추정)
 COL_GENERATION = "발전량_kWh"
 COL_RAW_GENERATION = "발전량_원본_kWh"
 COL_UNIT_FLAG = "단위보정"

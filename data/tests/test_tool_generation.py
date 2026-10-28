@@ -146,7 +146,7 @@ def test_evidence_and_result_contract(make_frames, gen_row):
     assert _value(result, "기간 합계").formula == "sum(발전량_kWh)"
 
 
-def test_unit_corrected_rows_and_raw_basis_ratio(make_frames, gen_row):
+def test_unit_corrected_rows_and_raw_basis_diagnosis(make_frames, gen_row):
     frames = make_frames(
         [
             gen_row("XA-PV01", "2024-12-31", "2"),
@@ -154,20 +154,36 @@ def test_unit_corrected_rows_and_raw_basis_ratio(make_frames, gen_row):
             gen_row("XA-PV01", "2025-01-02", "5", flag="Y(÷1000)"),  # 원본 5000
         ]
     )
-    plain = _call(frames, start_date="2024-12-31", end_date="2025-01-02", facility_ids=["XA-PV01"])
+    period = {"start_date": "2024-12-31", "end_date": "2025-01-02", "facility_ids": ["XA-PV01"]}
+    plain = _call(frames, **period)
     assert plain.usage.unit_corrected_rows == 2 and _value(plain, "기간 합계").value == 10.0  # 보정값 그대로
-    assert not any(v.unit == "배" for v in plain.values)
-    raw = _call(frames, start_date="2024-12-31", end_date="2025-01-02", facility_ids=["XA-PV01"], value_basis="원본")
-    ratio = next(v for v in raw.values if v.unit == "배")
-    assert ratio.value == 1000.0 and ratio.observed_days == 2
+    assert plain.usage.raw_check is None and plain.diagnostics == ()
+    raw = _call(frames, **period, value_basis="원본")
+    assert raw.usage.raw_check == "ok" and raw.coverage == "full"
+    (ratio,) = raw.diagnostics
+    assert (ratio.value, ratio.unit, ratio.observed_days) == (1000.0, "배", 2)
+    assert ratio.formula == "sum(발전량_원본_kWh) / sum(발전량_kWh) where trim(단위보정) LIKE 'Y%'"
+    assert not any(v.unit == "배" for v in raw.values)  # 진단 값은 figures 후보(values)에 없다
     assert _value(raw, "기간 합계").value == 10.0  # 원본 조회에서도 합계는 보정값
     assert raw.evidence[0].columns[-2:] == ("단위보정", "발전량_원본_kWh")
 
 
-def test_raw_ratio_not_made_from_blank_raw(make_frames, gen_row):
-    frames = make_frames([gen_row("XA-PV01", "2025-01-01", "3", flag="Y(÷1000)", raw="")])
-    result = _call(frames, start_date="2025-01-01", end_date="2025-01-01", facility_ids=["XA-PV01"], value_basis="원본")
-    assert not any(v.unit == "배" for v in result.values)
+@pytest.mark.parametrize(
+    ("rows", "check", "coverage", "note"),
+    [
+        ([("2024-12-31", "2", "N", None)], "not_applicable", "full", "보정 행이 없어"),
+        ([("2025-01-01", "3", "Y(÷1000)", "")], "raw_missing", "partial", "원본 값이 빈"),
+        ([("2025-01-01", "0", "Y(÷1000)", "0")], "zero_denominator", "partial", "정의할 수 없다"),
+    ],
+    ids=["no-corrected-rows", "raw-blank", "corrected-sum-zero"],
+)
+def test_raw_diagnosis_outcomes_are_reported(make_frames, gen_row, rows, check, coverage, note):
+    frames = make_frames([gen_row("XA-PV01", day, kwh, flag=flag, raw=raw) for day, kwh, flag, raw in rows])
+    day = rows[0][0]
+    result = _call(frames, start_date=day, end_date=day, facility_ids=["XA-PV01"], value_basis="원본")
+    assert result.usage.raw_check == check and result.coverage == coverage
+    assert result.diagnostics == () and any(note in n for n in result.notes)
+    assert _value(result, "기간 합계").value == float(rows[0][1])  # 보정 합계는 그대로 준다
 
 
 @pytest.mark.needs_data

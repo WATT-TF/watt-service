@@ -36,7 +36,8 @@ def test_tool_result_to_dict_matches_schema_shape():
         ("메모",),
     )
     out = result.to_dict()
-    assert list(out) == ["tool", "values", "members", "evidence", "usage", "coverage", "notes"]
+    assert list(out) == ["tool", "values", "members", "evidence", "usage", "coverage", "notes", "diagnostics"]
+    assert out["diagnostics"] == [] and out["usage"]["raw_check"] is None
     assert out["values"][0] == {
         "label": "2024-01",
         "facility_id": None,
@@ -102,3 +103,22 @@ def test_coverage_of():
     assert coverage_of(("full", "none")) == "partial"
     assert coverage_of(("none",)) == "none"
     assert coverage_of(()) == "none"
+
+
+def test_diagnostics_are_separate_from_values():
+    ratio = ValueRow("원본÷보정 배율", 1000.0, "배", "f")
+    result = ToolResult(
+        "t", (ValueRow("x", 1.0, "kWh", "f"),), (), _usage(raw_check="ok"), "full", diagnostics=(ratio,)
+    )
+    out = result.to_dict()
+    assert [v["unit"] for v in out["values"]] == ["kWh"]  # figures 후보에 진단 값이 섞이지 않는다
+    assert [v["unit"] for v in out["diagnostics"]] == ["배"] and out["usage"]["raw_check"] == "ok"
+    with pytest.raises(ValueError):
+        ToolResult("t", (), (), _usage(), "none", diagnostics=(ratio,))  # 값이 없으면 진단 값도 없다
+
+
+def test_raw_check_codes():
+    for code in ("ok", "not_applicable", "raw_missing", "zero_denominator"):
+        assert _usage(raw_check=code).raw_check == code
+    with pytest.raises(ValueError):
+        _usage(raw_check="failed")
