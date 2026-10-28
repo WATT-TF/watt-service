@@ -36,7 +36,7 @@ python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter o
 ```
 
 bf16 베이스에 병합하고 모든 가중치 bf16·LoRA 키 없음을 확인한 뒤 safetensors(+토크나이저·채팅 템플릿)로 저장한다.
-이 폴더가 RNGD `fxb build`의 입력이다(컴파일·서빙 절차는 `ai/serving/rngd/README.md`에 추가 예정).
+이 폴더가 RNGD `fxb build`의 입력이다(컴파일·서빙 절차는 `ai/serving/rngd/README.md` 4절, 전체 실행 순서는 `RUNBOOK.md`).
 
 ## 3. 도구 계획 정확도 평가 (파인튜닝 전후·모델 비교)
 

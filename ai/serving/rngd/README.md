@@ -167,3 +167,66 @@ python3 ai/serving/rngd/bench.py --summary
 필요하면 `BENCH_LABEL`만 바꾼 프로세스 여러 개로 동시 수를 나눠 같은 시각에 시작하고 처리량을 합산한다.
 시작 시각이 완전히 겹치지 않으면 합계는 상한값이므로 그렇게 적는다. 전력은 프로세스 하나에서만 재거나 `BENCH_DEVICE=none`으로 끈다.
 결과는 `out/bench/<label>-<시각>.json`(gitignore)에 쌓인다.
+
+## 4. 파인튜닝 병합 모델 → `fxb build` → 서빙 → `EXT_LLM_*` → `llm_check`
+
+도구 계획 LoRA를 병합한 bf16 모델(`ai/finetune/merge.py` 출력, `ai/finetune/README.md` 2절)을 RNGD에 올리는 순서다.
+채점 경로(`LLM_*`)는 그대로 두고 확장 경로로만 연결한다. 병합 모델·FXB는 커밋하지 않는다(HF private·MinIO).
+
+**4-1. 입력 확인(서버로 옮기기 전).** 병합 폴더에 safetensors 샤드, `merge_manifest.json`(샤드 해시), 토크나이저·`chat_template`이 있어야 한다.
+서버에서 받은 뒤 `merge_manifest.json`의 해시와 대조한다.
+
+```bash
+sha256sum <병합 폴더>/*.safetensors          # merge_manifest.json의 shards와 같아야 한다
+```
+
+**4-2. 컴파일(`fxb build`).** 옵션 이름은 0절처럼 서버의 `--help`로 먼저 확인한다(이 절의 명령 형태는 아직 서버에서 검증 전이다).
+
+```bash
+fxb build --help                              # 입력 형식(HF 폴더)·정밀도·병렬(--devices/tp) 옵션 이름 확인
+fxb build <병합 폴더> -o <FXB 출력 폴더> <확인한 정밀도·병렬 옵션>
+```
+
+- 정밀도: bf16 병합본을 그대로 컴파일하는지, FP8 양자화 단계가 따로 필요한지 SDK 문서로 확인한다.
+  **베이스와 같은 경로·같은 정밀도로 컴파일한 FXB끼리 비교한다**(1절의 `furiosa-ai/Qwen3-8B-FP8`은 미리 만든 FP8 아티팩트라
+  파인튜닝 전후 비교 기준으로 쓰면 정밀도 차이가 섞인다 → 베이스 `Qwen/Qwen3-8B`도 같은 명령으로 컴파일해 기준선으로 쓴다).
+- 컴파일 시간·사용 장수·FXB 크기를 기록한다(PR 본문).
+
+**4-3. 학습 설정과 서빙 설정 일치 확인.** 학습 데이터의 렌더링 설정은 `out/finetune/summary.json`의 `render`에 있다.
+
+```bash
+python3 -c "import json; print(json.load(open('out/finetune/summary.json'))['render'])"
+# 예: {'format': 'qwen3_chat_template_tools', 'thinking': False, 'prompt_version': 'plan_v0'}
+```
+
+| 학습 설정 | 서빙 옵션(1절 형식) | 맞지 않으면 |
+|---|---|---|
+| 정답 형식 `<tool_call>{"name","arguments"}</tool_call>`(hermes) | `--enable-auto-tool-choice --tool-call-parser hermes` | 호출이 `tool_calls`가 아니라 본문에 남는다(평가 strict 실패) |
+| `thinking: false` | `--reasoning-parser qwen3` + `--default-chat-template-kwargs '{"enable_thinking": false}'` | 빈 `<think>` 블록 위치가 학습과 달라 정확도가 떨어질 수 있다 |
+| `thinking: true` | `--reasoning-parser qwen3`, 기본 템플릿 옵션(끄지 않음) | 위와 같음 |
+| `prompt_version` | 평가·서빙 쪽 system 프롬프트도 같은 버전(`watt_ai.core.prompts`) | 학습하지 않은 프롬프트로 평가하게 된다 |
+
+```bash
+furiosa-llm serve <FXB 출력 폴더> --devices "npu:4" --host 127.0.0.1 --port <포트> \
+  --enable-auto-tool-choice --tool-call-parser hermes \
+  --reasoning-parser qwen3 --default-chat-template-kwargs '{"enable_thinking": false}'
+```
+
+**4-4. 확장 경로 연결과 `llm_check`.** 2절과 같다(SSH 터널 → `.env`의 `EXT_LLM_*`만 바꿈).
+
+```bash
+EXT_LLM_BASE_URL=http://host.docker.internal:8001/v1
+EXT_LLM_MODEL=<serve가 /v1/models에 내는 id 그대로>
+make llm-check                                # models에 새 모델 id, thinking 0자, 도구 호출 성공이면 연결된 것
+```
+
+**4-5. 일치 확인 마무리(짧은 평가).** 같은 설정으로 몇 문항만 돌려 서버 파서가 호출을 `tool_calls`로 내는지 본다.
+
+```bash
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label rngd-lora-smoke --limit 20 \
+  --out out/plan_accuracy/rngd_lora_smoke.json
+```
+
+- 출력의 `parse_sources`에 `content`가 0이고 strict·lenient 값이 같아야 한다. `content`가 있으면 `--tool-call-parser`를,
+  응답에 `<think>` 내용이 섞이면 `--reasoning-parser`·`enable_thinking`을 먼저 의심한다.
+- 확인되면 전체 평가(합성 홀드아웃 + 공개 질문)를 돌리고 GPU 결과와 `compare`로 묶는다(`ai/finetune/RUNBOOK.md` 4단계).

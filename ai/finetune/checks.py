@@ -121,3 +121,23 @@ def check_label_mask(
             )
         if any(row_labels[i] != row_ids[i] for i in live):
             raise CheckError(f"행 {row}: 라벨이 입력 토큰과 다르다")
+
+
+# ── 4. 학습 시간 추정 ─────────────────────────────────────────────────
+def estimate_training_hours(
+    samples: int, epochs: float, mean_tokens: float, tokens_per_s: Sequence[float]
+) -> dict[str, Any]:
+    """학습 토큰 수 = 샘플 수 × epoch × 샘플당 평균 토큰, 시간 = 학습 토큰 수 ÷ 처리량(토큰/초) ÷ 3600.
+
+    처리량은 가정값이다(실측 아님). 패딩·평가·체크포인트 저장 시간은 넣지 않는다.
+    """
+    total = samples * epochs * mean_tokens
+    return {
+        "formula": "학습 샘플 수 × epoch × 샘플당 평균 토큰 ÷ 처리량(토큰/초) ÷ 3600",
+        "samples": samples,
+        "epochs": epochs,
+        "mean_tokens": mean_tokens,
+        "total_tokens": round(total),
+        "hours_by_tokens_per_s": {str(int(t)): round(total / t / 3600, 2) for t in tokens_per_s},
+        "excludes": "패딩·평가·체크포인트 저장 시간",
+    }

@@ -6,7 +6,8 @@
 단계(순서대로, 어긋나면 멈춘다):
   1. 데이터 읽기: 생성기 출력(train/eval.jsonl, tools.json, summary.json). thinking·프롬프트 버전은 summary에서 읽는다
   2. 템플릿 일치: 렌더링한 prompt+completion == tokenizer.apply_chat_template(messages, tools, enable_thinking)
-  3. 토큰 길이 실측: 이 Pod의 토크나이저로 전 샘플을 세어 max_seq_length를 정한다(잘리는 샘플 0). --check-only면 여기서 끝
+  3. 토큰 길이 실측: 이 Pod의 토크나이저로 전 샘플을 세어 max_seq_length를 정하고(잘리는 샘플 0),
+     학습 샘플 평균 토큰으로 예상 학습 시간을 낸다(처리량은 --throughput 가정값). --check-only면 여기서 끝
   4. 학습기 구성 → 프롬프트 마스킹 확인: 손실이 completion(assistant 응답) 토큰에만 걸리는지 실제 배치로 확인
   5. 학습 → 어댑터·매니페스트 저장(out/ 아래, 커밋 금지). 병합은 merge.py
 """
@@ -14,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import subprocess
 import sys
@@ -21,7 +23,13 @@ from dataclasses import asdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from checks import CheckError, check_label_mask, check_template, measure_lengths  # noqa: E402
+from checks import (  # noqa: E402
+    CheckError,
+    check_label_mask,
+    check_template,
+    estimate_training_hours,
+    measure_lengths,
+)
 
 LORA_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
 _MASK_CHECK_ROWS = 8
@@ -46,7 +54,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--revision", default=None, help="베이스 모델 revision(재현용, 매니페스트에 기록)")
     p.add_argument("--out", type=Path, default=Path("out/lora"))
     p.add_argument("--max-seq-length", type=int, default=None, help="생략하면 실측 최대 + 여유를 64 배수로 올림")
-    p.add_argument("--epochs", type=float, default=2.0)
+    p.add_argument("--epochs", type=float, default=1.0, help="기본 1. 1 epoch 평가 후 필요하면 늘려 다시 돌린다")
     p.add_argument("--lr", type=float, default=1e-4)
     p.add_argument("--batch-size", type=int, default=4)
     p.add_argument("--grad-accum", type=int, default=4)
@@ -54,6 +62,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--lora-alpha", type=int, default=32)
     p.add_argument("--lora-dropout", type=float, default=0.05)
     p.add_argument("--seed", type=int, default=20261028)
+    p.add_argument(
+        "--throughput",
+        default="2000,4000",
+        help="예상 학습 시간 계산용 처리량 가정(토큰/초, 쉼표 구분). 예: A100 2000, H100 4000",
+    )
     p.add_argument("--check-only", action="store_true", help="2·3단계(템플릿·길이)만 하고 끝낸다")
     return p
 
@@ -66,7 +79,11 @@ def _git_commit() -> str:
 
 
 def _token_counter(tokenizer):
-    return lambda text: len(tokenizer(text, add_special_tokens=False)["input_ids"])
+    @functools.cache
+    def count(text: str) -> int:
+        return len(tokenizer(text, add_special_tokens=False)["input_ids"])
+
+    return count
 
 
 def verify_masking(trainer, tokenizer, records: list[dict]) -> None:
@@ -92,13 +109,26 @@ def main(argv: list[str] | None = None) -> int:
 
     tokenizer = AutoTokenizer.from_pretrained(args.base, revision=args.revision)
     checked = check_template(train_records + eval_records, tokenizer.apply_chat_template, tools, thinking=thinking)
+    count = _token_counter(tokenizer)
     lengths = measure_lengths(
         train_records + eval_records,
-        _token_counter(tokenizer),
+        count,
         requested=args.max_seq_length,
         model_limit=getattr(tokenizer, "model_max_length", None),
     )
-    report = {"template_checked": checked, "lengths": asdict(lengths), "thinking": thinking}
+    train_lengths = measure_lengths(train_records, count)  # 같은 문자열은 캐시에서 센다
+    estimate = estimate_training_hours(
+        len(train_records),
+        args.epochs,
+        train_lengths.total_mean,
+        [float(t) for t in args.throughput.split(",") if t.strip()],
+    )
+    report = {
+        "template_checked": checked,
+        "lengths": asdict(lengths),
+        "training_estimate": estimate,
+        "thinking": thinking,
+    }
     (args.out / "preflight.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.check_only:

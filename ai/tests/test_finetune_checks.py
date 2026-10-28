@@ -87,3 +87,10 @@ def test_merged_state_check():
     assert merge.check_merged_state({"a.weight": "torch.bfloat16"}) == []
     problems = merge.check_merged_state({"a.lora_A.weight": "torch.bfloat16", "b.weight": "torch.float32"})
     assert len(problems) == 2
+
+
+def test_training_time_estimate_follows_the_formula():
+    estimate = checks.estimate_training_hours(4000, 2, 4125, [2000, 4000])
+    assert estimate["total_tokens"] == 33_000_000
+    assert estimate["hours_by_tokens_per_s"] == {"2000": 4.58, "4000": 2.29}
+    assert checks.estimate_training_hours(4000, 1, 4125, [2000])["hours_by_tokens_per_s"] == {"2000": 2.29}
