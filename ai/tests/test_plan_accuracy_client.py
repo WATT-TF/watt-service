@@ -86,3 +86,24 @@ def test_parse_message_fallbacks():
 def test_client_requires_endpoint_and_model():
     with pytest.raises(ValueError):
         OpenAIToolClient(ext_llm_settings({}), thinking=False)
+
+
+def test_extra_body_cannot_override_enable_thinking(server):
+    _Fake.reply = {"choices": [{"message": {"content": ""}}]}
+    extra = '{"chat_template_kwargs": {"custom": 1}, "top_p": 0.9}'
+    client = _client(server, EXT_LLM_EXTRA_BODY=extra)
+    client.plan("s", "q", [])
+    assert _Fake.received[0]["body"]["chat_template_kwargs"] == {"custom": 1, "enable_thinking": False}
+    assert client.chat_template_kwargs == {"custom": 1, "enable_thinking": False}
+
+
+def test_conflicting_enable_thinking_in_extra_body_stops(server):
+    with pytest.raises(ValueError, match="enable_thinking"):
+        _client(server, EXT_LLM_EXTRA_BODY='{"chat_template_kwargs": {"enable_thinking": true}}')
+
+
+def test_thinking_true_is_sent_when_training_data_used_it(server):
+    _Fake.reply = {"choices": [{"message": {"content": ""}}]}
+    env = {"EXT_LLM_BASE_URL": server, "EXT_LLM_MODEL": "m"}
+    OpenAIToolClient(ext_llm_settings(env), thinking=True).plan("s", "q", [])
+    assert _Fake.received[0]["body"]["chat_template_kwargs"] == {"enable_thinking": True}

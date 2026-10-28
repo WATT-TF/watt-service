@@ -52,12 +52,28 @@ def parse_message(message: dict[str, Any]) -> tuple[tuple[PlannedCall, ...], str
     return (), "none"
 
 
+def merge_chat_template_kwargs(extra_body: dict[str, Any], *, thinking: bool) -> dict[str, Any]:
+    """요청마다 보낼 chat_template_kwargs. `enable_thinking`은 학습 데이터(summary.json render.thinking) 값으로 고정한다.
+
+    EXT_LLM_EXTRA_BODY의 chat_template_kwargs 다른 키는 살리고, enable_thinking이 학습 값과 다르면 멈춘다
+    (학습과 다른 thinking 설정으로 잰 결과가 조용히 섞이지 않게).
+    """
+    extra = extra_body.get("chat_template_kwargs") or {}
+    if not isinstance(extra, dict):
+        raise ValueError("EXT_LLM_EXTRA_BODY의 chat_template_kwargs는 객체여야 한다")
+    if "enable_thinking" in extra and bool(extra["enable_thinking"]) != thinking:
+        raise ValueError(
+            f"EXT_LLM_EXTRA_BODY의 enable_thinking={extra['enable_thinking']}가 학습 데이터 thinking={thinking}와 다르다"
+        )
+    return {**extra, "enable_thinking": thinking}
+
+
 class OpenAIToolClient:
     def __init__(self, settings: ExtLLMSettings, *, thinking: bool) -> None:
         if not settings.enabled:
             raise ValueError("EXT_LLM_BASE_URL·EXT_LLM_MODEL이 비어 있다")
         self._settings = settings
-        self._thinking = thinking
+        self.chat_template_kwargs = merge_chat_template_kwargs(settings.extra_body, thinking=thinking)
 
     def payload(self, system: str, question: str, tools: Sequence[dict[str, Any]]) -> dict[str, Any]:
         return {
@@ -66,9 +82,9 @@ class OpenAIToolClient:
             "tools": list(tools),
             "tool_choice": "auto",
             "temperature": self._settings.temperature,
-            # Qwen3 계열: 학습 데이터와 같은 thinking 설정. 이 키를 모르는 서버는 무시한다
-            "chat_template_kwargs": {"enable_thinking": self._thinking},
             **self._settings.extra_body,
+            # 마지막에 둬서 extra_body가 덮지 못하게 한다. 이 키를 모르는 서버는 무시한다
+            "chat_template_kwargs": self.chat_template_kwargs,
         }
 
     def plan(self, system: str, question: str, tools: Sequence[dict[str, Any]]) -> Prediction:

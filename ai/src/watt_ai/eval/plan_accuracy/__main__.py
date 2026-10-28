@@ -46,7 +46,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         "endpoint": redact_endpoint(settings.base_url),
         "temperature": settings.temperature,
         "extra_body_keys": sorted(settings.extra_body),
-        "thinking": thinking,
+        "thinking": thinking,  # summary.json render.thinking
+        "chat_template_kwargs": client.chat_template_kwargs,  # 요청마다 보낸 값 그대로
         "prompt_version": prompt_version,
         "seed": summary["config"]["seed"],
         "dataset": {**dataset, "data_config": summary["config"]},
@@ -56,12 +57,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
     print(file=sys.stderr)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(
-        json.dumps(
-            {k: result[k] for k in ("label", "model", "prompt_version")} | result["metrics"]["overall"],
-            ensure_ascii=False,
-        )
-    )
+    head = {k: result[k] for k in ("label", "model", "prompt_version", "chat_template_kwargs")}
+    overall = {name: metrics["overall"] for name, metrics in result["metrics"].items()}  # strict·lenient
+    print(json.dumps(head | overall, ensure_ascii=False))
     return 0
 
 
