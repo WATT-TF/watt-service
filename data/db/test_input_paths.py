@@ -43,7 +43,7 @@ def make_folder(base, files=EVIDENCE_FILES):
 
 class Resolve(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(tempfile.mkdtemp()).resolve()  # macOS /var → /private/var 링크를 풀어 cwd 와 비교한다
         self.addCleanup(shutil.rmtree, self.tmp)
 
     def test_unset_uses_default(self):
