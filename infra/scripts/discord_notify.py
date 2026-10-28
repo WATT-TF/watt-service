@@ -1,7 +1,7 @@
 """GitHub Actions(notify 워크플로): PR·main 변경을 Discord 웹훅으로 알린다.
 
 알림 대상
-  PR 병합(인프라 파일 변경 표시). 열림·리뷰 요청·병합 없이 닫힘은 알리지 않는다
+  PR 열림(draft 제외)·리뷰 요청(draft → ready_for_review)·병합(인프라 파일 변경 표시). 병합 없이 닫힘은 알리지 않는다
   main 직접 push(연결된 PR이 없는 커밋) 경고. 병합으로 생긴 push는 병합 알림과 겹치므로 알리지 않는다
 알림은 Discord embed 1개(색 막대·제목 링크·작성자 아바타·필드 표)로 보낸다.
 입력은 Actions 환경변수(GITHUB_EVENT_NAME·GITHUB_EVENT_PATH·GITHUB_REPOSITORY·GITHUB_API_URL·GITHUB_TOKEN)와
@@ -41,9 +41,16 @@ MAX_TITLE = 256
 MAX_DESCRIPTION = 4096
 MAX_FIELD = 1024
 MAX_FILES_SHOWN = 10
-# 색은 GitHub 색과 맞춘다(병합 보라, 경고 빨강)
+# 색은 GitHub 색과 맞춘다(열림 초록, 리뷰 대기 노랑, 병합 보라, 경고 빨강)
+COLOR_OPENED = 0x1F883D
+COLOR_REVIEW = 0xBF8700
 COLOR_MERGED = 0x8250DF
 COLOR_WARN = 0xCF222E
+# 알리는 PR 동작(병합 제외) → 제목 머리·색
+PR_KINDS = {
+    "opened": ("🟢 PR 열림", COLOR_OPENED),
+    "ready_for_review": ("👀 리뷰 요청", COLOR_REVIEW),
+}
 REQUEST_ERRORS = (urllib.error.URLError, OSError, ValueError)
 
 Fetch = Callable[[str], object]
@@ -86,14 +93,49 @@ def _infra_field(files: list[str]) -> dict:
     return _field(f"🛠 인프라 파일 {len(files)}개", shown + more, inline=False)
 
 
-def pr_message(action: str, pr: dict, files: list[str]) -> dict | None:
-    """PR 이벤트 → 병합 알림 embed. 병합이 아니면 None."""
-    if action != "closed" or not pr.get("merged"):
-        return None
+def _branch_fields(pr: dict) -> list[dict]:
     fields = [_field("Base", f"`{pr['base']['ref']}`"), _field("Compare", f"`{pr['head']['ref']}`")]
     if task_id(pr["title"]):
         fields.append(_field("Task", f"`{task_id(pr['title'])}`"))
-    fields.append(_field("병합한 사람", (pr.get("merged_by") or {}).get("login", "?")))
+    return fields
+
+
+def _reviewers(requested: dict) -> str:
+    names = [u["login"] for u in requested.get("users") or []]
+    names += [f"{t.get('slug') or t.get('name')}(팀)" for t in requested.get("teams") or []]
+    return ", ".join(names) or "없음"
+
+
+def pr_message(action: str, pr: dict, files: list[str], requested: dict | None = None) -> dict | None:
+    """PR 이벤트 → 알림 embed. 열림(draft 제외)·리뷰 요청·병합만 알리고 나머지는 None.
+
+    requested는 지정된 리뷰어({"users": [...], "teams": [...]}). 없으면 이벤트의 PR 값을 쓴다.
+    """
+    if action == "closed" and pr.get("merged"):
+        return _merged_message(pr, files)
+    if action not in PR_KINDS or pr.get("draft"):
+        return None
+    head, color = PR_KINDS[action]
+    if requested is None:
+        requested = {"users": pr.get("requested_reviewers"), "teams": pr.get("requested_teams")}
+    fields = _branch_fields(pr) + [_field("리뷰어", _reviewers(requested))]
+    if pr.get("changed_files") is not None:
+        size = f"파일 {pr['changed_files']}개 · +{pr.get('additions', 0)} −{pr.get('deletions', 0)}"
+        fields.append(_field("변경", size))
+    embed = {
+        "author": _author(pr.get("user")),
+        "title": _clip(f"{head} · #{pr['number']} {pr['title']}", MAX_TITLE),
+        "url": pr["html_url"],
+        "color": color,
+        "fields": fields,
+    }
+    if pr.get("updated_at"):
+        embed["timestamp"] = pr["updated_at"]
+    return embed
+
+
+def _merged_message(pr: dict, files: list[str]) -> dict:
+    fields = _branch_fields(pr) + [_field("병합한 사람", (pr.get("merged_by") or {}).get("login", "?"))]
     if infra_files(files):
         fields.append(_infra_field(infra_files(files)))
     embed = {
@@ -140,11 +182,14 @@ def message_for(event_name: str, event: dict, fetch: Fetch, sleep: Callable[[flo
     if _is_bot(event):
         return None
     if event_name == "pull_request_target":
-        pr = event["pull_request"]
+        pr, action = event["pull_request"], event.get("action", "")
         files: list[str] = []
-        if event.get("action") == "closed" and pr.get("merged"):
+        requested = None
+        if action == "closed" and pr.get("merged"):
             files = _pr_files(fetch, pr["number"])
-        return pr_message(event.get("action", ""), pr, files)
+        elif action in PR_KINDS and not pr.get("draft"):
+            requested = _requested_reviewers(fetch, pr["number"])
+        return pr_message(action, pr, files, requested)
     if event_name == "push":
         sha = (event.get("head_commit") or {}).get("id")
         if not sha:
@@ -165,6 +210,14 @@ def _pr_files(fetch: Fetch, number: int) -> list[str]:
         if len(batch) < 100:
             break
     return names
+
+
+def _requested_reviewers(fetch: Fetch, number: int) -> dict | None:
+    """CODEOWNERS 리뷰어는 PR이 열린 직후에 붙어 이벤트 값에 빠질 수 있어 API로 다시 읽는다. 실패하면 None."""
+    try:
+        return fetch(f"pulls/{number}/requested_reviewers") or None
+    except REQUEST_ERRORS:
+        return None
 
 
 def _github_fetch(path: str) -> object:
