@@ -1,8 +1,9 @@
 """GitHub Actions(notify 워크플로): PR·main 변경을 Discord 웹훅으로 알린다.
 
 알림 대상
-  PR 열림(draft 제외)·리뷰 요청(ready_for_review)·병합(인프라 파일 변경 표시)·병합 없이 닫힘
-  main 직접 push(연결된 PR이 없는 커밋) 경고. 병합으로 생긴 push는 PR 알림과 겹치므로 알리지 않는다
+  PR 병합(인프라 파일 변경 표시). 열림·리뷰 요청·병합 없이 닫힘은 알리지 않는다
+  main 직접 push(연결된 PR이 없는 커밋) 경고. 병합으로 생긴 push는 병합 알림과 겹치므로 알리지 않는다
+알림은 Discord embed 1개(색 막대·제목 링크·작성자 아바타·필드 표)로 보낸다.
 입력은 Actions 환경변수(GITHUB_EVENT_NAME·GITHUB_EVENT_PATH·GITHUB_REPOSITORY·GITHUB_API_URL·GITHUB_TOKEN)와
 저장소 시크릿 DISCORD_WEBHOOK_URL. 웹훅이 없거나 보내기에 실패해도 종료코드 0(알림 때문에 CI가 빨갛게 되지 않게).
 PR 제목 등은 이벤트 JSON 파일에서 읽어 셸을 거치지 않는다. 멘션(@everyone 등)은 allowed_mentions로 막는다.
@@ -35,8 +36,14 @@ INFRA_PATHS = (
     "docs/guides/DB_접속_안내.md",
 )
 TASK_ID = re.compile(r"\[(P\d-[A-Z]\d{2})\]")
-MAX_CONTENT = 1900  # Discord content 한도 2000자
+# Discord embed 한도: 제목 256자, 설명 4096자, 필드 값 1024자
+MAX_TITLE = 256
+MAX_DESCRIPTION = 4096
+MAX_FIELD = 1024
 MAX_FILES_SHOWN = 10
+# 색은 GitHub 색과 맞춘다(병합 보라, 경고 빨강)
+COLOR_MERGED = 0x8250DF
+COLOR_WARN = 0xCF222E
 REQUEST_ERRORS = (urllib.error.URLError, OSError, ValueError)
 
 Fetch = Callable[[str], object]
@@ -55,58 +62,81 @@ def _is_bot(event: dict) -> bool:
     return (event.get("sender") or {}).get("login", "").endswith("[bot]")
 
 
-def pr_message(action: str, pr: dict, files: list[str]) -> str | None:
-    """PR 이벤트 → 알림 문장. 알리지 않을 이벤트면 None."""
-    if action == "opened" and pr.get("draft"):
-        return None
-    if action == "opened":
-        head = "🟢 **PR 열림**"
-    elif action == "ready_for_review":
-        head = "🟢 **리뷰 요청**"
-    elif action == "closed" and pr.get("merged"):
-        head = f"✅ **병합** (by {(pr.get('merged_by') or {}).get('login', '?')})"
-    elif action == "closed":
-        head = "⚪ **병합 없이 닫힘**"
-    else:
-        return None
-    lines = [
-        f"{head} #{pr['number']} {pr['title']}",
-        f"{pr['user']['login']} · `{pr['head']['ref']}` → `{pr['base']['ref']}`"
-        + (f" · task `{task_id(pr['title'])}`" if task_id(pr["title"]) else ""),
-    ]
-    changed = infra_files(files)
-    if action == "closed" and pr.get("merged") and changed:
-        shown = ", ".join(f"`{f}`" for f in changed[:MAX_FILES_SHOWN])
-        more = f" 외 {len(changed) - MAX_FILES_SHOWN}개" if len(changed) > MAX_FILES_SHOWN else ""
-        lines.append(f"🛠 인프라 파일 {len(changed)}개: {shown}{more}")
-    lines.append(pr["html_url"])
-    return "\n".join(lines)
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def push_message(event: dict, associated_prs: list) -> str | None:
-    """main push → 직접 push 경고. 연결된 PR이 있으면(병합으로 생긴 커밋) None."""
+def _field(name: str, value: str, inline: bool = True) -> dict:
+    return {"name": name, "value": _clip(value, MAX_FIELD), "inline": inline}
+
+
+def _author(user: dict | None) -> dict:
+    user = user or {}
+    author = {"name": user.get("login") or user.get("name") or "?"}
+    if user.get("avatar_url"):
+        author["icon_url"] = user["avatar_url"]
+    if user.get("html_url"):
+        author["url"] = user["html_url"]
+    return author
+
+
+def _infra_field(files: list[str]) -> dict:
+    shown = "\n".join(f"`{f}`" for f in files[:MAX_FILES_SHOWN])
+    more = f"\n외 {len(files) - MAX_FILES_SHOWN}개" if len(files) > MAX_FILES_SHOWN else ""
+    return _field(f"🛠 인프라 파일 {len(files)}개", shown + more, inline=False)
+
+
+def pr_message(action: str, pr: dict, files: list[str]) -> dict | None:
+    """PR 이벤트 → 병합 알림 embed. 병합이 아니면 None."""
+    if action != "closed" or not pr.get("merged"):
+        return None
+    fields = [_field("Base", f"`{pr['base']['ref']}`"), _field("Compare", f"`{pr['head']['ref']}`")]
+    if task_id(pr["title"]):
+        fields.append(_field("Task", f"`{task_id(pr['title'])}`"))
+    fields.append(_field("병합한 사람", (pr.get("merged_by") or {}).get("login", "?")))
+    if infra_files(files):
+        fields.append(_infra_field(infra_files(files)))
+    embed = {
+        "author": _author(pr.get("user")),
+        "title": _clip(f"✅ 병합 · #{pr['number']} {pr['title']}", MAX_TITLE),
+        "url": pr["html_url"],
+        "color": COLOR_MERGED,
+        "fields": fields,
+    }
+    if pr.get("merged_at"):
+        embed["timestamp"] = pr["merged_at"]
+    return embed
+
+
+def push_message(event: dict, associated_prs: list) -> dict | None:
+    """main push → 직접 push 경고 embed. 연결된 PR이 있으면(병합으로 생긴 커밋) None."""
     if associated_prs or event.get("deleted") or not event.get("head_commit"):
         return None
     commit = event["head_commit"]
     first_line = (commit.get("message") or "").splitlines()[0] if commit.get("message") else ""
     pusher = (event.get("pusher") or {}).get("name", "?")
-    return "\n".join(
-        [
-            f"⚠️ **main 직접 push** (PR 없음) by {pusher} · 커밋 {len(event.get('commits') or [])}개",
-            f"`{commit['id'][:7]}` {first_line}",
-            event.get("compare", ""),
-        ]
-    )
+    embed = {
+        "author": _author(event.get("sender") or {"login": pusher}),
+        "title": "⚠️ main 직접 push (PR 없음)",
+        "description": _clip(f"`{commit['id'][:7]}` {first_line}", MAX_DESCRIPTION),
+        "color": COLOR_WARN,
+        "fields": [_field("푸시한 사람", pusher), _field("커밋 수", f"{len(event.get('commits') or [])}개")],
+    }
+    if event.get("compare"):
+        embed["url"] = event["compare"]
+    if commit.get("timestamp"):
+        embed["timestamp"] = commit["timestamp"]
+    return embed
 
 
-def build_payload(content: str) -> dict:
-    if len(content) > MAX_CONTENT:
-        content = content[: MAX_CONTENT - 1] + "…"
-    return {"content": content, "allowed_mentions": {"parse": []}}
+def build_payload(embed: dict, repository: str = "") -> dict:
+    if repository:
+        embed = {**embed, "footer": {"text": repository}}
+    return {"embeds": [embed], "allowed_mentions": {"parse": []}}
 
 
-def message_for(event_name: str, event: dict, fetch: Fetch, sleep: Callable[[float], None] = time.sleep) -> str | None:
-    """이벤트 → 알림 문장. fetch(경로)는 GitHub API GET(JSON)."""
+def message_for(event_name: str, event: dict, fetch: Fetch, sleep: Callable[[float], None] = time.sleep) -> dict | None:
+    """이벤트 → 알림 embed. fetch(경로)는 GitHub API GET(JSON)."""
     if _is_bot(event):
         return None
     if event_name == "pull_request_target":
@@ -162,11 +192,11 @@ def main(fetch: Fetch = _github_fetch, post: Callable[[str, dict], None] = _post
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
         event = json.load(f)
     try:
-        content = message_for(os.environ.get("GITHUB_EVENT_NAME", ""), event, fetch)
-        if content is None:
+        embed = message_for(os.environ.get("GITHUB_EVENT_NAME", ""), event, fetch)
+        if embed is None:
             print("알림 대상 아님")
             return 0
-        post(webhook, build_payload(content))
+        post(webhook, build_payload(embed, os.environ.get("GITHUB_REPOSITORY", "")))
     except REQUEST_ERRORS as exc:  # 알림 실패로 CI를 실패시키지 않는다
         print(f"::warning::Discord 알림 실패: {type(exc).__name__}")
         return 0
