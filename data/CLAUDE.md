@@ -22,6 +22,7 @@ watt_data/query/
 ├─ common.py         ToolResult·ValueRow·Evidence·Usage·Members 타입, 입력 오류 ToolError, 비교용 순수 함수(차이·비율)
 ├─ selection.py      기간 해석·지원 범위 자르기, 설비 펼침(ID·이름·본부·설치유형), members 나누기
 ├─ metrics.py        지표 표(원천 파일·열·06 단위)와 인자 enum. 지표·enum은 이 파일에서만 정의
+├─ refusal.py        `refuse` 반환의 거부 사유·대안(Refusal). 다른 모듈을 import 하지 않는다(common이 가져다 씀)
 ├─ declaration.py    도구 선언 타입(ToolSpec·ToolCall·Tool)과 공통 인자 조각
 ├─ frames.py         제공 CSV 로딩(1회 로드, 실행 내 메모이제이션), 설비 정보·데이터 기간
 ├─ export_tools.py   도구 선언 JSON 내보내기(ai 도구 정의·gemma 학습 공용)

@@ -1,9 +1,18 @@
-"""`refuse` — 데이터에 없는 항목·지원 기간 밖 거부와 조회 가능한 대안. 실행 함수는 도구 구현 task에서 붙인다."""
+"""`refuse` — 데이터에 없는 항목·지원 기간 밖 거부와 조회 가능한 대안.
+
+숫자를 만들지 않는다. 값·근거 없이 `coverage=none`과 `refusal`(사유·대안)만 돌려준다.
+최종 status(`refused`)와 caveat(`OUT_OF_SCOPE`)는 이 도구가 정하지 않고 판정 단계가 정한다.
+대안은 코드가 만든다: 기간은 01 발전량 파일의 데이터 기간, 지표는 지표 표의 출력 지표.
+`notes`는 숫자를 쓰지 않는다(요약에 옮겨져도 숫자 추적이 끊기지 않게). 기간은 `refusal`에 있다.
+"""
 
 from __future__ import annotations
 
 from .. import metrics as m
-from ..declaration import Tool, ToolSpec, enum, frozen
+from ..common import ToolResult, Usage
+from ..declaration import Tool, ToolCall, ToolSpec, enum, frozen
+from ..frames import Frames
+from ..refusal import Refusal
 from ..selection import SUPPORTED_END, SUPPORTED_START
 
 SPEC = ToolSpec(
@@ -21,4 +30,27 @@ SPEC = ToolSpec(
     ),
     required=("reason",),
 )
-TOOL = Tool(SPEC)
+NOTES = {
+    "item_not_in_data": "요청한 항목은 제공 데이터에 없어 수치를 만들지 않았다",
+    "period_out_of_range": "요청한 기간은 제공 데이터 기간 밖이라 수치를 만들지 않았다",
+}
+if set(NOTES) != set(m.REFUSE_REASONS):
+    raise RuntimeError("거부 사유 enum과 안내 문장이 다르다")
+
+
+def run(call: ToolCall, frames: Frames) -> ToolResult:
+    reason = call.args["reason"]
+    requested = str(call.args.get("requested") or "").strip() or None
+    spans = frames.facility_periods.values()
+    refusal = Refusal(
+        reason,
+        requested,
+        min((start for start, _ in spans), default=None),
+        max((end for _, end in spans), default=None),
+        tuple(m.names(m.OUTPUT_METRICS)),
+    )
+    # 조회한 것이 없어 근거 행도 없다. 사용한 설비·기간·지표가 없으므로 caveat 재료도 비어 있다
+    return ToolResult(SPEC.name, (), (), Usage((), None, None, ()), "none", None, (NOTES[reason],), refusal=refusal)
+
+
+TOOL = Tool(SPEC, run)
