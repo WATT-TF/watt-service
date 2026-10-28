@@ -1,0 +1,104 @@
+"""query.common: ToolResult 형식·검사, 입력 오류 객체, 비교 함수 (합성 값)."""
+
+from datetime import date
+
+import pytest
+
+from watt_data.query.common import (
+    Evidence,
+    Excluded,
+    Members,
+    ToolError,
+    ToolResult,
+    Usage,
+    ValueRow,
+    coverage_of,
+    difference,
+    ratio,
+)
+
+SOURCE = "01_보령태양광_발전량_일별.csv"
+
+
+def _usage(**extra):
+    return Usage(("BR-PV01",), date(2024, 1, 1), date(2024, 1, 31), ("발전량",), **extra)
+
+
+def test_tool_result_to_dict_matches_schema_shape():
+    row = ValueRow("2024-01", 12.345678, "kWh", "sum(발전량_kWh)", None, date(2024, 1, 1), date(2024, 1, 31), None, 31)
+    result = ToolResult(
+        "get_monthly_series",
+        (row,),
+        (Evidence(SOURCE, "설비ID in [BR-PV01] and 2024-01-01<=일자<=2024-01-31", ("설비ID", "일자"), 31),),
+        _usage(),
+        "full",
+        Members(("BR-PV01",), (Excluded("BR-PV06", "no_data_in_period"),)),
+        ("메모",),
+    )
+    out = result.to_dict()
+    assert list(out) == ["tool", "values", "members", "evidence", "usage", "coverage", "notes"]
+    assert out["values"][0] == {
+        "label": "2024-01",
+        "facility_id": None,
+        "period_start": "2024-01-01",
+        "period_end": "2024-01-31",
+        "value": 12.345678,  # 반올림하지 않는다
+        "unit": "kWh",
+        "formula": "sum(발전량_kWh)",
+        "rank": None,
+        "observed_days": 31,
+    }
+    assert out["members"] == {
+        "included": ["BR-PV01"],
+        "excluded": [{"facility_id": "BR-PV06", "reason": "no_data_in_period"}],
+    }
+    assert out["evidence"][0]["columns"] == ["설비ID", "일자"]
+    assert out["usage"]["start"] == "2024-01-01" and out["usage"]["clipped"] is False
+
+
+def test_unit_must_be_06_unit():
+    with pytest.raises(ValueError):
+        ValueRow("x", 1.0, "m/s", "f")
+
+
+def test_source_file_must_be_06_source():
+    with pytest.raises(ValueError):
+        Evidence("05_questions_public.jsonl", "f", (), 0)
+
+
+def test_none_coverage_cannot_carry_values():
+    row = ValueRow("x", 1.0, "kWh", "f")
+    with pytest.raises(ValueError):
+        ToolResult("t", (row,), (), _usage(), "none")
+    empty = ValueRow("x", None, "kWh", "f")
+    assert ToolResult("t", (empty,), (), _usage(), "none").coverage == "none"
+
+
+def test_unknown_codes_rejected():
+    with pytest.raises(ValueError):
+        ToolError("guess", "x")
+    with pytest.raises(ValueError):
+        Excluded("BR-PV01", "broken")
+    with pytest.raises(ValueError):
+        ToolResult("t", (), (), _usage(), "most")
+
+
+def test_tool_error_to_dict_omits_empty_fields():
+    assert ToolError("unknown_tool", "없음").to_dict() == {"error": "unknown_tool", "message": "없음"}
+    full = ToolError("unknown_facility", "x", "facility_ids", ("A", "B")).to_dict()
+    assert full["field"] == "facility_ids" and full["valid"] == ["A", "B"]
+
+
+def test_difference_and_ratio():
+    assert difference(10.0, 15.0) == 5.0  # b - a
+    assert ratio(10.0, 15.0) == 1.5  # b / a
+    assert ratio(0.0, 5.0) is None  # 0으로 나누지 않는다
+    assert difference(None, 1.0) is None and ratio(1.0, None) is None
+
+
+def test_coverage_of():
+    assert coverage_of(("full", "full")) == "full"
+    assert coverage_of(("full", "partial")) == "partial"
+    assert coverage_of(("full", "none")) == "partial"
+    assert coverage_of(("none",)) == "none"
+    assert coverage_of(()) == "none"

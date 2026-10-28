@@ -1,0 +1,215 @@
+"""도구 공통 반환 `ToolResult`, 입력 오류 `ToolError`, 비교용 순수 함수.
+
+형식은 확정 스키마 0절 "공통 반환 `ToolResult`"를 따른다. 값은 반올림하지 않고, 단위는 06 단위만 쓴다.
+caveat·status는 여기서 판정하지 않는다. 도구는 판정 재료(`usage`·`coverage`)만 내고, caveat는 `caveats.py`가 정한다.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Literal
+
+from watt_contracts import SOURCE_FILES, UNITS
+
+Coverage = Literal["full", "partial", "none"]
+COVERAGES: tuple[str, ...] = ("full", "partial", "none")
+
+# 입력 오류 코드. 값을 추정해 고치지 않고 이 객체를 돌려 LLM 재계획으로 넘긴다(DEC-20261027-03).
+ERROR_CODES: tuple[str, ...] = (
+    "unknown_tool",
+    "bad_arguments",
+    "bad_date",
+    "reversed_period",
+    "unknown_facility",
+    "not_implemented",
+)
+EXCLUDE_REASONS: tuple[str, ...] = ("no_data_in_period",)
+
+
+@dataclass(frozen=True)
+class ToolError:
+    """도구가 계산하지 않고 돌려주는 입력 오류. `valid`는 고를 수 있는 값(있을 때만)."""
+
+    code: str
+    message: str
+    field: str | None = None
+    valid: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.code not in ERROR_CODES:
+            raise ValueError(f"알 수 없는 오류 코드: {self.code}")
+
+    def to_dict(self) -> dict[str, Any]:
+        result: dict[str, Any] = {"error": self.code, "message": self.message}
+        if self.field:
+            result["field"] = self.field
+        if self.valid:
+            result["valid"] = list(self.valid)
+        return result
+
+
+@dataclass(frozen=True)
+class ValueRow:
+    """값 하나. `value`는 반올림하지 않은 값이고 None은 계산할 수 없음(0으로 대신하지 않음)."""
+
+    label: str
+    value: float | None
+    unit: str
+    formula: str
+    facility_id: str | None = None
+    period_start: date | None = None
+    period_end: date | None = None
+    rank: int | None = None
+    observed_days: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.unit not in UNITS:
+            raise ValueError(f"06 단위 enum에 없는 단위: {self.unit!r}")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "facility_id": self.facility_id,
+            "period_start": _iso(self.period_start),
+            "period_end": _iso(self.period_end),
+            "value": self.value,
+            "unit": self.unit,
+            "formula": self.formula,
+            "rank": self.rank,
+            "observed_days": self.observed_days,
+        }
+
+
+@dataclass(frozen=True)
+class Excluded:
+    facility_id: str
+    reason: str
+
+    def __post_init__(self) -> None:
+        if self.reason not in EXCLUDE_REASONS:
+            raise ValueError(f"알 수 없는 제외 사유: {self.reason}")
+
+
+@dataclass(frozen=True)
+class Members:
+    """계산에 넣은 설비와 뺀 설비(사유 포함). 그룹 소속은 00 마스터가 정하고 조용히 빼지 않는다(쟁점 H)."""
+
+    included: tuple[str, ...]
+    excluded: tuple[Excluded, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "included": list(self.included),
+            "excluded": [{"facility_id": e.facility_id, "reason": e.reason} for e in self.excluded],
+        }
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """읽은 파일·조건·열·행 수. `row_count`는 계산에 쓴 행 수와 같아야 한다."""
+
+    source_file: str
+    filter: str
+    columns: tuple[str, ...]
+    row_count: int
+
+    def __post_init__(self) -> None:
+        if self.source_file not in SOURCE_FILES:
+            raise ValueError(f"06 근거 파일 enum에 없는 파일: {self.source_file!r}")
+        if self.row_count < 0:
+            raise ValueError("row_count는 0 이상이어야 한다")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "source_file": self.source_file,
+            "filter": self.filter,
+            "columns": list(self.columns),
+            "row_count": self.row_count,
+        }
+
+
+@dataclass(frozen=True)
+class Usage:
+    """caveat 판정 재료. `clipped`: 요청 기간이 지원 범위와 일부만 겹쳐 잘렸는지."""
+
+    facilities: tuple[str, ...]
+    start: date | None
+    end: date | None
+    metrics: tuple[str, ...]
+    weather_requested: bool = False
+    irradiance_requested: bool = False
+    zero_days: int = 0
+    missing_days: int = 0
+    unit_corrected_rows: int = 0
+    clipped: bool = False
+    install_type_used: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "facilities": list(self.facilities),
+            "start": _iso(self.start),
+            "end": _iso(self.end),
+            "metrics": list(self.metrics),
+            "weather_requested": self.weather_requested,
+            "irradiance_requested": self.irradiance_requested,
+            "zero_days": self.zero_days,
+            "missing_days": self.missing_days,
+            "unit_corrected_rows": self.unit_corrected_rows,
+            "clipped": self.clipped,
+            "install_type_used": self.install_type_used,
+        }
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    tool: str
+    values: tuple[ValueRow, ...]
+    evidence: tuple[Evidence, ...]
+    usage: Usage
+    coverage: Coverage
+    members: Members | None = None
+    notes: tuple[str, ...] = field(default=())
+
+    def __post_init__(self) -> None:
+        if self.coverage not in COVERAGES:
+            raise ValueError(f"알 수 없는 coverage: {self.coverage}")
+        if self.coverage == "none" and any(v.value is not None for v in self.values):
+            raise ValueError("coverage=none인데 값이 있다")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "tool": self.tool,
+            "values": [v.to_dict() for v in self.values],
+            "members": self.members.to_dict() if self.members else None,
+            "evidence": [e.to_dict() for e in self.evidence],
+            "usage": self.usage.to_dict(),
+            "coverage": self.coverage,
+            "notes": list(self.notes),
+        }
+
+
+def difference(a: float | None, b: float | None) -> float | None:
+    """두 값의 차이 b − a(쟁점 F). 어느 쪽이 a인지는 답 조립 규칙이 정한다. 한쪽이 없으면 None."""
+    if a is None or b is None:
+        return None
+    return b - a
+
+
+def ratio(a: float | None, b: float | None) -> float | None:
+    """비율 b ÷ a, 단위 `배`(쟁점 F). a가 0이거나 한쪽이 없으면 None(0으로 나누지 않는다)."""
+    if a is None or b is None or a == 0:
+        return None
+    return b / a
+
+
+def coverage_of(parts: Sequence[Coverage]) -> Coverage:
+    """여러 부분(설비·날짜)의 coverage를 합친다. 모두 full이면 full, 모두 none이면 none, 나머지는 partial."""
+    if not parts or all(p == "none" for p in parts):
+        return "none"
+    return "full" if all(p == "full" for p in parts) else "partial"
+
+
+def _iso(day: date | None) -> str | None:
+    return day.isoformat() if day else None

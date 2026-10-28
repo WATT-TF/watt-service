@@ -65,6 +65,11 @@ _GENERIC = {
     "월부터",
     "월까지",
     "rec",
+    # 어떤 집계 질문에나 쓰는 일반 집계어. 특정 질문을 가리키지 못한다(DEC-20261028-03).
+    # 비교는 정규화 토큰 완전 일치라 이 단어를 앞부분으로 가진 지표명(복합어)까지 허용되지는 않는다.
+    "평균",
+    "순위",
+    "설비별",
 }
 
 # 검토를 거친 개별 일치(근거: docs/decisions/legacy/DEC-20261025-02).
@@ -92,14 +97,23 @@ _REVIEWED_OVERLAPS: dict[tuple[str, str], frozenset[str]] = {
             "a80ac7f40c7174f99805ba2645f8a195f0d6a097a2b6284cab021551d300b533",
         }
     ),
-    # data/src/watt_data/evidence/provided.py 누락 날짜 계산 docstring
+    # (data/src/watt_data/evidence/provided.py의 등록 2줄은 그 단어가 일반 집계어가 되어 지웠다, DEC-20261028-03)
+    # 02 기상 조건 지표명(제공 열 이름이자 확정 도구 스키마의 조건 enum, DEC-20261028-03).
+    # 지표 표 한 줄과 선언 계약 테스트의 기대값 한 줄만 허용한다. 프롬프트·예시 등 다른 줄에 나오면 다시 검토한다.
     (
-        "data/src/watt_data/evidence/provided.py",
-        "ee8b05f202a04b8acf7826c2dbc7107e663959db912079d781cba2c6c07c9919",
+        "data/src/watt_data/query/metrics.py",
+        "88012e62c0efbf7d3a4417f7ec629207b14ca8b4418bc2e1e9e8b447729fd012",
     ): frozenset(
         {
-            "de733ee9a79e28d638f30d9ea2e5faa8e7c06b58c4a5233db408644707a9e4fa",
-            "a6fd92401b4e0cec11fd9731ef42705347966f9aa3c2f846c5f062c9616cd84e",
+            "2d4365a7397b10ca8ba36ce611e47fb028ce12869ac7e2c471c9927b9502ff18",
+        }
+    ),
+    (
+        "data/tests/test_tool_declarations.py",
+        "88012e62c0efbf7d3a4417f7ec629207b14ca8b4418bc2e1e9e8b447729fd012",
+    ): frozenset(
+        {
+            "6a46a76f6a66210bb524bda3f1cc73af6959df9bd3a927c890752698e81c289f",
         }
     ),
 }
