@@ -30,6 +30,9 @@ EXCLUDE_REASONS: tuple[str, ...] = ("no_data_in_period",)
 #   ok: 배율 계산함 · not_applicable: 범위에 보정 행이 없음 · raw_missing: 보정 행의 원본 값이 빔
 #   zero_denominator: 보정 행의 보정값 합이 0이라 배율을 정의할 수 없음
 RAW_CHECKS: tuple[str, ...] = ("ok", "not_applicable", "raw_missing", "zero_denominator")
+# 계산에서 뺀 날의 사유. 값을 0으로 채우지 않고 빼서 그 일수를 남긴다(도구를 추가할 때 사유를 더한다)
+#   smp_missing: 그날 SMP 값이 없어 정산 계산에서 뺌
+EXCLUDED_DAY_REASONS: tuple[str, ...] = ("smp_missing",)
 
 
 @dataclass(frozen=True)
@@ -135,6 +138,20 @@ class Evidence:
 
 
 @dataclass(frozen=True)
+class ExcludedDays:
+    """계산에서 뺀 날짜 수와 사유."""
+
+    reason: str
+    days: int
+
+    def __post_init__(self) -> None:
+        if self.reason not in EXCLUDED_DAY_REASONS:
+            raise ValueError(f"알 수 없는 제외 사유: {self.reason}")
+        if self.days <= 0:
+            raise ValueError("뺀 날이 없으면 ExcludedDays를 만들지 않는다")
+
+
+@dataclass(frozen=True)
 class Usage:
     """caveat 판정 재료. `clipped`: 요청 기간이 지원 범위와 일부만 겹쳐 잘렸는지."""
 
@@ -150,6 +167,7 @@ class Usage:
     clipped: bool = False
     install_type_used: bool = False
     raw_check: str | None = None
+    excluded_days: tuple[ExcludedDays, ...] = ()
 
     def __post_init__(self) -> None:
         if self.raw_check is not None and self.raw_check not in RAW_CHECKS:
@@ -169,6 +187,7 @@ class Usage:
             "clipped": self.clipped,
             "install_type_used": self.install_type_used,
             "raw_check": self.raw_check,
+            "excluded_days": [{"reason": e.reason, "days": e.days} for e in self.excluded_days],
         }
 
 

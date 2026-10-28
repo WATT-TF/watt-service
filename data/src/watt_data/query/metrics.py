@@ -40,7 +40,9 @@ FACILITY_METRICS = (
     Metric("발전량", GENERATION, "발전량_kWh", "kWh", True),
     # 이용률 % = 열(소수) 단순평균 × 100. 용량 가중 없음
     Metric("이용률", GENERATION, "이용률", "%", True),
-    Metric("추정정산액", INTEGRATED, None, "원", True, formula="sum(일별 발전량_kWh × 일별 SMP_주간평균_07to18)"),
+    # 추정정산액 = 01 발전량 × 03 SMP_주간평균_07to18(같은 일자)의 합. 04 `추정정산액_원`은 이 값을 행마다 정수로 반올림한 열이라
+    # 반올림 전 값을 쓰려고 01·03에서 직접 계산한다
+    Metric("추정정산액", GENERATION, None, "원", True, formula="sum(일별 발전량_kWh × 같은 일자 SMP_주간평균_07to18)"),
 )
 WEATHER_OUTPUT_METRICS = (
     Metric("일사량", WEATHER, "일사합_MJm2", "MJ/m2", False),
