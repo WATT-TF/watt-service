@@ -21,6 +21,10 @@ from dataclasses import dataclass
 ROLES = ("tool", "composer", "verifier")
 
 
+class ConfigError(ValueError):
+    """필수 환경변수가 비어 있을 때. 메시지에 비어 있는 변수 이름을 모두 적는다."""
+
+
 @dataclass(frozen=True)
 class LLMSettings:
     base_url: str
@@ -33,6 +37,19 @@ class LLMSettings:
     @property
     def enabled(self) -> bool:
         return bool(self.base_url and self.model)
+
+    def require(self, role: str = "tool") -> LLMSettings:
+        """LLM을 부르기 전에 호출한다. 비어 있는 필수 변수(LLM_BASE_URL·역할 모델)를 이름으로 알려 준다.
+
+        비어 있어도 동작하는 경로(결정론 계산)는 이 함수를 부르지 않는다. LLM_API_KEY·LLM_TEMPERATURE는 기본값이 있어 필수가 아니다.
+        """
+        model = self.model_for(role)
+        missing = [name for name, value in (("LLM_BASE_URL", self.base_url), ("LLM_MODEL", model)) if not value]
+        if missing:
+            raise ConfigError(
+                f"LLM 설정이 비어 있음: {', '.join(missing)} (역할 {role}: LLM_{role.upper()}_MODEL 또는 LLM_MODEL 필요)"
+            )
+        return self
 
     def model_for(self, role: str) -> str:
         """역할별 모델. 지정이 없으면 기본 모델(LLM_MODEL)."""

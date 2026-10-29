@@ -1,6 +1,6 @@
 import pytest
 
-from watt_ai.core.config import llm_settings
+from watt_ai.core.config import ConfigError, llm_settings
 
 ENV = ("LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY", "LLM_TEMPERATURE", "LLM_TOOL_MODEL", "LLM_COMPOSER_MODEL")
 
@@ -43,3 +43,30 @@ def test_role_model_overrides(monkeypatch):
 def test_unknown_role_is_rejected():
     with pytest.raises(ValueError):
         llm_settings().model_for("planner")
+
+
+def test_require_names_every_empty_variable():
+    with pytest.raises(ConfigError) as error:
+        llm_settings().require()
+    assert "LLM_BASE_URL" in str(error.value) and "LLM_MODEL" in str(error.value)
+
+
+def test_require_names_only_the_missing_variable(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://llm.example/v1")
+    with pytest.raises(ConfigError) as error:
+        llm_settings().require()
+    assert "LLM_MODEL" in str(error.value) and "LLM_BASE_URL" not in str(error.value)
+
+
+def test_require_accepts_role_model_without_base_model(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://llm.example/v1")
+    monkeypatch.setenv("LLM_TOOL_MODEL", "tool-model")
+    assert llm_settings().require("tool").model_for("tool") == "tool-model"
+    with pytest.raises(ConfigError):
+        llm_settings().require("composer")
+
+
+def test_require_does_not_demand_api_key_or_temperature(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://llm.example/v1")
+    monkeypatch.setenv("LLM_MODEL", "base-model")
+    assert llm_settings().require().enabled
