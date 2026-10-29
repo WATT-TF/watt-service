@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from . import metrics as m
 from .common import Coverage, Evidence, ExcludedDays, ValueRow
 from .csv_io import number
 from .frames import COL_DATE, Row
@@ -27,12 +28,14 @@ class DaySeries:
     - `values`: 값이 있는 날만(날짜 오름차순 ISO 문자열 → 값)
     - `metric_missing`: 행은 있지만 값이 빈 날 수, `no_row`: 행이 없는 날 수
     - `rows_read`: 기간 안에서 읽은 행 수(근거 `row_count`)
+    - `days_with_row`: 기간 안에서 행이 있는 날(값이 비어도 포함). 후보 날만 따로 셀 때 빈 날과 행 없는 날을 가른다
     """
 
     rows_read: int
     values: Mapping[str, float]
     metric_missing: int = 0
     no_row: int = 0
+    days_with_row: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,7 @@ def read_series(rows: Sequence[Row], column: str, window: Period | None) -> DayS
         values=values,
         metric_missing=len(by_day) - len(values),
         no_row=max(window.days - len(by_day), 0),
+        days_with_row=frozenset(by_day),
     )
 
 
@@ -120,6 +124,15 @@ def series_notes(series: DaySeries, clipped: bool, tie: bool) -> tuple[str, ...]
     if tie:
         notes.append("같은 값인 날이 여럿이면 가장 이른 날짜를 골랐다")
     return tuple(notes)
+
+
+def sparse_notes(metric: m.Metric, has_rows: bool, *, empty: bool) -> tuple[str, ...]:
+    """관측된 날만 값이 있는 지표(적설). 빈 날은 결측이 아니라 기록 없음이며 영으로 채우지 않는다(숫자 없는 문장)."""
+    if not metric.sparse or not has_rows:
+        return ()
+    if empty:
+        return (f"요청 기간에 {metric.name} 기록이 없다(빈 날을 영으로 채우지 않았다)",)
+    return (f"{metric.name}은 관측된 날만 값이 있어 빈 날은 기록 없음으로 보고 계산에서 뺐다",)
 
 
 def period_filter(window: Period | None) -> str:

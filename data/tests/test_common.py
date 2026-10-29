@@ -159,6 +159,7 @@ def test_excluded_day_reasons_cover_all_tools():
         "irradiance_zero",
         "generation_missing",
         "capacity_missing",
+        "condition_missing",
     )
     for reason in EXCLUDED_DAY_REASONS:
         assert ExcludedDays(reason, 1).reason == reason

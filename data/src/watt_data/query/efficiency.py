@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -58,10 +58,12 @@ def efficiency_days(
     periods: Mapping[str, tuple[date, date]],
     window: Period | None,
     per_capacity: bool,
+    only_days: Container[str] | None = None,
 ) -> EfficiencyDays:
     """`generation_rows`는 대상 설비·기간으로 이미 고른 01 행이다(`facility_days.select_rows`).
 
     `per_capacity`(kwh_per_kw_mj)일 때만 설비용량이 필요하다. 용량이 빈 날은 `capacity_missing`으로 따로 센다.
+    `only_days`(ISO 날짜)를 주면 그 날만 후보로 본다. 후보가 아닌 날은 뺀 날로 세지 않는다(조건을 만족한 날만 볼 때).
     """
     if window is None or not facility_ids:
         return EfficiencyDays((), (), 0, len(generation_rows))
@@ -77,6 +79,8 @@ def efficiency_days(
         if not expected:
             continue  # 그날 데이터 기간 안에 있는 설비가 없다(설비 제외는 members가 알린다)
         day = current.isoformat()
+        if only_days is not None and day not in only_days:
+            continue
         irr = irradiance.values.get(day)
         if irr is None:
             counts["irradiance_missing"] += 1

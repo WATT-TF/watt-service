@@ -25,6 +25,13 @@ def test_read_series_counts_values_blank_and_absent_days():
     assert (series.rows_read, series.metric_missing, series.no_row) == (3, 1, 2)  # 1/3·1/5 행 없음
 
 
+def test_read_series_tells_blank_days_from_days_without_a_row():
+    rows = _rows(("2024-01-01", "1"), ("2024-01-02", ""), ("2024-01-04", "4"))
+    series = read_series(rows, "값", _window("2024-01-01", "2024-01-05"))
+    assert series.days_with_row == {"2024-01-01", "2024-01-02", "2024-01-04"}  # 빈 값 날은 행이 있다
+    assert read_series(rows, "값", None).days_with_row == frozenset()
+
+
 def test_read_series_ignores_nan_text_and_dedups_dates():
     rows = _rows(("2024-01-01", "nan"), ("2024-01-02", "2"), ("2024-01-02", "2"))
     series = read_series(rows, "값", _window("2024-01-01", "2024-01-02"))
