@@ -3,6 +3,8 @@
     uv run python -m watt_ai.ext.finetune --out out/finetune [--seed N] [--refuse-ratio 0.2] [--thinking]
 
 출력(커밋 금지, `out/`은 gitignore): train.jsonl · eval.jsonl · tools.json · summary.json.
+렌더링은 Qwen3 본 경로(프로필 `qwen3-8b`, 내장 렌더러)다. 다른 모델은 이 출력을 `rerender`로 다시 렌더링한다
+(질문·정답 호출·분할·누출 검사는 그대로).
 공개 질문(05)이 있으면 그와 비슷한 후보를 버리고(오염 제거), 결과 문장을 다시 대조해 겹치면 종료 코드 1로 끝낸다.
 """
 
@@ -22,6 +24,7 @@ from .count_eval import count_summary, generate_count_eval
 from .dataset import summarize, to_record
 from .generate import GenerationConfig, generate
 from .lexicon import check_lexicon
+from .profile import DEFAULT_PROFILE, load_profile
 from .prompt import system_prompt
 from .templates import TEMPLATES
 from .vocab import load_vocabulary
@@ -38,6 +41,9 @@ def _parser() -> argparse.ArgumentParser:
             parser.add_argument(flag, type=type(item.default), default=item.default)
     parser.add_argument("--prompt-version", default=None, help="core/prompts 버전(기본: CURRENT_PLAN)")
     parser.add_argument("--thinking", action="store_true", help="학습·서빙 모두 enable_thinking=true일 때만")
+    parser.add_argument(
+        "--profile", default=DEFAULT_PROFILE, help="내장 렌더러 프로필(qwen3_builtin). 다른 모델은 rerender"
+    )
     return parser
 
 
@@ -57,6 +63,13 @@ def _public_records() -> list[dict]:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     config = GenerationConfig(**{f.name: getattr(args, f.name) for f in fields(GenerationConfig)})
+    profile = load_profile(args.profile)
+    if profile.render.mode != "qwen3_builtin":
+        print(
+            f"{profile.name}: 생성기는 내장 렌더러 프로필만 받는다. 이 출력을 rerender로 다시 렌더링한다",
+            file=sys.stderr,
+        )
+        return 2
     vocab = load_vocabulary()
     problems = check_lexicon(vocab)
     if problems:
@@ -91,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         prompt_version=prompt.version,
         tool_names=vocab.tool_names(),
         templates=TEMPLATES,
+        profile=profile,
     )
     summary["count_expression"] = count_summary(vocab, config, train, eval_count, TEMPLATES, rejected_count)
     if records:

@@ -634,7 +634,9 @@ uv run python -m watt_ai.eval.plan_accuracy compare \
 
 ## 6. (확장) 비중국 모델 베이스 비교 — RunPod GPU BF16
 
-P3-A01 본 경로(Qwen3-8B)와 별개다. **베이스만** 평가해 품질표에 열을 더한다(학습·병합·양자화는 하지 않는다). 코드 변경 없이 서버와 `EXT_LLM_MODEL`만 바꾼다.
+P3-A01 본 경로(Qwen3-8B)와 별개다. **베이스만** 평가해 품질표에 열을 더한다(학습·병합·양자화는 하지 않는다). 서버와 `EXT_LLM_MODEL`, 모델 프로필(`--profile`)만 바꾼다.
+모델 프로필(`ai/finetune/models/<이름>.toml`)이 요청 `chat_template_kwargs`(thinking 키·`date_string` 등)와 본문 대체 파싱 형식을 정한다.
+프로필이 없는 모델(Mistral·EXAONE)은 `--profile`을 빼면 Qwen3 값(hermes 파싱, `enable_thinking`)으로 잰다. 프로필의 `unverified` 항목은 smoke 전에 확인한다.
 평가 세트는 모델 중립이다: 합성 홀드아웃은 `eval.jsonl`의 `messages`(system·user)와 `tools.json`을 OpenAI `tools`로 보내고, 채팅 템플릿은 서버가 모델 것으로 렌더링한다.
 
 후보는 RNGD에 미리 만든 FXB(SDK 2026.4 세대)가 있는 비중국 모델로 고른다(RNGD 성능표까지 이어 갈 수 있게).
@@ -651,10 +653,11 @@ RNGD에서 이어 볼 후보는 **EXAONE 4.0 32B FP8**(furiosa-ai 사전 컴파�
 ```bash
 export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_TEMPERATURE=0
 unset EXT_LLM_EXTRA_BODY                                 # thinking 키는 클라이언트가 학습 데이터 값(false)으로 넣는다. 모르는 템플릿은 무시
-run_eval() {  # $1 = 라벨, $2 = 파일 접두어
-  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label "$1" --limit 20 --out "out/plan_accuracy/$2_smoke.json" &&
-  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label "$1" --out "out/plan_accuracy/$2_synthetic.json" &&
-  uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label "$1" --out "out/plan_accuracy/$2_public.json"
+run_eval() {  # $1 = 라벨, $2 = 파일 접두어, $3 = 모델 프로필(선택)
+  local p=(); [ -n "$3" ] && p=(--profile "$3")
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e2 --label "$1" "${p[@]}" --limit 20 --out "out/plan_accuracy/e2eval/$2_smoke.json" &&
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e2 --label "$1" "${p[@]}" --out "out/plan_accuracy/e2eval/$2_synthetic.json" &&
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune_e2 --label "$1" "${p[@]}" --out "out/plan_accuracy/e2eval/$2_public.json"
 }
 ```
 
@@ -667,7 +670,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct --revision <커밋> --host 127.0.0.1
   --served-model-name llama31-8b --max-model-len 16384 \
   --enable-auto-tool-choice --tool-call-parser llama3_json &
 export EXT_LLM_MODEL=llama31-8b
-run_eval llama31-8b-bf16-gpu llama31_8b_bf16_gpu
+run_eval llama31-8b-bf16-gpu llama31_8b_bf16_gpu llama31-8b
 ```
 
 - 모델 내장 템플릿을 쓴다. smoke에서 `none`이 많으면 vLLM과 같은 버전 태그의 `examples/tool_chat_template_llama3.1_json.jinja`를
@@ -713,15 +716,25 @@ run_eval exaone4-32b-bf16-gpu exaone4_32b_bf16_gpu
 합성 800문항은 8B 7~20분, 12B 10~25분, 32B 20~45분, 공개 질문은 각 1~2분이다. EXAONE까지 포함하면 약 2~3시간이다.
 
 **기록.** run JSON에는 서버 옵션이 남지 않는다. 그래서 모델마다 `vllm --version`과 serve 명령 전체(주소 제외)를
-`out/plan_accuracy/<접두어>.serve.txt`로 저장해 같이 올린다. 품질표는 5단계 `base-bf16-gpu` 파일 뒤에 이어 붙인다:
+`out/plan_accuracy/e2eval/<접두어>.serve.txt`로 저장해 같이 올린다. 품질표는 3-E2의 `base-bf16-gpu`(e2 eval) 파일 뒤에 이어 붙인다:
 
 ```bash
 for set in synthetic public; do
   uv run python -m watt_ai.eval.plan_accuracy compare \
-    out/plan_accuracy/base_bf16_gpu_$set.json out/plan_accuracy/llama31_8b_bf16_gpu_$set.json \
-    out/plan_accuracy/mistral_nemo_12b_bf16_gpu_$set.json out/plan_accuracy/exaone4_32b_bf16_gpu_$set.json \
+    out/plan_accuracy/e2eval/base-bf16-gpu_$set.json out/plan_accuracy/e2eval/llama31_8b_bf16_gpu_$set.json \
+    out/plan_accuracy/e2eval/mistral_nemo_12b_bf16_gpu_$set.json out/plan_accuracy/e2eval/exaone4_32b_bf16_gpu_$set.json \
     --out out/plan_accuracy/compare_models_$set.md
 done
+```
+
+**6-4. (비중국 모델 학습 시) 학습 데이터 다시 렌더링.** 평가 세트는 모델 중립(`out/finetune_e2`, 3-E2)이라 그대로 쓰고, 학습 입력만 모델 템플릿으로 다시 만든다.
+질문·정답 호출·홀드아웃·누출 검사는 원본과 같다. 템플릿이 호출 여러 개를 표현하지 못하는 모델(Llama 3.1)은 다중 호출 샘플을 빼고 `summary.json`의 `rerendered_from.skipped_multi_call`에 건수를 남긴다.
+
+```bash
+uv run --with "transformers==4.53.2" python -m watt_ai.ext.finetune.rerender --data out/finetune_e2 --profile llama31-8b \
+  --revision <커밋> --out out/finetune_e2_llama31-8b
+/workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e2_llama31-8b --base meta-llama/Llama-3.1-8B-Instruct \
+  --revision <커밋> --out out/lora_llama31_e1 --epochs 1 --check-only     # 템플릿 대조는 summary.json render 값으로
 ```
 
 ## 산출물 저장

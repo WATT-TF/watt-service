@@ -107,3 +107,29 @@ def test_thinking_true_is_sent_when_training_data_used_it(server):
     env = {"EXT_LLM_BASE_URL": server, "EXT_LLM_MODEL": "m"}
     OpenAIToolClient(ext_llm_settings(env), thinking=True).plan("s", "q", [])
     assert _Fake.received[0]["body"]["chat_template_kwargs"] == {"enable_thinking": True}
+
+
+def test_profile_sets_content_parser_and_template_kwargs(server):
+    """비중국 모델 프로필: 본문 대체 파싱은 그 모델 형식으로, 요청 kwargs는 프로필 값(thinking 키 없음)."""
+    from watt_ai.ext.finetune.profile import load_profile
+
+    env = {"EXT_LLM_BASE_URL": server, "EXT_LLM_MODEL": "m"}
+    _Fake.reply = {"choices": [{"message": {"content": '{"name": "refuse", "parameters": {"reason": "x"}}'}}]}
+    llama = OpenAIToolClient(ext_llm_settings(env), thinking=False, profile=load_profile("llama31-8b"))
+    prediction = llama.plan("s", "q", [])
+    assert _Fake.received[-1]["body"]["chat_template_kwargs"] == {"date_string": "26 Jul 2024"}
+    assert prediction.parse_source == "content" and prediction.calls[0].arguments == {"reason": "x"}
+
+    _Fake.reply = {"choices": [{"message": {"content": "<tool_call>{}</tool_call>"}}]}
+    granite = OpenAIToolClient(ext_llm_settings(env), thinking=False, profile=load_profile("granite33-8b"))
+    assert granite.plan("s", "q", []).parse_source == "none"  # hermes 본문은 granite 형식이 아니다
+    assert "chat_template_kwargs" not in _Fake.received[-1]["body"]  # 보낼 값이 없으면 키를 뺀다
+
+
+def test_conflicting_profile_template_kwargs_in_extra_body_stops(server):
+    from watt_ai.ext.finetune.profile import load_profile
+
+    env = {"EXT_LLM_BASE_URL": server, "EXT_LLM_MODEL": "m"}
+    env["EXT_LLM_EXTRA_BODY"] = '{"chat_template_kwargs": {"date_string": "01 Jan 2026"}}'
+    with pytest.raises(ValueError, match="date_string"):
+        OpenAIToolClient(ext_llm_settings(env), thinking=False, profile=load_profile("llama31-8b"))

@@ -107,6 +107,7 @@ def test_run_then_compare_end_to_end(endpoint, data_dir, monkeypatch, capsys, th
     result = json.loads(runs[0].read_text(encoding="utf-8"))
     assert result["schema"] == "plan_accuracy_run_v4" and result["criteria"]["primary"] == "strict"
     assert result["thinking"] is thinking and result["chat_template_kwargs"] == {"enable_thinking": thinking}
+    assert result["profile"] == "qwen3-8b"  # summary에 프로필이 없으면(이전 생성기 출력) Qwen3 본 경로
     assert all(body["chat_template_kwargs"] == {"enable_thinking": thinking} for body in _Server.received)
     assert result["metrics"]["strict"]["overall"]["args_exact"] == round(1 / 3, 4)
     assert result["metrics"]["lenient"]["overall"]["args_exact"] == round(2 / 3, 4)
@@ -135,6 +136,20 @@ def test_run_then_compare_end_to_end(endpoint, data_dir, monkeypatch, capsys, th
     runs[1].write_text(json.dumps(other, ensure_ascii=False), encoding="utf-8")
     assert main(["compare", *map(str, runs), "--out", str(compare_md)]) == 0
     assert "synthetic_eval eval 버전이 run마다 다르다" in compare_md.read_text(encoding="utf-8")
+
+
+def test_run_with_other_model_profile(endpoint, data_dir, monkeypatch):
+    """모델 중립 평가 세트를 다른 모델 프로필로: 요청 kwargs·본문 파서가 프로필을 따르고 run JSON에 남는다."""
+    _summary(data_dir, False)
+    monkeypatch.setenv("EXT_LLM_BASE_URL", endpoint)
+    monkeypatch.setenv("EXT_LLM_MODEL", "fake")
+    monkeypatch.delenv("EXT_LLM_EXTRA_BODY", raising=False)
+    out = data_dir / "llama.json"
+    assert main(["run", "--data", str(data_dir), "--label", "llama", "--profile", "llama31-8b", "--out", str(out)]) == 0
+    result = json.loads(out.read_text(encoding="utf-8"))
+    assert result["profile"] == "llama31-8b" and result["chat_template_kwargs"] == {"date_string": "26 Jul 2024"}
+    assert all(body["chat_template_kwargs"] == {"date_string": "26 Jul 2024"} for body in _Server.received)
+    assert result["samples"][1]["parse_source"] == "none"  # hermes 본문은 llama3_json 형식이 아니다
 
 
 def test_rescore_relabel_and_examples_without_calling_the_model(endpoint, data_dir, monkeypatch, capsys):

@@ -11,10 +11,11 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from typing import Any
 
+from .callformat import Hermes
+from .callformat import tojson as _tojson
 from .templates import Call
 
 IM_START, IM_END = "<|im_start|>", "<|im_end|>"
@@ -30,11 +31,6 @@ _TOOLS_FOOTER = (
 )
 
 
-def _tojson(value: Any) -> str:
-    """HF 채팅 템플릿의 `tojson` 필터와 같은 직렬화."""
-    return json.dumps(value, ensure_ascii=False)
-
-
 def render_prompt(system: str, tools: Sequence[dict[str, Any]], question: str, *, thinking: bool) -> str:
     tool_lines = "".join("\n" + _tojson(tool) for tool in tools)
     system_text = (system + "\n\n" if system else "") + _TOOLS_HEADER + tool_lines + _TOOLS_FOOTER
@@ -43,10 +39,7 @@ def render_prompt(system: str, tools: Sequence[dict[str, Any]], question: str, *
 
 
 def render_tool_calls(calls: Sequence[Call]) -> str:
-    return "\n".join(
-        '<tool_call>\n{"name": "' + c.name + '", "arguments": ' + _tojson(c.arguments) + "}\n</tool_call>"
-        for c in calls
-    )
+    return Hermes().render(calls)
 
 
 def render_completion(calls: Sequence[Call], *, thinking: bool) -> str:

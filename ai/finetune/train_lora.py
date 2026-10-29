@@ -6,7 +6,8 @@
 단계(순서대로, 어긋나면 멈춘다):
   0. 학습 라이브러리 import(torch·transformers.PreTrainedModel·peft·trl·datasets, 있으면 torchvision). --check-only도 한다
   1. 데이터 읽기: 생성기 출력(train/eval.jsonl, tools.json, summary.json). thinking·프롬프트 버전은 summary에서 읽는다
-  2. 템플릿 일치: 렌더링한 prompt+completion == tokenizer.apply_chat_template(messages, tools, enable_thinking)
+  2. 템플릿 일치: 렌더링한 prompt+completion == tokenizer.apply_chat_template(messages, tools, **render.template_kwargs)
+     (모델 프로필 값은 summary.json `render`에 있다. 다른 모델은 rerender 출력을 --data로 준다)
   3. 토큰 길이 실측: 이 Pod의 토크나이저로 전 샘플을 세어 max_seq_length를 정하고(잘리는 샘플 0),
      학습 샘플 평균 토큰으로 예상 학습 시간을 낸다(처리량은 --throughput 가정값). --check-only면 여기서 끝
   4. 학습기 구성 → 프롬프트 마스킹 확인: 손실이 completion(assistant 응답) 토큰에만 걸리는지 실제 배치로 확인
@@ -118,7 +119,15 @@ def main(argv: list[str] | None = None) -> int:
     from transformers import AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(args.base, revision=args.revision)
-    checked = check_template(train_records + eval_records, tokenizer.apply_chat_template, tools, thinking=thinking)
+    render = summary["render"]  # 이전 summary(프로필 키 없음)는 Qwen3 본 경로 값
+    checked = check_template(
+        train_records + eval_records,
+        tokenizer.apply_chat_template,
+        tools,
+        template_kwargs=render.get("template_kwargs", {"enable_thinking": thinking}),
+        suffix=render.get("template_suffix", "\n"),
+        full=render.get("template_renders_tool_calls", True),
+    )
     count = _token_counter(tokenizer)
     lengths = measure_lengths(
         train_records + eval_records,
@@ -140,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         "training_estimate": estimate,
         "thinking": thinking,
         "base_id": base_id,
+        "profile": summary["render"].get("profile", "qwen3-8b"),
     }
     (args.out / "preflight.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))

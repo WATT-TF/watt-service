@@ -33,10 +33,10 @@ def _words(text: str) -> int:
 
 def test_template_match_and_mismatch():
     good = lambda messages, **_: {"m0": "P1 P2 P3C1 C2\n", "m1": "P1 P2 P3 P4 P5C1 C2 C3\n"}[messages[0]]
-    assert checks.check_template(RECORDS, good, [], thinking=False) == 2
+    assert checks.check_template(RECORDS, good, [], template_kwargs={"enable_thinking": False}) == 2
     bad = lambda messages, **_: "다른 문자열\n"
     with pytest.raises(checks.CheckError, match="템플릿 불일치"):
-        checks.check_template(RECORDS, bad, [], thinking=False)
+        checks.check_template(RECORDS, bad, [], template_kwargs={"enable_thinking": False})
 
 
 def test_template_check_passes_tools_and_thinking_flag():
@@ -46,8 +46,26 @@ def test_template_check_passes_tools_and_thinking_flag():
         seen.update(kwargs)
         return "P1 P2 P3C1 C2\n"
 
-    checks.check_template(RECORDS[:1], spy, [{"t": 1}], thinking=True)
+    checks.check_template(RECORDS[:1], spy, [{"t": 1}], template_kwargs={"enable_thinking": True})
     assert seen["tools"] == [{"t": 1}] and seen["enable_thinking"] is True and seen["tokenize"] is False
+
+
+def test_template_check_other_profiles_suffix_and_prompt_only():
+    """다른 모델 프로필: 끝 문자열이 없거나(Llama), 템플릿이 정답을 렌더링하지 않으면 프롬프트만 대조한다(Granite 등)."""
+    records = [{"prompt": "P", "completion": "C", "messages": ["sys", "user", "assistant"]}]
+    seen = []
+
+    def template(messages, **kwargs):
+        seen.append((list(messages), kwargs))
+        return "P" if kwargs["add_generation_prompt"] else "PC"
+
+    assert checks.check_template(records, template, [], template_kwargs={"date_string": "d"}, suffix="") == 1
+    assert seen[-1] == (["sys", "user", "assistant"], {**seen[-1][1], "add_generation_prompt": False})
+    assert seen[-1][1]["date_string"] == "d" and "enable_thinking" not in seen[-1][1]
+    assert checks.check_template(records, template, [], template_kwargs={}, full=False) == 1
+    assert seen[-1][0] == ["sys", "user"] and seen[-1][1]["add_generation_prompt"] is True
+    with pytest.raises(checks.CheckError, match="템플릿 불일치"):
+        checks.check_template(records, lambda m, **k: "다름", [], template_kwargs={}, full=False)
 
 
 def test_lengths_choose_rounded_limit_without_truncation():

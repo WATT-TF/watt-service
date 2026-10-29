@@ -60,19 +60,26 @@ def check_template(
     apply_chat_template: Callable[..., str],
     tools: Sequence[Mapping[str, Any]],
     *,
-    thinking: bool,
+    template_kwargs: Mapping[str, Any],
+    suffix: str = "\n",
+    full: bool = True,
     limit: int = 50,
 ) -> int:
-    """우리가 렌더링한 prompt+completion이 토크나이저 채팅 템플릿과 같은지 앞 limit건 확인. 확인한 건수를 돌려준다.
+    """우리가 렌더링한 문자열이 토크나이저 채팅 템플릿과 같은지 앞 limit건 확인. 확인한 건수를 돌려준다.
 
-    completion은 `<|im_end|>`로 끝나고 템플릿은 그 뒤에 줄바꿈 하나를 더 붙인다.
+    full: prompt + completion + suffix == 템플릿 전체(Qwen3은 completion이 `<|im_end|>`로 끝나고 템플릿이 줄바꿈을 더 붙인다).
+    full이 아니면(템플릿이 assistant tool_calls를 렌더링하지 않는 모델) prompt == 템플릿(system·user, add_generation_prompt)만 본다.
+    template_kwargs: 학습 데이터 summary.json `render.template_kwargs`(예: enable_thinking, date_string).
     """
     checked = 0
     for index, record in enumerate(records[:limit]):
+        if full:
+            messages, ours, generation = record["messages"], record["prompt"] + record["completion"] + suffix, False
+        else:
+            messages, ours, generation = record["messages"][:2], record["prompt"], True
         expected = apply_chat_template(
-            record["messages"], tools=list(tools), tokenize=False, add_generation_prompt=False, enable_thinking=thinking
+            messages, tools=list(tools), tokenize=False, add_generation_prompt=generation, **template_kwargs
         )
-        ours = record["prompt"] + record["completion"] + "\n"
         if ours != expected:
             at = next(
                 (i for i, (a, b) in enumerate(zip(ours, expected, strict=False)) if a != b),

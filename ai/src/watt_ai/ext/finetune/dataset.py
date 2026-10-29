@@ -9,6 +9,7 @@ from typing import Any
 
 from .coverage import check_coverage
 from .generate import Generated, GenerationConfig, Sample
+from .profile import ModelProfile
 from .render import messages, render_completion, render_prompt
 from .templates import Template
 
@@ -64,11 +65,12 @@ def summarize(
     prompt_version: str,
     tool_names: Sequence[str],
     templates: Mapping[str, Template],
+    profile: ModelProfile,
 ) -> dict[str, Any]:
     plan = result.plan
     return {
         "config": asdict(config),
-        "render": {"format": "qwen3_chat_template_tools", "thinking": thinking, "prompt_version": prompt_version},
+        "render": profile.summary_render(thinking=thinking, prompt_version=prompt_version),
         "tools": list(tool_names),
         "split_rule": {
             "unit": "template_and_alias_holdout",

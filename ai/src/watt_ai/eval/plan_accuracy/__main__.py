@@ -25,10 +25,13 @@ from .runner import public_items, redact_endpoint, rescore, run, synthetic_items
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
+    from watt_ai.ext.finetune.profile import DEFAULT_PROFILE, load_profile
     from watt_ai.ext.finetune.prompt import system_prompt
     from watt_ai.ext.finetune.vocab import load_vocabulary
 
     summary = json.loads((args.data / "summary.json").read_text(encoding="utf-8"))
+    # 평가 대상 모델의 프로필(파서·요청 옵션). 생략하면 데이터를 렌더링한 프로필, 이전 summary면 Qwen3 본 경로
+    profile = load_profile(args.profile or summary["render"].get("profile", DEFAULT_PROFILE))
     tools = json.loads((args.data / "tools.json").read_text(encoding="utf-8"))
     vocab = load_vocabulary()
     thinking = bool(summary["render"]["thinking"])
@@ -52,9 +55,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
     dataset["tools_sha256"] = _sha256(args.data / "tools.json")
 
     settings = ext_llm_settings()
-    client = OpenAIToolClient(settings, thinking=thinking)
+    client = OpenAIToolClient(settings, thinking=thinking, profile=profile)
     meta = {
         "label": args.label,
+        "profile": profile.name,
         "model": settings.model,
         "endpoint": redact_endpoint(settings.base_url),
         "temperature": settings.temperature,
@@ -130,6 +134,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--split", default="eval", help="synthetic일 때 eval(홀드아웃) 또는 train")
     r.add_argument("--label", required=True, help="비교표 열 이름(예: base-qwen3-8b)")
     r.add_argument("--limit", type=int, default=0)
+    r.add_argument(
+        "--profile",
+        default=None,
+        help="평가 대상 모델 프로필(ai/finetune/models/<이름>.toml). 생략하면 summary.json 값",
+    )
     r.add_argument("--out", type=Path, required=True)
     r.set_defaults(func=_cmd_run)
     c = sub.add_parser("compare", help="run JSON 여러 개 → 비교표 markdown")
