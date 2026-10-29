@@ -45,7 +45,12 @@ def _expected_data_sha() -> str:
 
 
 def _expected_code_sha() -> str:
-    files = [path for root in run_public_answers.CODE_ROOTS for path in sorted(root.glob("*.py"))]
+    files = [
+        path
+        for root in run_public_answers.CODE_ROOTS
+        for path in sorted(root.rglob("*"))
+        if path.is_file() and "__pycache__" not in path.parts
+    ]
     return hashlib.sha256(b"".join(run_public_answers._sha256(path).encode() for path in files)).hexdigest()
 
 
