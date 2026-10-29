@@ -106,6 +106,7 @@ def test_all_correct_run_keeps_manual_items_pending(tmp_path: Path):
         (_item("TQ-A", _good("TQ-A"), exit_code=5), "nonzero_exit_file_not_scored", 150, True),
         (_item("TQ-A", None, exit_code=7), "no_answer_file", None, False),
         (_item("TQ-A", "{not json"), "answer_not_parsed", 150, True),
+        (_item("TQ-A", _answer("TQ-WRONG")), "query_id_mismatch", 150, True),  # 다른 문항의 답
     ],
 )
 def test_unusable_result_files_fail_but_stay_in_the_denominator(tmp_path, item, reason, latency_ms, included):
@@ -201,6 +202,13 @@ def test_duplicate_items_and_unknown_versions_are_input_errors(tmp_path: Path):
     path.write_text(json.dumps({"items": []}), "utf-8")
     with pytest.raises(ScoreInputError, match="report_version"):
         load_run(path, expected, LOCAL)
+    for n, bad in enumerate([None, "", " ", ["TQ-A"], {"id": "TQ-A"}, 7]):
+        item = _item("TQ-A", _good("TQ-A"))
+        item["query_id"] = bad
+        if bad is None:
+            del item["query_id"]
+        with pytest.raises(ScoreInputError, match="query_id"):
+            load_run(_report(tmp_path, [*_good_items()[1:], item], name=f"id{n}.json"), expected, LOCAL)
 
 
 def test_summary_numbers_are_traced_by_meaning(tmp_path: Path):

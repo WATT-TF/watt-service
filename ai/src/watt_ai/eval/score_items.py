@@ -2,7 +2,8 @@
 
 Verdicts: pass, fail, review (a person must confirm).  A result file counts only
 when the run finished normally: files left by a timed-out run (spec 07) or a run
-with a non-zero exit code (team policy) are read for diagnosis and never scored.
+with a non-zero exit code (team policy) are read for diagnosis and never scored,
+and neither is an answer whose ``query_id`` names another question.
 """
 
 from __future__ import annotations
@@ -38,6 +39,9 @@ def answer_state(item: dict[str, Any] | None) -> dict[str, Any]:
         reason = "answer_not_parsed"
     elif process.get("exit_code") != 0:
         reason = "nonzero_exit_file_not_scored"
+    elif parsed.get("query_id") != item.get("query_id"):
+        # 다른 문항의 답은 이 문항의 답으로 인정하지 않는다(원문은 진단용으로 남긴다)
+        reason = "query_id_mismatch"
     else:
         reason = None
     return {

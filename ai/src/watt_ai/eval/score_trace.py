@@ -2,10 +2,14 @@
 
 Numbers are traced by meaning, not by appearing somewhere in the answer:
 calculated values → a figure value (display rounding allowed), dates → figure
-periods or evidence filter dates, facility ids → figure or filter facilities,
-numbers the question itself contains → the request, remaining numbers in a filter
-condition → the condition.  ``row_count`` is never a trace target.  The evaluator
-scores evidence by hand, so this result only lists what a person should check.
+periods or evidence filter dates, facility ids → figure or filter facilities.
+A number equal to one in the question or a filter counts only as a restatement:
+the question's number with the same word or unit right after it ("#3태양광",
+"2024년"), or a filter number (or that question number) used in a comparison
+("20mm 이상").  A number
+carrying a figure unit could be a calculated value, so a bare value match never
+traces it.  ``row_count`` is never a trace target.  The evaluator scores evidence
+by hand, so this result only lists what a person should check.
 """
 
 from __future__ import annotations
@@ -19,11 +23,27 @@ ISO_DAY = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 ISO_MONTH = re.compile(r"(?<![\d-])(\d{4})-(\d{2})(?![\d-])")
 NUMBER = re.compile(r"(?<![\d.])(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)\s*(만|억)?\s*([년월일위])?")
 SCALE = {"만": 10**4, "억": 10**8}
+# 숫자 바로 뒤 단위(영문·기호 묶음) 또는 첫 한글 글자
+TAIL = re.compile(r"\s*([A-Za-z%°℃²/]+|[가-힣])")
+# 비교 조건을 다시 말하는 숫자: "20mm 이상"·"20 kWh보다"·">= 20"
+COMPARED_AFTER = re.compile(r"\s*\S*?\s*(?:이상|이하|초과|미만|넘|보다)")
+COMPARED_BEFORE = re.compile(r"(?:>=|<=|>|<|≥|≤)\s*$")
 
 
 def _number(text: str) -> tuple[float, int]:
     plain = text.replace(",", "")
     return float(plain), len(plain.split(".")[1]) if "." in plain else 0
+
+
+def _tail(text: str) -> str:
+    match = TAIL.match(text)
+    return match.group(1) if match else ""
+
+
+def _mentions(text: str) -> set[tuple[float, str]]:
+    """숫자와 바로 뒤 단위·글자. 날짜와 설비 ID 속 숫자는 뺀다."""
+    text = FACILITY.sub(" ", ISO_DAY.sub(" ", text))
+    return {(_number(match.group(1))[0], _tail(text[match.end(1) :])) for match in NUMBER.finditer(text)}
 
 
 def _dicts(answer: dict[str, Any], key: str) -> list[dict[str, Any]]:
@@ -56,19 +76,15 @@ def _figure_values(answer: dict[str, Any]) -> list[float]:
     return values
 
 
-def _plain_numbers(text: str) -> set[float]:
-    text = FACILITY.sub(" ", ISO_DAY.sub(" ", text))
-    return {_number(match.group(1))[0] for match in NUMBER.finditer(text)}
-
-
 def trace_summary(answer: dict[str, Any], question: Any) -> dict[str, Any]:
     summary = answer.get("answer_summary") if isinstance(answer.get("answer_summary"), str) else ""
     dates, filters, values = _dates(answer), _filters(answer), _figure_values(answer)
     facilities = set(FACILITY.findall(filters)) | {
         f["facility_id"] for f in _dicts(answer, "figures") if isinstance(f.get("facility_id"), str)
     }
-    asked = _plain_numbers(question if isinstance(question, str) else "")
-    conditions = _plain_numbers(filters)
+    asked = _mentions(question if isinstance(question, str) else "")
+    conditions = {value for value, _ in _mentions(filters)}
+    units = {_tail(f["unit"]) for f in _dicts(answer, "figures") if isinstance(f.get("unit"), str)}
     years = {d[:4] for d in dates}
     months = {d[:7] for d in dates}
     traced: list[dict[str, str]] = []
@@ -92,6 +108,8 @@ def trace_summary(answer: dict[str, Any], question: Any) -> dict[str, Any]:
         value, decimals = _number(text)
         factor = SCALE.get(scale or "", 1)
         half = 0.5 * 10**-decimals * factor + 1e-9
+        tail = _tail(rest[match.end(1) :])
+        compared = COMPARED_AFTER.match(rest, match.end(1)) or COMPARED_BEFORE.search(rest, 0, match.start(1))
         if suffix == "년" and text in years:
             category: str | None = "기간"
         elif suffix == "월" and any(m.endswith(f"-{int(value):02d}") for m in months):
@@ -100,9 +118,9 @@ def trace_summary(answer: dict[str, Any], question: Any) -> dict[str, Any]:
             category = "기간"
         elif any(abs(v - value * factor) <= half for v in values):
             category = "figure"
-        elif value in asked:
-            category = "질문"
-        elif value in conditions:
+        elif (value, tail) in asked and tail not in units:
+            category = "질문"  # 질문의 숫자를 같은 말로 다시 씀(figure 단위가 붙으면 계산값과 구분할 수 없음)
+        elif compared and (value in conditions or (value, tail) in asked):
             category = "조건"
         else:
             category = None

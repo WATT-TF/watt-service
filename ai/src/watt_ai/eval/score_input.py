@@ -147,6 +147,9 @@ def load_run(path: Path, expected: Expected, local: dict[str, Any] | None) -> Ru
     if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
         raise ScoreInputError(f"items 형식이 아님: {path}")
     ids = [item.get("query_id") for item in items]
+    invalid = [index for index, qid in enumerate(ids) if not isinstance(qid, str) or not qid.strip()]
+    if invalid:
+        raise ScoreInputError(f"query_id가 비었거나 문자열이 아닌 항목(위치 {invalid}): {path}")
     duplicated = sorted({str(i) for i in ids if ids.count(i) > 1})
     if duplicated:
         # 어느 것을 채점할지 임의로 고르지 않는다
