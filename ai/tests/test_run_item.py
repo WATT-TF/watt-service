@@ -219,9 +219,16 @@ def test_one_non_finite_answer_does_not_lose_the_report(tmp_path: Path, monkeypa
     assert report["code_sha256"] == run_public._code_sha256()
 
 
-def test_versions_changed_during_run_are_flagged(tmp_path: Path):
-    (tmp_path / "input.jsonl").write_text("{}\n", encoding="utf-8")
-    before = run_public._versions(tmp_path / "input.jsonl")
+def _test_versions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Versions without the provided CSVs (CI has none): a test file stands in for them."""
+    input_path = tmp_path / "input.jsonl"
+    input_path.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(run_public, "_files", lambda: {"00": input_path})
+    return run_public._versions(input_path)
+
+
+def test_versions_changed_during_run_are_flagged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    before = _test_versions(tmp_path, monkeypatch)
     after = {**before, "code_sha256": "0" * 64, "git_commit": "f" * 40}
     env = run_public._run_environment(before, after)
     assert env["single_version"] is False
@@ -239,8 +246,7 @@ def test_code_hash_covers_subpackages():
 def test_run_environment_separates_requested_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("LLM_MODEL", "requested-model")
     monkeypatch.delenv("LLM_TOOL_MODEL", raising=False)
-    (tmp_path / "input.jsonl").write_text("{}\n", encoding="utf-8")
-    versions = run_public._versions(tmp_path / "input.jsonl")
+    versions = _test_versions(tmp_path, monkeypatch)
     env = run_public._run_environment(versions, versions)
     assert env["requested_llm_models"]["default"] == "requested-model"
     assert env["requested_llm_models"]["tool"] is None
