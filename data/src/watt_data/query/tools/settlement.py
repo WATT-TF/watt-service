@@ -15,7 +15,14 @@ from ..common import Evidence, ExcludedDays, ToolResult, Usage, ValueRow
 from ..csv_io import number
 from ..date_series import period_filter
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, frozen
-from ..facility_days import facility_coverage, facility_notes, filter_text, rank_by_facility, select_rows
+from ..facility_days import (
+    facility_coverage,
+    facility_notes,
+    filter_text,
+    rank_by_facility,
+    select_rows,
+    used_facility_ids,
+)
 from ..frames import COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames, Row
 from ..selection import Period
 
@@ -64,6 +71,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
         clipped=call.clipped,
         install_type_used=selection.install_type_used if selection else False,
         excluded_days=(ExcludedDays("smp_missing", no_price),) if no_price else (),
+        used_facilities=used_facility_ids(included, (row for row, _ in priced)),
     )
     notes = (NOTE_ESTIMATE, *facility_notes(usage), *((NOTE_SMP_MISSING,) if no_price else ()))
     evidence = (

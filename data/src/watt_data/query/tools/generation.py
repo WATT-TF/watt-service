@@ -14,7 +14,14 @@ from .. import metrics as m
 from ..common import Evidence, ToolResult, Usage, ValueRow
 from ..csv_io import number
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, enum, frozen
-from ..facility_days import facility_coverage, facility_notes, filter_text, rank_by_facility, select_rows
+from ..facility_days import (
+    facility_coverage,
+    facility_notes,
+    filter_text,
+    rank_by_facility,
+    select_rows,
+    used_facility_ids,
+)
 from ..frames import COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_RAW_GENERATION, COL_UNIT_FLAG, Frames, Row
 
 SPEC = ToolSpec(
@@ -74,6 +81,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
         clipped=call.clipped,
         install_type_used=selection.install_type_used if selection else False,
         raw_check=raw_check,
+        used_facilities=used_facility_ids(included, (row for row, _ in observed)),
     )
     notes = _notes(usage)
     if not observed:

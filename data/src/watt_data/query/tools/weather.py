@@ -48,6 +48,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
         irradiance_requested=m.uses_irradiance(metric),
         clipped=call.clipped,
         excluded_days=excluded_days(series),
+        used_facilities=(),  # 날짜당 값 하나(설비 값이 아님)
     )
     evidence = (series_evidence(frames.file_name(m.WEATHER), column, series, call.window),)
     coverage = series_coverage(series, call.clipped)

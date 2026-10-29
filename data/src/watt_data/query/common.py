@@ -169,7 +169,11 @@ class ExcludedDays:
 
 @dataclass(frozen=True)
 class Usage:
-    """caveat 판정 재료. `clipped`: 요청 기간이 지원 범위와 일부만 겹쳐 잘렸는지."""
+    """caveat 판정 재료. `clipped`: 요청 기간이 지원 범위와 일부만 겹쳐 잘렸는지.
+
+    `used_facilities`: 최종 반환 수치 계산에 실제 기여한 설비 ID(넣은 설비 순서). 기록된 0도 기여로 보고,
+    결측으로 뺀 행의 설비는 넣지 않는다. None = 도구가 아직 기재하지 않음, () = 실제 사용 설비 없음.
+    """
 
     facilities: tuple[str, ...]
     start: date | None
@@ -184,6 +188,7 @@ class Usage:
     install_type_used: bool = False
     raw_check: str | None = None
     excluded_days: tuple[ExcludedDays, ...] = ()
+    used_facilities: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.raw_check is not None and self.raw_check not in RAW_CHECKS:
@@ -204,6 +209,7 @@ class Usage:
             "install_type_used": self.install_type_used,
             "raw_check": self.raw_check,
             "excluded_days": [{"reason": e.reason, "days": e.days} for e in self.excluded_days],
+            "used_facilities": None if self.used_facilities is None else list(self.used_facilities),
         }
 
 
