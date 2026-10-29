@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -96,3 +96,12 @@ def facility_notes(usage: Usage) -> list[str]:
     if usage.clipped:
         notes.append("요청 기간을 제공 데이터 기간으로 잘랐다")
     return notes
+
+
+def used_facility_ids(included: Sequence[str], rows: Iterable[Row]) -> tuple[str, ...]:
+    """`rows`(최종 수치 계산에 쓴 행)에 나온 설비 ID를 넣은 설비 순서로. `Usage.used_facilities` 값.
+
+    기록된 0인 행도 쓴 행이면 기여로 본다. 결측으로 뺀 행은 호출하는 쪽이 `rows`에 넣지 않는다.
+    """
+    used = {row[COL_FACILITY_ID] for row in rows}
+    return tuple(facility_id for facility_id in included if facility_id in used)

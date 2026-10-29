@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from .. import metrics as m
 from ..common import Evidence, ExcludedDays, ToolResult, Usage, ValueRow
@@ -18,7 +19,7 @@ from ..csv_io import number
 from ..date_series import period_filter
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, enum, frozen
 from ..efficiency import efficiency_days, ratio
-from ..facility_days import facility_coverage, facility_notes, filter_text, select_rows
+from ..facility_days import facility_coverage, facility_notes, filter_text, select_rows, used_facility_ids
 from ..frames import COL_CAPACITY, COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames, Row
 
 SPEC = ToolSpec(
@@ -79,7 +80,8 @@ def _utilization(call: ToolCall, frames: Frames, rows: Sequence[Row], missing: i
     # 이용률만 빈 행은 발전량 결측(missing_days)과 섞지 않고 metric_missing(설비-일 수)으로 센다
     blank = len(rows) - len(observed)
     excluded = (ExcludedDays("metric_missing", blank),) if blank else ()
-    usage = _usage(call, metric, [r for r, _ in observed], missing, excluded_days=excluded)
+    used = used_facility_ids(call.members.included if call.members else (), (r for r, _ in observed))
+    usage = _usage(call, metric, [r for r, _ in observed], missing, excluded_days=excluded, used_facilities=used)
     evidence = (_gen_evidence(call, frames, (COL_FACILITY_ID, COL_DATE, COL_UTILIZATION), len(rows)),)
     notes = (NOTE_SIMPLE, *((NOTE_UTIL_BLANK,) if blank else ()), *facility_notes(usage))
     if not observed:
@@ -120,6 +122,7 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, rows: Sequence
         weather_requested=True,
         irradiance_requested=True,
         excluded_days=found.excluded,
+        used_facilities=used_facility_ids(included, used_rows),
     )
     gen_columns = (COL_FACILITY_ID, COL_DATE, COL_GENERATION, *((COL_CAPACITY,) if per_capacity else ()))
     evidence = (
@@ -137,8 +140,8 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, rows: Sequence
         if show
     ) + tuple(facility_notes(usage))
     total = ratio(found.days, per_capacity)
-    if total is None:
-        return ToolResult(SPEC.name, (), evidence, usage, "none", call.members, notes)
+    if total is None:  # 효율 값을 만들지 못했으면 수치에 기여한 설비가 없다
+        return ToolResult(SPEC.name, (), evidence, replace(usage, used_facilities=()), "none", call.members, notes)
     bounds = (call.window.start, call.window.end) if call.window else (None, None)
     unit, formula = metric.unit or "", metric.formula
     values = [ValueRow(f"기간 {metric.name}", total, unit, formula, None, *bounds, None, len(found.days))]

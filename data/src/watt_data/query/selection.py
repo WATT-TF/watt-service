@@ -98,6 +98,48 @@ def _norm(text: str) -> str:
     return "".join(ch.casefold() for ch in str(text) if ch.isalnum())
 
 
+@dataclass(frozen=True)
+class ItemMatch:
+    """`facility_ids` 인자 항목 하나가 가리키는 설비. 직접 지명(설비ID·설비명·사업명)과 그룹(본부·설치유형)을 나눈다."""
+
+    item: str
+    named: frozenset[str]
+    by_headquarters: frozenset[str]
+    by_type: frozenset[str]
+
+
+def match_items(items: Sequence[str] | None, master: Sequence[FacilityInfo]) -> tuple[ItemMatch, ...] | ToolError:
+    """인자 항목마다 매칭 결과. 생략하면 빈 값(= 전체를 그룹으로 고름). 알 수 없는 이름은 입력 오류.
+
+    표기 차이(대소문자·공백·기호)는 무시한다. 펼친 뒤에는 출처가 남지 않으므로(`expand_facilities`)
+    직접 지명과 그룹 확장을 구별해야 하는 판정(DEC-20261028-04 2절)은 이 결과를 쓴다.
+    """
+    matches = []
+    for item in items or ():
+        key = _norm(item)
+        named = {f.facility_id for f in master if key in (_norm(f.facility_id), _norm(f.name), _norm(f.project_name))}
+        groups = {f.facility_id for f in master if key == _norm(f.headquarters)}
+        types = {f.facility_id for f in master if key == _norm(f.install_type)}
+        if not key or not (named or groups or types):
+            return ToolError(
+                "unknown_facility", f"알 수 없는 설비·본부·설치유형: {item!r}", "facility_ids", _choices(master)
+            )
+        matches.append(ItemMatch(item, frozenset(named), frozenset(groups), frozenset(types)))
+    return tuple(matches)
+
+
+def named_facilities(items: Sequence[str] | None, master: Sequence[FacilityInfo]) -> tuple[str, ...] | ToolError:
+    """사용자가 직접 지명한 설비 ID(마스터 순서). 본부·설치유형으로 들어온 설비와 인자 생략(전체)은 넣지 않는다.
+
+    같은 설비가 직접 지명과 그룹 둘 다로 들어오면 직접 지명이다.
+    """
+    matches = match_items(items, master)
+    if isinstance(matches, ToolError):
+        return matches
+    named = set().union(*(x.named for x in matches))
+    return tuple(f.facility_id for f in master if f.facility_id in named)
+
+
 def expand_facilities(items: Sequence[str] | None, master: Sequence[FacilityInfo]) -> FacilitySelection | ToolError:
     """설비ID·설비명·사업명·발전본부·설치유형을 설비 ID로 펼친다. 생략하면 전체.
 
@@ -105,20 +147,21 @@ def expand_facilities(items: Sequence[str] | None, master: Sequence[FacilityInfo
     """
     if not items:
         return FacilitySelection(tuple(f.facility_id for f in master))
-    chosen: set[str] = set()
-    by_type = False
-    for item in items:
-        key = _norm(item)
-        hits = {f.facility_id for f in master if key in (_norm(f.facility_id), _norm(f.name), _norm(f.project_name))}
-        groups = {f.facility_id for f in master if key == _norm(f.headquarters)}
-        types = {f.facility_id for f in master if key == _norm(f.install_type)}
-        if not key or not (hits or groups or types):
-            return ToolError(
-                "unknown_facility", f"알 수 없는 설비·본부·설치유형: {item!r}", "facility_ids", _choices(master)
-            )
-        by_type = by_type or bool(types)
-        chosen |= hits | groups | types
+    matches = match_items(items, master)
+    if isinstance(matches, ToolError):
+        return matches
+    chosen = set().union(*(x.named | x.by_headquarters | x.by_type for x in matches))
+    by_type = any(x.by_type for x in matches)
     return FacilitySelection(tuple(f.facility_id for f in master if f.facility_id in chosen), by_type)
+
+
+def is_short_history(span: tuple[date, date] | None) -> bool:
+    """데이터 기간이 공통 지원 범위 전체를 덮지 않는 설비(설비 ID가 아니라 데이터 기간으로 판정).
+
+    데이터가 아예 없는 설비(`span is None`)는 원인을 알 수 없어 짧은 이력이 아니다(DEC-20261028-04 보완,
+    2026-10-29 어채은·이주영 합의). `list_facilities`와 판정기(`judgement`)가 이 함수 하나를 쓴다.
+    """
+    return span is not None and overlap(span[0], span[1], Period(SUPPORTED_START, SUPPORTED_END)) != "full"
 
 
 def _choices(master: Sequence[FacilityInfo]) -> tuple[str, ...]:

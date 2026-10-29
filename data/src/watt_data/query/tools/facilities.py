@@ -26,7 +26,7 @@ from ..frames import (
     Row,
 )
 from ..records import FacilityRecord
-from ..selection import SUPPORTED_END, SUPPORTED_START, FacilityInfo, Period, overlap
+from ..selection import FacilityInfo, is_short_history
 
 SPEC = ToolSpec(
     name="list_facilities",
@@ -37,7 +37,6 @@ SPEC = ToolSpec(
     properties=frozen({"headquarters": enum(m.HEADQUARTERS, "발전본부로 묶어 조회. 생략하면 전체")}),
 )
 
-SUPPORTED = Period(SUPPORTED_START, SUPPORTED_END)
 Span = tuple[date, date] | None
 F_CAPACITY = f"{COL_CAPACITY} (같은 값이 이어지는 {COL_DATE} 구간별)"
 F_DAYS = f"count(distinct {COL_DATE})"
@@ -70,6 +69,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
         start=min(starts) if starts else None,
         end=max(ends) if ends else None,
         metrics=(),
+        used_facilities=tuple(f.facility_id for f in listed),  # 답에 설비 정보로 제시되는 설비(목록 전체)
     )
     evidence = (
         Evidence(
@@ -98,7 +98,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
 
 def _record(info: FacilityInfo, span: Span) -> FacilityRecord:
     """데이터 기간이 공통 지원 범위 전체를 덮지 않으면 짧은 이력(행이 없는 설비도 짧은 이력)."""
-    short = span is None or overlap(span[0], span[1], SUPPORTED) != "full"
+    short = is_short_history(span)
     first, last = span if span else (None, None)
     return FacilityRecord(info.facility_id, info.name, info.headquarters, info.install_type, first, last, short)
 
