@@ -159,7 +159,10 @@ def run_child(
     stderr = ""
     started = time.perf_counter()
     try:
-        proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=time_limit_s)
+        # stderr가 UTF-8이 아니어도 종료 코드를 잃지 않도록 깨진 바이트는 바꿔 읽는다
+        proc = subprocess.run(
+            argv, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=time_limit_s
+        )
         exit_code, stderr = proc.returncode, proc.stderr or ""
     except subprocess.TimeoutExpired as exc:
         timed_out, failure = True, ("timeout", str(exc))

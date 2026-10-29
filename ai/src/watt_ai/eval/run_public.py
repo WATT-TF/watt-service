@@ -87,8 +87,13 @@ def _git(*args: str) -> str | None:
 
 
 def _code_sha256() -> str:
-    # 하위 패키지(query/tools 등)까지 넣는다
-    paths = [path for root in CODE_ROOTS for path in sorted(root.rglob("*.py"))]
+    # 하위 패키지(query/tools 등)와 .py가 아닌 파일(core/prompts 등)까지 넣는다. 바이트코드 캐시는 뺀다
+    paths = [
+        path
+        for root in CODE_ROOTS
+        for path in sorted(root.rglob("*"))
+        if path.is_file() and "__pycache__" not in path.parts
+    ]
     return hashlib.sha256(b"".join(_sha256(path).encode() for path in paths)).hexdigest()
 
 

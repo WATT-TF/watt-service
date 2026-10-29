@@ -237,10 +237,40 @@ def test_versions_changed_during_run_are_flagged(tmp_path: Path, monkeypatch: py
 
 
 def test_code_hash_covers_subpackages():
-    paths = [path for root in run_public.CODE_ROOTS for path in sorted(root.rglob("*.py"))]
+    paths = [
+        path
+        for root in run_public.CODE_ROOTS
+        for path in sorted(root.rglob("*"))
+        if path.is_file() and "__pycache__" not in path.parts
+    ]
     assert any(path.parent not in run_public.CODE_ROOTS for path in paths), "하위 패키지 모듈이 있어야 한다"
     expected = hashlib.sha256(b"".join(hashlib.sha256(p.read_bytes()).hexdigest().encode() for p in paths))
     assert run_public._code_sha256() == expected.hexdigest()
+
+
+def test_code_hash_covers_prompt_files_but_not_bytecode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    root = tmp_path / "core"
+    (root / "prompts").mkdir(parents=True)
+    (root / "__pycache__").mkdir()
+    (root / "planner.py").write_text("x = 1\n", encoding="utf-8")
+    (root / "prompts" / "plan.md").write_text("v1\n", encoding="utf-8")
+    (root / "__pycache__" / "planner.pyc").write_bytes(b"one")
+    monkeypatch.setattr(run_public, "CODE_ROOTS", (root,))
+    first = run_public._code_sha256()
+    (root / "__pycache__" / "planner.pyc").write_bytes(b"two")
+    assert run_public._code_sha256() == first  # 캐시는 해시에 들어가지 않는다
+    (root / "prompts" / "plan.md").write_text("v2\n", encoding="utf-8")
+    assert run_public._code_sha256() != first  # 프롬프트를 바꾸면 해시가 바뀐다
+
+
+def test_non_utf8_stderr_keeps_the_exit_code(tmp_path: Path):
+    script = tmp_path / "broken_stderr.py"
+    script.write_text('import sys\nsys.stderr.buffer.write(b"\\xff\\xfe broken\\n")\nsys.exit(3)\n', encoding="utf-8")
+    work = tmp_path / "work"
+    work.mkdir()
+    item = run_item.run_child(RECORD, work, load_schema(), {}, command=lambda _i, _o: [sys.executable, str(script)])
+    assert item["process"]["exit_code"] == 3 and item["process"]["timed_out"] is False
+    assert item["outcome"] == "error" and "broken" in item["error_message"]
 
 
 def test_run_environment_separates_requested_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
