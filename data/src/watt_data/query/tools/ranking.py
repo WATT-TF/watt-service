@@ -6,6 +6,7 @@
 
 반환: 순위 행 하나가 하루다(라벨·기간 = 그 날짜, `observed_days` = 하루). `usage.metrics`는 [순위 항목, 조건 항목] 순이다.
 발전량 영·단위 보정 행·기여 설비는 **돌려준 날**의 01 행 기준이다(답에 나가는 수치가 기댄 행).
+근거는 후보 검토 범위다(조건이 있으면 조건 만족일의 행 + 조건 근거 두 줄). 후보 일수는 `usage.day_counts.candidate`에 있다.
 """
 
 from __future__ import annotations
@@ -14,8 +15,16 @@ from datetime import date
 
 from .. import metrics as m
 from ..common import ToolResult, ValueRow
-from ..condition import NOTE_CONDITION_MISSING, NOTE_NO_MATCH, condition_days, condition_evidence, condition_from
+from ..condition import (
+    NOTE_CONDITION_MISSING,
+    NOTE_NO_MATCH,
+    condition_days,
+    condition_evidence,
+    condition_from,
+    day_selection,
+)
 from ..daily_values import DailyValues, daily_usage, daily_values
+from ..day_counts import day_counts
 from ..declaration import (
     CONDITION_METRIC,
     FACILITY_IDS,
@@ -71,7 +80,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
     metric = m.METRICS[call.args["metric"]]
     condition = condition_from(call.args)
     judged = condition_days(frames, condition, call.window) if condition else None
-    daily = daily_values(call, frames, metric, judged.matched if judged else None)
+    daily = daily_values(call, frames, metric, day_selection(condition, judged) if condition and judged else None)
     top = call.args["order"] == m.ORDERS[0]
     count = call.args["n"]
     ordered = sorted(daily.values.items(), key=lambda item: (-item[1] if top else item[1], item[0]))
@@ -82,17 +91,17 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
 
     selection = call.selection if metric.per_facility else None
     members = call.members if selection else None  # 날짜 값 항목(기상·SMP)은 설비 구성원과 무관하다
-    usage = daily_usage(call, metric, condition, daily, judged, {day for day, _ in chosen})
+    counts = day_counts(call.window, daily, condition, judged)
+    usage = daily_usage(call, metric, condition, daily, judged, {day for day, _ in chosen}, counts)
     evidence = (
         *daily.evidence,
-        *((condition_evidence(frames, condition, call.window, judged),) if condition and judged else ()),
+        *(condition_evidence(frames, condition, call.window, judged) if condition and judged else ()),
     )
     notes = [
         *metric_notes(metric, daily, len(call.members.included) if call.members else 0, judged),
         *((NOTE_CONDITION_MISSING,) if judged and judged.missing else ()),
-        *(
-            (NOTE_NO_MATCH,) if judged and judged.judged and not judged.matched else ()
-        ),  # 판단한 날이 없으면 결측 안내만
+        # 판단한 날이 없으면 "만족한 날이 없다"고 하지 않는다(결측 안내만)
+        *((NOTE_NO_MATCH,) if judged and judged.judged and not judged.matched else ()),
         *((NOTE_FEWER,) if chosen and len(daily.values) < count else ()),
         *((NOTE_TIE,) if tie else ()),
         *facility_notes(usage),

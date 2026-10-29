@@ -3,8 +3,9 @@
 - `FacilityRecord`: `list_facilities`의 설비 정보. 숫자(용량·일수)는 `values`에 따로 있다.
 - `Refusal`·`AvailableItem`: `refuse`의 거부 사유와 대안. 대안(조회 가능한 기간·지표)은 코드가 데이터에서 만들고
   LLM이 지어내지 않는다. 답 조립이 요약 문장의 대안 안내에 쓴다.
+- `DayCount`: 날짜별 순위·조건부 집계의 일수(`Usage.day_counts`). 이것만 figures 후보다(아래 설명).
 
-둘 다 답변 수치(figures) 후보가 아니다.
+`FacilityRecord`·`Refusal`·`AvailableItem`은 답변 수치(figures) 후보가 아니다.
 """
 
 from __future__ import annotations
@@ -81,4 +82,40 @@ class Refusal:
             "period_start": self.period_start.isoformat() if self.period_start else None,
             "period_end": self.period_end.isoformat() if self.period_end else None,
             "items": [item.to_dict() for item in self.items],
+        }
+
+
+# 일수 키: candidate(하루 값을 만든 날, 조건이 있으면 조건 만족일 중에서) · judged(조건 값이 있는 날)
+# · matched(조건을 만족한 날) · unknown(조건 값이 없는 날 = 교집합 달력일 − judged)
+DAY_COUNT_KEYS: tuple[str, ...] = ("candidate", "judged", "matched", "unknown")
+
+
+@dataclass(frozen=True)
+class DayCount:
+    """일수 하나. figures 후보다(조건부 근거 합의 2026-10-29, figures 계약).
+
+    - figures 필수 필드를 함께 준다: `label`(→ name)·`value`·`unit`·`formula`, `evidence`는 그 호출의 evidence 배열 인덱스
+      (답 조립이 전체 답변 evidence로 합칠 때 `source_ref`로 다시 매긴다).
+    - `day_counts`가 있는 결과에서는 일수를 여기서만 인용하고, 단위가 `일`인 values 행은 figures 후보에서 뺀다.
+    - 판정기는 `value`만 읽는다.
+    """
+
+    key: str
+    label: str
+    value: int
+    formula: str
+    evidence: int
+    unit: str = "일"
+
+    def __post_init__(self) -> None:
+        if self.key not in DAY_COUNT_KEYS:
+            raise ValueError(f"알 수 없는 일수 키: {self.key}")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "value": self.value,
+            "unit": self.unit,
+            "formula": self.formula,
+            "evidence": self.evidence,
         }

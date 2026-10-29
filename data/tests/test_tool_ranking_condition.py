@@ -75,13 +75,16 @@ def test_operators_select_days_and_missing_condition_days_are_neither(frames, op
 
 def test_condition_is_recorded_in_evidence_and_usage(frames):
     result = _call(frames, metric="발전량", facility_ids=ONE, condition_metric="일사량", operator=">=", threshold=10.5)
-    last = result.evidence[-1]
-    assert last.source_file.startswith("02") and last.columns == ("일자", IRR) and last.row_count == 5
-    assert last.filter == f"2024-07-01<=일자<=2024-07-05 and {IRR} >= 10.5"
+    # 근거 = [대상(조건 만족일의 행만), 조건 만족일, 조건 값이 있는 날]. row_count = filter가 선택하는 원천 행 수
+    target, matched, judged = result.evidence
+    period = "2024-07-01<=일자<=2024-07-05"
+    assert target.source_file.startswith("01") and target.row_count == 1  # 만족일 07-02 하루의 행
+    assert target.filter.endswith(f"and {period} and 일자 ∈ 조건 만족일(02 {IRR} >= 10.5)")
+    assert (matched.filter, matched.columns, matched.row_count) == (f"{period} and {IRR} >= 10.5", ("일자", IRR), 1)
+    assert (judged.filter, judged.row_count) == (f"{period} and {IRR} 값 있음", 4)  # 07-05는 값이 빔
     assert result.usage.metrics == ("발전량", "일사량")
-    assert [e.source_file[:2] for e in result.evidence] == ["01", "02"]
     whole = _call(frames, metric="발전량", facility_ids=ONE, condition_metric="일사량", operator=">=", threshold=10)
-    assert whole.evidence[-1].filter.endswith(f"{IRR} >= 10")  # 10.0이 아니라 10
+    assert whole.evidence[1].filter.endswith(f"{IRR} >= 10")  # 10.0이 아니라 10
 
 
 @pytest.mark.parametrize(

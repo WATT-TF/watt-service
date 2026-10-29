@@ -122,15 +122,19 @@ def test_settlement_sum_skips_matched_days_without_smp(frames):
     assert _value(result).value == 10 * 100 + 20 * 200 + 0 * 50 and _value(result).observed_days == 3
     assert _excluded(result) == [("smp_missing", 2)] and result.coverage == "partial"
     assert NOTE_SMP_MISSING in result.notes
-    assert [e.source_file[:2] for e in result.evidence] == ["01", "03", "02"]
+    # 01·03은 만족일(다섯 날)의 행만: 01 다섯 행, 03은 SMP 행이 있는 세 날. 조건 근거 두 줄은 만족 5·값 있음 5
+    assert [(e.source_file[:2], e.row_count) for e in result.evidence] == [("01", 5), ("03", 3), ("02", 5), ("02", 5)]
 
 
 def test_weather_target_ignores_facilities_and_condition_is_in_the_evidence(frames):
     result = _call(frames, target_metric="일사량", aggregation="sum", facility_ids=["XB-PV01"])
     assert _value(result).value == 30.0 and result.members is None and result.usage.used_facilities == ()
     assert (result.usage.weather_requested, result.usage.irradiance_requested) == (True, True)
-    last = result.evidence[-1]
-    assert last.filter == "2024-07-01<=일자<=2024-07-05 and 평균기온_C >= 20" and last.columns == ("일자", TEMP)
+    target, matched, judged = result.evidence
+    period = "2024-07-01<=일자<=2024-07-05"
+    assert (target.filter, target.row_count) == (f"{period} and 일자 ∈ 조건 만족일(02 평균기온_C >= 20)", 3)
+    assert (matched.filter, matched.columns, matched.row_count) == (f"{period} and 평균기온_C >= 20", ("일자", TEMP), 3)
+    assert (judged.filter, judged.row_count) == (f"{period} and 평균기온_C 값 있음", 4)
 
 
 def test_snow_without_record_on_matched_days_is_none_with_a_limited_note(frames):
