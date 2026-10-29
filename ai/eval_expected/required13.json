@@ -54,7 +54,13 @@
           "required": true,
           "value": 3652026.759,
           "period_start": "2024-01-01",
-          "period_end": "2024-12-31"
+          "period_end": "2024-12-31",
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05"
+          ]
         },
         {
           "key": "rank:BR-PV03",
@@ -237,7 +243,15 @@
           "required": true,
           "value": 21390.574,
           "period_start": "2024-06-15",
-          "period_end": "2024-06-15"
+          "period_end": "2024-06-15",
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05",
+            "SB-PV01",
+            "SB-PV02"
+          ]
         },
         {
           "key": "smp",
@@ -602,7 +616,15 @@
           "required": true,
           "value": 265857.71499999997,
           "period_start": "2023-12-01",
-          "period_end": "2023-12-31"
+          "period_end": "2023-12-31",
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05",
+            "SB-PV01",
+            "SB-PV02"
+          ]
         },
         {
           "key": "sun",
@@ -638,7 +660,15 @@
           "required": false,
           "value": 488964.71499999997,
           "period_start": "2023-11-01",
-          "period_end": "2023-11-30"
+          "period_end": "2023-11-30",
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05",
+            "SB-PV01",
+            "SB-PV02"
+          ]
         }
       ],
       "data_checks": [
@@ -677,7 +707,13 @@
           "required": true,
           "value": 241287867.49040002,
           "period_start": "2025-01-01",
-          "period_end": "2025-06-30"
+          "period_end": "2025-06-30",
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05"
+          ]
         }
       ],
       "data_checks": [
@@ -713,7 +749,11 @@
           "required": true,
           "value": 68388414.60981,
           "period_start": "2026-08-01",
-          "period_end": "2026-08-31"
+          "period_end": "2026-08-31",
+          "facilities": [
+            "SB-PV01",
+            "SB-PV02"
+          ]
         }
       ],
       "data_checks": [

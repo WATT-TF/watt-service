@@ -80,6 +80,9 @@ def figures(data: Data, spec: list[dict]) -> list[dict]:
                 raise ValueError(f"06 단위가 아님: {base['unit']}")
             full_key = item["key"] if key is None else f"{item['key']}:{key}"
             by_key[full_key] = value
+            if "facilities" in calc and "facility_id" not in extra:
+                # 여러 설비 합계·평균은 대상 설비 목록을 남긴다(채점기가 답의 대상 설비와 대조)
+                extra = {**extra, "facilities": sorted(calc["facilities"])}
             out.append({"key": full_key, **base, "value": value, **extra})
     return out
 
