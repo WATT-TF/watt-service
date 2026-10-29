@@ -12,7 +12,8 @@ import pytest
 from watt_data.query import registry
 from watt_data.query.common import ToolResult
 from watt_data.query.tools.capacity import NOTE_UTIL_BLANK
-from watt_data.query.tools.ranking import NOTE_FEWER, NOTE_INCOMPLETE, NOTE_TIE
+from watt_data.query.tools.daily_notes import NOTE_INCOMPLETE
+from watt_data.query.tools.ranking import NOTE_FEWER, NOTE_TIE
 from watt_data.query.tools.settlement import NOTE_SMP_MISSING
 
 SMP_COL = "SMP_주간평균_07to18"

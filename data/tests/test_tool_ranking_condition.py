@@ -196,6 +196,15 @@ def test_judge_weather_ranking_after_data_end_is_refused_with_the_caveat(frames)
     assert judged.status == "refused" and "NO_WEATHER_2026" in judged.caveats
 
 
+def test_single_day_condition_not_met_is_not_a_missing_row_and_unjudged_days_say_no_match(frames):
+    # 07-03은 행이 있지만 일사 8이라 조건(≥ 10) 불성립 → 행 누락(ZERO_OR_MISSING_DAYS)이 아니다
+    sunny = {"metric": "발전량", "facility_ids": ONE, "condition_metric": "일사량", "operator": ">=", "threshold": 10}
+    unmet = _judge(frames, **sunny, start_date="2024-07-03", end_date="2024-07-03")
+    assert (unmet.status, unmet.calls[0].reasons, unmet.caveats) == ("refused", ("no_valid_values",), ())
+    outside = _call(frames, **sunny, start_date="2020-01-01", end_date="2020-01-31")  # 조건을 판단한 날이 없다
+    assert NOTE_NO_MATCH not in outside.notes
+
+
 @pytest.mark.parametrize(
     "args",
     [
