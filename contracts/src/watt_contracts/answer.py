@@ -1,6 +1,7 @@
 """06 답변 스키마 계약.
 
-스키마 원본은 에임위드 배포본(`06_answer_schema_v0.1.json`)을 그대로 둔다. 바꾸지 않는다.
+스키마 원본은 에임위드 배포본을 그대로 둔다. 바꾸지 않는다. 지금 파일은 v1.0 동결본(2026-10-29 배포, 파일명은
+`06_answer_schema_v0.1.json` 그대로)이다.
 코드표(status·caveat·근거 파일명)는 스키마에서 읽어 한 곳에서만 정의되게 한다.
 """
 
@@ -14,7 +15,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-SCHEMA_VERSION = "v0.1"
+SCHEMA_VERSION = "v1.0"  # 파일명은 배포본과 같은 v0.1 그대로(07 과제명세서: 동결본은 같은 파일명으로 교체)
 _SCHEMA_RESOURCE = files("watt_contracts") / "schemas" / "06_answer_schema_v0.1.json"
 
 

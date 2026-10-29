@@ -71,6 +71,8 @@ def test_each_item_carries_its_own_period_inside_provided_period(frames):
         "추정정산액": (FIRST, FIRST),  # 발전량과 SMP가 모두 있는 날만
         "일사량": ("2025-06-30", "2025-06-30"),
         "평균기온": ("2024-03-01", "2025-06-30"),
+        # 적설은 빈 날이 "기록 없음"이라 값이 없어도 기상 행이 있는 날이 조회 가능 기간이다
+        "적설": ("2024-03-01", "2025-06-30"),
         "SMP": (FIRST, "2025-10-01"),
     }
 
@@ -79,8 +81,7 @@ def test_items_are_output_metrics_only(frames):
     names = [item.name for item in _call(frames, reason="item_not_in_data").refusal.items]
     output = metrics.names(metrics.OUTPUT_METRICS)
     assert names == [n for n in output if n in names]  # 지표 표 순서
-    # 조건 전용 지표(06 단위가 없어 수치로 낼 수 없는 것)는 조회 가능한 지표로 안내하지 않는다
-    assert not set(names) & {x.name for x in metrics.WEATHER_CONDITION_ONLY}
+    assert set(names) <= set(output)
 
 
 def test_usage_is_empty_so_no_caveat_material(frames):

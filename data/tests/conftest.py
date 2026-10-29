@@ -13,9 +13,7 @@ MASTER_HEADER = "설비ID,발전설비명_원본,사업현황_사업명,발전�
 SMP_COLUMNS = ("SMP_주간평균_07to18", "SMP_일가중평균_KPX", "SMP_단순평균", "SMP_최대", "SMP_최소")
 SMP_HEADER = "일자," + ",".join(SMP_COLUMNS)
 # 02 기상 열: 지표 표에서 읽는다. 표의 열 이름이 실제 파일과 맞는지는 실제 데이터 테스트(needs_data)가 확인한다
-WEATHER_COLUMNS = tuple(
-    metric.column for metric in (*metrics.WEATHER_OUTPUT_METRICS, *metrics.WEATHER_CONDITION_ONLY) if metric.column
-)
+WEATHER_COLUMNS = tuple(metric.column for metric in metrics.WEATHER_OUTPUT_METRICS if metric.column)
 WEATHER_HEADER = "ASOS지점,일자," + ",".join(WEATHER_COLUMNS)
 GEN_HEADER = "설비ID,발전설비명_원본,발전본부,설치유형_추정,일자,설비용량_kW,발전량_kWh,이용률,단위보정,발전량_원본_kWh,발전량_이상플래그"
 # 합성 설비 3기: 가본부 2기(지상형·건물형), 나본부 1기

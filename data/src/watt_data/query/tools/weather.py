@@ -3,6 +3,7 @@
 계산 관례(제공 README_데이터사전): 기상은 02 날짜당 한 값으로 집계하고 설비 수만큼 중복 합산하지 않는다.
 값이 빈 날(일사·일조 결측 등)과 행이 없는 날(제공 기상 기간 밖)은 0으로 채우지 않고 빼서 그 일수를 남긴다.
 max·min이면 그 값이 나온 날도 함께 돌려준다.
+적설은 눈이 관측된 날만 값이 있다. 빈 날은 결측이 아니라 기록 없음이며 0으로 채우지 않는다(주최 측 회신 2026-10-29).
 """
 
 from __future__ import annotations
@@ -51,10 +52,20 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
     evidence = (series_evidence(frames.file_name(m.WEATHER), column, series, call.window),)
     coverage = series_coverage(series, call.clipped)
     if not series.values:
-        return ToolResult(SPEC.name, (), evidence, usage, coverage, None, series_notes(series, call.clipped, False))
+        notes = (*series_notes(series, call.clipped, False), *_sparse_notes(metric, series.rows_read > 0, empty=True))
+        return ToolResult(SPEC.name, (), evidence, usage, coverage, None, notes)
     row, result = aggregate_row(series, call.args["aggregation"], unit, column, call.window)
-    notes = series_notes(series, call.clipped, result.tie)
+    notes = (*series_notes(series, call.clipped, result.tie), *_sparse_notes(metric, True, empty=False))
     return ToolResult(SPEC.name, (row,), evidence, usage, coverage, None, notes)
+
+
+def _sparse_notes(metric: m.Metric, has_rows: bool, *, empty: bool) -> tuple[str, ...]:
+    """관측된 날만 값이 있는 지표(적설). 빈 날은 결측이 아니라 기록 없음이며 영으로 채우지 않는다(숫자 없는 문장)."""
+    if not metric.sparse or not has_rows:
+        return ()
+    if empty:
+        return (f"요청 기간에 {metric.name} 기록이 없다(빈 날을 영으로 채우지 않았다)",)
+    return (f"{metric.name}은 관측된 날만 값이 있어 빈 날은 기록 없음으로 보고 계산에서 뺐다",)
 
 
 TOOL = Tool(SPEC, run)
