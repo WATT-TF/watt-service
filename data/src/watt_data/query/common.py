@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from watt_contracts import SOURCE_FILES, UNITS
 
-from .refusal import Refusal
+from .records import FacilityRecord, Refusal
 
 Coverage = Literal["full", "partial", "none"]
 COVERAGES: tuple[str, ...] = ("full", "partial", "none")
@@ -204,34 +204,6 @@ class Usage:
             "install_type_used": self.install_type_used,
             "raw_check": self.raw_check,
             "excluded_days": [{"reason": e.reason, "days": e.days} for e in self.excluded_days],
-        }
-
-
-@dataclass(frozen=True)
-class FacilityRecord:
-    """설비 하나의 정보(`list_facilities`). 숫자 값(용량·일수)은 `values`에 따로 있다.
-
-    - `install_type`: 00 마스터의 추정 분류. `data_start`·`data_end`: 01에 행이 있는 첫날·마지막 날
-    - `short_history`: 데이터 기간이 공통 지원 범위 전체를 덮지 않음(설비 ID가 아니라 데이터 기간으로 판정)
-    """
-
-    facility_id: str
-    name: str
-    headquarters: str
-    install_type: str
-    data_start: date | None
-    data_end: date | None
-    short_history: bool
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "facility_id": self.facility_id,
-            "name": self.name,
-            "headquarters": self.headquarters,
-            "install_type": self.install_type,
-            "data_start": _iso(self.data_start),
-            "data_end": _iso(self.data_end),
-            "short_history": self.short_history,
         }
 
 

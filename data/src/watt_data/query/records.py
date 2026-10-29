@@ -1,7 +1,10 @@
-"""`refuse` 도구가 돌려주는 거부 정보와 대안. 다른 모듈을 import 하지 않는다(`common`이 가져다 쓴다).
+"""도구 하나만 채우는 `ToolResult`의 부가 정보. 다른 모듈을 import 하지 않는다(`common`이 가져다 쓴다).
 
-대안(조회 가능한 기간·지표)은 코드가 데이터에서 만든다. LLM이 지어내지 않는다.
-이 값은 답변 수치(figures) 후보가 아니다. 답 조립이 요약 문장의 대안 안내에 쓴다.
+- `FacilityRecord`: `list_facilities`의 설비 정보. 숫자(용량·일수)는 `values`에 따로 있다.
+- `Refusal`·`AvailableItem`: `refuse`의 거부 사유와 대안. 대안(조회 가능한 기간·지표)은 코드가 데이터에서 만들고
+  LLM이 지어내지 않는다. 답 조립이 요약 문장의 대안 안내에 쓴다.
+
+둘 다 답변 수치(figures) 후보가 아니다.
 """
 
 from __future__ import annotations
@@ -9,6 +12,34 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
+
+
+@dataclass(frozen=True)
+class FacilityRecord:
+    """설비 하나의 정보(`list_facilities`). 숫자 값(용량·일수)은 `values`에 따로 있다.
+
+    - `install_type`: 00 마스터의 추정 분류. `data_start`·`data_end`: 01에 행이 있는 첫날·마지막 날
+    - `short_history`: 데이터 기간이 공통 지원 범위 전체를 덮지 않음(설비 ID가 아니라 데이터 기간으로 판정)
+    """
+
+    facility_id: str
+    name: str
+    headquarters: str
+    install_type: str
+    data_start: date | None
+    data_end: date | None
+    short_history: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "facility_id": self.facility_id,
+            "name": self.name,
+            "headquarters": self.headquarters,
+            "install_type": self.install_type,
+            "data_start": self.data_start.isoformat() if self.data_start else None,
+            "data_end": self.data_end.isoformat() if self.data_end else None,
+            "short_history": self.short_history,
+        }
 
 
 @dataclass(frozen=True)
