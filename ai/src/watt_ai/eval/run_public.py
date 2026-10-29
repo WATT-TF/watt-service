@@ -7,28 +7,25 @@ import hashlib
 import json
 import os
 import subprocess
-import sys
 import tempfile
-import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from jsonschema import Draft202012Validator, FormatChecker
-
-from watt_contracts import load_schema
+from watt_contracts import load_schema, schema_path
 from watt_data.paths import provided_files, public_questions_path
 
+from ..core.config import ROLES, llm_settings
 from ..core.planner import QueryPlanner
 from .leakage import audit_generation_sources
+from .run_item import ERROR_KEYS, ROOT, TERMINAL_STATUSES, TIME_LIMIT_S, error_item, run_child
 
-ROOT = Path(__file__).resolve().parents[4]  # 저장소 루트(run_batch.py 위치)
 GENERATOR_ID = "watt-grounded-v1"
+# 2: 문항별 process·answer_file·recorded_model, 리포트 run_environment·recorded_models 추가
+REPORT_VERSION = 2
 # 코드 해시 대상: 채점 경로 소스
 CODE_ROOTS = (ROOT / "ai" / "src" / "watt_ai" / "core", ROOT / "data" / "src" / "watt_data" / "query")
-ERROR_KEYS = ("not_implemented", "invalid_input", "timeout", "other_error")
-TERMINAL_STATUSES = ("answered", "partial", "refused")
 
 
 def _sha256(path: Path) -> str:
@@ -69,101 +66,54 @@ def _publish_no_replace(temp_path: Path, final_path: Path) -> None:
     os.link(temp_path, final_path)
 
 
-def _error_item(
-    record: dict[str, Any], plan: dict[str, Any], code: str, message: str, latency: int = 0
-) -> dict[str, Any]:
-    """Return a complete terminal item even when one child run fails."""
-    if code not in ERROR_KEYS:
-        code = "other_error"
+def _run_one(record: dict[str, Any], work: Path, schema: dict[str, Any]) -> dict[str, Any]:
+    # 계획은 자식 프로세스 밖(부모)에서 만들므로 측정 시간에 넣지 않는다.
+    try:
+        plan = QueryPlanner(_files()["00"]).plan(record.get("question", ""), record.get("query_id")).to_dict()
+    except Exception as exc:
+        return error_item(record, {}, "other_error", f"query plan failed: {exc}")
+    return run_child(record, work, schema, plan)
+
+
+def _git(*args: str) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8", timeout=10
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _run_environment() -> dict[str, Any]:
+    """What this run was asked to use. Models here are requested settings, not proof of use."""
+    commit = _git("rev-parse", "HEAD")
+    status = _git("status", "--porcelain")
+    settings = llm_settings()
     return {
-        "query_id": record.get("query_id"),
-        "question": record.get("question", ""),
-        "classification": plan.get("status"),
-        "outcome": "error",
-        "status": None,
-        "terminal_status": code,
-        "plan": plan,
-        "output_path": None,
-        "error_code": code,
-        "error_message": message,
-        "schema_valid": False,
-        "figures": [],
-        "evidence": [],
-        "data_caveats": [],
-        "latency_ms": latency,
+        "git_commit": commit.strip() if commit else None,
+        "git_dirty": None if status is None else bool(status.strip()),
+        "schema_sha256": _sha256(schema_path()),
+        "time_limit_s": TIME_LIMIT_S,
+        "requested_llm_models": {
+            "default": settings.model or None,
+            **{role: settings.role_models.get(role) or None for role in ROLES},
+        },
     }
 
 
-def _run_one(record: dict[str, Any], work: Path, schema: dict[str, Any]) -> dict[str, Any]:
-    query_id = record.get("query_id")
-    input_path = work / f"{query_id}.jsonl"
-    output_dir = work / "outputs" / str(query_id)
-    started = time.perf_counter()
-    try:
-        plan = QueryPlanner(_files()["00"]).plan(record.get("question", ""), query_id).to_dict()
-    except Exception as exc:
-        return _error_item(record, {}, "other_error", f"query plan failed: {exc}")
-    try:
-        input_path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
-    except Exception as exc:
-        return _error_item(record, plan, "other_error", f"cannot create item input: {exc}")
-    try:
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "run_batch.py"), "--input", str(input_path), "--output", str(output_dir)],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=120,
-        )
-    except subprocess.TimeoutExpired as exc:
-        return _error_item(record, plan, "timeout", str(exc), int((time.perf_counter() - started) * 1000))
-    except Exception as exc:
-        return _error_item(record, plan, "other_error", str(exc), int((time.perf_counter() - started) * 1000))
-    latency = int((time.perf_counter() - started) * 1000)
-    answer_path = output_dir / f"{query_id}.json"
-    if proc.returncode == 0 and answer_path.exists():
-        try:
-            answer = json.loads(answer_path.read_text(encoding="utf-8"))
-        except Exception as exc:
-            return _error_item(record, plan, "other_error", f"invalid answer JSON: {exc}", latency)
-        errors = list(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(answer))
-        if errors:
-            return _error_item(
-                record,
-                plan,
-                "other_error",
-                "answer schema validation failed: " + "; ".join(error.message for error in errors[:3]),
-                latency,
-            )
-        status = answer.get("status")
-        if status not in TERMINAL_STATUSES:
-            return _error_item(record, plan, "other_error", f"invalid terminal answer status: {status!r}", latency)
-        return {
-            "query_id": query_id,
-            "question": record["question"],
-            "classification": plan.get("status"),
-            "outcome": "answer",
-            "status": status,
-            "terminal_status": status,
-            "plan": plan,
-            "output_path": str(answer_path.relative_to(work.parent)),
-            "error_code": None,
-            "error_message": None,
-            "schema_valid": True,
-            "figures": answer.get("figures", []),
-            "evidence": answer.get("evidence", []),
-            "data_caveats": answer.get("data_caveats", []),
-            "latency_ms": latency,
-        }
-    try:
-        error = json.loads((proc.stderr or "{}").splitlines()[-1])
-    except (ValueError, IndexError):
-        error = {"error_code": "other_error", "message": proc.stderr.strip() or "batch failed"}
-    code = error.get("error_code", "other_error")
-    if code not in ERROR_KEYS:
-        code = "other_error"
-    return _error_item(record, plan, code, error.get("message", "batch failed"), latency)
+def _recorded_models(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Count ``meta.model`` as written in answers; a missing value is not turned into "none"."""
+    by_model: dict[str, int] = {}
+    unrecorded = no_answer = 0
+    for item in items:
+        if not (item.get("answer_file") or {}).get("parsed"):
+            no_answer += 1
+        elif item.get("recorded_model") is None:
+            unrecorded += 1
+        else:
+            by_model[item["recorded_model"]] = by_model.get(item["recorded_model"], 0) + 1
+    return {"by_model": dict(sorted(by_model.items())), "unrecorded": unrecorded, "no_answer": no_answer}
 
 
 def main() -> int:
@@ -199,7 +149,7 @@ def main() -> int:
             try:
                 items.append(_run_one(record, Path(temp), schema))
             except Exception as exc:
-                items.append(_error_item(record, {}, "other_error", str(exc)))
+                items.append(error_item(record, {}, "other_error", str(exc)))
     counts = {key: 0 for key in ("answered", "partial", "refused", *ERROR_KEYS)}
     for item in items:
         key = item["status"] if item["outcome"] == "answer" else item["error_code"]
@@ -210,6 +160,7 @@ def main() -> int:
     ).hexdigest()
     report: dict[str, Any] = {
         "generator_id": GENERATOR_ID,
+        "report_version": REPORT_VERSION,
         "report_sha256": None,
         "semantic_digest": _digest_items(items),
         "run_id": str(uuid.uuid4()),
@@ -226,6 +177,8 @@ def main() -> int:
         "input_sha256": _sha256(input_path),
         "data_sha256": data_hash,
         "code_sha256": code_hash,
+        "run_environment": _run_environment(),
+        "recorded_models": _recorded_models(items),
         "total": len(records),
         "attempted": len(items),
         "counts": counts,
