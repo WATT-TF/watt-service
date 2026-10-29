@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -33,17 +34,22 @@ def _cmd_run(args: argparse.Namespace) -> int:
     thinking = bool(summary["render"]["thinking"])
     if args.dataset == "synthetic":
         items = synthetic_items(args.data, args.split)
-        dataset = {"name": f"synthetic_{args.split}", "path": str(args.data / f"{args.split}.jsonl")}
+        source = args.data / f"{args.split}.jsonl"
+        dataset = {"name": f"synthetic_{args.split}", "path": str(source)}
         prompt_version = summary["render"]["prompt_version"]
     else:
         prompt = system_prompt(vocab, summary["render"]["prompt_version"])
         records = [json.loads(x) for x in public_questions_path().read_text(encoding="utf-8").splitlines() if x]
         items = public_items(records, prompt.text)
-        dataset = {"name": "public", "path": public_questions_path().name}
+        source = public_questions_path()
+        dataset = {"name": "public", "path": source.name}
         prompt_version = prompt.version
     if args.limit:
         items = items[: args.limit]
     dataset["n"] = len(items)
+    # eval 버전: 문항 파일과 도구 목록(프롬프트에 들어간다) 해시. 같은 문항이라도 도구 목록이 다르면 다른 평가다
+    dataset["sha256"] = _sha256(source)
+    dataset["tools_sha256"] = _sha256(args.data / "tools.json")
 
     settings = ext_llm_settings()
     client = OpenAIToolClient(settings, thinking=thinking)
@@ -64,6 +70,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
     print(file=sys.stderr)
     _write_and_print(result, args.out)
     return 0
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _write_and_print(result: dict, out: Path) -> None:

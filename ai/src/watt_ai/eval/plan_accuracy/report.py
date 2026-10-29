@@ -38,8 +38,22 @@ def _row(name: str, cells: Sequence[str]) -> str:
     return f"| {name} | " + " | ".join(cells) + " |"
 
 
+def eval_version(run: dict[str, Any]) -> str:
+    """문항 파일·도구 목록 해시 앞 8자(`eval·tools`). 기록 전 run은 `미기록`."""
+    dataset = run["dataset"]
+    if "sha256" not in dataset:
+        return "미기록"
+    return f"{dataset['sha256'][:8]}·{dataset['tools_sha256'][:8]}"
+
+
 def _consistency_notes(runs: Sequence[dict[str, Any]]) -> list[str]:
     notes = []
+    for name in sorted({r["dataset"]["name"] for r in runs}):
+        versions = {eval_version(r) for r in runs if r["dataset"]["name"] == name}
+        if len(versions) > 1:
+            notes.append(
+                f"- 주의: {name} eval 버전이 run마다 다르다({', '.join(sorted(versions))}). 직접 비교하지 않는다."
+            )
     for key, label in (("prompt_version", "프롬프트 버전"), ("seed", "데이터 시드")):
         values = {str(r.get(key)) for r in runs}
         if len(values) > 1:
@@ -72,6 +86,7 @@ def compare_markdown(runs: Sequence[dict[str, Any]]) -> str:
         _row("p95 응답시간", [_sec(x["latency"]["p95_s"]) for _, x in both]),
         _row("프롬프트 버전 · 시드", [f"{r.get('prompt_version')} · {r.get('seed')}" for r, _ in both]),
         _row("정규화 규칙", [r["normalization"]["version"] for r, _ in both]),
+        _row("eval 버전(문항·도구 sha256 앞 8자)", [eval_version(r) for r, _ in both]),
     ]
     m = [r["metrics"][PRIMARY] for r in runs]
 

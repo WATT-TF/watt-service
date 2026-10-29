@@ -201,8 +201,103 @@ kill -0 "$(cat out/lora_e1/train.pid)" && echo running                          
 | 속도 | step당 약 25초, 250 step 약 1시간 45분(H100 PCIe 실측) | 사용률이 계속 낮고 예상의 1.5배를 넘김 → 다른 프로세스가 GPU를 쓰는지 확인 |
 | 끝 | `manifest.json`의 `train_loss`·`eval.eval_loss` | eval_loss가 train_loss보다 훨씬 크면 홀드아웃 일반화 부족 신호(평가 결과와 함께 본다) |
 - **2 epoch를 더 돌릴지**: 1 epoch 결과에서 합성 홀드아웃 strict 인자 완전 일치율이 베이스보다 충분히 오르지 않았고,
-  학습 손실이 아직 내려가는 중이면 `--epochs 2 --out out/lora_e2`로 처음부터 다시 학습한다(추가 A100 약 4.6시간 / H100 약 2.3시간).
-  홀드아웃은 오르는데 공개 질문 결과가 떨어지면 과적합을 의심하고 늘리지 않는다. 같은 방식으로 병합·양자화·평가하고 라벨에 `-e2`를 붙인다.
+  학습 손실이 아직 내려가는 중이면 `--epochs 2 --out out/lora_<데이터>_ep2`로 처음부터 다시 학습한다(추가 A100 약 4.6시간 / H100 약 2.3시간).
+  홀드아웃은 오르는데 공개 질문 결과가 떨어지면 과적합을 의심하고 늘리지 않는다. 같은 방식으로 병합·양자화·평가하고 라벨에 `-ep2`를 붙인다
+  (`e1`·`e2`는 합성 데이터 버전 이름이다, 3-E2).
+
+## 3-E2. 합성 데이터 e2로 다시 학습 → e2 eval로 통일 평가
+
+e1 회귀 경위와 e2 변경은 [notes/e2-데이터-경위.md](notes/e2-데이터-경위.md). **시작 조건:** e1의 `lora-fp8-gpu` 평가가 끝났고
+`feat/ai-p3-a01-e2-data`를 push했다. 그 전까지 GPU·RNGD Pod는 b77dfce에 고정한다. e1 산출물(`out/finetune`, `out/lora_e1`, `out/merged_e1*`)은 지우지 않는다.
+
+| 데이터 | train.jsonl | eval.jsonl | eval 버전(문항·도구 sha256 앞 8자) |
+|---|---|---|---|
+| e1 (b77dfce) | `24ef0233…2da139` | `0afae06e…fcc3da9d` | `0afae06e·1726dd3e` |
+| e2 | `314a08ed758c9aae38c752c73860f6a5be993ff9578860e893a3b902894baedc` | `f31c37404168695537b49e646acf3e979b1fd41c5f5667d1b108ed359e6f8f81` | `f31c3740·551c8ffe` |
+
+```bash
+# 노트북 (lora-fp8-gpu 평가가 끝난 뒤)
+git push -u origin feat/ai-p3-a01-e2-data
+git rev-parse HEAD                                                                       # <e2 커밋>, Pod에 고정할 값
+
+# Pod: e2 커밋으로 옮기고 데이터를 다시 만든다(e1 데이터 out/finetune은 그대로 둔다)
+cd /workspace/watt-service && git fetch origin && git checkout --detach <e2 커밋>
+export WATT_DATA_DIR=/workspace/watt-data UV_CACHE_DIR=/workspace/uv-cache
+uv sync --all-packages
+uv run python -m watt_ai.ext.finetune --out out/finetune_e2 > /workspace/logs/gen_e2.json
+sha256sum out/finetune_e2/train.jsonl out/finetune_e2/eval.jsonl                         # 위 표 e2 값과 같아야 한다(다르면 멈춘다)
+python3 -c "import json; s=json.load(open('out/finetune_e2/summary.json')); c=s['feature_coverage']; print(s['leakage']['passed'], c['passed'], c['uncovered'], list(c['intentionally_uncovered']))"
+#   True True [] ['mix_two_periods']
+export RUN_ID=p3a01-e2-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
+
+# 학습 전 점검: 도구 enum이 늘어 프롬프트가 92자 길어졌다(e1 total_max 4,786토큰 → e1의 4864로는 모자랄 수 있다).
+# 학습 명령은 --max-seq-length를 생략해 실측 길이로 정하게 한다(잘리는 샘플 0, 값은 preflight.json에 남는다)
+pkill -f "vllm serve"; sleep 15
+mkdir -p out/lora_e2
+/workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e2 --base Qwen/Qwen3-8B --revision <커밋> \
+  --out out/lora_e2 --epochs 1 --check-only
+python3 -c "import json; p=json.load(open('out/lora_e2/preflight.json')); print(p['lengths'])"   # total_max·max_seq_length 확인
+
+# 학습(약 1시간 45분, H100 PCIe e1 실측) → 병합 → FP8
+PYTHONUNBUFFERED=1 nohup /workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e2 \
+  --base Qwen/Qwen3-8B --revision <커밋> --out out/lora_e2 --epochs 1 > out/lora_e2/train.log 2>&1 &
+echo $! > out/lora_e2/train.pid
+# 끝나면(out/lora_e2/manifest.json 생김)
+/workspace/venv-train/bin/python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter out/lora_e2/adapter --out out/merged_e2
+/workspace/venv-train/bin/python ai/finetune/quantize_fp8.py quantize --source out/merged_e2 \
+  --reference /workspace/models/Qwen3-8B-FP8 --out out/merged_e2_fp8 --device cuda
+```
+
+**e2 eval로 통일 평가.** 프롬프트의 도구 목록이 바뀌어(문항·정답은 e1과 같다) e1 run을 다시 채점(`rescore`)하는 것으로는 안 되고 모델을 다시 부른다.
+베이스와 e1 모델도 e2 eval로 다시 평가한다. 공개 질문도 프롬프트에 같은 도구 목록이 들어가므로 다시 돈다.
+
+```bash
+export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_TEMPERATURE=0; unset EXT_LLM_EXTRA_BODY
+mkdir -p out/plan_accuracy/e2eval
+serve_eval() {   # $1 모델 폴더, $2 라벨: 띄우고 → smoke → 합성·공개 평가 → 내린다
+  pkill -f "vllm serve"; sleep 15
+  nohup /workspace/venv-serve/bin/vllm serve "$1" --host 127.0.0.1 --port 8000 --served-model-name "$2" \
+    --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 > "/workspace/logs/vllm_$2.log" 2>&1 &
+  until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do sleep 10; done
+  export EXT_LLM_MODEL="$2"
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e2 --label "$2" --limit 20 \
+    --out "out/plan_accuracy/e2eval/$2_smoke.json" || return 1                          # parse_sources.content 0 확인
+  for set in synthetic public; do
+    uv run python -m watt_ai.eval.plan_accuracy run --dataset $set --data out/finetune_e2 --label "$2" \
+      --out "out/plan_accuracy/e2eval/$2_$set.json"
+  done
+}
+serve_eval /workspace/models/Qwen3-8B base-bf16-gpu          # 2-1에서 받은 베이스(1단계와 같은 revision)
+serve_eval out/merged_e1             lora-e1-bf16-gpu
+serve_eval out/merged_e2             lora-e2-bf16-gpu
+serve_eval out/merged_e2_fp8         lora-e2-fp8-gpu
+pkill -f "vllm serve"
+```
+
+- 시간: 모델당 적재 3~5분 + 합성 7~20분 + 공개 1분 → 4개 약 1~1.5시간(추정).
+- 회귀 확인: 홀드아웃 3종(`rk_conditional`·`smp_peak`·`lf_since`)과 의도적 미커버 `mix_two_periods`를 템플릿별로 본다.
+
+```bash
+for label in base-bf16-gpu lora-e1-bf16-gpu lora-e2-bf16-gpu; do
+  python3 - "$label" <<'PY'
+import json, sys
+from collections import defaultdict
+r = json.load(open(f"out/plan_accuracy/e2eval/{sys.argv[1]}_synthetic.json"))
+acc = defaultdict(lambda: [0, 0, 0])
+for s in r["samples"]:
+    t = s["meta"]["template_id"]
+    if t in ("rk_conditional", "smp_peak", "lf_since", "mix_two_periods"):
+        acc[t][0] += 1; acc[t][1] += s["tool_match"]["strict"]; acc[t][2] += s["args_exact"]["strict"]
+print(sys.argv[1], {t: f"tool {v[1]}/{v[0]} args {v[2]}/{v[0]}" for t, v in sorted(acc.items())})
+PY
+done
+```
+
+- e1 평가(`out/plan_accuracy/*.json`, eval 버전 `0afae06e·1726dd3e`)는 지우지 않고 기록용으로 둔다. 최종 비교표에는 쓰지 않는다(5단계).
+- RNGD(4단계)도 e2 eval로 다시 돈다: RNGD Pod를 같은 `<e2 커밋>`으로 옮겨 `out/finetune_e2`를 만들고(해시 확인),
+  `merged_e2_fp8`을 HF에 올려 빌드한다. `base_fp8`(이미 빌드됨)과 `merged_e2_fp8`을 각각 띄워 4-A·4-B의 평가 명령을
+  `--data out/finetune_e2`, 라벨 `base-fp8-rngd`·`lora-e2-fp8-rngd`, 출력 `out/plan_accuracy/e2eval/<라벨>_<set>.json`으로 돌린다(5단계 파일 이름).
+  4-A 관문은 두 모델을 같은 eval로 비교하는 것이라 e1 eval 결과로 판정해도 된다(판정에 쓴 eval 버전을 함께 적는다).
 
 ## 4. RNGD: 관문(공식 FP8 대 우리 base_fp8) → 기준선·파인튜닝 빌드·평가
 
@@ -259,26 +354,33 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/f
 
 ## 5. 최종 비교표
 
-열 순서는 `compare`에 넘기는 파일 순서다. 합성 홀드아웃과 공개 질문을 따로 만든다.
+**모든 열을 e2 eval(`f31c3740·551c8ffe`)로 통일한다**(3-E2). 열 순서는 `compare`에 넘기는 파일 순서다. 합성 홀드아웃과 공개 질문을 따로 만든다.
+`compare` 표의 `eval 버전` 행이 모든 열에서 같아야 하고, 다르면 표 아래에 "직접 비교하지 않는다" 주의가 붙는다
+(eval 버전을 기록하기 전 run은 `미기록` — e1 run이 섞였다는 뜻이다).
 
 ```bash
+E=out/plan_accuracy/e2eval
 for set in synthetic public; do
   uv run python -m watt_ai.eval.plan_accuracy compare \
-    out/plan_accuracy/base_bf16_gpu_$set.json out/plan_accuracy/lora_bf16_gpu_$set.json out/plan_accuracy/lora_fp8_gpu_$set.json \
-    out/plan_accuracy/base_fp8_rngd_$set.json out/plan_accuracy/lora_fp8_rngd_$set.json \
+    $E/base-bf16-gpu_$set.json $E/lora-e1-bf16-gpu_$set.json $E/lora-e2-bf16-gpu_$set.json $E/lora-e2-fp8-gpu_$set.json \
+    $E/base-fp8-rngd_$set.json $E/lora-e2-fp8-rngd_$set.json \
     --out out/plan_accuracy/compare_final_$set.md
 done
 ```
 
-| 열 | 정밀도·장치 | 읽는 법 |
-|---|---|---|
-| `base-bf16-gpu` | 베이스 BF16, GPU vLLM | 출발점 |
-| `lora-bf16-gpu` | 병합 BF16, GPU vLLM | 파인튜닝 효과(대 base-bf16-gpu) |
-| `lora-fp8-gpu` | 병합 FP8(우리 양자화), GPU vLLM | 양자화 손실(대 lora-bf16-gpu) |
-| `base-fp8-rngd` | 베이스 FP8(우리 양자화), RNGD | RNGD 기준선(관문 4-A 통과분) |
-| `lora-fp8-rngd` | 병합 FP8(우리 양자화), RNGD | RNGD에서의 파인튜닝 효과(대 base-fp8-rngd). 관문 미통과면 "보류" |
+| 열 | 모델(학습 데이터) | 정밀도·장치 | eval 버전 | 읽는 법 |
+|---|---|---|---|---|
+| `base-bf16-gpu` | 베이스 | BF16, GPU vLLM | e2 | 출발점 |
+| `lora-e1-bf16-gpu` | 병합(e1) | BF16, GPU vLLM | e2 | e1 데이터의 파인튜닝 효과. 홀드아웃 3종 회귀 확인용 |
+| `lora-e2-bf16-gpu` | 병합(e2) | BF16, GPU vLLM | e2 | 파인튜닝 효과(대 base-bf16-gpu), 데이터 수정 효과(대 lora-e1-bf16-gpu) |
+| `lora-e2-fp8-gpu` | 병합(e2) | FP8(우리 양자화), GPU vLLM | e2 | 양자화 손실(대 lora-e2-bf16-gpu) |
+| `base-fp8-rngd` | 베이스 | FP8(우리 양자화), RNGD | e2 | RNGD 기준선(관문 4-A 통과분) |
+| `lora-e2-fp8-rngd` | 병합(e2) | FP8(우리 양자화), RNGD | e2 | RNGD에서의 파인튜닝 효과(대 base-fp8-rngd). 관문 미통과면 "보류" |
 
-관문 결과(`gate_rngd.md`, `official-fp8-rngd` 대 `base-fp8-rngd`)는 최종표 아래에 따로 붙인다.
+- e2 데이터 수정은 e1 홀드아웃 결과를 보고 정했다. `lora-e2-*`의 홀드아웃 점수는 낙관적으로 읽고 공개 질문 결과와 함께 본다(경위 노트).
+- e1 eval(`0afae06e·1726dd3e`)로 잰 e1 결과(`lora-bf16-gpu`·`lora-fp8-gpu`)는 경위 노트에만 남긴다.
+
+관문 결과(`gate_rngd.md`, `official-fp8-rngd` 대 `base-fp8-rngd`)는 판정에 쓴 eval 버전과 함께 최종표 아래에 따로 붙인다.
 
 ## 6. (확장) 비중국 모델 베이스 비교 — RunPod GPU BF16
 

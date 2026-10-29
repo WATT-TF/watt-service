@@ -3,6 +3,7 @@
 결과 JSON·metrics 구조를 바꾸면 이 테스트가 CLI 출력·비교표까지 함께 확인한다.
 """
 
+import hashlib
 import json
 import threading
 from datetime import date
@@ -110,18 +111,30 @@ def test_run_then_compare_end_to_end(endpoint, data_dir, monkeypatch, capsys, th
     assert result["metrics"]["strict"]["overall"]["args_exact"] == round(1 / 3, 4)
     assert result["metrics"]["lenient"]["overall"]["args_exact"] == round(2 / 3, 4)
     assert result["samples"][1]["parse_source"] == "content"
+    sha = lambda name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()
+    assert result["dataset"]["sha256"] == sha("eval.jsonl") and result["dataset"]["tools_sha256"] == sha("tools.json")
 
     compare_md = data_dir / "compare.md"
     assert main(["compare", *map(str, runs), "--out", str(compare_md)]) == 0
     markdown = compare_md.read_text(encoding="utf-8")
+    version = f"{sha('eval.jsonl')[:8]}·{sha('tools.json')[:8]}"
     for text in (
         "base<br>synthetic_eval<br>strict",
         "lora<br>synthetic_eval<br>lenient",
         "## 도구별 (strict:",
         "33.3%",
         "66.7%",
+        f"| eval 버전(문항·도구 sha256 앞 8자) | {version} |",
     ):
         assert text in markdown, text
+    assert "eval 버전이 run마다 다르다" not in markdown
+
+    # 도구 목록이 다른 eval(같은 문항)로 돈 run을 섞으면 직접 비교하지 말라고 표시한다
+    other = json.loads(runs[1].read_text(encoding="utf-8"))
+    other["dataset"]["tools_sha256"] = "0" * 64
+    runs[1].write_text(json.dumps(other, ensure_ascii=False), encoding="utf-8")
+    assert main(["compare", *map(str, runs), "--out", str(compare_md)]) == 0
+    assert "synthetic_eval eval 버전이 run마다 다르다" in compare_md.read_text(encoding="utf-8")
 
 
 def test_rescore_relabel_and_examples_without_calling_the_model(endpoint, data_dir, monkeypatch, capsys):

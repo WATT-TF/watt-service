@@ -46,3 +46,13 @@ def test_feature_must_also_appear_in_train_even_when_shape_is_covered():
     train = [_sample("avg", "train", smp), _sample("peak_train", "train", smp)]
     report = check_coverage(train, [_sample("peak", "eval", smp)], frozenset({"peak"}), templates)
     assert report["passed"] is True and report["templates"]["peak"]["covered"] is True
+
+
+def test_intentionally_uncovered_templates_pass_but_stay_listed():
+    templates = {"plain": _template("plain"), "cond": _template("cond")}
+    train = [_sample("plain", "train", RANK)]
+    eval_samples = [_sample("cond", "eval", RANK_COND)]
+    report = check_coverage(train, eval_samples, frozenset({"cond"}), templates, exempt={"cond": "일반화 확인용"})
+    assert report["passed"] is True and report["uncovered"] == []
+    assert report["intentionally_uncovered"] == {"cond": "일반화 확인용"}
+    assert report["templates"]["cond"]["covered"] is False
