@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AIMWID PoC Answer Schema v0.1",
+  "title": "AIMWID PoC Answer Schema v1.0",
   "description": "근거형 질의응답 Agent의 출력 스키마. 모든 응답은 이 스키마를 통과해야 배포(표시)된다.",
   "type": "object",
   "required": [
@@ -73,8 +73,12 @@
               "건",
               "kWh/MJ",
               "kWh/kW/MJ",
-              "배"
-            ]
+              "배",
+              "m/s",
+              "할",
+              "cm"
+            ],
+            "description": "m/s=풍속, 할=전운량(0~10), cm=적설"
           },
           "facility_id": {
             "type": [
@@ -172,6 +176,50 @@
       ],
       "maxLength": 400,
       "description": "데이터 밖 일반 지식에 기반한 해석(예: 고온 효율 저하). 반드시 '추정'임을 문장에 포함. 없으면 null"
+    },
+    "detail_answer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 4000,
+      "description": "(선택) 상세 응답. 권장 구성: 질의 해석 → 핵심 수치표 → 근거 → 데이터 한계 → 해석('추정' 표기) → 추가 조회 제안. answer_summary(3문장 요약)를 대신하지 않는다. 본문의 모든 숫자는 figures에 있는 값만 쓴다. 없으면 null 또는 생략"
+    },
+    "doc_sources": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 10,
+      "description": "(선택) 해석·상세 응답의 설명 근거가 된 문서 구절. 수치의 근거가 아니며 evidence(00~04 데이터 파일)를 대신하지 않는다. 없으면 null 또는 생략",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_doc",
+          "section"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source_doc": {
+            "type": "string",
+            "enum": [
+              "12_PoC_도메인용어집.docx",
+              "README_데이터사전.md"
+            ],
+            "description": "검색 대상 문서: 도메인 용어집, 데이터 사전(알려진 한계·계산 관례 포함)"
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "인용한 항목·절 제목. 예: 알려진 한계 — UNIT_CORRECTED_2025H1"
+          },
+          "excerpt": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "(선택) 인용한 원문 구절"
+          }
+        }
+      }
     },
     "chart": {
       "type": [
@@ -271,5 +319,6 @@
         }
       }
     }
-  }
+  },
+  "$comment": "v1.0 동결본(2026.10.29). v0.1 대비 변경: 선택 필드 detail_answer·doc_sources 추가, figures.unit에 m/s·할·cm 추가. 기존 필드와 규칙은 그대로이며 v0.1 형식의 응답은 v1.0에서도 통과한다. 과제명세서에 따라 파일명은 v0.1 배포본과 같다."
 }

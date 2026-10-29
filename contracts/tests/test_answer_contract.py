@@ -40,3 +40,14 @@ def test_caveat_codes_are_exactly_the_supplied_eight():
         "ZERO_OR_MISSING_DAYS",
         "OUT_OF_SCOPE",
     )
+
+
+def test_schema_is_v10_freeze_with_added_units():
+    """06 v1.0 동결본(2026-10-29): 파일명은 그대로, 단위 m/s·할·cm와 선택 필드 detail_answer·doc_sources 추가."""
+    from watt_contracts import SCHEMA_VERSION, UNITS, load_schema
+
+    schema = load_schema()
+    assert SCHEMA_VERSION == "v1.0" and schema["title"].endswith("v1.0")
+    assert UNITS[-3:] == ("m/s", "할", "cm")
+    assert {"detail_answer", "doc_sources"} <= set(schema["properties"])
+    assert not {"detail_answer", "doc_sources"} & set(schema["required"])

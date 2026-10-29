@@ -71,7 +71,7 @@ def test_tool_result_to_dict_matches_schema_shape():
 
 def test_unit_must_be_06_unit():
     with pytest.raises(ValueError):
-        ValueRow("x", 1.0, "m/s", "f")
+        ValueRow("x", 1.0, "km/h", "f")  # 06 v1.0 단위 enum에 없음
 
 
 def test_source_file_must_be_06_source():

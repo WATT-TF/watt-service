@@ -104,7 +104,7 @@
     }
   },
   "info": {
-    "description": "근거형 질의응답. 답변 스키마 v0.1",
+    "description": "근거형 질의응답. 답변 스키마 v1.0",
     "title": "WATT? API",
     "version": "0.1.0"
   },
