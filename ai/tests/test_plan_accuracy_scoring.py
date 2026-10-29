@@ -70,3 +70,35 @@ def test_alternative_plan_counts_as_correct(pa_norm, pa_hq):
     assert (other_hq.tool_match, other_hq.args_exact) == (True, False)
     without_alt = score(item(1, (everything,)), pred([narrowed]), pa_norm)
     assert without_alt.args_exact is False
+
+
+def test_confusion_argument_errors_and_missed_refusals(pa_norm):
+    weather = C("get_weather", {"start_date": "2024-03", "end_date": "2024-03"})
+    smp_kind = C("get_smp", {"kind": "최대", "start_date": "2024-03-01", "end_date": "2024-03-31"})
+    smp_kind_period = C("get_smp", {"kind": "최대", "start_date": "2024-04", "end_date": "2024-04"})
+    scores = [
+        score(item(0, (SMP,)), pred([weather]), pa_norm),  # 도구 혼동
+        score(item(1, (SMP,)), pred([smp_kind]), pa_norm),  # kind만 다름(기간은 표기 차이라 같음)
+        score(item(2, (SMP,)), pred([smp_kind_period]), pa_norm),  # kind·기간 다름
+        score(item(3, (SMP,)), pred([SMP]), pa_norm),
+        score(item(4, (R_PERIOD,)), pred([GEN]), pa_norm),  # 거부해야 하는데 조회
+        score(item(5, (R_PERIOD,)), pred([R_ITEM]), pa_norm),  # 다른 사유로 거부
+        score(item(6, (R_PERIOD,)), pred([R_PERIOD]), pa_norm),
+        score(item(7, (GEN,)), pred([], source="none"), pa_norm),
+    ]
+    assert scores[1].arg_mismatch == ("get_smp.kind",)
+    assert scores[2].arg_mismatch == ("get_smp.end_date", "get_smp.kind", "get_smp.start_date")
+    assert scores[0].arg_mismatch == () and scores[3].arg_mismatch == ()
+    m = aggregate(scores)
+    assert m["confusion"]["get_smp"] == {"get_smp": 3, "get_weather": 1}
+    assert m["confusion"]["refuse:period_out_of_range"] == {
+        "get_generation": 1,
+        "refuse:item_not_in_data": 1,
+        "refuse:period_out_of_range": 1,
+    }
+    assert m["confusion"]["get_generation"] == {"(호출 없음)": 1}
+    assert m["by_argument"] == {
+        "samples": 3,
+        "counts": {"get_smp.kind": 2, "get_smp.end_date": 1, "get_smp.start_date": 1, "refuse.reason": 1},
+    }
+    assert m["by_refuse_reason"]["period_out_of_range"]["missed"] == [4, 5]

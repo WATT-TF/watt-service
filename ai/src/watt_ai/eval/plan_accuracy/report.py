@@ -1,7 +1,8 @@
 """여러 run JSON → 비교표 markdown. 열 = run(라벨·데이터셋), 행 = 지표.
 
 전체 표는 run마다 strict·lenient 두 열을 낸다(두 기준 값이 벌어진 만큼 = 서버 tool-call 파서 문제의 크기).
-도구별·refuse 사유별·홀드아웃별 분해표는 주 지표(strict) 기준이다.
+도구별·refuse 사유별·홀드아웃별 분해표와 오류 분석(혼동표·인자별 오류·미거부 문항)은 주 지표(strict) 기준이다.
+오류 분석 필드가 없는 이전 run(v3 이하)은 `rescore`로 다시 채점하면 채워진다.
 """
 
 from __future__ import annotations
@@ -10,6 +11,9 @@ from collections.abc import Sequence
 from typing import Any
 
 from .scoring import CRITERIA, PRIMARY, REFUSE_REASONS
+
+MISSED_REASON = "period_out_of_range"  # 미거부 문항 목록을 내는 사유
+_NEEDS_RESCORE = "(오류 분석 필드 없음: `rescore`로 다시 채점)"
 
 
 def _pct(value: float | None) -> str:
@@ -99,6 +103,8 @@ def compare_markdown(runs: Sequence[dict[str, Any]]) -> str:
             cells.append("-" if h is None else f"{_pct(h['args_exact'])} (n={h['n']})")
         lines.append(_row(key, cells))
 
+    lines += _error_analysis(runs)
+
     notes = _consistency_notes(runs)
     if notes:
         lines += ["", *notes]
@@ -107,3 +113,51 @@ def compare_markdown(runs: Sequence[dict[str, Any]]) -> str:
     lines += ["", f"정규화 규칙({runs[0]['normalization']['version']}):", ""]
     lines += [f"{i}. {rule}" for i, rule in enumerate(runs[0]["normalization"]["rules"], start=1)]
     return "\n".join(lines) + "\n"
+
+
+def _error_analysis(runs: Sequence[dict[str, Any]]) -> list[str]:
+    lines = ["", f"## 혼동표 ({PRIMARY}: 정답 도구 → 예측 도구, 건수)", ""]
+    for r in runs:
+        confusion = r["metrics"][PRIMARY].get("confusion")
+        lines += [f"**{r['label']} · {r['dataset']['name']}**", ""]
+        if confusion is None:
+            lines += [_NEEDS_RESCORE, ""]
+            continue
+        lines += ["| 정답 | n | 정답과 같음 | 예측 분포 |", "|---|---|---|---|"]
+        for expected, predicted in confusion.items():
+            n = sum(predicted.values())
+            spread = " · ".join(f"`{name}` {count}" for name, count in predicted.items())
+            lines.append(f"| `{expected}` | {n} | {_pct(predicted.get(expected, 0) / n)} | {spread} |")
+        lines.append("")
+
+    lines += [f"## 인자별 오류 ({PRIMARY}: 도구 이름은 맞고 인자가 틀린 문항에서 정규형이 다른 인자, 건수)", ""]
+    analysed = [r for r in runs if "by_argument" in r["metrics"][PRIMARY]]
+    if analysed:
+        by_arg = [r["metrics"][PRIMARY]["by_argument"] for r in analysed]
+        lines += _header(analysed)
+        lines.append(_row("대상 문항", [str(b["samples"]) for b in by_arg]))
+        for arg in sorted({a for b in by_arg for a in b["counts"]}):
+            lines.append(_row(f"`{arg}`", [str(b["counts"].get(arg, 0)) for b in by_arg]))
+    if len(analysed) < len(runs):
+        lines.append(f"- {', '.join(r['label'] for r in runs if r not in analysed)}: {_NEEDS_RESCORE}")
+
+    lines += ["", f"## `{MISSED_REASON}` 정답인데 거부하지 않은 문항 ({PRIMARY})", ""]
+    for r in runs:
+        missed = r["metrics"][PRIMARY]["by_refuse_reason"][MISSED_REASON].get("missed")
+        title = f"**{r['label']} · {r['dataset']['name']}**"
+        if missed is None:
+            lines += [f"{title} {_NEEDS_RESCORE}", ""]
+            continue
+        lines += [f"{title} {len(missed)}건", ""]
+        samples = {s["index"]: s for s in r["samples"]}
+        for index in missed:
+            sample = samples[index]
+            calls = [c for c in sample["predicted"] if sample["parse_source"] in CRITERIA[PRIMARY]]
+            shown = ", ".join(f"{c['name']}({_args(c['arguments'])})" for c in calls) or "호출 없음"
+            lines.append(f"- #{index} {sample['question']} → {shown}")
+        lines.append("")
+    return lines
+
+
+def _args(arguments: dict[str, Any]) -> str:
+    return ", ".join(f"{k}={v}" for k, v in arguments.items())

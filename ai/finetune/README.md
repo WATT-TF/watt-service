@@ -193,3 +193,5 @@ uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/*.json --o
   도구를 부르지 않고 답하면 설비표로 답할 수 있는 질문이어도 오답이다(근거가 도구 실행 결과여야 한다). `summary.json`의 `answer_policy`.
 - `examples <run> --tool <도구>`: 그 도구의 불일치 문항(정답·예측 예시, 예측 인자 모양별 건수).
   `rescore <run> [--relabel]`: 모델을 다시 부르지 않고 지금 규칙·정답으로 다시 채점한다(결과에 `rescored` 출처가 남는다).
+- 비교표 끝에 오류 분석(strict): 혼동표(정답 도구 → 예측 도구, refuse는 사유까지), 인자별 오류(도구 이름은 맞고 인자가 틀린 문항에서
+  정규형이 다른 인자), `period_out_of_range` 정답인데 거부하지 않은 문항 목록. 이 필드가 없는 이전 run은 `rescore`로 채운다.

@@ -20,7 +20,7 @@ from .normalize import Normalizer
 from .scoring import CRITERIA, CRITERIA_TEXT, PRIMARY, aggregate, score
 from .types import EvalItem, PlannedCall, Prediction
 
-SCHEMA = "plan_accuracy_run_v3"  # v3: samples에 also_accept, rescored
+SCHEMA = "plan_accuracy_run_v4"  # v3: also_accept·rescored, v4: confusion·by_argument·missed·arg_mismatch
 
 
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -79,6 +79,7 @@ def _sample_row(by_criterion: dict[str, Any]) -> dict[str, Any]:
         "parse_source": s.prediction.parse_source,
         "error": s.prediction.error,
         "schema_errors": list(s.schema_errors),
+        "arg_mismatch": {name: list(c.arg_mismatch) for name, c in by_criterion.items()},
         **{
             flag: {name: getattr(c, flag) for name, c in by_criterion.items()}
             for flag in ("tool_match", "args_exact", "schema_valid")

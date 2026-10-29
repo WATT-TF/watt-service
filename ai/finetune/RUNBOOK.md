@@ -37,15 +37,37 @@ sha256sum out/finetune/train.jsonl out/finetune/eval.jsonl                      
 export RUN_ID=p3a01-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
 ```
 
-- 가상환경을 둘로 나눈다: 서빙용(vLLM) / 학습용(`pip install -r ai/finetune/requirements.txt`). torch 버전이 서로 다를 수 있다.
+**가상환경 두 개(서빙용 vLLM / 학습용).** torch 버전이 서로 다를 수 있어 나눈다. 설치는 pip 대신 uv(캐시는 `/workspace`에 두어 Pod 재시작 후에도 재사용).
+
+```bash
+export UV_CACHE_DIR=/workspace/uv-cache
+apt-get update && apt-get install -y ninja-build                                         # vLLM 엔진 초기화에 필요(아래 문제 해결)
+uv venv /workspace/venv-serve --python 3.12
+uv pip install --python /workspace/venv-serve/bin/python "vllm==0.32.0"
+/workspace/venv-serve/bin/vllm download-kernels                                          # 커널 미리 받기(서버 첫 시작 실패 방지)
+uv venv --system-site-packages /workspace/venv-train                                     # Pod 이미지의 CUDA torch를 그대로 쓴다
+uv pip install --python /workspace/venv-train/bin/python -r ai/finetune/requirements.txt
+/workspace/venv-train/bin/python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+mkdir -p /workspace/logs out/plan_accuracy /workspace/models
+```
+
+**vLLM 서버 시작 문제(실측 환경: vLLM 0.32.0, H100 PCIe 80GB, 드라이버 CUDA 13.2).**
+
+| 증상(로그) | 원인 | 해결 |
+|---|---|---|
+| `Engine core initialization failed` | 그 위에 `FileNotFoundError: ... 'ninja'` — 커널 JIT 빌드에 ninja 실행 파일이 없음 | `apt-get install -y ninja-build`, `vllm download-kernels` 후 서버를 다시 띄운다 |
+
+서버는 `nohup`으로 백그라운드 실행하고 로그를 파일로 남긴다(SSH가 끊겨도 계속 돈다). 준비되면 `/v1/models`가 응답한다.
+
 - GPU: 40GB 이상(A100 40/80GB, L40S, H100). 서빙과 학습은 같은 GPU에서 순서대로 한다(동시에 띄우지 않는다).
 - 모델 revision은 처음 받을 때 커밋 해시를 적어 두고 이후 모든 명령에 `--revision`으로 고정한다.
 
 ## 1. 베이스 Qwen3-8B 기준선 (30~50분)
 
 ```bash
-vllm serve Qwen/Qwen3-8B --revision <커밋> --host 127.0.0.1 --port 8000 \
-  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 &        # 적재 3~5분
+nohup /workspace/venv-serve/bin/vllm serve Qwen/Qwen3-8B --revision <커밋> --host 127.0.0.1 --port 8000 \
+  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 > /workspace/logs/vllm_base.log 2>&1 &
+until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do sleep 10; done; echo ready   # 적재 3~5분, 실패하면 로그 끝을 본다
 export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_MODEL=Qwen/Qwen3-8B EXT_LLM_TEMPERATURE=0
 uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-bf16-gpu --limit 20 --out out/plan_accuracy/smoke.json
 uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-bf16-gpu --out out/plan_accuracy/base_bf16_gpu_synthetic.json
@@ -120,32 +142,57 @@ python ai/finetune/quantize_fp8.py verify --candidate out/base_fp8 --reference /
 ```
 
 ```bash
-python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revision <커밋> --out out/lora_e1 --epochs 1
-python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter out/lora_e1/adapter --out out/merged_e1
+pkill -f "vllm serve"; sleep 15; nvidia-smi --query-gpu=memory.used --format=csv     # 같은 GPU: 서버를 먼저 내린다(수백 MiB 이하)
+mkdir -p out/lora_e1
+PYTHONUNBUFFERED=1 nohup /workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune \
+  --base Qwen/Qwen3-8B --revision <커밋> --out out/lora_e1 --epochs 1 --max-seq-length 4864 > out/lora_e1/train.log 2>&1 &
+echo $! > out/lora_e1/train.pid
+# 끝나면(out/lora_e1/manifest.json 생김) 병합·양자화·평가
+/workspace/venv-train/bin/python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter out/lora_e1/adapter --out out/merged_e1
 # 병합본 → 공식 FP8 형식(RNGD 빌드 입력, GPU FP8 평가 입력). 기준은 2-1에서 받은 공식 폴더
-python ai/finetune/quantize_fp8.py quantize --source out/merged_e1 \
+/workspace/venv-train/bin/python ai/finetune/quantize_fp8.py quantize --source out/merged_e1 \
   --reference /workspace/models/Qwen3-8B-FP8 --out out/merged_e1_fp8 --device cuda
 
 # lora-bf16-gpu: 병합 BF16
-vllm serve out/merged_e1 --host 127.0.0.1 --port 8000 --served-model-name lora-bf16 \
-  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 &
+nohup /workspace/venv-serve/bin/vllm serve out/merged_e1 --host 127.0.0.1 --port 8000 --served-model-name lora-bf16 \
+  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 > /workspace/logs/vllm_lora_bf16.log 2>&1 &
+until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do sleep 10; done
 export EXT_LLM_MODEL=lora-bf16
 uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-bf16-gpu --out out/plan_accuracy/lora_bf16_gpu_synthetic.json
 uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-bf16-gpu --out out/plan_accuracy/lora_bf16_gpu_public.json
 
 # lora-fp8-gpu: 같은 병합본을 FP8로 양자화한 것 (서버를 내리고 다시 띄운다)
-vllm serve out/merged_e1_fp8 --host 127.0.0.1 --port 8000 --served-model-name lora-fp8 \
-  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 &
+pkill -f "vllm serve"; sleep 15
+nohup /workspace/venv-serve/bin/vllm serve out/merged_e1_fp8 --host 127.0.0.1 --port 8000 --served-model-name lora-fp8 \
+  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 > /workspace/logs/vllm_lora_fp8.log 2>&1 &
+until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do sleep 10; done
 export EXT_LLM_MODEL=lora-fp8
 uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-fp8-gpu --out out/plan_accuracy/lora_fp8_gpu_synthetic.json
 uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-fp8-gpu --out out/plan_accuracy/lora_fp8_gpu_public.json
 ```
 
-- 시간(1 epoch): 학습 A100 약 2.3시간 / H100 약 1.15시간 + 병합 10분 + 양자화 5~10분 + 업로드 15~30분(병합본 약 16GB + FP8 약 8GB) + 평가 2회 40~60분.
+- 시간(1 epoch): 학습 1.31~2.61시간(H100 PCIe, 2단계 실측 토큰 기준) + 병합 10분 + 양자화 5~10분 + 업로드 15~30분(병합본 약 16GB + FP8 약 8GB) + 평가 2회 40~60분.
 - **양자화 손실 분리**: `lora-bf16-gpu` 대 `lora-fp8-gpu`(같은 GPU·같은 vLLM·같은 병합본, 정밀도만 다름). 파인튜닝 효과는 `base-bf16-gpu` 대 `lora-bf16-gpu`.
 - FP8 블록 양자화 서빙은 GPU·vLLM 버전에 따라 지원이 다르다(H100·L40S 등 FP8 지원 GPU 권장). A100이면 먼저 `--limit 20` smoke로 뜨는지 확인하고,
   안 되면 `lora-fp8-gpu` 열은 "미측정(GPU 미지원)"으로 남긴다.
 - 학습 시작 직전 프롬프트 마스킹 확인이 실패하면 멈춘다(TRL 버전 확인).
+
+**학습 중 확인.** 1 epoch = 4,000 ÷ (배치 4 × 누적 4) = 250 step, 10 step마다 손실 한 줄(25줄), epoch 끝에 평가 손실(홀드아웃 800건)과 저장.
+
+```bash
+tail -f out/lora_e1/train.log                                                           # 진행률(step/250, s/it)
+grep -o "{'loss'[^}]*}" out/lora_e1/train.log | tail -5                                 # loss·grad_norm·learning_rate
+nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu --format=csv -l 60      # GPU 메모리·사용률
+kill -0 "$(cat out/lora_e1/train.pid)" && echo running                                   # 살아 있는지
+```
+
+| 볼 것 | 정상 | 이상 신호 → 조치 |
+|---|---|---|
+| loss | 처음 몇 줄 안에 크게 떨어지고(응답이 짧은 도구 호출이라 빨리 배운다) 이후 완만히 줄어든다 | 50 step이 지나도 처음 값의 절반 위 → lr·마스킹 확인 / `nan`·`inf` → 중단 / 처음부터 0에 가까움 → 마스킹 실패 의심, 중단 |
+| grad_norm | 초반 이후 안정 | 계속 커지거나 급등이 반복 → 중단하고 `--lr` 낮춤 |
+| GPU 메모리 | 첫 몇 step 뒤 일정(80GB 안) | `CUDA out of memory` → `--batch-size 2 --grad-accum 8`(실효 배치 16 유지)로 다시 시작 |
+| 속도 | 250 step 예상 1.31~2.61시간(check-only 실측) | 사용률이 계속 낮고 예상의 1.5배를 넘김 → 다른 프로세스가 GPU를 쓰는지 확인 |
+| 끝 | `manifest.json`의 `train_loss`·`eval.eval_loss` | eval_loss가 train_loss보다 훨씬 크면 홀드아웃 일반화 부족 신호(평가 결과와 함께 본다) |
 - **2 epoch를 더 돌릴지**: 1 epoch 결과에서 합성 홀드아웃 strict 인자 완전 일치율이 베이스보다 충분히 오르지 않았고,
   학습 손실이 아직 내려가는 중이면 `--epochs 2 --out out/lora_e2`로 처음부터 다시 학습한다(추가 A100 약 4.6시간 / H100 약 2.3시간).
   홀드아웃은 오르는데 공개 질문 결과가 떨어지면 과적합을 의심하고 늘리지 않는다. 같은 방식으로 병합·양자화·평가하고 라벨에 `-e2`를 붙인다.

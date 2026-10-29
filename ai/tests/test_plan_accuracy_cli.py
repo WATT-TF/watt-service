@@ -104,7 +104,7 @@ def test_run_then_compare_end_to_end(endpoint, data_dir, monkeypatch, capsys, th
     assert set(printed) >= {"label", "chat_template_kwargs", "strict", "lenient"}
 
     result = json.loads(runs[0].read_text(encoding="utf-8"))
-    assert result["schema"] == "plan_accuracy_run_v3" and result["criteria"]["primary"] == "strict"
+    assert result["schema"] == "plan_accuracy_run_v4" and result["criteria"]["primary"] == "strict"
     assert result["thinking"] is thinking and result["chat_template_kwargs"] == {"enable_thinking": thinking}
     assert all(body["chat_template_kwargs"] == {"enable_thinking": thinking} for body in _Server.received)
     assert result["metrics"]["strict"]["overall"]["args_exact"] == round(1 / 3, 4)
@@ -148,14 +148,33 @@ def test_rescore_relabel_and_examples_without_calling_the_model(endpoint, data_d
     accepted = data_dir / "accepted.json"
     assert main(["rescore", str(original), "--data", str(data_dir), "--relabel", "--out", str(accepted)]) == 0
     result = load(accepted)
-    assert result["schema"] == "plan_accuracy_run_v3" and result["rescored"]["relabeled"] is True
+    assert result["schema"] == "plan_accuracy_run_v4" and result["rescored"]["relabeled"] is True
     assert result["metrics"]["strict"]["overall"]["args_exact"] == round(1 / 3, 4)
     assert result["samples"][0]["also_accept"] == [[GEN]] and result["samples"][0]["expected"] == [GEN_APR]
     assert len(_Server.received) == requests  # 모델 재호출 없음
 
+    old = load(original)  # 오류 분석 필드가 없는 이전(v2) run 모양
+    old["schema"] = "plan_accuracy_run_v2"
+    for name in ("strict", "lenient"):
+        del old["metrics"][name]["confusion"], old["metrics"][name]["by_argument"]
+    for sample in old["samples"]:
+        del sample["also_accept"], sample["arg_mismatch"]
+    (data_dir / "old.json").write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+    _write_eval(data_dir, [GEN, REFUSE, GEN])
+    upgraded = data_dir / "upgraded.json"
+    assert main(["rescore", str(data_dir / "old.json"), "--data", str(data_dir), "--out", str(upgraded)]) == 0
+    assert load(upgraded)["rescored"]["from_schema"] == "plan_accuracy_run_v2"
+    assert load(upgraded)["metrics"]["strict"]["confusion"] == {
+        "get_generation": {"(호출 없음)": 1, "get_generation": 1},
+        "refuse:period_out_of_range": {"(호출 없음)": 1},
+    }
+
     capsys.readouterr()
-    assert main(["compare", str(original), str(accepted)]) == 0
-    assert "base<br>synthetic_eval<br>strict" in capsys.readouterr().out
+    assert main(["compare", str(data_dir / "old.json"), str(accepted)]) == 0
+    markdown = capsys.readouterr().out
+    assert "base<br>synthetic_eval<br>strict" in markdown and "## 혼동표 (strict" in markdown
+    assert "`rescore`로 다시 채점" in markdown  # 이전 run 열
+    assert "#1 q1 → 호출 없음" in markdown  # strict에서는 본문 호출을 인정하지 않는다
 
     report = data_dir / "examples.json"
     assert main(["examples", str(changed), "--tool", "get_generation", "--out", str(report)]) == 0

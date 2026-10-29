@@ -56,7 +56,7 @@ def test_run_json_records_meta_rules_metrics_and_samples(tmp_path, pa_tools, pa_
     _write_eval(tmp_path)
     items = synthetic_items(tmp_path)
     result = run(items, EchoGold(items), pa_tools, pa_norm, meta=META)
-    assert result["schema"] == "plan_accuracy_run_v3"
+    assert result["schema"] == "plan_accuracy_run_v4"
     assert {k: result[k] for k in ("label", "model", "endpoint", "prompt_version", "seed")} == {
         k: META[k] for k in ("label", "model", "endpoint", "prompt_version", "seed")
     }
