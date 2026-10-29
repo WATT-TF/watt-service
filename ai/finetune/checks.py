@@ -1,10 +1,11 @@
-"""학습 전·중 점검: 템플릿 일치, 토큰 길이 → max_seq_length, 프롬프트 마스킹.
+"""학습 전·중 점검: 학습 라이브러리 import, 템플릿 일치, 토큰 길이 → max_seq_length, 프롬프트 마스킹.
 
 토크나이저·배치는 인자로 받는다(torch 없이 가짜 객체로 테스트). 어긋나면 예외로 학습을 멈춘다.
 """
 
 from __future__ import annotations
 
+import importlib
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -15,6 +16,42 @@ IGNORE_INDEX = -100
 
 class CheckError(RuntimeError):
     """학습을 시작하면 안 되는 불일치."""
+
+
+# ── 0. 학습 라이브러리 import ──────────────────────────────────────────
+# 학습 단계에서 쓰는 import. --check-only도 이것을 먼저 확인한다(torch·torchvision 빌드 불일치는 peft import에서 드러난다).
+TRAINING_IMPORTS: tuple[tuple[str, str | None], ...] = (
+    ("torch", None),
+    ("transformers", "PreTrainedModel"),
+    ("peft", "LoraConfig"),
+    ("trl", "SFTTrainer"),
+    ("datasets", "Dataset"),
+)
+OPTIONAL_IMPORTS = ("torchvision",)  # 설치돼 있으면 transformers가 불러온다. torch와 같은 빌드여야 한다
+
+
+def check_training_imports(importer: Callable[[str], Any] = importlib.import_module) -> dict[str, str]:
+    """학습에 쓰는 모듈을 불러 보고 버전을 돌려준다. 실패하면 CheckError(원인 예외를 함께 적는다)."""
+    versions: dict[str, str] = {}
+    for name in OPTIONAL_IMPORTS:
+        try:
+            versions[name] = str(getattr(importer(name), "__version__", "?"))
+        except ModuleNotFoundError:
+            continue
+        except Exception as error:  # noqa: BLE001 — 빌드 불일치는 RuntimeError 등 여러 형태로 나온다
+            raise CheckError(
+                f"{name} import 실패: {type(error).__name__}: {error} — torch와 같은 빌드인지 확인"
+            ) from error
+    for name, attribute in TRAINING_IMPORTS:
+        try:
+            module = importer(name)
+            if attribute:
+                getattr(module, attribute)  # transformers 등은 속성에 접근할 때 하위 모듈을 불러온다
+        except Exception as error:  # noqa: BLE001
+            target = f"{name}.{attribute}" if attribute else name
+            raise CheckError(f"{target} import 실패: {type(error).__name__}: {error}") from error
+        versions[name] = str(getattr(module, "__version__", "?"))
+    return versions
 
 
 # ── 1. 템플릿 일치 ────────────────────────────────────────────────────

@@ -1,9 +1,10 @@
 """도구 계획 bf16 LoRA 학습(GPU Pod). QLoRA(4bit 베이스)는 쓰지 않는다 — 병합 결과가 bf16이어야 `fxb build`에 넣을 수 있다.
 
-    pip install -r ai/finetune/requirements.txt
+    uv pip install -r ai/finetune/requirements.txt  # 인덱스 옵션은 requirements.txt 머리 주석
     python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --out out/lora [--check-only]
 
 단계(순서대로, 어긋나면 멈춘다):
+  0. 학습 라이브러리 import(torch·transformers.PreTrainedModel·peft·trl·datasets, 있으면 torchvision). --check-only도 한다
   1. 데이터 읽기: 생성기 출력(train/eval.jsonl, tools.json, summary.json). thinking·프롬프트 버전은 summary에서 읽는다
   2. 템플릿 일치: 렌더링한 prompt+completion == tokenizer.apply_chat_template(messages, tools, enable_thinking)
   3. 토큰 길이 실측: 이 Pod의 토크나이저로 전 샘플을 세어 max_seq_length를 정하고(잘리는 샘플 0),
@@ -27,6 +28,7 @@ from checks import (  # noqa: E402
     CheckError,
     check_label_mask,
     check_template,
+    check_training_imports,
     estimate_training_hours,
     measure_lengths,
 )
@@ -67,7 +69,7 @@ def _parser() -> argparse.ArgumentParser:
         default="2000,4000",
         help="예상 학습 시간 계산용 처리량 가정(토큰/초, 쉼표 구분). 예: A100 2000, H100 4000",
     )
-    p.add_argument("--check-only", action="store_true", help="2·3단계(템플릿·길이)만 하고 끝낸다")
+    p.add_argument("--check-only", action="store_true", help="0·2·3단계(import·템플릿·길이)만 하고 끝낸다")
     return p
 
 
@@ -101,6 +103,7 @@ def verify_masking(trainer, tokenizer, records: list[dict]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    imports = check_training_imports()  # 데이터·토크나이저보다 먼저: 환경 문제를 check-only에서 잡는다
     train_records, eval_records, tools, summary = load_generated(args.data)
     thinking = bool(summary["render"]["thinking"])
     args.out.mkdir(parents=True, exist_ok=True)
@@ -124,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         [float(t) for t in args.throughput.split(",") if t.strip()],
     )
     report = {
+        "imports": imports,
         "template_checked": checked,
         "lengths": asdict(lengths),
         "training_estimate": estimate,

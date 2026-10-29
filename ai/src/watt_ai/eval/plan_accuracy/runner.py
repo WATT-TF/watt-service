@@ -160,4 +160,8 @@ def rescore(
         "from_normalization": previous["normalization"]["version"],
         "relabeled": relabel is not None,
     }
-    return {**_result(rows, meta), "rescored": rescored}
+    result = _result(rows, meta)
+    for name, metrics in result["metrics"].items():  # 예측이 같으니 응답시간은 원래 값(문항 값은 반올림돼 저장됨)
+        if "latency" in previous["metrics"].get(name, {}):
+            metrics["latency"] = previous["metrics"][name]["latency"]
+    return {**result, "rescored": rescored}

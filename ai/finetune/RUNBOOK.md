@@ -45,16 +45,22 @@ apt-get update && apt-get install -y ninja-build                                
 uv venv /workspace/venv-serve --python 3.12
 uv pip install --python /workspace/venv-serve/bin/python "vllm==0.32.0"
 /workspace/venv-serve/bin/vllm download-kernels                                          # 커널 미리 받기(서버 첫 시작 실패 방지)
-uv venv --system-site-packages /workspace/venv-train                                     # Pod 이미지의 CUDA torch를 그대로 쓴다
-uv pip install --python /workspace/venv-train/bin/python -r ai/finetune/requirements.txt
-/workspace/venv-train/bin/python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+uv venv /workspace/venv-train --python 3.12                                              # 빈 venv(시스템 torch를 섞지 않는다)
+uv pip install --python /workspace/venv-train/bin/python -r ai/finetune/requirements.txt \
+  --extra-index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match
+/workspace/venv-train/bin/python -c "import torch, torchvision, peft, trl; print(torch.__version__, torchvision.__version__, torch.cuda.is_available())"
 mkdir -p /workspace/logs out/plan_accuracy /workspace/models
 ```
 
-**vLLM 서버 시작 문제(실측 환경: vLLM 0.32.0, H100 PCIe 80GB, 드라이버 CUDA 13.2).**
+학습 venv 고정 버전(requirements.txt): **2026-10-29 Pod에서 실제 학습에 성공한 조합**(H100 PCIe 80GB, 드라이버 CUDA 13.2) —
+torch 2.15.0+cu132, torchvision 0.29.1+cu130, transformers 4.53.2, peft 0.16.0, trl 0.19.1.
+torch(cu132)와 torchvision(cu130)의 CUDA 표기가 다르지만 이 조합으로 학습이 정상 진행돼 그대로 고정했다.
+
+**환경 문제 해결(실측 환경: vLLM 0.32.0, H100 PCIe 80GB, 드라이버 CUDA 13.2).**
 
 | 증상(로그) | 원인 | 해결 |
 |---|---|---|
+| (학습) `from peft import LoraConfig`에서 `RuntimeError: operator torchvision::nms does not exist` | `--system-site-packages` venv에 uv가 requirements 의존성으로 새 torch를 깔았고, 시스템 torchvision은 Pod 이미지 torch용이라 빌드 불일치 | 빈 venv에 requirements의 torch·torchvision 짝을 PyTorch 인덱스에서 함께 설치(위 명령). `train_lora.py --check-only`가 학습 import를 먼저 확인하고 `preflight.json`의 `imports`에 버전을 남긴다 |
 | `Engine core initialization failed` | 그 위에 `FileNotFoundError: ... 'ninja'` — 커널 JIT 빌드에 ninja 실행 파일이 없음 | `apt-get install -y ninja-build`, `vllm download-kernels` 후 서버를 다시 띄운다 |
 
 서버는 `nohup`으로 백그라운드 실행하고 로그를 파일로 남긴다(SSH가 끊겨도 계속 돈다). 준비되면 `/v1/models`가 응답한다.
@@ -92,12 +98,13 @@ uv run python -m watt_ai.eval.plan_accuracy rescore out/plan_accuracy/base_bf16_
 python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revision <커밋> --out out/lora_e1 --epochs 1 --check-only
 ```
 
-- 확인: 템플릿 일치(50건), `preflight.json`의 `lengths`(가장 긴 샘플·평균·p99 토큰, 정해진 `max_seq_length`).
+- 확인: 학습 import(`preflight.json`의 `imports`: torch·torchvision·transformers·peft·trl·datasets 버전, 실패하면 종료 코드 2), 템플릿 일치(50건), `preflight.json`의 `lengths`(가장 긴 샘플·평균·p99 토큰, 정해진 `max_seq_length`).
 - `preflight.json`의 `training_estimate`가 **실측 평균 토큰**으로 예상 학습 시간을 낸다(처리량은 `--throughput` 가정값, 기본 2000·4000 토큰/초).
   3단계 시간은 이 값으로 다시 잡는다.
 - `lengths.total_max`가 4단계 빌드의 `--max-model-len 8192` 안에 드는지도 본다(넘으면 빌드 옵션을 다시 정한다).
 - **실측(2026-10-29, H100 PCIe 80GB, 커밋 `8affd65`)**: 템플릿 일치 50건, `total_max` 4,786토큰 → `max_seq_length` 4,864,
   1 epoch 예상 1.31~2.61시간(처리량 4,000~2,000 토큰/초 가정). 8192 안에 들어 빌드 옵션은 그대로 둔다.
+  **학습 실측(같은 Pod, 3단계)**: 처리량 약 3,000 토큰/초, step당 약 25초 → 1 epoch(250 step) 약 1시간 45분 — 예상 범위 안.
 
 ## 2-1. FP8 양자화 스크립트 검증: 베이스 → FP8 ↔ 공식 `Qwen/Qwen3-8B-FP8` (30~50분, 1단계 평가와 병행 가능)
 
@@ -188,10 +195,10 @@ kill -0 "$(cat out/lora_e1/train.pid)" && echo running                          
 
 | 볼 것 | 정상 | 이상 신호 → 조치 |
 |---|---|---|
-| loss | 처음 몇 줄 안에 크게 떨어지고(응답이 짧은 도구 호출이라 빨리 배운다) 이후 완만히 줄어든다 | 50 step이 지나도 처음 값의 절반 위 → lr·마스킹 확인 / `nan`·`inf` → 중단 / 처음부터 0에 가까움 → 마스킹 실패 의심, 중단 |
+| loss | 낮게 시작해 완만히 줄어든다. 실측: 10 step 0.02 → 43 step 0.01(completion이 대부분 정해진 JSON 형식이라 처음부터 낮다) | 50 step이 지나도 처음 값의 절반 위 → lr 확인 / `nan`·`inf` → 중단 / 정확히 0.0이 이어짐 → 라벨이 비었는지 의심(마스킹은 학습 시작 직전 `verify_masking`이 실제 배치로 확인한다) |
 | grad_norm | 초반 이후 안정 | 계속 커지거나 급등이 반복 → 중단하고 `--lr` 낮춤 |
 | GPU 메모리 | 첫 몇 step 뒤 일정(80GB 안) | `CUDA out of memory` → `--batch-size 2 --grad-accum 8`(실효 배치 16 유지)로 다시 시작 |
-| 속도 | 250 step 예상 1.31~2.61시간(check-only 실측) | 사용률이 계속 낮고 예상의 1.5배를 넘김 → 다른 프로세스가 GPU를 쓰는지 확인 |
+| 속도 | step당 약 25초, 250 step 약 1시간 45분(H100 PCIe 실측) | 사용률이 계속 낮고 예상의 1.5배를 넘김 → 다른 프로세스가 GPU를 쓰는지 확인 |
 | 끝 | `manifest.json`의 `train_loss`·`eval.eval_loss` | eval_loss가 train_loss보다 훨씬 크면 홀드아웃 일반화 부족 신호(평가 결과와 함께 본다) |
 - **2 epoch를 더 돌릴지**: 1 epoch 결과에서 합성 홀드아웃 strict 인자 완전 일치율이 베이스보다 충분히 오르지 않았고,
   학습 손실이 아직 내려가는 중이면 `--epochs 2 --out out/lora_e2`로 처음부터 다시 학습한다(추가 A100 약 4.6시간 / H100 약 2.3시간).

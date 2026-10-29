@@ -94,3 +94,60 @@ def test_training_time_estimate_follows_the_formula():
     assert estimate["total_tokens"] == 33_000_000
     assert estimate["hours_by_tokens_per_s"] == {"2000": 4.58, "4000": 2.29}
     assert checks.estimate_training_hours(4000, 1, 4125, [2000])["hours_by_tokens_per_s"] == {"2000": 2.29}
+
+
+class _Importer:
+    """가짜 import: 이름 → 모듈(SimpleNamespace) 또는 예외."""
+
+    def __init__(self, **modules):
+        self.modules = modules
+
+    def __call__(self, name):
+        value = self.modules.get(name, ModuleNotFoundError(name))
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+
+def _modules(**overrides):
+    from types import SimpleNamespace as M
+
+    base = {
+        "torch": M(__version__="2.7.1"),
+        "transformers": M(__version__="4.53.2", PreTrainedModel=object),
+        "peft": M(__version__="0.16.0", LoraConfig=object),
+        "trl": M(__version__="0.19.1", SFTTrainer=object),
+        "datasets": M(__version__="3.6.0", Dataset=object),
+    }
+    return {**base, **overrides}
+
+
+def test_training_imports_report_versions_and_skip_missing_optional():
+    versions = checks.check_training_imports(_Importer(**_modules()))
+    assert versions == {
+        "torch": "2.7.1",
+        "transformers": "4.53.2",
+        "peft": "0.16.0",
+        "trl": "0.19.1",
+        "datasets": "3.6.0",
+    }
+    from types import SimpleNamespace as M
+
+    with_tv = checks.check_training_imports(_Importer(**_modules(torchvision=M(__version__="0.22.1"))))
+    assert with_tv["torchvision"] == "0.22.1"
+
+
+def test_training_imports_fail_on_build_mismatch_or_missing_attribute():
+    from types import SimpleNamespace as M
+
+    mismatch = RuntimeError("operator torchvision::nms does not exist")
+    with pytest.raises(checks.CheckError, match="torchvision import 실패: RuntimeError"):
+        checks.check_training_imports(_Importer(**_modules(torchvision=mismatch)))
+    with pytest.raises(checks.CheckError, match="peft.LoraConfig import 실패"):
+        checks.check_training_imports(_Importer(**_modules(peft=mismatch)))
+    with pytest.raises(checks.CheckError, match="trl.SFTTrainer import 실패: AttributeError"):
+        checks.check_training_imports(_Importer(**_modules(trl=M(__version__="0.1"))))
+    with pytest.raises(checks.CheckError, match="torch import 실패: ModuleNotFoundError"):
+        modules = _modules()
+        del modules["torch"]
+        checks.check_training_imports(_Importer(**modules))

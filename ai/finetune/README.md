@@ -127,7 +127,7 @@ uv run python -m watt_ai.ext.finetune --out out/finetune      # summary.json의 
 ## 1. 학습 (GPU Pod, bf16 LoRA)
 
 ```bash
-pip install -r ai/finetune/requirements.txt
+uv pip install -r ai/finetune/requirements.txt --extra-index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match   # 빈 venv, torch·torchvision 고정 짝
 python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revision <커밋> --out out/lora --check-only
 python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revision <커밋> --out out/lora
 ```

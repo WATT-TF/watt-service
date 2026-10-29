@@ -1,4 +1,13 @@
-# GPU Pod 학습용(채점 경로·uv 워크스페이스 의존성 아님). torch는 Pod 이미지의 CUDA 빌드를 쓴다.
+# GPU Pod 학습용(채점 경로·uv 워크스페이스 의존성 아님).
+# torch·torchvision은 PyTorch 인덱스에서 함께 설치한다(시스템 torchvision과 섞이면 peft import에서
+# "operator torchvision::nms does not exist"로 실패). 설치(빈 venv, --system-site-packages 쓰지 않음):
+#   uv pip install --python <venv>/bin/python -r ai/finetune/requirements.txt \
+#     --extra-index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match
+# 아래 짝은 2026-10-29 Pod(H100 PCIe 80GB, 드라이버 CUDA 13.2)에서 실제 학습에 성공한 조합이다.
+# torch는 cu132, torchvision은 cu130 빌드로 CUDA 표기가 다르지만 이 조합으로 동작했으므로 그대로 고정한다
+# (두 인덱스에서 각각 받으므로 --index-strategy unsafe-best-match가 필요하다).
+torch==2.15.0+cu132
+torchvision==0.29.1+cu130
 # 버전은 Qwen3 지원(transformers ≥ 4.51)과 SFTConfig.max_length·completion_only_loss가 있는 TRL 기준. Pod에서 처음 설치할 때 확인한다.
 transformers==4.53.2
 trl==0.19.1
