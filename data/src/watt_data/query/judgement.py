@@ -171,6 +171,11 @@ def _reasons(
         if _missing_months(result, frames, metrics, window):
             reasons.append("missing_months")
     exact = period is not None and period.start == period.end and call.tool not in NOT_EXACT_DATE
+    if exact and "condition_metric" in call.args:
+        # 조건이 있으면 그날이 조건을 만족해 계산 대상이 됐는데 값이 빠졌을 때만 행 누락으로 본다.
+        # 조건 불성립·조건 값 결측으로 값이 없는 것은 그날 행이 없다는 뜻이 아니다(DEC-20261028-04 "행이 없음")
+        usage = result.usage
+        exact = usage.missing_days > 0 or any(e.reason != "condition_missing" for e in usage.excluded_days)
     if exact and window is not None and not has_result and not reasons:
         reasons.append("exact_date_no_row")  # 그날 값이 없는 것 말고 다른 원인이 없을 때
     if not has_result and not reasons:

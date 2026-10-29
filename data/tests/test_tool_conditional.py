@@ -17,6 +17,7 @@ from watt_data.query.condition import NOTE_CONDITION_MISSING, NOTE_NO_MATCH
 from watt_data.query.judgement import CallRecord, judge
 from watt_data.query.tools.conditional import LABEL_JUDGED, LABEL_MATCHED, NOTE_TIE
 from watt_data.query.tools.daily_notes import NOTE_INCOMPLETE
+from watt_data.query.tools.settlement import NOTE_SMP_MISSING
 
 IRR, TEMP, SNOW, RAIN = "일사합_MJm2", "평균기온_C", "적설최대_cm", "강수량_mm"
 SMP_COL = "SMP_주간평균_07to18"
@@ -114,9 +115,13 @@ def test_utilization_mean_is_the_row_mean_and_sum_is_rejected(frames):
     assert isinstance(error, ToolError) and error.field == "aggregation" and "sum" not in error.valid
 
 
-def test_settlement_sum_skips_days_without_smp(frames):
-    result = _call(frames, target_metric="추정정산액", aggregation="sum", facility_ids=["XA-PV01"])
-    assert _value(result).value == 10 * 100 + 20 * 200 + 0 * 50 and result.coverage == "partial"
+def test_settlement_sum_skips_matched_days_without_smp(frames):
+    # 일사 ≥ 10은 다섯 날 모두 만족한다. SMP는 01·02·04에만 있어 03·05는 정산을 만들 수 없다
+    sunny = {"condition_metric": "일사량", "operator": ">=", "threshold": 10}
+    result = _call(frames, target_metric="추정정산액", aggregation="sum", facility_ids=["XA-PV01"], **sunny)
+    assert _value(result).value == 10 * 100 + 20 * 200 + 0 * 50 and _value(result).observed_days == 3
+    assert _excluded(result) == [("smp_missing", 2)] and result.coverage == "partial"
+    assert NOTE_SMP_MISSING in result.notes
     assert [e.source_file[:2] for e in result.evidence] == ["01", "03", "02"]
 
 
@@ -137,6 +142,14 @@ def test_snow_without_record_on_matched_days_is_none_with_a_limited_note(frames)
 def test_no_matched_day_is_none(frames):
     result = _call(frames, target_metric="발전량", aggregation="sum", threshold=100)
     assert result.values == () and result.coverage == "none" and NOTE_NO_MATCH in result.notes
+
+
+def test_no_match_note_only_when_some_day_was_judged(frames):
+    # 기간이 지원 범위 밖이거나 조건 값이 모두 없으면 "만족한 날이 없다"고 말할 수 없다
+    outside = _call(frames, target_metric="발전량", aggregation="sum", start_date="2020-01-01", end_date="2020-01-31")
+    unknown = _call(frames, target_metric="발전량", aggregation="sum", start_date="2026-01-01", end_date="2026-01-31")
+    assert NOTE_NO_MATCH not in outside.notes and NOTE_NO_MATCH not in unknown.notes
+    assert NOTE_CONDITION_MISSING in unknown.notes
 
 
 def test_matched_days_without_target_values_are_none(make_frames, weather_row):
@@ -166,6 +179,17 @@ def test_judge_answered_partial_and_refused(frames):
     assert beyond.status == "partial" and "metric_not_available" in beyond.calls[0].reasons
     later = _judge(frames, target_metric="발전량", aggregation="sum", start_date="2026-01-01", end_date="2026-03-31")
     assert later.status == "refused" and "NO_WEATHER_2026" in later.caveats
+
+
+def test_judge_single_day_condition_not_met_is_not_a_missing_row(frames):
+    # 07-03은 XA-PV01 행이 있지만 기온 10이라 조건 불성립 → 행 누락(ZERO_OR_MISSING_DAYS)이 아니다
+    day = {"start_date": "2024-07-03", "end_date": "2024-07-03", "facility_ids": ["XA-PV01"]}
+    unmet = _judge(frames, target_metric="발전량", aggregation="sum", **day)
+    assert (unmet.status, unmet.calls[0].reasons, unmet.caveats) == ("refused", ("no_valid_values",), ())
+    # 07-02는 조건을 만족하지만 XB-PV01 행이 없다 → 행 누락
+    gap = {"start_date": "2024-07-02", "end_date": "2024-07-02", "facility_ids": ["XB-PV01"]}
+    missing = _judge(frames, target_metric="발전량", aggregation="sum", **gap)
+    assert missing.calls[0].reasons == ("exact_date_no_row",) and "ZERO_OR_MISSING_DAYS" in missing.caveats
 
 
 @pytest.mark.parametrize(

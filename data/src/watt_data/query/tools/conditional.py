@@ -90,7 +90,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult | ToolError:
     notes = (
         *metric_notes(target, daily, len(call.members.included) if call.members else 0, judged),
         *((NOTE_CONDITION_MISSING,) if judged.missing else ()),
-        *((NOTE_NO_MATCH,) if not judged.matched else ()),
+        *((NOTE_NO_MATCH,) if judged.judged and not judged.matched else ()),  # 판단한 날이 없으면 결측 안내만
         *((NOTE_TIE,) if tie else ()),
         *facility_notes(usage),
     )
