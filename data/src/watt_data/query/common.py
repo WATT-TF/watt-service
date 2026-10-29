@@ -39,6 +39,7 @@ RAW_CHECKS: tuple[str, ...] = ("ok", "not_applicable", "raw_missing", "zero_deno
 #   irradiance_missing·irradiance_zero: 효율 계산에서 그날 일사가 없거나 영이라 분모를 만들 수 없음
 #   generation_missing: 효율 계산에서 그날 데이터 기간 안 설비 중 발전량 행·값이 빠진 설비가 있음
 #   capacity_missing: kwh_per_kw_mj 계산에서 그날 설비용량 값이 빠진 설비가 있음(kwh_per_mj는 용량을 쓰지 않음)
+#   condition_missing: 조건 항목(기상·SMP) 값이 없어 조건을 판단할 수 없는 날(행이 없거나 값이 빔)
 # 설비 도구에서 `metric_missing`은 그 지표 값이 빈 설비-일 수다(예: 이용률). 기상·SMP에서는 날짜 수다
 EXCLUDED_DAY_REASONS: tuple[str, ...] = (
     "smp_missing",
@@ -48,6 +49,7 @@ EXCLUDED_DAY_REASONS: tuple[str, ...] = (
     "irradiance_zero",
     "generation_missing",
     "capacity_missing",
+    "condition_missing",
 )
 
 
