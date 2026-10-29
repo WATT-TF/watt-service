@@ -8,9 +8,11 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator, FormatChecker
 
 from watt_ai.eval import score
 from watt_ai.eval.score_input import POLICY, ScoreInputError, canonical, file_sha256, load_expected, load_run
+from watt_ai.eval.score_markdown import render
 from watt_ai.eval.score_report import build_result
 from watt_contracts import load_schema, schema_path
 
@@ -221,3 +223,36 @@ def test_cli_writes_both_files_and_refuses_overwrite(tmp_path: Path, monkeypatch
     assert json.loads((tmp_path / "out" / "s.json").read_text("utf-8"))["policy"]["version"] == POLICY["version"]
     assert score.main(args) == 4
     assert score.main(["--reports", str(tmp_path / "none.json"), "--out", str(tmp_path / "x")]) == 2
+
+
+BAD_VALUES = [123, "x", None, {"a": 1}, [1, "a", None, [2]], [{"value": "x", "unit": 5, "facility_id": [1]}], 10**400]
+
+
+@pytest.mark.parametrize(
+    "field", ["figures", "evidence", "data_caveats", "answer_summary", "meta", "status", "validation"]
+)
+def test_malformed_fields_never_stop_scoring(tmp_path: Path, field: str):
+    """스키마가 틀린 답 하나가 채점 전체를 멈추면 안 된다. 그 문항만 실패하고 원문은 남는다."""
+    for n, bad in enumerate(BAD_VALUES):
+        answer = _good("TQ-A")
+        answer[field] = bad
+        if field == "figures" and isinstance(bad, list):
+            answer["evidence"] = [123, {"filter": 5}]
+        folder = tmp_path / str(n)
+        folder.mkdir()
+        run = _score(folder, _good_items(**{"TQ-A": _item("TQ-A", answer)}))
+        judged = run["items"][0]
+        valid = not list(Draft202012Validator(load_schema(), format_checker=FormatChecker()).iter_errors(answer))
+        assert judged["schema"]["final_pass"] is valid  # 스키마 판정은 원문 그대로
+        assert run["items"][1]["numeric"]["verdict"] == "pass"  # 다른 문항은 그대로 채점된다
+        json.dumps(run, allow_nan=False)
+        render({"label": "", "generated_at": "", "policy": {"version": "", "sha256": ""}, "schema_sha256": "",
+                "expected": {"sha256": "", "spec_sha256": "", "tolerance": 0.01}, "runs": [run]})  # fmt: skip
+
+
+def test_non_numeric_latency_is_left_out_of_the_mean(tmp_path: Path):
+    item = _item("TQ-A", _good("TQ-A"))
+    item["latency_ms"] = "slow"
+    run = _score(tmp_path, _good_items(**{"TQ-A": item}))
+    assert run["items"][0]["latency"]["reason"] == "latency_not_recorded"
+    assert run["metrics"]["latency"]["included"] == 2

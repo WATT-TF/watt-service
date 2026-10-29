@@ -26,28 +26,33 @@ def _number(text: str) -> tuple[float, int]:
     return float(plain), len(plain.split(".")[1]) if "." in plain else 0
 
 
+def _dicts(answer: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    """스키마가 틀린 답도 채점을 멈추지 않도록, 목록이 아니거나 객체가 아닌 항목은 건너뛴다."""
+    value = answer.get(key)
+    return [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
+
+
 def _dates(answer: dict[str, Any]) -> set[str]:
     dates = set()
-    for figure in answer.get("figures") or []:
-        if isinstance(figure, dict):
-            dates.update(v for v in (figure.get("period_start"), figure.get("period_end")) if isinstance(v, str))
-    for evidence in answer.get("evidence") or []:
-        if isinstance(evidence, dict) and isinstance(evidence.get("filter"), str):
-            dates.update("-".join(m) for m in ISO_DAY.findall(evidence["filter"]))
+    for figure in _dicts(answer, "figures"):
+        dates.update(v for v in (figure.get("period_start"), figure.get("period_end")) if isinstance(v, str))
+    dates.update("-".join(m) for m in ISO_DAY.findall(_filters(answer)))
     return dates
 
 
 def _filters(answer: dict[str, Any]) -> str:
-    texts = [e.get("filter") for e in answer.get("evidence") or [] if isinstance(e, dict)]
-    return " ".join(text for text in texts if isinstance(text, str))
+    return " ".join(e["filter"] for e in _dicts(answer, "evidence") if isinstance(e.get("filter"), str))
 
 
 def _figure_values(answer: dict[str, Any]) -> list[float]:
     values = []
-    for figure in answer.get("figures") or []:
-        value = figure.get("value") if isinstance(figure, dict) else None
+    for figure in _dicts(answer, "figures"):
+        value = figure.get("value")
         if isinstance(value, (int, float)) and not isinstance(value, bool):
-            values.append(float(value))
+            try:
+                values.append(float(value))
+            except OverflowError:  # float로 바꿀 수 없는 큰 정수
+                continue
     return values
 
 
@@ -56,13 +61,14 @@ def _plain_numbers(text: str) -> set[float]:
     return {_number(match.group(1))[0] for match in NUMBER.finditer(text)}
 
 
-def trace_summary(answer: dict[str, Any], question: str) -> dict[str, Any]:
+def trace_summary(answer: dict[str, Any], question: Any) -> dict[str, Any]:
     summary = answer.get("answer_summary") if isinstance(answer.get("answer_summary"), str) else ""
     dates, filters, values = _dates(answer), _filters(answer), _figure_values(answer)
     facilities = set(FACILITY.findall(filters)) | {
-        f.get("facility_id") for f in answer.get("figures") or [] if isinstance(f, dict)
+        f["facility_id"] for f in _dicts(answer, "figures") if isinstance(f.get("facility_id"), str)
     }
-    asked, conditions = _plain_numbers(question), _plain_numbers(filters)
+    asked = _plain_numbers(question if isinstance(question, str) else "")
+    conditions = _plain_numbers(filters)
     years = {d[:4] for d in dates}
     months = {d[:7] for d in dates}
     traced: list[dict[str, str]] = []
@@ -102,9 +108,10 @@ def trace_summary(answer: dict[str, Any], question: str) -> dict[str, Any]:
             category = None
         mark(match.group(0).strip(), category)
     evidence = answer.get("evidence") if isinstance(answer.get("evidence"), list) else []
+    figures = answer.get("figures") if isinstance(answer.get("figures"), list) else []
     bad_refs = [
         index
-        for index, figure in enumerate(answer.get("figures") or [])
+        for index, figure in enumerate(figures)
         if not isinstance(figure, dict)
         or isinstance(figure.get("source_ref"), bool)
         or not isinstance(figure.get("source_ref"), int)

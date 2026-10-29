@@ -72,7 +72,8 @@ def judge_limit(expected: dict[str, Any], state: dict[str, Any]) -> dict[str, An
     if not state["usable"]:
         return {"verdict": FAIL, "reasons": [state["reason"]], "status": None, "caveats": []}
     answer = state["answer"]
-    caveats = [code for code in answer.get("data_caveats") or [] if isinstance(code, str)]
+    given = answer.get("data_caveats")
+    caveats = [code for code in given if isinstance(code, str)] if isinstance(given, list) else []
     required, allowed = (
         set(expected["caveats_required"]),
         set(expected["caveats_required"] + expected["caveats_optional"]),
@@ -142,6 +143,8 @@ def judge_latency(item: dict[str, Any] | None, limit_s: float) -> dict[str, Any]
     if not facts.get("exists"):
         return {"included": False, "ms": None, "penalty_ms": limit_ms, "reason": "no_result"}
     ms = item.get("latency_ms")
+    if isinstance(ms, bool) or not isinstance(ms, int):
+        return {"included": False, "ms": None, "penalty_ms": limit_ms, "reason": "latency_not_recorded"}
     return {"included": True, "ms": ms, "penalty_ms": ms, "reason": None}
 
 

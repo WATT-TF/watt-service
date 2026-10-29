@@ -5,12 +5,16 @@ then checked on facility and period:
 
 - the figure states them and they agree → confirmed
 - the figure states a different facility or period → conflict, never matched
-- the figure leaves them empty but the linked evidence filter shows them → confirmed
-- nothing confirms them → unknown (matched, but the item needs review)
+- the figure leaves them empty: the linked evidence filter is read, but only its
+  explicit conditions (``설비ID in [...]``·``설비ID == '...'``·``시작 <= 일자 <= 끝``·
+  ``일자 == ...``).  Same target → confirmed; a condition that leaves out part of
+  the expected target → conflict; a wider condition, an unreadable one or none →
+  unknown (matched, but the item needs review)
 
 Pairs are assigned one-to-one over the whole item (maximum weight assignment) so
-the result does not depend on figure order.  Required figures outrank recommended
-ones, and confirmed meaning outranks unknown meaning.
+the result does not depend on figure order.  Priority, in order: more required
+figures matched, more of them confirmed, more recommended figures matched, more of
+those confirmed.
 """
 
 from __future__ import annotations
@@ -22,9 +26,18 @@ from typing import Any
 # \b는 한글을 단어 문자로 봐서 "BR-PV03의"·"2025-09-01부터"를 놓친다. 숫자·영문 기준으로 경계를 잡는다
 FACILITY = re.compile(r"(?<![A-Za-z0-9])(?:BR|SB)-PV\d{2}(?!\d)")
 DATE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
+FACILITY_IN = re.compile(r"설비ID\s*in\s*[\[(]([^\])]*)[\])]")
+FACILITY_EQ = re.compile(r"설비ID\s*==?\s*['\"]?((?:BR|SB)-PV\d{2})")
+DATE_RANGE = re.compile(r"(\d{4}-\d{2}-\d{2})\s*<=\s*일자\s*<=\s*(\d{4}-\d{2}-\d{2})")
+DATE_EQ = re.compile(r"일자\s*==?\s*['\"]?(\d{4}-\d{2}-\d{2})")
 CONFIRMED, UNKNOWN, CONFLICT = "confirmed", "unknown", "conflict"
-# 필수 > 권장, 확인됨 > 확인 불가 순으로 우선한다(문항당 figure 수가 100개를 넘지 않는다는 전제)
-WEIGHTS = {(True, CONFIRMED): 10**6, (True, UNKNOWN): 10**4, (False, CONFIRMED): 10**2, (False, UNKNOWN): 1}
+# 우선순위: 필수 매칭 수 > 필수 중 확인됨 > 권장 매칭 수 > 권장 중 확인됨 (문항당 figure 99개 이하 전제)
+WEIGHTS = {
+    (True, CONFIRMED): 10**6 + 10**4,
+    (True, UNKNOWN): 10**6,
+    (False, CONFIRMED): 10**2 + 1,
+    (False, UNKNOWN): 10**2,
+}
 
 
 def value_close(expected: float, actual: float, tolerance: float, zero_abs: float) -> bool:
@@ -39,10 +52,14 @@ def answer_figures(answer: Any) -> list[dict[str, Any]]:
     usable = []
     for index, figure in enumerate(figures if isinstance(figures, list) else []):
         value = figure.get("value") if isinstance(figure, dict) else None
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
             continue
-        if isinstance(figure.get("unit"), str):
-            usable.append({**figure, "_index": index})
+        try:
+            value = float(value)
+        except OverflowError:  # float로 바꿀 수 없는 큰 정수는 수치로 쓰지 않는다
+            continue
+        if math.isfinite(value) and isinstance(figure.get("unit"), str):
+            usable.append({**figure, "value": value, "_index": index})
 
     def order(figure: dict[str, Any]) -> tuple:
         keys = ("unit", "facility_id", "period_start", "period_end", "name")
@@ -61,16 +78,38 @@ def _evidence_filter(answer: dict[str, Any], figure: dict[str, Any]) -> str:
     return ""
 
 
+def _explicit_facilities(filter_text: str) -> set[str] | None:
+    """필터의 명시적 설비 조건. 조건이 없거나 그 밖의 위치에 설비 ID가 있으면(해석 불가) None."""
+    explicit = {fid for group in FACILITY_IN.findall(filter_text) for fid in FACILITY.findall(group)}
+    explicit |= set(FACILITY_EQ.findall(filter_text))
+    if not explicit or set(FACILITY.findall(filter_text)) != explicit:
+        return None
+    return explicit
+
+
+def _explicit_ranges(filter_text: str) -> list[tuple[str, str]] | None:
+    """필터의 명시적 기간 조건. 조건이 없거나 그 밖의 위치에 날짜가 있으면(해석 불가) None."""
+    ranges = DATE_RANGE.findall(filter_text) + [(day, day) for day in DATE_EQ.findall(filter_text)]
+    if not ranges or set(DATE.findall(filter_text)) != {day for pair in ranges for day in pair}:
+        return None
+    return ranges
+
+
 def _facility(expected: dict[str, Any], figure: dict[str, Any], filter_text: str) -> tuple[str, str]:
-    want = [expected["facility_id"]] if expected.get("facility_id") else expected.get("facilities")
+    want = {expected["facility_id"]} if expected.get("facility_id") else set(expected.get("facilities") or [])
     if not want:
         return CONFIRMED, "설비 해당 없음"
     got = figure.get("facility_id")
     if isinstance(got, str) and got != "ALL":
-        return (CONFIRMED, "figure 설비") if [got] == sorted(want) else (CONFLICT, f"figure 설비 {got}")
-    if sorted(set(FACILITY.findall(filter_text))) == sorted(want):
+        return (CONFIRMED, "figure 설비") if {got} == want else (CONFLICT, f"figure 설비 {got}")
+    explicit = _explicit_facilities(filter_text)
+    if explicit is None:
+        return UNKNOWN, "설비 확인 불가"
+    if explicit == want:
         return CONFIRMED, "evidence 설비"
-    return UNKNOWN, "설비 확인 불가"
+    if not want <= explicit:
+        return CONFLICT, f"evidence 설비 {sorted(explicit)}"
+    return UNKNOWN, f"evidence 설비가 더 넓음 {sorted(explicit)}"
 
 
 def _period(expected: dict[str, Any], figure: dict[str, Any], filter_text: str) -> tuple[str, str]:
@@ -83,9 +122,14 @@ def _period(expected: dict[str, Any], figure: dict[str, Any], filter_text: str) 
             return CONFLICT, f"figure 기간 {got[0]}~{got[1]}"
     if all(isinstance(value, str) for value in got):
         return CONFIRMED, "figure 기간"
-    if set(want) <= set(DATE.findall(filter_text)):
+    ranges = _explicit_ranges(filter_text)
+    if ranges is None:
+        return UNKNOWN, "기간 확인 불가"
+    if want in ranges:
         return CONFIRMED, "evidence 기간"
-    return UNKNOWN, "기간 확인 불가"
+    if not any(start <= want[0] and want[1] <= end for start, end in ranges):
+        return CONFLICT, f"evidence 기간 {ranges}"
+    return UNKNOWN, f"evidence 기간이 더 넓음 {ranges}"
 
 
 def meaning(expected: dict[str, Any], figure: dict[str, Any], answer: dict[str, Any]) -> tuple[str, list[str]]:
