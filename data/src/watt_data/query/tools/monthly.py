@@ -145,7 +145,12 @@ def _series(call: ToolCall, frames: Frames, metric: m.Metric, how: str) -> ToolR
         by_month[day[:7]].append((day, value))
     rows, tie = _month_rows(by_month, how, metric.unit or "", _formula(metric, how), call.window)
     no_record = metric.sparse and series.rows_read > 0 and len(by_month) < len(_months(call.window))
-    notes = (*series_notes(series, call.clipped, tie), *((NOTE_NO_RECORD,) if no_record else ()))
+    # series_notes의 동률 문구는 '날짜' 기준이라 끄고, 월 동률은 NOTE_TIE로 알린다
+    notes = (
+        *series_notes(series, call.clipped, False),
+        *((NOTE_TIE,) if tie else ()),
+        *((NOTE_NO_RECORD,) if no_record else ()),
+    )
     file_name = frames.file_name(m.WEATHER if weather else m.SMP)
     evidence = (Evidence(file_name, period_filter(call.window), (COL_DATE, column), series.rows_read),)
     return ToolResult(SPEC.name, rows, evidence, usage, series_coverage(series, call.clipped), None, notes)

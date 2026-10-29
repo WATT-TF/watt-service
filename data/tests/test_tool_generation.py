@@ -231,3 +231,11 @@ def test_matches_existing_generation_functions(start, end, facilities):
     assert _value(result, "기간 합계").value == generation_sum(rows, start, end, ids).value
     assert _value(result, "일 평균").value == daily_generation_average(rows, start, end, ids).value
     assert [(f, v) for f, v, _ in _ranked(result)] == list(rank_facilities(rows, start, end, None, ids).value)
+
+
+def test_nan_generation_value_is_missing_not_summed(make_frames, gen_row):
+    """제공 파일에 NaN 문자열이 와도 합계를 NaN으로 만들지 않고 결측으로 뺀다(csv_io.number)."""
+    rows = [gen_row("XA-PV01", "2024-05-01", "5"), gen_row("XA-PV01", "2024-05-02", "NaN")]
+    result = _call(make_frames(rows), start_date="2024-05-01", end_date="2024-05-02", facility_ids=["XA-PV01"])
+    assert _value(result, "기간 합계").value == 5.0
+    assert result.usage.missing_days == 1

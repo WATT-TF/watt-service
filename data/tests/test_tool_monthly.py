@@ -189,6 +189,46 @@ def test_short_history_member_and_evidence(make_frames, gen_row):
     assert result.evidence[0].columns == ("설비ID", "일자", "발전량_kWh", "단위보정")
 
 
+def test_nan_generation_is_missing_not_a_crash(make_frames, gen_row):
+    rows = [
+        gen_row("XA-PV01", "2024-01-10", "NaN"),
+        gen_row("XA-PV01", "2024-02-10", "5"),
+        gen_row("XA-PV01", "2024-03-10", "nan"),
+    ]
+    result = _call(
+        make_frames(rows), metric="발전량", start_date="2024-01", end_date="2024-03", facility_ids=["XA-PV01"]
+    )
+    assert [label for label, *_ in _months(result)] == ["2024-02"]  # NaN 월은 값 없는 월
+    assert _extremes(result)[LABEL_HIGH] == (5.0, "2024-02-01")
+    assert result.usage.missing_days >= 2  # NaN 행은 결측으로 센다
+
+
+def test_nan_utilization_is_excluded_from_row_mean(make_frames):
+    rows = [_util_row("XA-PV01", "2024-05-01", "0.2"), _util_row("XA-PV01", "2024-05-02", "NaN")]
+    result = _call(make_frames(rows), metric="이용률", start_date="2024-05-01", end_date="2024-05-02")
+    assert _months(result)[0][1] == pytest.approx(20.0)
+    assert [(e.reason, e.days) for e in result.usage.excluded_days] == [("metric_missing", 1)]
+
+
+def test_nan_smp_day_is_excluded_from_settlement(make_frames, gen_row, smp_row):
+    rows = [gen_row("XA-PV01", "2024-05-01", "10"), gen_row("XA-PV01", "2024-05-02", "20")]
+    smp = [smp_row("2024-05-01", {SMP_COL: "100"}), smp_row("2024-05-02", {SMP_COL: "NaN"})]
+    result = _call(make_frames(rows, smp), metric="추정정산액", start_date="2024-05-01", end_date="2024-05-02")
+    assert _months(result)[0][1] == 1000.0
+    assert [(e.reason, e.days) for e in result.usage.excluded_days] == [("smp_missing", 1)]
+
+
+def test_weather_month_tie_note_says_month_not_day(make_frames, weather_row):
+    # 일별 값은 모두 다르지만 두 달의 합계가 같다 → "가장 이른 달" 문구, "날짜" 문구는 없음
+    rows = [
+        weather_row(d, {RAIN: v})
+        for d, v in (("2024-01-05", "1"), ("2024-01-06", "4"), ("2024-02-05", "2"), ("2024-02-06", "3"))
+    ]
+    result = _call(make_frames([], weather_rows=rows), metric="강수량", start_date="2024-01", end_date="2024-02")
+    assert _extremes(result)[LABEL_HIGH] == (5.0, "2024-01-01")
+    assert any("가장 이른 달" in n for n in result.notes) and not any("가장 이른 날짜" in n for n in result.notes)
+
+
 # --- 판정기(D07 계약) 연결: 월 라벨 형식으로 빈 월을 찾는다 ---
 
 

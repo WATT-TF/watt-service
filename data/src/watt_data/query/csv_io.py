@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import math
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
@@ -41,13 +42,19 @@ def value(row: dict[str, str], key: str, default: Any = None) -> Any:
 
 
 def number(row: dict[str, str], key: str, default: float | None = None) -> float | None:
+    """숫자 값. 빈 값·숫자가 아닌 값·NaN·무한대는 `default`(결측)로 돌려준다.
+
+    `float("NaN")`은 예외 없이 NaN이 되어 합계·평균·최댓값을 망가뜨리므로(NaN은 자기 자신과도 같지 않다)
+    값이 없는 것과 똑같이 다룬다. 결측은 0으로 채우지 않고 각 도구가 빼서 센다.
+    """
     raw = value(row, key)
     if raw is None:
         return default
     try:
-        return float(str(raw).replace(",", "").strip())
+        parsed = float(str(raw).replace(",", "").strip())
     except (TypeError, ValueError):
         return default
+    return parsed if math.isfinite(parsed) else default
 
 
 def date_filter(
