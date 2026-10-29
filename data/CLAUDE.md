@@ -36,6 +36,7 @@ watt_data/query/
 │  ├─ ranking.py     get_daily_ranking
 │  ├─ monthly.py     get_monthly_series
 │  ├─ conditional.py get_conditional_summary
+│  ├─ daily_notes.py 순위·조건부 집계 공용 안내 문장(숫자 없음)
 │  └─ refuse.py      refuse
 ├─ availability.py   지표별 데이터 제공 기간(계산 지표는 입력 교집합, 적설은 행 기준). refuse 대안·D07 판정 공용
 ├─ daily_values.py   항목 하나를 날짜 → 값으로 바꾼다(설비 항목·기상·SMP·효율). 순위·조건부 집계 공용
