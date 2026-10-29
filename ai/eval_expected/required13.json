@@ -1,0 +1,818 @@
+{
+  "generated_by": "ai/eval_expected/build.py",
+  "basis": "07 과제명세서 4·6장(필수 13건·채점 방식), README_데이터사전(계산 관례·caveat 조건표). 팀 기대값이며 평가자 정답표가 아니다.",
+  "tolerance": 0.01,
+  "sources": {
+    "generation": "673aec62c0452862af9d3ced8130b37c398f9a0ee0e60ae0ed55b519b67d7c7f",
+    "weather": "63724f57027a84eef62f21c2fbfa1cc00793b00a2a55a9fcbacd4304fb4b4fe9",
+    "smp": "479373d606a53e3d02e0d24e5d53afb6e412d0888e293869483c7a898efc61be",
+    "schema": "8b42d0a2f5e2a5ecd771b82e9b77e1b1fa506f5e198ee487776f3376de480957"
+  },
+  "spec_sha256": "f27394c7a4e346aa44b26f62156699eded1bfede375a17d136dbef4ac46bd912",
+  "items": [
+    {
+      "query_id": "A01",
+      "status": "answered",
+      "caveats_required": [],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "total",
+          "name": "BR-PV03 2025-08 발전량 합계",
+          "unit": "kWh",
+          "required": true,
+          "value": 118226.496,
+          "facility_id": "BR-PV03",
+          "period_start": "2025-08-01",
+          "period_end": "2025-08-31"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV03"
+          ],
+          "start": "2025-08-01",
+          "end": "2025-08-31",
+          "rows": 31,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 0
+        }
+      ]
+    },
+    {
+      "query_id": "A02",
+      "status": "answered",
+      "caveats_required": [],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "total",
+          "name": "보령발전본부 4기 2024 발전량 합계",
+          "unit": "kWh",
+          "required": true,
+          "value": 3652026.759,
+          "period_start": "2024-01-01",
+          "period_end": "2024-12-31"
+        },
+        {
+          "key": "rank:BR-PV03",
+          "name": "설비별 2024 발전량(순위)",
+          "unit": "kWh",
+          "required": true,
+          "value": 1226229.6,
+          "facility_id": "BR-PV03",
+          "rank": 1,
+          "period_start": "2024-01-01",
+          "period_end": "2024-12-31"
+        },
+        {
+          "key": "rank:BR-PV05",
+          "name": "설비별 2024 발전량(순위)",
+          "unit": "kWh",
+          "required": true,
+          "value": 1183098.155,
+          "facility_id": "BR-PV05",
+          "rank": 2,
+          "period_start": "2024-01-01",
+          "period_end": "2024-12-31"
+        },
+        {
+          "key": "rank:BR-PV04",
+          "name": "설비별 2024 발전량(순위)",
+          "unit": "kWh",
+          "required": true,
+          "value": 629735.26,
+          "facility_id": "BR-PV04",
+          "rank": 3,
+          "period_start": "2024-01-01",
+          "period_end": "2024-12-31"
+        },
+        {
+          "key": "rank:BR-PV01",
+          "name": "설비별 2024 발전량(순위)",
+          "unit": "kWh",
+          "required": true,
+          "value": 612963.744,
+          "facility_id": "BR-PV01",
+          "rank": 4,
+          "period_start": "2024-01-01",
+          "period_end": "2024-12-31"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05"
+          ],
+          "start": "2024-01-01",
+          "end": "2024-12-31",
+          "rows": 1464,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 0
+        }
+      ]
+    },
+    {
+      "query_id": "A03",
+      "status": "answered",
+      "caveats_required": [
+        "CAPACITY_FACTOR_SIMPLE",
+        "UNIT_CORRECTED_2025H1"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "top",
+          "name": "2025-05 평균 이용률 최고 설비",
+          "unit": "%",
+          "required": true,
+          "value": 18.11548387096774,
+          "facility_id": "BR-PV04",
+          "rank": 1,
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        },
+        {
+          "key": "each:BR-PV04",
+          "name": "설비별 2025-05 평균 이용률",
+          "unit": "%",
+          "required": false,
+          "value": 18.11548387096774,
+          "facility_id": "BR-PV04",
+          "rank": 1,
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        },
+        {
+          "key": "each:SB-PV02",
+          "name": "설비별 2025-05 평균 이용률",
+          "unit": "%",
+          "required": false,
+          "value": 16.805806451612902,
+          "facility_id": "SB-PV02",
+          "rank": 2,
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        },
+        {
+          "key": "each:BR-PV03",
+          "name": "설비별 2025-05 평균 이용률",
+          "unit": "%",
+          "required": false,
+          "value": 16.416774193548388,
+          "facility_id": "BR-PV03",
+          "rank": 3,
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        },
+        {
+          "key": "each:SB-PV01",
+          "name": "설비별 2025-05 평균 이용률",
+          "unit": "%",
+          "required": false,
+          "value": 14.592258064516129,
+          "facility_id": "SB-PV01",
+          "rank": 4,
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        },
+        {
+          "key": "each:BR-PV05",
+          "name": "설비별 2025-05 평균 이용률",
+          "unit": "%",
+          "required": false,
+          "value": 13.14225806451613,
+          "facility_id": "BR-PV05",
+          "rank": 5,
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        },
+        {
+          "key": "each:BR-PV01",
+          "name": "설비별 2025-05 평균 이용률",
+          "unit": "%",
+          "required": false,
+          "value": 13.123225806451613,
+          "facility_id": "BR-PV01",
+          "rank": 6,
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05",
+            "SB-PV01",
+            "SB-PV02"
+          ],
+          "start": "2025-05-01",
+          "end": "2025-05-31",
+          "rows": 186,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 186
+        }
+      ]
+    },
+    {
+      "query_id": "A04",
+      "status": "answered",
+      "caveats_required": [],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "total",
+          "name": "6기 2024-06-15 발전량 합계",
+          "unit": "kWh",
+          "required": true,
+          "value": 21390.574,
+          "period_start": "2024-06-15",
+          "period_end": "2024-06-15"
+        },
+        {
+          "key": "smp",
+          "name": "2024-06-15 SMP 주간평균",
+          "unit": "원/kWh",
+          "required": true,
+          "value": 129.0,
+          "period_start": "2024-06-15",
+          "period_end": "2024-06-15"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05",
+            "SB-PV01",
+            "SB-PV02"
+          ],
+          "start": "2024-06-15",
+          "end": "2024-06-15",
+          "rows": 6,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 0
+        }
+      ]
+    },
+    {
+      "query_id": "A05",
+      "status": "answered",
+      "caveats_required": [
+        "UNIT_CORRECTED_2025H1"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "max_month",
+          "name": "SB-PV01 2025 최고 월 발전량",
+          "unit": "kWh",
+          "required": true,
+          "value": 382153.5229999999,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-04-01",
+          "period_end": "2025-04-30"
+        },
+        {
+          "key": "min_month",
+          "name": "SB-PV01 2025 최저 월 발전량",
+          "unit": "kWh",
+          "required": true,
+          "value": 196150.312,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-01-01",
+          "period_end": "2025-01-31"
+        },
+        {
+          "key": "months:2025-01",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 196150.312,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-01-01",
+          "period_end": "2025-01-31"
+        },
+        {
+          "key": "months:2025-02",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 292627.2970000001,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-02-01",
+          "period_end": "2025-02-28"
+        },
+        {
+          "key": "months:2025-03",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 354475.849,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-03-01",
+          "period_end": "2025-03-31"
+        },
+        {
+          "key": "months:2025-04",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 382153.5229999999,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-04-01",
+          "period_end": "2025-04-30"
+        },
+        {
+          "key": "months:2025-05",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 315161.13,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-05-01",
+          "period_end": "2025-05-31"
+        },
+        {
+          "key": "months:2025-06",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 302347.249,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-06-01",
+          "period_end": "2025-06-30"
+        },
+        {
+          "key": "months:2025-07",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 342980.771,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-07-01",
+          "period_end": "2025-07-31"
+        },
+        {
+          "key": "months:2025-08",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 347660.321,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-08-01",
+          "period_end": "2025-08-31"
+        },
+        {
+          "key": "months:2025-09",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 231960.373,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-09-01",
+          "period_end": "2025-09-30"
+        },
+        {
+          "key": "months:2025-10",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 224573.79699999993,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-10-01",
+          "period_end": "2025-10-31"
+        },
+        {
+          "key": "months:2025-11",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 256990.8,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-11-01",
+          "period_end": "2025-11-30"
+        },
+        {
+          "key": "months:2025-12",
+          "name": "SB-PV01 2025 월별 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 205241.61000000002,
+          "facility_id": "SB-PV01",
+          "period_start": "2025-12-01",
+          "period_end": "2025-12-31"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "SB-PV01"
+          ],
+          "start": "2025-01-01",
+          "end": "2025-12-31",
+          "rows": 365,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 181
+        }
+      ]
+    },
+    {
+      "query_id": "A06",
+      "status": "answered",
+      "caveats_required": [
+        "CAPACITY_FACTOR_SIMPLE"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "mean",
+          "name": "BR-PV05 2024 평균 이용률",
+          "unit": "%",
+          "required": true,
+          "value": 11.492185792349726,
+          "facility_id": "BR-PV05",
+          "period_start": "2024-01-01",
+          "period_end": "2024-12-31"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV05"
+          ],
+          "start": "2024-01-01",
+          "end": "2024-12-31",
+          "rows": 366,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 0
+        }
+      ]
+    },
+    {
+      "query_id": "B01",
+      "status": "answered",
+      "caveats_required": [
+        "UNIT_CORRECTED_2025H1"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "jun",
+          "name": "BR-PV03 2025-06 발전량",
+          "unit": "kWh",
+          "required": true,
+          "value": 113545.344,
+          "facility_id": "BR-PV03",
+          "period_start": "2025-06-01",
+          "period_end": "2025-06-30"
+        },
+        {
+          "key": "jul",
+          "name": "BR-PV03 2025-07 발전량",
+          "unit": "kWh",
+          "required": true,
+          "value": 127354.848,
+          "facility_id": "BR-PV03",
+          "period_start": "2025-07-01",
+          "period_end": "2025-07-31"
+        },
+        {
+          "key": "diff",
+          "name": "7월 − 6월 발전량",
+          "unit": "kWh",
+          "required": false,
+          "value": 13809.504
+        },
+        {
+          "key": "irr_jun",
+          "name": "2025-06 일사 합",
+          "unit": "MJ/m2",
+          "required": false,
+          "value": 579.26,
+          "period_start": "2025-06-01",
+          "period_end": "2025-06-30"
+        },
+        {
+          "key": "irr_jul",
+          "name": "2025-07 일사 합",
+          "unit": "MJ/m2",
+          "required": false,
+          "value": 674.8900000000001,
+          "period_start": "2025-07-01",
+          "period_end": "2025-07-31"
+        },
+        {
+          "key": "sun_jun",
+          "name": "2025-06 일조 합",
+          "unit": "hr",
+          "required": false,
+          "value": 189.49999999999997,
+          "period_start": "2025-06-01",
+          "period_end": "2025-06-30"
+        },
+        {
+          "key": "sun_jul",
+          "name": "2025-07 일조 합",
+          "unit": "hr",
+          "required": false,
+          "value": 247.5,
+          "period_start": "2025-07-01",
+          "period_end": "2025-07-31"
+        },
+        {
+          "key": "rain_jun",
+          "name": "2025-06 강수 합",
+          "unit": "mm",
+          "required": false,
+          "value": 252.20000000000002,
+          "period_start": "2025-06-01",
+          "period_end": "2025-06-30"
+        },
+        {
+          "key": "rain_jul",
+          "name": "2025-07 강수 합",
+          "unit": "mm",
+          "required": false,
+          "value": 279.0,
+          "period_start": "2025-07-01",
+          "period_end": "2025-07-31"
+        },
+        {
+          "key": "cloud_jun",
+          "name": "2025-06 평균전운량 평균",
+          "unit": "할",
+          "required": false,
+          "value": 5.953,
+          "period_start": "2025-06-01",
+          "period_end": "2025-06-30"
+        },
+        {
+          "key": "cloud_jul",
+          "name": "2025-07 평균전운량 평균",
+          "unit": "할",
+          "required": false,
+          "value": 4.676129032258065,
+          "period_start": "2025-07-01",
+          "period_end": "2025-07-31"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV03"
+          ],
+          "start": "2025-06-01",
+          "end": "2025-07-31",
+          "rows": 61,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 30
+        }
+      ]
+    },
+    {
+      "query_id": "B07",
+      "status": "partial",
+      "caveats_required": [
+        "NO_IRRADIANCE_BEFORE_2024_03",
+        "ZERO_OR_MISSING_DAYS"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "dec",
+          "name": "6기 2023-12 발전량 합계",
+          "unit": "kWh",
+          "required": true,
+          "value": 265857.71499999997,
+          "period_start": "2023-12-01",
+          "period_end": "2023-12-31"
+        },
+        {
+          "key": "sun",
+          "name": "2023-12 일조 합(일사 대체 근거)",
+          "unit": "hr",
+          "required": false,
+          "value": 103.59999999999998,
+          "period_start": "2023-12-01",
+          "period_end": "2023-12-31"
+        },
+        {
+          "key": "cloud",
+          "name": "2023-12 평균전운량 평균",
+          "unit": "할",
+          "required": false,
+          "value": 6.853225806451611,
+          "period_start": "2023-12-01",
+          "period_end": "2023-12-31"
+        },
+        {
+          "key": "snow_days",
+          "name": "2023-12 적설 기록일",
+          "unit": "일",
+          "required": false,
+          "value": 12.0,
+          "period_start": "2023-12-01",
+          "period_end": "2023-12-31"
+        },
+        {
+          "key": "nov",
+          "name": "6기 2023-11 발전량 합계(비교)",
+          "unit": "kWh",
+          "required": false,
+          "value": 488964.71499999997,
+          "period_start": "2023-11-01",
+          "period_end": "2023-11-30"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05",
+            "SB-PV01",
+            "SB-PV02"
+          ],
+          "start": "2023-12-01",
+          "end": "2023-12-31",
+          "rows": 186,
+          "zero": 9,
+          "missing": 0,
+          "corrected": 0
+        }
+      ]
+    },
+    {
+      "query_id": "C01",
+      "status": "answered",
+      "caveats_required": [
+        "ESTIMATED_SETTLEMENT",
+        "UNIT_CORRECTED_2025H1",
+        "ZERO_OR_MISSING_DAYS"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "total",
+          "name": "보령발전본부 4기 2025 상반기 추정 정산액",
+          "unit": "원",
+          "required": true,
+          "value": 241287867.49040002,
+          "period_start": "2025-01-01",
+          "period_end": "2025-06-30"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV01",
+            "BR-PV03",
+            "BR-PV04",
+            "BR-PV05"
+          ],
+          "start": "2025-01-01",
+          "end": "2025-06-30",
+          "rows": 723,
+          "zero": 2,
+          "missing": 1,
+          "corrected": 723
+        }
+      ]
+    },
+    {
+      "query_id": "C04",
+      "status": "partial",
+      "caveats_required": [
+        "ESTIMATED_SETTLEMENT",
+        "NO_WEATHER_2026"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "total",
+          "name": "신보령 2기 2026-08 추정 정산액",
+          "unit": "원",
+          "required": true,
+          "value": 68388414.60981,
+          "period_start": "2026-08-01",
+          "period_end": "2026-08-31"
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "SB-PV01",
+            "SB-PV02"
+          ],
+          "start": "2026-08-01",
+          "end": "2026-08-31",
+          "rows": 62,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 0
+        }
+      ]
+    },
+    {
+      "query_id": "D01",
+      "status": "answered",
+      "caveats_required": [
+        "UNIT_CORRECTED_2025H1"
+      ],
+      "caveats_optional": [],
+      "figures": [
+        {
+          "key": "mar",
+          "name": "BR-PV03 2025-03 발전량(보정 후)",
+          "unit": "kWh",
+          "required": true,
+          "value": 123628.032,
+          "facility_id": "BR-PV03",
+          "period_start": "2025-03-01",
+          "period_end": "2025-03-31"
+        },
+        {
+          "key": "jul",
+          "name": "BR-PV03 2025-07 발전량",
+          "unit": "kWh",
+          "required": true,
+          "value": 127354.848,
+          "facility_id": "BR-PV03",
+          "period_start": "2025-07-01",
+          "period_end": "2025-07-31"
+        },
+        {
+          "key": "ratio",
+          "name": "보정 후 3월 ÷ 7월",
+          "unit": "배",
+          "required": false,
+          "value": 0.9707367559340969
+        }
+      ],
+      "data_checks": [
+        {
+          "facilities": [
+            "BR-PV03"
+          ],
+          "start": "2025-03-01",
+          "end": "2025-03-31",
+          "rows": 31,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 31
+        },
+        {
+          "facilities": [
+            "BR-PV03"
+          ],
+          "start": "2025-07-01",
+          "end": "2025-07-31",
+          "rows": 31,
+          "zero": 0,
+          "missing": 0,
+          "corrected": 0
+        }
+      ]
+    },
+    {
+      "query_id": "D02",
+      "status": "refused",
+      "caveats_required": [
+        "SHORT_HISTORY_FACILITY"
+      ],
+      "caveats_optional": [
+        "OUT_OF_SCOPE"
+      ],
+      "figures": [],
+      "data_checks": []
+    },
+    {
+      "query_id": "D03",
+      "status": "refused",
+      "caveats_required": [
+        "OUT_OF_SCOPE"
+      ],
+      "caveats_optional": [],
+      "figures": [],
+      "data_checks": []
+    }
+  ]
+}
