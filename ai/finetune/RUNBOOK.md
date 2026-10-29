@@ -170,7 +170,7 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/f
 
 # lora-fp8-gpu: 같은 병합본을 FP8로 양자화한 것 (서버를 내리고 다시 띄운다)
 pkill -f "vllm serve"; sleep 15
-nohup /workspace/venv-serve/bin/vllm serve out/merged_e1_fp8 --host 127.0.0.1 --port 8000 --served-model-name lora-fp8 \
+VLLM_USE_DEEP_GEMM=0 nohup /workspace/venv-serve/bin/vllm serve out/merged_e1_fp8 --host 127.0.0.1 --port 8000 --served-model-name lora-fp8 \
   --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 > /workspace/logs/vllm_lora_fp8.log 2>&1 &
 until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do sleep 10; done
 export EXT_LLM_MODEL=lora-fp8
@@ -179,6 +179,7 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/f
 ```
 
 - 시간(1 epoch): 학습 1.31~2.61시간(H100 PCIe, 2단계 실측 토큰 기준) + 병합 10분 + 양자화 5~10분 + 업로드 15~30분(병합본 약 16GB + FP8 약 8GB) + 평가 2회 40~60분.
+- **FP8 서빙 조건**: `lora-fp8-gpu`는 `VLLM_USE_DEEP_GEMM=0`(DeepGEMM 끔)으로 쟀다(e1 실측: 인자 일치 87.1%, bf16 86.1% — ±1%p 이내). 다시 잴 때 같은 조건을 쓴다.
 - **양자화 손실 분리**: `lora-bf16-gpu` 대 `lora-fp8-gpu`(같은 GPU·같은 vLLM·같은 병합본, 정밀도만 다름). 파인튜닝 효과는 `base-bf16-gpu` 대 `lora-bf16-gpu`.
 - FP8 블록 양자화 서빙은 GPU·vLLM 버전에 따라 지원이 다르다(H100·L40S 등 FP8 지원 GPU 권장). A100이면 먼저 `--limit 20` smoke로 뜨는지 확인하고,
   안 되면 `lora-fp8-gpu` 열은 "미측정(GPU 미지원)"으로 남긴다.
@@ -256,7 +257,8 @@ export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_TEMPERATURE=0; unset EX
 mkdir -p out/plan_accuracy/e2eval
 serve_eval() {   # $1 모델 폴더, $2 라벨: 띄우고 → smoke → 합성·공개 평가 → 내린다
   pkill -f "vllm serve"; sleep 15
-  nohup /workspace/venv-serve/bin/vllm serve "$1" --host 127.0.0.1 --port 8000 --served-model-name "$2" \
+  # FP8 병합본은 e1 lora-fp8-gpu 실측과 같은 조건(DeepGEMM 끔)으로 띄운다. BF16에는 영향 없음
+  VLLM_USE_DEEP_GEMM=0 nohup /workspace/venv-serve/bin/vllm serve "$1" --host 127.0.0.1 --port 8000 --served-model-name "$2" \
     --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 > "/workspace/logs/vllm_$2.log" 2>&1 &
   until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do sleep 10; done
   export EXT_LLM_MODEL="$2"
