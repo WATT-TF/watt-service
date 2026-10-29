@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import subprocess
 import sys
 import time
@@ -61,8 +62,23 @@ def error_item(
     }
 
 
+def _reject_constant(name: str) -> Any:
+    raise ValueError(f"non-standard JSON constant: {name}")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"number out of range: {text}")
+    return value
+
+
 def inspect_answer_file(path: Path, schema: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
-    """Read the output file as the evaluator would, keeping each check separate."""
+    """Read the output file as the evaluator would, keeping each check separate.
+
+    NaN·Infinity and numbers that overflow to infinity are parse failures: standard
+    JSON has no such values and the report cannot serialise them.  The raw text stays.
+    """
     facts: dict[str, Any] = {
         "exists": path.is_file(),
         "sha256": None,
@@ -87,7 +103,7 @@ def inspect_answer_file(path: Path, schema: dict[str, Any]) -> tuple[Any, dict[s
         facts["parse_error"] = f"not UTF-8: {exc}"
         return None, facts
     try:
-        answer = json.loads(facts["raw"])
+        answer = json.loads(facts["raw"], parse_constant=_reject_constant, parse_float=_finite_float)
     except ValueError as exc:
         facts["parse_error"] = str(exc)
         return None, facts

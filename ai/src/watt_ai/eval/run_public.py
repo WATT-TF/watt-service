@@ -22,7 +22,8 @@ from .leakage import audit_generation_sources
 from .run_item import ERROR_KEYS, ROOT, TERMINAL_STATUSES, TIME_LIMIT_S, error_item, run_child
 
 GENERATOR_ID = "watt-grounded-v1"
-# 2: 문항별 process·answer_file·recorded_model, 리포트 run_environment·recorded_models 추가
+# 2: 문항별 process·answer_file·recorded_model, 리포트 run_environment·recorded_models 추가,
+#    code_sha256이 하위 패키지까지 포함, 버전 해시는 실행 시작 시점 값
 REPORT_VERSION = 2
 # 코드 해시 대상: 채점 경로 소스
 CODE_ROOTS = (ROOT / "ai" / "src" / "watt_ai" / "core", ROOT / "data" / "src" / "watt_data" / "query")
@@ -85,15 +86,42 @@ def _git(*args: str) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
-def _run_environment() -> dict[str, Any]:
-    """What this run was asked to use. Models here are requested settings, not proof of use."""
+def _code_sha256() -> str:
+    # 하위 패키지(query/tools 등)까지 넣는다
+    paths = [path for root in CODE_ROOTS for path in sorted(root.rglob("*.py"))]
+    return hashlib.sha256(b"".join(_sha256(path).encode() for path in paths)).hexdigest()
+
+
+def _versions(input_path: Path) -> dict[str, Any]:
+    """Versions of everything a run depends on. Taken before and after the run."""
     commit = _git("rev-parse", "HEAD")
     status = _git("status", "--porcelain")
-    settings = llm_settings()
+    diff = _git("diff", "HEAD", "--binary")
+    worktree = None if status is None or diff is None else hashlib.sha256((status + diff).encode()).hexdigest()
+    files = sorted(_files().items())
     return {
         "git_commit": commit.strip() if commit else None,
         "git_dirty": None if status is None else bool(status.strip()),
+        "git_worktree_sha256": worktree,
+        "code_sha256": _code_sha256(),
+        "data_sha256": hashlib.sha256(b"".join(_sha256(path).encode() for _, path in files)).hexdigest(),
+        "input_sha256": _sha256(input_path),
         "schema_sha256": _sha256(schema_path()),
+    }
+
+
+def _run_environment(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """Versions at the start, and whether any changed while the items ran.
+
+    A change means the items ran on mixed versions, so the report must not be read
+    as a single-version result.  Models here are requested settings, not proof of use.
+    """
+    settings = llm_settings()
+    changed = sorted(key for key in before if before[key] != after.get(key))
+    return {
+        **{key: before[key] for key in ("git_commit", "git_dirty", "git_worktree_sha256", "schema_sha256")},
+        "single_version": not changed,
+        "changed_during_run": changed,
         "time_limit_s": TIME_LIMIT_S,
         "requested_llm_models": {
             "default": settings.model or None,
@@ -140,6 +168,7 @@ def main() -> int:
         )
     ):
         parser.error("public input must contain exactly 20 unique query_id/question records")
+    before = _versions(input_path)  # 문항 실행 전 버전. 끝난 뒤 다시 재서 바뀌었는지 남긴다
     started_at = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     with tempfile.TemporaryDirectory(prefix="watt-public-") as temp:
         schema = _schema()
@@ -150,14 +179,11 @@ def main() -> int:
                 items.append(_run_one(record, Path(temp), schema))
             except Exception as exc:
                 items.append(error_item(record, {}, "other_error", str(exc)))
+    after = _versions(input_path)
     counts = {key: 0 for key in ("answered", "partial", "refused", *ERROR_KEYS)}
     for item in items:
         key = item["status"] if item["outcome"] == "answer" else item["error_code"]
         counts[key if key in counts else "other_error"] += 1
-    data_hash = hashlib.sha256(b"".join(_sha256(path).encode() for _, path in sorted(_files().items()))).hexdigest()
-    code_hash = hashlib.sha256(
-        b"".join(_sha256(path).encode() for root in CODE_ROOTS for path in sorted(root.glob("*.py")))
-    ).hexdigest()
     report: dict[str, Any] = {
         "generator_id": GENERATOR_ID,
         "report_version": REPORT_VERSION,
@@ -174,10 +200,10 @@ def main() -> int:
             and all(counts[key] == 0 for key in ERROR_KEYS)
         ),
         "input_path": str(input_path),
-        "input_sha256": _sha256(input_path),
-        "data_sha256": data_hash,
-        "code_sha256": code_hash,
-        "run_environment": _run_environment(),
+        "input_sha256": before["input_sha256"],
+        "data_sha256": before["data_sha256"],
+        "code_sha256": before["code_sha256"],
+        "run_environment": _run_environment(before, after),
         "recorded_models": _recorded_models(items),
         "total": len(records),
         "attempted": len(items),
