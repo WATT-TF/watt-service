@@ -65,7 +65,7 @@ def available_items(frames: Frames, window: Period) -> tuple[AvailableItem, ...]
     items = []
     for metric in m.OUTPUT_METRICS:
         inputs = DERIVED_INPUTS.get(metric.name, (metric,))
-        days = set.intersection(*(_days(_rows(frames, x.source), x.column, window) for x in inputs))
+        days = set.intersection(*(_days(_rows(frames, x.source), x.column, window, x.sparse) for x in inputs))
         if days:
             items.append(AvailableItem(metric.name, min(days), max(days)))
     return tuple(items)
@@ -75,13 +75,16 @@ def _rows(frames: Frames, source: str) -> tuple[Row, ...]:
     return {m.GENERATION: frames.generation, m.WEATHER: frames.weather, m.SMP: frames.smp}[source]
 
 
-def _days(rows: Iterable[Row], column: str | None, window: Period) -> set[date]:
-    """`column` 값이 있는(빈 값·NaN 아님) 날짜 중 `window` 안의 것."""
+def _days(rows: Iterable[Row], column: str | None, window: Period, sparse: bool = False) -> set[date]:
+    """`column` 값이 있는(빈 값·NaN 아님) 날짜 중 `window` 안의 것.
+
+    `sparse` 지표(적설)는 빈 날이 "기록 없음"이라 값이 없어도 행이 있으면 조회 가능한 날로 센다.
+    """
     days = set()
     for row in rows:
         day = (row.get(COL_DATE) or "").strip()
         value = number(row, column) if column else None
-        if day and value is not None and value == value:
+        if day and (sparse or (value is not None and value == value)):
             current = date.fromisoformat(day)
             if window.start <= current <= window.end:
                 days.add(current)

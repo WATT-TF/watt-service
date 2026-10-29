@@ -5,7 +5,7 @@ import json
 from watt_data.query import registry
 from watt_data.query.export_tools import main, render
 
-OUTPUT = [
+OUTPUT_BASE = [
     "발전량",
     "이용률",
     "추정정산액",
@@ -16,10 +16,11 @@ OUTPUT = [
     "최고기온",
     "최저기온",
     "평균습도",
-    "SMP",
 ]
-WEATHER7 = OUTPUT[3:10]
+WEATHER7 = OUTPUT_BASE[3:10]
 CONDITION = [*WEATHER7, "평균풍속", "평균전운량", "SMP"]
+# 06 v1.0(2026-10-29)에 m/s·할·cm 단위가 추가되어 풍속·전운량·적설도 출력 지표다. 적설은 조건 지표가 아니다
+OUTPUT = [*OUTPUT_BASE, *CONDITION[7:9], "적설", "SMP"]
 PERIOD = {"start_date", "end_date"}
 
 # 도구 → (인자 전부, 필수 인자)
@@ -61,7 +62,7 @@ def test_arguments_and_required_match_confirmed_schema():
 
 def test_enums_match_confirmed_schema():
     p = _params()
-    assert p["get_weather"]["properties"]["metric"]["enum"] == WEATHER7  # 풍속·전운량은 출력 지표 아님(쟁점 B)
+    assert p["get_weather"]["properties"]["metric"]["enum"] == [*WEATHER7, *CONDITION[7:9], "적설"]  # 06 v1.0 단위 추가
     assert p["get_monthly_series"]["properties"]["metric"]["enum"] == OUTPUT
     assert p["get_conditional_summary"]["properties"]["target_metric"]["enum"] == OUTPUT
     assert p["get_conditional_summary"]["properties"]["condition_metric"]["enum"] == CONDITION

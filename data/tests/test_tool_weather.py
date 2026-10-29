@@ -5,13 +5,15 @@ from __future__ import annotations
 import pytest
 
 from watt_data.paths import find_data_dir
-from watt_data.query import registry
+from watt_data.query import metrics, registry
 from watt_data.query.common import ToolResult
 
 RAIN = "강수량_mm"
 TEMP = "평균기온_C"
 IRR = "일사합_MJm2"
 SUN = "일조합_hr"
+# 06 v1.0에서 출력 지표가 된 풍속·전운량(이름·열은 지표 표에서 단위로 찾는다. 이름 기대값은 test_tool_declarations.py)
+WIND, CLOUD = (next(x for x in metrics.WEATHER_OUTPUT_METRICS if x.unit == unit) for unit in ("m/s", "할"))
 
 
 def _call(frames, **args):
@@ -107,6 +109,38 @@ def test_no_values_is_none(make_frames, weather_row):
     outside = _call(frames, metric="일조시간", aggregation="sum", start_date="2027-01", end_date="2027-02")
     assert outside.coverage == "none" and outside.evidence[0].row_count == 0
     assert outside.evidence[0].filter == "지원 기간과 겹치지 않음"
+
+
+def test_wind_cloud_snow_are_outputs_with_v10_units(make_frames, weather_row):
+    """06 v1.0 단위(m/s·할·cm)로 풍속·전운량·적설 값을 낸다(주최 측 회신 2026-10-29: 거부 대상 아님)."""
+    rows = [
+        weather_row("2024-01-01", {WIND.column: "2.0", CLOUD.column: "8.0", "적설최대_cm": "3.0"}),
+        weather_row("2024-01-02", {WIND.column: "4.0", CLOUD.column: "2.0", "적설최대_cm": ""}),
+    ]
+    frames = make_frames([], weather_rows=rows)
+    period = {"start_date": "2024-01-01", "end_date": "2024-01-02"}
+    wind = _call(frames, metric=WIND.name, aggregation="mean", **period).values[0]
+    cloud = _call(frames, metric=CLOUD.name, aggregation="mean", **period).values[0]
+    snow = _call(frames, metric="적설", aggregation="max", **period).values[0]
+    assert (wind.value, wind.unit, cloud.value, cloud.unit) == (3.0, "m/s", 5.0, "할")
+    assert (snow.value, snow.unit, snow.observed_days) == (3.0, "cm", 1)
+
+
+def test_snow_blank_days_are_no_record_not_zero(make_frames, weather_row):
+    """적설 빈 날은 기록 없음이다. 0으로 채우지 않고, 기록이 하나도 없으면 값 없이 그 사실을 숫자 없는 문장으로 알린다."""
+    rows = [weather_row(f"2024-07-0{d}", {"적설최대_cm": ""}) for d in (1, 2, 3)]
+    frames = make_frames([], weather_rows=[*rows, weather_row("2024-12-01", {"적설최대_cm": "1.5"})])
+    none = _call(frames, metric="적설", aggregation="sum", start_date="2024-07-01", end_date="2024-07-03")
+    assert none.values == () and none.coverage == "none"
+    assert any("기록이 없다" in n for n in none.notes) and not any(_has_digit(n) for n in none.notes)
+    some = _call(frames, metric="적설", aggregation="mean", start_date="2024-07-01", end_date="2024-12-01")
+    assert some.values[0].value == 1.5  # 빈 날을 0으로 넣었다면 평균이 작아진다
+    assert any("기록 없음" in n for n in some.notes) and not any(_has_digit(n) for n in some.notes)
+    blank_rain = _call(
+        make_frames([], weather_rows=[weather_row("2024-07-01", {RAIN: ""})]),
+        metric="강수량", aggregation="sum", start_date="2024-07-01", end_date="2024-07-01",
+    )  # fmt: skip
+    assert not any("기록" in n for n in blank_rain.notes)  # 적설이 아닌 지표에는 붙지 않는다
 
 
 def test_usage_reports_weather_and_irradiance_use(rain_frames):

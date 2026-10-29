@@ -91,7 +91,7 @@ def test_args_are_read_only():
         ("get_generation", {"start_date": "2024-02-30", "end_date": "2024-03"}, "bad_date", "start_date"),
         ("get_generation", {"start_date": "2024-03", "end_date": "2024-02"}, "reversed_period", "start_date"),
         ("get_generation", {"start_date": "2024-01", "end_date": "2024-02", "facility_ids": ["없는설비"]}, "unknown_facility", "facility_ids"),
-        ("get_weather", {"metric": "평균풍속", "aggregation": "mean", "start_date": "2024-01", "end_date": "2024-01"}, "bad_arguments", "metric"),
+        ("get_weather", {"metric": "SMP", "aggregation": "mean", "start_date": "2024-01", "end_date": "2024-01"}, "bad_arguments", "metric"),
         ("get_daily_ranking", {"metric": "발전량", "start_date": "2024-01", "end_date": "2024-01", "n": 0}, "bad_arguments", "n"),
         ("get_daily_ranking", {"metric": "발전량", "start_date": "2024-01", "end_date": "2024-01", "n": 32}, "bad_arguments", "n"),
         ("get_daily_ranking", {"metric": "발전량", "start_date": "2024-01", "end_date": "2024-01", "threshold": 10}, "bad_arguments", "threshold"),
