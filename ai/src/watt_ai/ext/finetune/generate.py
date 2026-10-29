@@ -3,6 +3,7 @@
 분할 규칙(문장 단위 무작위 분할을 쓰지 않는다):
 - 홀드아웃 묶음(도구 그룹, refuse는 사유별)마다 템플릿 일부(`holdout_template_ratio`, 그룹당 최소 1개, 템플릿이 하나뿐인 그룹은 제외)는 평가에만 쓴다.
 - 설비마다 이름 별칭 일부(`holdout_alias_ratio`, 설비 ID는 항상 학습)는 평가에만 쓴다.
+- 학습 전용 템플릿(`train_only`)은 홀드아웃 후보와 평가 샘플에서 빠진다(홀드아웃 기능 조합을 다른 문구로 학습에 채우는 용도).
 - 학습 샘플은 학습 템플릿·학습 별칭만 쓴다. 평가 샘플은 홀드아웃 템플릿 또는 홀드아웃 별칭을 적어도 하나 쓴다.
 - 같은 질의 문장은 학습·평가에 한 번만 나온다. 시드가 같으면 결과가 같다.
 """
@@ -69,7 +70,7 @@ def _holdout_count(n: int, ratio: float) -> int:
 def plan_holdout(vocab: Vocabulary, templates: Mapping[str, Template], config: GenerationConfig) -> HoldoutPlan:
     rng = _seeded(config.seed, "holdout")
     by_group: dict[str, list[str]] = {}
-    for template_id in sorted(templates):
+    for template_id in sorted(t for t in templates if not templates[t].train_only):
         by_group.setdefault(templates[template_id].holdout_group, []).append(template_id)
     eval_templates: set[str] = set()
     for group in sorted(by_group):
@@ -255,7 +256,7 @@ def generate(
         config.eval_size,
         rng,
         SlotSampler(vocab, rng, all_aliases, prefer=plan.eval_aliases),
-        list(templates.values()),
+        [t for t in templates.values() if not t.train_only],
         config.refuse_ratio,
         checker,
         accept_eval,

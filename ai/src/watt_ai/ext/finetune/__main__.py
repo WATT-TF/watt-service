@@ -21,6 +21,7 @@ from .dataset import summarize, to_record
 from .generate import GenerationConfig, generate
 from .lexicon import check_lexicon
 from .prompt import system_prompt
+from .templates import TEMPLATES
 from .vocab import load_vocabulary
 
 
@@ -78,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         thinking=args.thinking,
         prompt_version=prompt.version,
         tool_names=vocab.tool_names(),
+        templates=TEMPLATES,
     )
     if records:
         summary["leakage"] = audit_synthetic_questions((s.question for s in [*train, *eval_samples]), records)

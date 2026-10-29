@@ -287,7 +287,7 @@ def test_only_question_tokens_outside_allowlist_are_detected(tmp_path, source, e
     assert audit["passed"] is (not expected)
 
 
-# --- 데이터 사전 어휘 허용(DEC-20261028-04). 열 이름·도구 enum·기간 단위만, 질문 원문·ID 검사는 그대로 ------
+# --- 데이터 사전 어휘 허용(DEC-20261028-05). 열 이름·도구 enum·기간 단위만, 질문 원문·ID 검사는 그대로 ------
 
 
 def test_column_name_and_period_unit_are_allowed(tmp_path):

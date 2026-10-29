@@ -178,12 +178,26 @@ def test_checker_partial_mode_rejects_fully_inside_or_outside(vocab):
 def test_single_facility_list_also_accepts_its_headquarters(vocab, result):
     """설비 하나 정보 질문: 학습 목표는 전체 목록, 그 설비 본부로 좁힌 목록도 평가에서 인정한다."""
     hq_of = {f.facility_id: f.headquarters for f in vocab.facilities}
-    samples = [s for s in [*result.train, *result.eval] if s.template_id == "lf_since"]
-    assert samples
+    single = ("lf_since", "lf_one_profile")
+    samples = [s for s in [*result.train, *result.eval] if s.template_id in single]
+    assert {s.template_id for s in samples} == set(single)
     for sample in samples:
         assert sample.calls == (Call("list_facilities", {}),)
         ((alternative,),) = sample.alternatives
         assert alternative.name == "list_facilities"
         assert alternative.arguments["headquarters"] in hq_of.values()
-    others = [s for s in [*result.train, *result.eval] if s.template_id != "lf_since"]
+    others = [s for s in [*result.train, *result.eval] if s.template_id not in single]
     assert all(s.alternatives == () for s in others)
+
+
+def test_train_only_templates_change_neither_holdout_nor_eval(vocab, result):
+    """학습 전용 템플릿을 더해도 홀드아웃 선택·평가 샘플이 그대로다(빼고 만든 결과와 같다)."""
+    without = {tid: t for tid, t in TEMPLATES.items() if not t.train_only}
+    assert len(without) < len(TEMPLATES)
+    base = generate(vocab, SMALL, templates=without)
+    assert base.plan == result.plan
+    assert [(s.question, s.calls) for s in base.eval] == [(s.question, s.calls) for s in result.eval]
+    train_only = {tid for tid, t in TEMPLATES.items() if t.train_only}
+    assert not train_only & result.plan.eval_templates
+    assert not any(s.template_id in train_only for s in result.eval)
+    assert train_only <= {s.template_id for s in result.train}

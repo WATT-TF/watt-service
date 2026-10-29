@@ -86,7 +86,7 @@ def _rk_best_day(s: SlotSampler) -> Filled:
     ]
 
 
-@template("rk_conditional", "get_daily_ranking")
+@template("rk_conditional", "get_daily_ranking", feature="ranking_with_condition")
 def _rk_conditional(s: SlotSampler) -> Filled:
     metric, phrase, t = _metric(s, facility_rate=0.8)
     condition, cond_text = _condition(s)
@@ -99,6 +99,42 @@ def _rk_conditional(s: SlotSampler) -> Filled:
             metric=metric,
             **_period_args(p),
             facility_ids=t.ids if t else None,
+            n=n,
+            **condition,
+        )
+    ]
+
+
+@template("rk_conditional_order", "get_daily_ranking", train_only=True, feature="ranking_with_condition")
+def _rk_conditional_order(s: SlotSampler) -> Filled:
+    """조건 + 상위·하위 N일. `rk_conditional`(홀드아웃)과 같은 기능 조합을 다른 문구·하위 순위까지 넣어 학습에 둔다."""
+    metric, phrase, t = _metric(s, facility_rate=0.8)
+    condition, cond_text = _condition(s)
+    p = s.period(span="months", window=t.window if t else None)
+    n = s.number(_N_CHOICES[1:])
+    bottom = s.rng.random() < 0.4
+    scope = t.text if t else ""
+    if bottom:
+        text = s.choice(
+            (
+                f"{cond_text} 날로 한정하면 {p.text} {scope} {phrase} 낮은 순 {n}일은?",
+                f"{p.text} {scope} {phrase}, {cond_text} 날만 보고 바닥 {n}일 뽑아줘",
+            )
+        )
+    else:
+        text = s.choice(
+            (
+                f"{cond_text} 날로 한정하면 {p.text} {scope} {phrase} 높은 순 {n}일은?",
+                f"{p.text} {scope} {phrase}, {cond_text} 날만 보고 꼭대기 {n}일 뽑아줘",
+            )
+        )
+    return tidy(text), [
+        call(
+            "get_daily_ranking",
+            metric=metric,
+            **_period_args(p),
+            facility_ids=t.ids if t else None,
+            order="bottom" if bottom else None,
             n=n,
             **condition,
         )

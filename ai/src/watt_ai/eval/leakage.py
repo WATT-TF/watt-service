@@ -102,7 +102,7 @@ _REVIEWED_OVERLAPS: dict[tuple[str, str], frozenset[str]] = {
     ),
     # (data/src/watt_data/evidence/provided.py의 등록 2줄은 그 단어가 일반 집계어가 되어 지웠다, DEC-20261028-03)
     # (02 기상 열 이름 등록 2줄 — metrics.py 지표 표, test_tool_declarations.py 기대값 — 은 01~04 열 이름이
-    #  데이터 사전 어휘로 허용되어 지웠다, DEC-20261028-04)
+    #  데이터 사전 어휘로 허용되어 지웠다, DEC-20261028-05)
 }
 
 _KOREAN_SUFFIXES = (

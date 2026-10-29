@@ -161,7 +161,7 @@ def _lf_hq(s: SlotSampler) -> Filled:
     ]
 
 
-@template("lf_since", "list_facilities")
+@template("lf_since", "list_facilities", feature="facility_single_info")
 def _lf_since(s: SlotSampler) -> FilledWithAlternatives:
     """설비 하나의 정보: 전체 목록(학습 목표)과 그 설비 본부로 좁힌 목록 모두 답을 담으므로 둘 다 인정한다."""
     t = s.facility()
@@ -172,6 +172,22 @@ def _lf_since(s: SlotSampler) -> FilledWithAlternatives:
             f"{t.text} 설비 용량이랑 데이터 시작일 알려줘",
             f"{t.text} 설치유형하고 소속 본부가 뭐야?",
             f"{t.text} 데이터 기간 확인해줘",
+        )
+    )
+    return text, [call("list_facilities")], [[call("list_facilities", headquarters=hq)]]
+
+
+@template("lf_one_profile", "list_facilities", train_only=True, feature="facility_single_info")
+def _lf_one_profile(s: SlotSampler) -> FilledWithAlternatives:
+    """설비 하나의 용량·시작일·유형 → list_facilities(선언된 인자만). `lf_since`(홀드아웃)과 같은 기능, 다른 문구."""
+    t = s.facility()
+    (hq,) = {f.headquarters for f in s.vocab.facilities if f.facility_id in t.ids}
+    text = s.choice(
+        (
+            f"{t.text} 용량이 몇 kW야?",
+            f"{t.text}는 지상형이야 수상형이야?",
+            f"{t.text} 첫 데이터가 찍힌 날짜는?",
+            f"{t.text} 기본 제원 좀 볼게",
         )
     )
     return text, [call("list_facilities")], [[call("list_facilities", headquarters=hq)]]

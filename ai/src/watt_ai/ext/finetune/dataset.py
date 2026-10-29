@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
+from .coverage import check_coverage
 from .generate import Generated, GenerationConfig, Sample
 from .render import messages, render_completion, render_prompt
+from .templates import Template
 
 # 정답 인정 범위(평가 채점과 함께 읽는다). summary.json에 그대로 남긴다.
 ANSWER_POLICY = (
@@ -47,6 +49,7 @@ def _distribution(samples: Sequence[Sample]) -> dict[str, Any]:
         "refuse_reasons": dict(sorted(reasons.items())),
         "holdout_reasons": dict(sorted(Counter("+".join(s.holdout) for s in samples if s.holdout).items())),
         "templates_used": len({s.template_id for s in samples}),
+        "samples_by_template": dict(sorted(Counter(s.template_id for s in samples).items())),
     }
 
 
@@ -57,6 +60,7 @@ def summarize(
     thinking: bool,
     prompt_version: str,
     tool_names: Sequence[str],
+    templates: Mapping[str, Template],
 ) -> dict[str, Any]:
     plan = result.plan
     return {
@@ -68,9 +72,11 @@ def summarize(
             "eval_only_templates": sorted(plan.eval_templates),
             "eval_only_aliases": {fid: list(names) for fid, names in plan.eval_aliases.items() if names},
             "train_templates": sorted({s.template_id for s in result.train}),
+            "train_only_templates": sorted(tid for tid, t in templates.items() if t.train_only),
             "rejected_as_close_to_public": result.rejected_public,
         },
         "answer_policy": list(ANSWER_POLICY),
         "train": _distribution(result.train),
         "eval": _distribution(result.eval),
+        "feature_coverage": check_coverage(result.train, result.eval, plan.eval_templates, templates),
     }

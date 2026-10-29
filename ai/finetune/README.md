@@ -123,6 +123,9 @@ uv run python -m watt_ai.ext.finetune --out out/finetune      # summary.json의 
 - system 프롬프트는 `watt_ai.core.prompts.plan_prompt`(서빙과 같은 함수). 버전은 `summary.json`의 `render.prompt_version`.
   계획 프롬프트 버전이 바뀌면 다시 생성만 하면 된다.
 - thinking은 기본 꺼짐(서빙 `enable_thinking: false`와 같음). 서빙을 켜고 쓸 때만 `--thinking`으로 생성한다.
+- `summary.json`의 `feature_coverage`: 홀드아웃 템플릿의 호출 모양(도구·인자 이름)과 템플릿 `feature`가 학습에 1건 이상 있는지.
+  `uncovered`에 남은 템플릿은 평가가 문구 일반화가 아니라 처음 보는 기능을 잰다. 채울 때는 홀드아웃 템플릿을 바꾸지 말고
+  다른 문구의 학습 전용 템플릿(`@template(..., train_only=True, feature=...)`)을 더한다(홀드아웃 선택·평가 샘플이 바뀌지 않는다).
 
 ## 1. 학습 (GPU Pod, bf16 LoRA)
 
