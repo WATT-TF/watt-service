@@ -22,27 +22,20 @@ def P(start, end):
 
 
 @pytest.mark.parametrize(
-    ("metrics", "window", "expected"),
+    ("metrics", "rows", "expected"),
     [
-        ((GEN,), P("2024-12-01", "2025-01-01"), True),  # 시작 경계일 겹침
-        ((GEN,), P("2025-06-30", "2025-07-31"), True),  # 끝 경계일 겹침
-        ((GEN,), P("2024-01-01", "2024-12-31"), False),
-        ((GEN,), P("2025-07-01", "2025-12-31"), False),
-        ((UTIL,), P("2025-03-01", "2025-03-31"), True),
-        ((SETTLE,), P("2025-03-01", "2025-03-31"), True),
-        ((EFF[0],), P("2025-03-01", "2025-03-31"), True),
-        ((RAIN,), P("2025-03-01", "2025-03-31"), False),  # 기상만
-        ((SMP,), P("2025-03-01", "2025-03-31"), False),  # SMP만
-        ((GEN,), None, False),  # 지원 범위와 안 겹침
+        ((GEN,), 1, True),  # 계산에 쓴 보정 행이 있음
+        ((GEN,), 0, False),  # 기간이 보정 구간과 겹쳐도 쓴 보정 행이 없으면 해당 없음
+        ((UTIL,), 3, True),
+        ((SETTLE,), 2, True),
+        ((EFF[0],), 1, True),
+        ((RAIN,), 5, False),  # 기상만
+        ((SMP,), 5, False),  # SMP만
     ],
 )
-def test_unit_corrected_is_period_based_for_generation_family(metrics, window, expected):
-    assert c.unit_corrected_2025h1(metrics, window) is expected
-
-
-def test_unit_corrected_ignores_whether_values_were_presented():
-    """승인 DEC는 기간 기준: 값이 없는 거절(예: 데이터 시작 전 설비)에도 기간만 겹치면 해당한다(주최 측 문의 중)."""
-    assert c.unit_corrected_2025h1((GEN,), P("2025-01-01", "2025-12-31"))
+def test_unit_corrected_is_based_on_rows_used(metrics, rows, expected):
+    """주최 측 회신(2026-10-29): 질의 기간이 아니라 계산에 쓴 행의 단위보정 열 기준."""
+    assert c.unit_corrected_2025h1(metrics, rows) is expected
 
 
 @pytest.mark.parametrize(
@@ -90,14 +83,12 @@ def test_zero_or_missing_is_generation_data_only():
 @pytest.mark.needs_data
 @pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
 def test_rule_dates_match_provided_data():
-    """규칙 날짜가 실제 데이터와 같다: 보정 행 구간, 일사 첫 관측일, 기상 마지막 날."""
+    """규칙 날짜가 실제 데이터와 같다: 일사 첫 관측일, 기상 마지막 날."""
     from watt_data.query.availability import metric_span
-    from watt_data.query.frames import COL_DATE, COL_UNIT_FLAG, load_frames
+    from watt_data.query.frames import load_frames
     from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
     frames = load_frames()
-    flagged = [D(r[COL_DATE]) for r in frames.generation if str(r.get(COL_UNIT_FLAG, "")).strip().startswith("Y")]
-    assert (min(flagged), max(flagged)) == (c.UNIT_CORRECTED_PERIOD.start, c.UNIT_CORRECTED_PERIOD.end)
     window = Period(SUPPORTED_START, SUPPORTED_END)
     irradiance = metric_span(frames, m.METRICS["일사량"], window)
     assert irradiance[0] == date(2024, 3, 7) and c.IRRADIANCE_MISSING_UNTIL == date(2024, 3, 6)

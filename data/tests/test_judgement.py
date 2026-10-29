@@ -27,6 +27,7 @@ def frames(make_frames, gen_row, weather_row, smp_row):
         gen_row("XA-PV01", "2024-05-01", "5"),
         gen_row("XA-PV01", "2024-06-01", "0"),  # 기록된 0
         gen_row("XA-PV01", "2024-07-01", "4", capacity=""),  # 용량 결측
+        gen_row("XA-PV01", "2025-03-01", "0", flag="Y(÷1000)"),  # 보정 구간의 0 행
         gen_row("XA-PV01", "2026-05-01", "6"),
         gen_row("XA-PV01", "2026-08-31", "6"),
         # XA-PV02: 2026-04부터(짧은 이력)
@@ -36,6 +37,7 @@ def frames(make_frames, gen_row, weather_row, smp_row):
         # XB-PV01: 지원 범위 전체, 2024-05-03 행 없음
         gen_row("XB-PV01", "2023-11-01", "7"),
         gen_row("XB-PV01", "2024-05-01", "7"),
+        gen_row("XB-PV01", "2025-03-02", "5"),  # 보정 구간 날짜지만 단위보정 열이 N(열로 판정하는지 확인)
         gen_row("XB-PV01", "2026-08-31", "7"),
     ]
     weather = [
@@ -163,6 +165,25 @@ def test_14_wind_value_alone_is_answered_and_2026_is_refused(frames):
     )
 
 
+# --- UNIT_CORRECTED_2025H1: 계산에 쓴 행 기준(주최 측 회신 2026-10-29) ---
+
+
+def test_unit_corrected_needs_a_corrected_row_used(frames):
+    # 보정 구간의 0 행을 계산에 썼으면 UNIT_CORRECTED_2025H1과 ZERO_OR_MISSING_DAYS를 함께 넣는다
+    assert _status_caveats(_judge(frames, _gen(frames, ["XA-PV01"], "2025-03-01"))) == (
+        "answered",
+        ("UNIT_CORRECTED_2025H1", "ZERO_OR_MISSING_DAYS"),
+    )
+    # 날짜가 보정 구간이어도 계산에 쓴 행의 단위보정 열이 Y가 아니면 넣지 않는다(날짜가 아니라 열로 판정)
+    assert _status_caveats(_judge(frames, _gen(frames, ["XB-PV01"], "2025-03-02"))) == ("answered", ())
+
+
+def test_refusal_in_correction_period_has_no_unit_corrected(frames):
+    # 데이터 시작 전 설비를 지명해 수치 없이 거절하면 쓴 행이 없다 → 거절 사유 코드만
+    result = _judge(frames, _gen(frames, ["XA-PV02"], "2025-01-01", "2025-06-30"))
+    assert _status_caveats(result) == ("refused", ("SHORT_HISTORY_FACILITY",))
+
+
 # --- 계약 v2.2 경계 ---
 
 
@@ -235,8 +256,8 @@ def test_list_facilities_info_and_install_type_shown(frames):
     assert _status_caveats(hidden) == ("answered", ("SHORT_HISTORY_FACILITY",))
 
 
-def _manual(tool, values=(), facilities=(), used=(), metrics=(m.FACILITY_METRICS[0].name,)):
-    usage = Usage((), None, None, metrics, used_facilities=used)
+def _manual(tool, values=(), facilities=(), used=(), metrics=(m.FACILITY_METRICS[0].name,), unit_rows=0):
+    usage = Usage((), None, None, metrics, unit_corrected_rows=unit_rows, used_facilities=used)
     return ToolResult(tool, tuple(values), (), usage, "full" if values else "none", None, facilities=facilities)
 
 
@@ -255,9 +276,8 @@ def _monthly(frames, labels, purpose=None):
     rows = [ValueRow(label, 0.0 if label == "2025-02" else 10.0, "kWh", "f") for label in labels]
     rows.append(ValueRow("최고 월", 10.0, "kWh", "f"))  # 극값 요약 행은 월 라벨이 아니다
     args = {"metric": "발전량", "start_date": "2025-01", "end_date": "2025-03"}
-    return CallRecord(
-        "get_monthly_series", args, _manual("get_monthly_series", rows, used=("XA-PV01",)), purpose=purpose
-    )
+    result = _manual("get_monthly_series", rows, used=("XA-PV01",), unit_rows=3)  # 보정 행을 계산에 씀
+    return CallRecord("get_monthly_series", args, result, purpose=purpose)
 
 
 @pytest.mark.parametrize("purpose", [None, "series"])
@@ -286,7 +306,7 @@ def test_caveats_follow_06_enum_order_and_dict_shape(frames):
 @pytest.mark.needs_data
 @pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
 def test_contract_examples_on_real_data():
-    """계약 9절 예시 1·2·3(합성 질문, 실제 데이터). 예시 2는 승인 규칙의 적용 결과다(주최 측 확인 중)."""
+    """계약 9절 예시 1·2·3(합성 질문, 실제 데이터)."""
     from watt_data.query.frames import load_frames
 
     frames = load_frames()
@@ -294,8 +314,6 @@ def test_contract_examples_on_real_data():
     named = _gen(frames, ["BR-PV06"], "2025-01-01", "2025-12-31")
     mixed = _gen(frames, ["보령발전본부", "BR-PV07"], "2025-03-01", "2025-03-31")
     assert _status_caveats(judge((group,), frames)) == ("answered", ())
-    assert _status_caveats(judge((named,), frames)) == (
-        "refused",
-        ("UNIT_CORRECTED_2025H1", "SHORT_HISTORY_FACILITY"),
-    )
+    # 수치 없이 거절하면 계산에 쓴 행이 없어 UNIT_CORRECTED_2025H1은 넣지 않는다(주최 측 회신 2026-10-29)
+    assert _status_caveats(judge((named,), frames)) == ("refused", ("SHORT_HISTORY_FACILITY",))
     assert _status_caveats(judge((mixed,), frames)) == ("partial", ("UNIT_CORRECTED_2025H1", "SHORT_HISTORY_FACILITY"))

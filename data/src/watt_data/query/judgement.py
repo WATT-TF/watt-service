@@ -192,8 +192,6 @@ def _caveats(
     usage, names = result.usage, [x.name for x in metrics]
     codes: set[str] = set()
     # 기간 기준
-    if cv.unit_corrected_2025h1(names, window):
-        codes.add("UNIT_CORRECTED_2025H1")
     if cv.no_irradiance_before_2024_03(usage.irradiance_requested, window):
         codes.add("NO_IRRADIANCE_BEFORE_2024_03")
     if cv.no_weather_2026(usage.weather_requested, window):
@@ -204,7 +202,9 @@ def _caveats(
         codes.add("SHORT_HISTORY_FACILITY")
     if OUT_OF_SCOPE_REASONS & set(reasons):
         codes.add("OUT_OF_SCOPE")
-    # 값 제시 기준
+    # 값 제시 기준(UNIT_CORRECTED_2025H1은 계산에 쓴 행 기준 — 주최 측 회신 2026-10-29)
+    if presented and cv.unit_corrected_2025h1(names, usage.unit_corrected_rows):
+        codes.add("UNIT_CORRECTED_2025H1")
     if cv.estimated_settlement(names, presented):
         codes.add("ESTIMATED_SETTLEMENT")
     capacity_value = presented and (UTILIZATION in names or PER_CAPACITY in names or usage.install_type_used)
