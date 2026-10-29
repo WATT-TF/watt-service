@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from watt_contracts import SOURCE_FILES, UNITS
 
-from .records import FacilityRecord, Refusal
+from .records import DayCount, FacilityRecord, Refusal
 
 Coverage = Literal["full", "partial", "none"]
 COVERAGES: tuple[str, ...] = ("full", "partial", "none")
@@ -133,7 +133,11 @@ class Members:
 
 @dataclass(frozen=True)
 class Evidence:
-    """읽은 파일·조건·열·행 수. `row_count`는 계산에 쓴 행 수와 같아야 한다."""
+    """읽은 파일·조건·열·행 수. `row_count` = 이 `filter`가 선택하는 원천 행 수(조건부 근거 합의 2026-10-29).
+
+    `filter`에는 선택 기준(설비·기간·조건 만족일)만 적고, 읽은 뒤 뺀 행은 `usage.excluded_days`로 알린다(값이 빈 행도
+    선택된 행이라 센다). 찾은 행이 없으면 0인 줄도 남긴다.
+    """
 
     source_file: str
     filter: str
@@ -175,6 +179,7 @@ class Usage:
 
     `used_facilities`: 최종 반환 수치 계산에 실제 기여한 설비 ID(넣은 설비 순서). 기록된 0도 기여로 보고,
     결측으로 뺀 행의 설비는 넣지 않는다. None = 도구가 아직 기재하지 않음, () = 실제 사용 설비 없음.
+    `day_counts`: 날짜별 순위·조건부 집계의 일수(`DayCount`). 없으면 비어 있고 dict에서는 null이다.
     """
 
     facilities: tuple[str, ...]
@@ -191,6 +196,7 @@ class Usage:
     raw_check: str | None = None
     excluded_days: tuple[ExcludedDays, ...] = ()
     used_facilities: tuple[str, ...] | None = None
+    day_counts: tuple[DayCount, ...] = ()
 
     def __post_init__(self) -> None:
         if self.raw_check is not None and self.raw_check not in RAW_CHECKS:
@@ -212,6 +218,7 @@ class Usage:
             "raw_check": self.raw_check,
             "excluded_days": [{"reason": e.reason, "days": e.days} for e in self.excluded_days],
             "used_facilities": None if self.used_facilities is None else list(self.used_facilities),
+            "day_counts": {d.key: d.to_dict() for d in self.day_counts} or None,
         }
 
 

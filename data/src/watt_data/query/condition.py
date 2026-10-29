@@ -5,6 +5,10 @@
 - 조건 값이 없는 날(행이 없거나 값이 빔)은 판단할 수 없다. 만족한 날에도 아닌 날에도 넣지 않고 그 일수를 남긴다.
 - 연산자는 `>=`·`>`·`<=`·`<`이고 기준값은 조건 항목의 단위다.
 - 근거에는 조건식을 `filter`에, 조건 열을 `columns`에 적는다(주최 측 회신 2026-10-29).
+
+근거 행 수(조건부 근거 합의 2026-10-29): `row_count` = 그 `filter`가 선택하는 원천 행 수. 조건 근거는 두 줄이다 —
+조건 만족일(`filter`에 조건식, 행 수 = 만족한 날)과 조건 값이 있는 날(행 수 = 판단한 날). 02·03은 날짜당 한 행이다.
+대상 근거(01·02·03)는 `filter`에 `DaySelection.text`를 덧붙이고 만족일의 행만 센다.
 """
 
 from __future__ import annotations
@@ -41,16 +45,23 @@ class Condition:
 @dataclass(frozen=True)
 class ConditionDays:
     """조건 판정 결과. `matched`: 조건을 만족한 날(ISO), `judged`: 조건 값이 있어 판단한 날 수,
-    `missing`: 값이 없어 판단하지 못한 날 수, `rows_read`: 읽은 02·03 행 수(근거 `row_count`)."""
+    `missing`: 값이 없어 판단하지 못한 날 수(= 기간 달력일 − `judged`, 행 없음 + 값 빔)."""
 
     matched: frozenset[str]
     judged: int
     missing: int
-    rows_read: int
 
     @property
     def excluded(self) -> tuple[ExcludedDays, ...]:
         return (ExcludedDays("condition_missing", self.missing),) if self.missing else ()
+
+
+@dataclass(frozen=True)
+class DaySelection:
+    """대상 계산을 조건 만족일로 한정할 때 쓰는 날짜와, 대상 근거 `filter`에 덧붙일 문구."""
+
+    days: frozenset[str]
+    text: str
 
 
 def condition_from(args: Mapping[str, Any]) -> Condition | None:
@@ -66,10 +77,21 @@ def condition_days(frames: Frames, condition: Condition, window: Period | None) 
     series = read_series(frames.weather if metric.source == m.WEATHER else frames.smp, metric.column or "", window)
     compare = COMPARE[condition.operator]
     matched = frozenset(day for day, value in series.values.items() if compare(value, condition.threshold))
-    return ConditionDays(matched, len(series.values), series.metric_missing + series.no_row, series.rows_read)
+    return ConditionDays(matched, len(series.values), series.metric_missing + series.no_row)
 
 
-def condition_evidence(frames: Frames, condition: Condition, window: Period | None, days: ConditionDays) -> Evidence:
+def day_selection(condition: Condition, days: ConditionDays) -> DaySelection:
+    """예: `일자 ∈ 조건 만족일(02 강수량_mm >= 20)`."""
+    return DaySelection(days.matched, f"{COL_DATE} ∈ 조건 만족일({condition.metric.source} {condition.expression})")
+
+
+def condition_evidence(
+    frames: Frames, condition: Condition, window: Period | None, days: ConditionDays
+) -> tuple[Evidence, Evidence]:
+    """조건 근거 두 줄: (조건 만족일, 조건 값이 있는 날). 찾은 날이 없어도 0행 줄을 남긴다."""
     metric = condition.metric
-    filter_text = f"{period_filter(window)} and {condition.expression}"
-    return Evidence(frames.file_name(metric.source), filter_text, (COL_DATE, metric.column or ""), days.rows_read)
+    file_name, columns, period = frames.file_name(metric.source), (COL_DATE, metric.column or ""), period_filter(window)
+    return (
+        Evidence(file_name, f"{period} and {condition.expression}", columns, len(days.matched)),
+        Evidence(file_name, f"{period} and {metric.column} 값 있음", columns, days.judged),
+    )

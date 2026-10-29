@@ -12,7 +12,10 @@
 - 기상·SMP는 만족한 날의 날짜당 한 값으로 집계한다.
 
 반환: 집계 값 한 줄(`max`·`min`이면 그 날짜), 조건을 만족한 일수, 조건 값이 있어 판단한 일수(단위 `일`).
-근거에는 조건 파일 한 줄을 더 달고 `filter`에 조건식, `columns`에 조건 열을 적는다(주최 측 회신 2026-10-29).
+일수는 `usage.day_counts`에도 있다. 과도기에 values의 일수 두 행과 함께 있으며, figures 계약상 `day_counts`가 있으면
+일수는 거기서만 인용하고 단위가 `일`인 values 행은 figures 후보에서 뺀다(조건부 근거 합의 2026-10-29). values 두 행은
+답 조립이 `day_counts`를 읽기 시작하면 뺀다.
+근거: 대상 근거(`filter`에 조건 만족일, 그 날의 행만 셈) + 조건 근거 두 줄(조건 만족일, 조건 값이 있는 날).
 """
 
 from __future__ import annotations
@@ -21,10 +24,18 @@ from datetime import date
 
 from .. import metrics as m
 from ..common import ToolError, ToolResult, ValueRow
-from ..condition import NOTE_CONDITION_MISSING, NOTE_NO_MATCH, Condition, condition_days, condition_evidence
+from ..condition import (
+    NOTE_CONDITION_MISSING,
+    NOTE_NO_MATCH,
+    Condition,
+    condition_days,
+    condition_evidence,
+    day_selection,
+)
 from ..csv_io import number
 from ..daily_values import COL_UTILIZATION, DailyValues, daily_usage, daily_values
 from ..date_series import AGGREGATION_LABELS, aggregate
+from ..day_counts import day_counts
 from ..declaration import (
     AGGREGATION,
     CONDITION_METRIC,
@@ -80,17 +91,20 @@ def run(call: ToolCall, frames: Frames) -> ToolResult | ToolError:
         m.METRICS[call.args["condition_metric"]], call.args["operator"], float(call.args["threshold"])
     )
     judged = condition_days(frames, condition, call.window)
-    daily = daily_values(call, frames, target, judged.matched, complete=how in PICK_DAY)
+    daily = daily_values(call, frames, target, day_selection(condition, judged), complete=how in PICK_DAY)
     row, shown, tie = _aggregate(daily, target, how, condition, call.window)
 
     selection = call.selection if target.per_facility else None
     members = call.members if selection else None  # 날짜 값 항목(기상·SMP)은 설비 구성원과 무관하다
-    usage = daily_usage(call, target, condition, daily, judged, shown)
-    evidence = (*daily.evidence, condition_evidence(frames, condition, call.window, judged))
+    usage = daily_usage(
+        call, target, condition, daily, judged, shown, day_counts(call.window, daily, condition, judged)
+    )
+    evidence = (*daily.evidence, *condition_evidence(frames, condition, call.window, judged))
     notes = (
         *metric_notes(target, daily, len(call.members.included) if call.members else 0, judged),
         *((NOTE_CONDITION_MISSING,) if judged.missing else ()),
-        *((NOTE_NO_MATCH,) if judged.judged and not judged.matched else ()),  # 판단한 날이 없으면 결측 안내만
+        # 판단한 날이 없으면 "만족한 날이 없다"고 하지 않는다(결측 안내만)
+        *((NOTE_NO_MATCH,) if judged.judged and not judged.matched else ()),
         *((NOTE_TIE,) if tie else ()),
         *facility_notes(usage),
     )

@@ -217,7 +217,9 @@ def _caveats(
     if capacity_value or type_shown:
         codes.add("CAPACITY_FACTOR_SIMPLE")
     zero_missing = presented and cv.generation_zero_or_missing(names, usage.zero_days, usage.missing_days)
-    if zero_missing or ("exact_date_no_row" in reasons and cv.uses_generation(names)):
+    # 값을 하나도 못 냈고 계산 대상 설비·기간에 발전량 누락이 있으면 refused와 함께 붙인다(DEC-04 보완, 조건부 근거 합의 3절)
+    all_missing = not presented and cv.generation_zero_or_missing(names, 0, usage.missing_days)
+    if zero_missing or all_missing or ("exact_date_no_row" in reasons and cv.uses_generation(names)):
         codes.add("ZERO_OR_MISSING_DAYS")
     return _ordered(codes)
 

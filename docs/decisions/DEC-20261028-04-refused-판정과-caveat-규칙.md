@@ -145,9 +145,12 @@ README_데이터사전 「알려진 한계」 표 기준. 조건에 해당하는
 |---|---|---|
 | 기간 기준 | `NO_IRRADIANCE_BEFORE_2024_03`, `NO_WEATHER_2026` | 붙음 |
 | 대상·범위 기준 | `SHORT_HISTORY_FACILITY`, `OUT_OF_SCOPE` | 붙음 |
-| 값 제시 기준 | `UNIT_CORRECTED_2025H1`(계산에 쓴 보정 행 기준, 주최 측 회신), `ESTIMATED_SETTLEMENT`, `CAPACITY_FACTOR_SIMPLE`, `ZERO_OR_MISSING_DAYS` | 안 붙음(정확한 날짜에 발전량 행이 없을 때만 `ZERO_OR_MISSING_DAYS` 예외) |
+| 값 제시 기준 | `UNIT_CORRECTED_2025H1`(계산에 쓴 보정 행 기준, 주최 측 회신), `ESTIMATED_SETTLEMENT`, `CAPACITY_FACTOR_SIMPLE`, `ZERO_OR_MISSING_DAYS` | 안 붙음. 단 `ZERO_OR_MISSING_DAYS`는 예외: 계산 대상 설비·기간의 발전량 행이 전부 누락되어 값을 내지 못하면 refused와 함께 붙인다(보완 4). 정확한 날짜에 발전량 행이 없을 때도 같다 |
 
 - 월별 조회(`get_monthly_series`)에서 지표 제공 기간 안의 월 행이 없으면, 요청 목적이 "월별 값 전부"(`series`, 기본)면 불충족이고 "관측 월 중 최고·최저"(`extrema_only`)면 충족이다. 목적은 원래 질문 기준이며 애매하면 `series`. 지표 제공 기간 밖의 월은 목적과 관계없이 불충족이다. 적설처럼 관측된 날만 값이 있는 지표는 기록 없는 기간·월도 "기록 없음"으로 답한 것으로 본다.
+
+4. **대상 행이 전부 누락된 경우의 `ZERO_OR_MISSING_DAYS` (2026-10-29, 조건부 근거 합의 3절):** 발전량 계열 호출이 값을 하나도 내지 못했고 `usage.missing_days > 0`이면 refused와 함께 붙인다. 데이터사전 문구("계산에 쓴 설비·기간에 0 행이나 누락일이 있을 때")에 맞춘 것이며 refused에 원인 코드가 있어야 "데이터가 없어서"임을 알 수 있다. 데이터 시작 전인 짧은 이력 설비, SMP만 없는 정산, 조건을 만족한 날이 없는 조건부 호출은 `missing_days = 0`이라 붙지 않는다. 조건이 있는 하루 기간 호출의 `exact_date_no_row`는 조건을 만족했는데 그날 값이 빠졌을 때만이다(조건 불성립은 행 누락이 아니다).
+5. **기간 중간의 조건 결측 (2026-10-29, 조건부 근거 합의 2절):** 지표 제공 기간 안의 날짜 단위 결측(일사 부분관측일 등)은 조건 판정에서도 불충족 사유가 아니다(1절과 같은 원칙, 데이터사전 정제 규칙 5). 대신 answer_summary에 확인 일수와 결측 일수를 적는다(`usage.day_counts`). 조건 값을 모두 확인했는데 만족한 날이 없는 경우의 status는 주최 측 회신 전까지 지금처럼 refused다.
 
 ### 반영 위치
 
