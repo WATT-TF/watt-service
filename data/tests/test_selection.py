@@ -12,6 +12,9 @@ from watt_data.query.selection import (
     Period,
     clip,
     expand_facilities,
+    is_short_history,
+    match_items,
+    named_facilities,
     overlap,
     parse_period,
     split_members,
@@ -112,3 +115,44 @@ def test_split_members_before_data_start_and_outside_range():
     assert members.included == () and parts == ()
     members, _ = split_members(("XB-PV01",), periods, None)
     assert [e.facility_id for e in members.excluded] == ["XB-PV01"]
+
+
+def test_match_items_keeps_named_vs_group_per_item():
+    """펼치면 사라지는 출처를 항목별로 남긴다(DEC-20261028-04 2절: 직접 지명 vs 그룹)."""
+    matches = match_items(["가본부", "다라 태양광", "지상형"], MASTER)
+    assert [(x.item, sorted(x.named), sorted(x.by_headquarters), sorted(x.by_type)) for x in matches] == [
+        ("가본부", [], ["XA-PV01", "XA-PV02"], []),
+        ("다라 태양광", ["XB-PV01"], [], []),
+        ("지상형", [], [], ["XA-PV01"]),
+    ]
+    assert match_items(None, MASTER) == () and match_items([], MASTER) == ()
+
+
+def test_named_facilities_mixed_selection_and_precedence():
+    # 본부 + 그 본부 소속 설비 하나를 함께 지명하면 그 설비만 직접 지명이다(같은 설비가 둘 다면 직접 지명)
+    assert named_facilities(["가본부", "xa-pv02"], MASTER) == ("XA-PV02",)
+    assert named_facilities(["나본부", "수상형"], MASTER) == ()  # 그룹만
+    assert named_facilities(None, MASTER) == ()  # 생략 = 전체를 그룹으로
+    assert named_facilities(["XB-PV01", "가나 #1 태양광"], MASTER) == ("XA-PV01", "XB-PV01")  # 마스터 순서
+    error = named_facilities(["없는설비"], MASTER)
+    assert isinstance(error, ToolError) and error.code == "unknown_facility"
+
+
+def test_expand_is_unchanged_by_item_matching():
+    selection = expand_facilities(["가본부", "다라 태양광"], MASTER)
+    assert selection.facility_ids == ("XA-PV01", "XA-PV02", "XB-PV01") and not selection.install_type_used
+    assert expand_facilities(["건물형"], MASTER).install_type_used
+
+
+@pytest.mark.parametrize(
+    ("span", "short"),
+    [
+        ((SUPPORTED_START, SUPPORTED_END), False),
+        ((date(2023, 10, 1), date(2026, 9, 30)), False),  # 지원 범위보다 넓어도 전체를 덮으면 아님
+        ((date(2026, 4, 1), SUPPORTED_END), True),  # 늦게 시작
+        ((SUPPORTED_START, date(2025, 12, 31)), True),  # 일찍 끝남
+        (None, False),  # 데이터가 아예 없으면 원인을 알 수 없어 짧은 이력이 아니다(DEC-20261028-04 보완)
+    ],
+)
+def test_is_short_history_by_data_period(span, short):
+    assert is_short_history(span) is short

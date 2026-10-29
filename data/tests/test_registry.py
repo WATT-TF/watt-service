@@ -91,7 +91,7 @@ def test_args_are_read_only():
         ("get_generation", {"start_date": "2024-02-30", "end_date": "2024-03"}, "bad_date", "start_date"),
         ("get_generation", {"start_date": "2024-03", "end_date": "2024-02"}, "reversed_period", "start_date"),
         ("get_generation", {"start_date": "2024-01", "end_date": "2024-02", "facility_ids": ["없는설비"]}, "unknown_facility", "facility_ids"),
-        ("get_weather", {"metric": "평균풍속", "aggregation": "mean", "start_date": "2024-01", "end_date": "2024-01"}, "bad_arguments", "metric"),
+        ("get_weather", {"metric": "SMP", "aggregation": "mean", "start_date": "2024-01", "end_date": "2024-01"}, "bad_arguments", "metric"),
         ("get_daily_ranking", {"metric": "발전량", "start_date": "2024-01", "end_date": "2024-01", "n": 0}, "bad_arguments", "n"),
         ("get_daily_ranking", {"metric": "발전량", "start_date": "2024-01", "end_date": "2024-01", "n": 32}, "bad_arguments", "n"),
         ("get_daily_ranking", {"metric": "발전량", "start_date": "2024-01", "end_date": "2024-01", "threshold": 10}, "bad_arguments", "threshold"),
@@ -115,9 +115,12 @@ def test_condition_triple_given_together_passes():
     assert isinstance(call, ToolCall) and call.args["n"] == 10 and call.args["order"] == "top"
 
 
-def test_call_unknown_tool_and_not_implemented():
+def test_call_unknown_tool_and_not_implemented(monkeypatch):
     error = registry.call("get_rec", {}, FRAMES)
     assert error.code == "unknown_tool" and "refuse" in error.valid
+    # 실행 함수가 없는 도구는 not_implemented. 실제 도구가 구현돼도 깨지지 않게 가짜 등록으로 본다
+    tools = {**registry._BY_NAME, "list_facilities": Tool(TOOLS["list_facilities"].spec)}
+    monkeypatch.setattr(registry, "_BY_NAME", tools)
     assert registry.call("list_facilities", {}, FRAMES).code == "not_implemented"
 
 

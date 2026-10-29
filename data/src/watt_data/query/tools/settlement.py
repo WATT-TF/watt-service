@@ -13,8 +13,16 @@ from collections.abc import Sequence
 from .. import metrics as m
 from ..common import Evidence, ExcludedDays, ToolResult, Usage, ValueRow
 from ..csv_io import number
+from ..date_series import period_filter
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, frozen
-from ..facility_days import facility_coverage, facility_notes, filter_text, rank_by_facility, select_rows
+from ..facility_days import (
+    facility_coverage,
+    facility_notes,
+    filter_text,
+    rank_by_facility,
+    select_rows,
+    used_facility_ids,
+)
 from ..frames import COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames, Row
 from ..selection import Period
 
@@ -63,6 +71,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
         clipped=call.clipped,
         install_type_used=selection.install_type_used if selection else False,
         excluded_days=(ExcludedDays("smp_missing", no_price),) if no_price else (),
+        used_facilities=used_facility_ids(included, (row for row, _ in priced)),
     )
     notes = (NOTE_ESTIMATE, *facility_notes(usage), *((NOTE_SMP_MISSING,) if no_price else ()))
     evidence = (
@@ -72,7 +81,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
             (COL_FACILITY_ID, COL_DATE, COL_GENERATION),
             len(picked.rows),
         ),
-        Evidence(frames.file_name(m.SMP), _smp_filter(call.window), (COL_DATE, COL_SMP), len(smp_rows)),
+        Evidence(frames.file_name(m.SMP), period_filter(call.window), (COL_DATE, COL_SMP), len(smp_rows)),
     )
     if not priced:
         return ToolResult(SPEC.name, (), evidence, usage, facility_coverage(call, False), members, notes)
@@ -87,10 +96,6 @@ def _smp_rows(rows: Sequence[Row], window: Period | None) -> list[Row]:
         return []
     lo, hi = window.start.isoformat(), window.end.isoformat()
     return [row for row in rows if lo <= row.get(COL_DATE, "") <= hi]
-
-
-def _smp_filter(window: Period | None) -> str:
-    return f"{window.start}<=일자<={window.end}" if window else "지원 기간과 겹치지 않음"
 
 
 def _total(priced: Priced, window: Period | None) -> ValueRow:

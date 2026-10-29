@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -56,10 +56,11 @@ def filter_text(facility_ids: Sequence[str], window: Period | None) -> str:
 
 
 def facility_coverage(call: ToolCall, has_values: bool) -> Coverage:
-    """설비 도구의 coverage. 값이 없으면 none, 기간이 잘렸거나 넣은 설비 중 일부 기간만 데이터가 있으면 partial.
+    """기간 조회 설비 도구의 coverage. 값이 없으면 none, 기간이 잘렸거나 넣은 설비 중 일부 기간만 데이터가 있으면 partial.
 
-    데이터가 없어 뺀 설비(`members.excluded`)는 coverage를 낮추지 않는다. 그 설비가 질의 대상인지에 따른
-    status·caveat(예: 짧은 이력 설비)는 `members`와 `usage`를 보고 caveat 판정이 정한다.
+    기간 조회 도구에 한해, 요청 기간에 데이터가 없어 뺀 설비(`members.excluded`) 자체는 coverage를 낮추지 않는다.
+    coverage가 유지돼도 최종 status·caveat에는 제외 사실을 반영한다(`members`·`usage`를 보고 caveat 판정이 정한다).
+    `list_facilities`는 이 함수를 쓰지 않고, 숫자 없는 설비가 있으면 partial로 둔다.
     """
     if not has_values:
         return "none"
@@ -95,3 +96,12 @@ def facility_notes(usage: Usage) -> list[str]:
     if usage.clipped:
         notes.append("요청 기간을 제공 데이터 기간으로 잘랐다")
     return notes
+
+
+def used_facility_ids(included: Sequence[str], rows: Iterable[Row]) -> tuple[str, ...]:
+    """`rows`(최종 수치 계산에 쓴 행)에 나온 설비 ID를 넣은 설비 순서로. `Usage.used_facilities` 값.
+
+    기록된 0인 행도 쓴 행이면 기여로 본다. 결측으로 뺀 행은 호출하는 쪽이 `rows`에 넣지 않는다.
+    """
+    used = {row[COL_FACILITY_ID] for row in rows}
+    return tuple(facility_id for facility_id in included if facility_id in used)

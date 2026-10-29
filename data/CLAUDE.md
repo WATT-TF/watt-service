@@ -22,6 +22,7 @@ watt_data/query/
 ├─ common.py         ToolResult·ValueRow·Evidence·Usage·Members 타입, 입력 오류 ToolError, 비교용 순수 함수(차이·비율)
 ├─ selection.py      기간 해석·지원 범위 자르기, 설비 펼침(ID·이름·본부·설치유형), members 나누기
 ├─ metrics.py        지표 표(원천 파일·열·06 단위)와 인자 enum. 지표·enum은 이 파일에서만 정의
+├─ records.py        도구 하나만 채우는 부가 정보: FacilityRecord(list_facilities)·Refusal(refuse). 다른 모듈을 import 하지 않는다(common이 가져다 씀)
 ├─ declaration.py    도구 선언 타입(ToolSpec·ToolCall·Tool)과 공통 인자 조각
 ├─ frames.py         제공 CSV 로딩(1회 로드, 실행 내 메모이제이션), 설비 정보·데이터 기간
 ├─ export_tools.py   도구 선언 JSON 내보내기(ai 도구 정의·gemma 학습 공용)
@@ -35,8 +36,14 @@ watt_data/query/
 │  ├─ ranking.py     get_daily_ranking
 │  ├─ monthly.py     get_monthly_series
 │  ├─ conditional.py get_conditional_summary
+│  ├─ daily_notes.py 순위·조건부 집계 공용 안내 문장(숫자 없음)
 │  └─ refuse.py      refuse
-├─ caveats.py        usage → caveat 코드(README 조건표를 규칙 함수 목록으로)
+├─ availability.py   지표별 데이터 제공 기간(계산 지표는 입력 교집합, 적설은 행 기준). refuse 대안·D07 판정 공용
+├─ daily_values.py   항목 하나를 날짜 → 값으로 바꾼다(설비 항목·기상·SMP·효율). 순위·조건부 집계 공용
+├─ condition.py      조건 묶음(condition_metric·operator·threshold)으로 조건을 만족한 날 고르기. 순위·조건부 집계 공용
+├─ day_counts.py     순위·조건부 집계의 일수(usage.day_counts: candidate·judged·matched·unknown, figures 후보)
+├─ caveats.py        caveat 조건 함수(README 조건표를 규칙 하나 = 함수 하나로). 적용 시점은 판정기(D07)가 정한다
+├─ judgement.py      D07 판정기 judge: 최종 호출 목록 → 호출별 판정·전체 status·caveat(DEC-20261028-04)
 └─ registry.py       도구 이름 → 함수·인자 스키마, 도구 선언 JSON 한 벌(ai 도구 정의·gemma 학습이 같은 파일을 쓴다)
 ```
 

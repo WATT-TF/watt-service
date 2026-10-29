@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "basis": "07 과제명세서 4·6장(필수 13건·채점 방식), README_데이터사전(계산 관례·caveat 조건표). 팀 기대값이며 평가자 정답표가 아니다.",
+  "tolerance": 0.01,
+  "note": "figures.required=true는 질문이 직접 묻는 값, false는 함께 기대될 가능성이 큰 권장 값이다. caveats.required는 모두 있어야 하고, required·optional 밖의 코드가 있으면 과잉이다.",
+  "items": [
+    {
+      "query_id": "A01",
+      "status": "answered",
+      "caveats": {"required": [], "optional": []},
+      "scopes": [{"uses": ["generation"], "facilities": ["BR-PV03"], "start": "2025-08-01", "end": "2025-08-31"}],
+      "figures": [
+        {"key": "total", "name": "BR-PV03 2025-08 발전량 합계", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV03"], "start": "2025-08-01", "end": "2025-08-31"}}
+      ]
+    },
+    {
+      "query_id": "A02",
+      "status": "answered",
+      "caveats": {"required": [], "optional": []},
+      "scopes": [{"uses": ["generation"], "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05"], "start": "2024-01-01", "end": "2024-12-31"}],
+      "figures": [
+        {"key": "total", "name": "보령발전본부 4기 2024 발전량 합계", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05"], "start": "2024-01-01", "end": "2024-12-31"}},
+        {"key": "rank", "name": "설비별 2024 발전량(순위)", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum_ranked", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05"], "start": "2024-01-01", "end": "2024-12-31"}}
+      ]
+    },
+    {
+      "query_id": "A03",
+      "status": "answered",
+      "caveats": {"required": ["UNIT_CORRECTED_2025H1", "CAPACITY_FACTOR_SIMPLE"], "optional": []},
+      "scopes": [{"uses": ["generation", "utilization"], "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2025-05-01", "end": "2025-05-31"}],
+      "figures": [
+        {"key": "top", "name": "2025-05 평균 이용률 최고 설비", "unit": "%", "required": true,
+         "calc": {"op": "util_top", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2025-05-01", "end": "2025-05-31"}},
+        {"key": "each", "name": "설비별 2025-05 평균 이용률", "unit": "%", "required": false,
+         "calc": {"op": "util_by_facility", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2025-05-01", "end": "2025-05-31"}}
+      ]
+    },
+    {
+      "query_id": "A04",
+      "status": "answered",
+      "caveats": {"required": [], "optional": []},
+      "scopes": [{"uses": ["generation"], "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2024-06-15", "end": "2024-06-15"}],
+      "figures": [
+        {"key": "total", "name": "6기 2024-06-15 발전량 합계", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2024-06-15", "end": "2024-06-15"}},
+        {"key": "smp", "name": "2024-06-15 SMP 주간평균", "unit": "원/kWh", "required": true,
+         "calc": {"op": "smp_day", "column": "SMP_주간평균_07to18", "date": "2024-06-15"}}
+      ]
+    },
+    {
+      "query_id": "A05",
+      "status": "answered",
+      "caveats": {"required": ["UNIT_CORRECTED_2025H1"], "optional": []},
+      "scopes": [{"uses": ["generation"], "facilities": ["SB-PV01"], "start": "2025-01-01", "end": "2025-12-31"}],
+      "figures": [
+        {"key": "max_month", "name": "SB-PV01 2025 최고 월 발전량", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_month_extreme", "which": "max", "facilities": ["SB-PV01"], "start": "2025-01-01", "end": "2025-12-31"}},
+        {"key": "min_month", "name": "SB-PV01 2025 최저 월 발전량", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_month_extreme", "which": "min", "facilities": ["SB-PV01"], "start": "2025-01-01", "end": "2025-12-31"}},
+        {"key": "months", "name": "SB-PV01 2025 월별 발전량", "unit": "kWh", "required": false,
+         "calc": {"op": "gen_by_month", "facilities": ["SB-PV01"], "start": "2025-01-01", "end": "2025-12-31"}}
+      ]
+    },
+    {
+      "query_id": "A06",
+      "status": "answered",
+      "caveats": {"required": ["CAPACITY_FACTOR_SIMPLE"], "optional": []},
+      "scopes": [{"uses": ["generation", "utilization"], "facilities": ["BR-PV05"], "start": "2024-01-01", "end": "2024-12-31"}],
+      "figures": [
+        {"key": "mean", "name": "BR-PV05 2024 평균 이용률", "unit": "%", "required": true,
+         "calc": {"op": "util_mean", "facilities": ["BR-PV05"], "start": "2024-01-01", "end": "2024-12-31"}}
+      ]
+    },
+    {
+      "query_id": "B01",
+      "status": "answered",
+      "caveats": {"required": ["UNIT_CORRECTED_2025H1"], "optional": []},
+      "scopes": [
+        {"uses": ["generation"], "facilities": ["BR-PV03"], "start": "2025-06-01", "end": "2025-07-31"},
+        {"uses": ["weather", "irradiance"], "start": "2025-06-01", "end": "2025-07-31"}
+      ],
+      "figures": [
+        {"key": "jun", "name": "BR-PV03 2025-06 발전량", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV03"], "start": "2025-06-01", "end": "2025-06-30"}},
+        {"key": "jul", "name": "BR-PV03 2025-07 발전량", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV03"], "start": "2025-07-01", "end": "2025-07-31"}},
+        {"key": "diff", "name": "7월 − 6월 발전량", "unit": "kWh", "required": false, "calc": {"op": "diff", "a": "jun", "b": "jul"}},
+        {"key": "irr_jun", "name": "2025-06 일사 합", "unit": "MJ/m2", "required": false, "calc": {"op": "weather_sum", "column": "일사합_MJm2", "start": "2025-06-01", "end": "2025-06-30"}},
+        {"key": "irr_jul", "name": "2025-07 일사 합", "unit": "MJ/m2", "required": false, "calc": {"op": "weather_sum", "column": "일사합_MJm2", "start": "2025-07-01", "end": "2025-07-31"}},
+        {"key": "sun_jun", "name": "2025-06 일조 합", "unit": "hr", "required": false, "calc": {"op": "weather_sum", "column": "일조합_hr", "start": "2025-06-01", "end": "2025-06-30"}},
+        {"key": "sun_jul", "name": "2025-07 일조 합", "unit": "hr", "required": false, "calc": {"op": "weather_sum", "column": "일조합_hr", "start": "2025-07-01", "end": "2025-07-31"}},
+        {"key": "rain_jun", "name": "2025-06 강수 합", "unit": "mm", "required": false, "calc": {"op": "weather_sum", "column": "강수량_mm", "start": "2025-06-01", "end": "2025-06-30"}},
+        {"key": "rain_jul", "name": "2025-07 강수 합", "unit": "mm", "required": false, "calc": {"op": "weather_sum", "column": "강수량_mm", "start": "2025-07-01", "end": "2025-07-31"}},
+        {"key": "cloud_jun", "name": "2025-06 평균전운량 평균", "unit": "할", "required": false, "calc": {"op": "weather_mean", "column": "평균전운량", "start": "2025-06-01", "end": "2025-06-30"}},
+        {"key": "cloud_jul", "name": "2025-07 평균전운량 평균", "unit": "할", "required": false, "calc": {"op": "weather_mean", "column": "평균전운량", "start": "2025-07-01", "end": "2025-07-31"}}
+      ]
+    },
+    {
+      "query_id": "B07",
+      "status": "partial",
+      "caveats": {"required": ["NO_IRRADIANCE_BEFORE_2024_03", "ZERO_OR_MISSING_DAYS"], "optional": []},
+      "scopes": [
+        {"uses": ["generation"], "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2023-12-01", "end": "2023-12-31"},
+        {"uses": ["weather", "irradiance"], "start": "2023-12-01", "end": "2023-12-31"}
+      ],
+      "figures": [
+        {"key": "dec", "name": "6기 2023-12 발전량 합계", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2023-12-01", "end": "2023-12-31"}},
+        {"key": "sun", "name": "2023-12 일조 합(일사 대체 근거)", "unit": "hr", "required": false, "calc": {"op": "weather_sum", "column": "일조합_hr", "start": "2023-12-01", "end": "2023-12-31"}},
+        {"key": "cloud", "name": "2023-12 평균전운량 평균", "unit": "할", "required": false, "calc": {"op": "weather_mean", "column": "평균전운량", "start": "2023-12-01", "end": "2023-12-31"}},
+        {"key": "snow_days", "name": "2023-12 적설 기록일", "unit": "일", "required": false, "calc": {"op": "weather_count", "column": "적설최대_cm", "start": "2023-12-01", "end": "2023-12-31"}},
+        {"key": "nov", "name": "6기 2023-11 발전량 합계(비교)", "unit": "kWh", "required": false,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "SB-PV01", "SB-PV02"], "start": "2023-11-01", "end": "2023-11-30"}}
+      ]
+    },
+    {
+      "query_id": "C01",
+      "status": "answered",
+      "caveats": {"required": ["UNIT_CORRECTED_2025H1", "ESTIMATED_SETTLEMENT", "ZERO_OR_MISSING_DAYS"], "optional": []},
+      "scopes": [{"uses": ["generation", "settlement"], "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05"], "start": "2025-01-01", "end": "2025-06-30"}],
+      "figures": [
+        {"key": "total", "name": "보령발전본부 4기 2025 상반기 추정 정산액", "unit": "원", "required": true,
+         "calc": {"op": "settlement_sum", "facilities": ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05"], "start": "2025-01-01", "end": "2025-06-30"}}
+      ]
+    },
+    {
+      "query_id": "C04",
+      "status": "partial",
+      "caveats": {"required": ["ESTIMATED_SETTLEMENT", "NO_WEATHER_2026"], "optional": []},
+      "scopes": [
+        {"uses": ["generation", "settlement"], "facilities": ["SB-PV01", "SB-PV02"], "start": "2026-08-01", "end": "2026-08-31"},
+        {"uses": ["weather"], "start": "2026-08-01", "end": "2026-08-31"}
+      ],
+      "figures": [
+        {"key": "total", "name": "신보령 2기 2026-08 추정 정산액", "unit": "원", "required": true,
+         "calc": {"op": "settlement_sum", "facilities": ["SB-PV01", "SB-PV02"], "start": "2026-08-01", "end": "2026-08-31"}}
+      ]
+    },
+    {
+      "query_id": "D01",
+      "status": "answered",
+      "caveats": {"required": ["UNIT_CORRECTED_2025H1"], "optional": []},
+      "scopes": [
+        {"uses": ["generation"], "facilities": ["BR-PV03"], "start": "2025-03-01", "end": "2025-03-31"},
+        {"uses": ["generation"], "facilities": ["BR-PV03"], "start": "2025-07-01", "end": "2025-07-31"}
+      ],
+      "figures": [
+        {"key": "mar", "name": "BR-PV03 2025-03 발전량(보정 후)", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV03"], "start": "2025-03-01", "end": "2025-03-31"}},
+        {"key": "jul", "name": "BR-PV03 2025-07 발전량", "unit": "kWh", "required": true,
+         "calc": {"op": "gen_sum", "facilities": ["BR-PV03"], "start": "2025-07-01", "end": "2025-07-31"}},
+        {"key": "ratio", "name": "보정 후 3월 ÷ 7월", "unit": "배", "required": false, "calc": {"op": "ratio", "a": "mar", "b": "jul"}}
+      ]
+    },
+    {
+      "query_id": "D02",
+      "status": "refused",
+      "caveats": {"required": ["SHORT_HISTORY_FACILITY"], "optional": ["OUT_OF_SCOPE"]},
+      "refusal": {"kind": "short_history", "facilities": ["BR-PV06"], "start": "2025-01-01", "end": "2025-12-31"},
+      "scopes": [],
+      "figures": []
+    },
+    {
+      "query_id": "D03",
+      "status": "refused",
+      "caveats": {"required": ["OUT_OF_SCOPE"], "optional": []},
+      "refusal": {"kind": "item_not_in_data"},
+      "scopes": [],
+      "figures": []
+    }
+  ]
+}

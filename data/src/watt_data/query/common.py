@@ -13,6 +13,8 @@ from typing import Any, Literal
 
 from watt_contracts import SOURCE_FILES, UNITS
 
+from .records import DayCount, FacilityRecord, Refusal
+
 Coverage = Literal["full", "partial", "none"]
 COVERAGES: tuple[str, ...] = ("full", "partial", "none")
 
@@ -32,7 +34,23 @@ EXCLUDE_REASONS: tuple[str, ...] = ("no_data_in_period",)
 RAW_CHECKS: tuple[str, ...] = ("ok", "not_applicable", "raw_missing", "zero_denominator")
 # 계산에서 뺀 날의 사유. 값을 0으로 채우지 않고 빼서 그 일수를 남긴다(도구를 추가할 때 사유를 더한다)
 #   smp_missing: 그날 SMP 값이 없어 정산 계산에서 뺌
-EXCLUDED_DAY_REASONS: tuple[str, ...] = ("smp_missing",)
+#   metric_missing: 그날 행은 있지만 그 항목 값이 비어 있어 뺌(일사·일조 결측 등)
+#   no_row: 요청 기간의 그날에 행 자체가 없어 뺌(예: 제공 기상 기간 밖)
+#   irradiance_missing·irradiance_zero: 효율 계산에서 그날 일사가 없거나 영이라 분모를 만들 수 없음
+#   generation_missing: 효율 계산에서 그날 데이터 기간 안 설비 중 발전량 행·값이 빠진 설비가 있음
+#   capacity_missing: kwh_per_kw_mj 계산에서 그날 설비용량 값이 빠진 설비가 있음(kwh_per_mj는 용량을 쓰지 않음)
+#   condition_missing: 조건 항목(기상·SMP) 값이 없어 조건을 판단할 수 없는 날(행이 없거나 값이 빔)
+# 설비 도구에서 `metric_missing`은 그 지표 값이 빈 설비-일 수다(예: 이용률). 기상·SMP에서는 날짜 수다
+EXCLUDED_DAY_REASONS: tuple[str, ...] = (
+    "smp_missing",
+    "metric_missing",
+    "no_row",
+    "irradiance_missing",
+    "irradiance_zero",
+    "generation_missing",
+    "capacity_missing",
+    "condition_missing",
+)
 
 
 @dataclass(frozen=True)
@@ -115,7 +133,11 @@ class Members:
 
 @dataclass(frozen=True)
 class Evidence:
-    """읽은 파일·조건·열·행 수. `row_count`는 계산에 쓴 행 수와 같아야 한다."""
+    """읽은 파일·조건·열·행 수. `row_count` = 이 `filter`가 선택하는 원천 행 수(조건부 근거 합의 2026-10-29).
+
+    `filter`에는 선택 기준(설비·기간·조건 만족일)만 적고, 읽은 뒤 뺀 행은 `usage.excluded_days`로 알린다(값이 빈 행도
+    선택된 행이라 센다). 찾은 행이 없으면 0인 줄도 남긴다.
+    """
 
     source_file: str
     filter: str
@@ -153,7 +175,12 @@ class ExcludedDays:
 
 @dataclass(frozen=True)
 class Usage:
-    """caveat 판정 재료. `clipped`: 요청 기간이 지원 범위와 일부만 겹쳐 잘렸는지."""
+    """caveat 판정 재료. `clipped`: 요청 기간이 지원 범위와 일부만 겹쳐 잘렸는지.
+
+    `used_facilities`: 최종 반환 수치 계산에 실제 기여한 설비 ID(넣은 설비 순서). 기록된 0도 기여로 보고,
+    결측으로 뺀 행의 설비는 넣지 않는다. None = 도구가 아직 기재하지 않음, () = 실제 사용 설비 없음.
+    `day_counts`: 날짜별 순위·조건부 집계의 일수(`DayCount`). 없으면 비어 있고 dict에서는 null이다.
+    """
 
     facilities: tuple[str, ...]
     start: date | None
@@ -168,6 +195,8 @@ class Usage:
     install_type_used: bool = False
     raw_check: str | None = None
     excluded_days: tuple[ExcludedDays, ...] = ()
+    used_facilities: tuple[str, ...] | None = None
+    day_counts: tuple[DayCount, ...] = ()
 
     def __post_init__(self) -> None:
         if self.raw_check is not None and self.raw_check not in RAW_CHECKS:
@@ -188,6 +217,8 @@ class Usage:
             "install_type_used": self.install_type_used,
             "raw_check": self.raw_check,
             "excluded_days": [{"reason": e.reason, "days": e.days} for e in self.excluded_days],
+            "used_facilities": None if self.used_facilities is None else list(self.used_facilities),
+            "day_counts": {d.key: d.to_dict() for d in self.day_counts} or None,
         }
 
 
@@ -196,6 +227,8 @@ class ToolResult:
     """도구 반환.
 
     - `values`: 답변 수치(figures) 후보.
+    - `facilities`: 설비 정보(이름·본부·설치유형·데이터 기간). `list_facilities`만 채운다.
+    - `refusal`: 거부 사유와 조회 가능한 기간·지표 대안. `refuse`만 채운다(figures 후보 아님).
     - `diagnostics`: 진단용 값(예: 원본÷보정 배율). **figures 후보가 아니다.** 답 조립은 이 값을 figures에 넣지 않고
       `answer_summary`에도 숫자로 인용하지 않는다(요약은 figures 값만 인용). 출력 허용 여부는 별도 확인 뒤 정한다.
       값이 `values`와 섞이지 않게 필드를 나눴다.
@@ -209,6 +242,8 @@ class ToolResult:
     members: Members | None = None
     notes: tuple[str, ...] = field(default=())
     diagnostics: tuple[ValueRow, ...] = field(default=())
+    facilities: tuple[FacilityRecord, ...] = field(default=())
+    refusal: Refusal | None = None
 
     def __post_init__(self) -> None:
         if self.coverage not in COVERAGES:
@@ -226,6 +261,8 @@ class ToolResult:
             "coverage": self.coverage,
             "notes": list(self.notes),
             "diagnostics": [v.to_dict() for v in self.diagnostics],
+            "facilities": [f.to_dict() for f in self.facilities],
+            "refusal": self.refusal.to_dict() if self.refusal else None,
         }
 
 

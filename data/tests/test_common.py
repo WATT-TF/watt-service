@@ -36,7 +36,19 @@ def test_tool_result_to_dict_matches_schema_shape():
         ("메모",),
     )
     out = result.to_dict()
-    assert list(out) == ["tool", "values", "members", "evidence", "usage", "coverage", "notes", "diagnostics"]
+    assert list(out) == [
+        "tool",
+        "values",
+        "members",
+        "evidence",
+        "usage",
+        "coverage",
+        "notes",
+        "diagnostics",
+        "facilities",
+        "refusal",
+    ]
+    assert out["facilities"] == [] and out["refusal"] is None
     assert out["diagnostics"] == [] and out["usage"]["raw_check"] is None
     assert out["values"][0] == {
         "label": "2024-01",
@@ -59,7 +71,7 @@ def test_tool_result_to_dict_matches_schema_shape():
 
 def test_unit_must_be_06_unit():
     with pytest.raises(ValueError):
-        ValueRow("x", 1.0, "m/s", "f")
+        ValueRow("x", 1.0, "km/h", "f")  # 06 v1.0 단위 enum에 없음
 
 
 def test_source_file_must_be_06_source():
@@ -134,3 +146,29 @@ def test_excluded_days_reason_and_count():
         ExcludedDays("unknown", 1)
     with pytest.raises(ValueError):
         ExcludedDays("smp_missing", 0)  # 뺀 날이 없으면 만들지 않는다
+
+
+def test_excluded_day_reasons_cover_all_tools():
+    from watt_data.query.common import EXCLUDED_DAY_REASONS, ExcludedDays
+
+    assert EXCLUDED_DAY_REASONS == (
+        "smp_missing",
+        "metric_missing",
+        "no_row",
+        "irradiance_missing",
+        "irradiance_zero",
+        "generation_missing",
+        "capacity_missing",
+        "condition_missing",
+    )
+    for reason in EXCLUDED_DAY_REASONS:
+        assert ExcludedDays(reason, 1).reason == reason
+
+
+@pytest.mark.parametrize("raw", ["NaN", "nan", "inf", "-inf", "", "  ", "abc"])
+def test_number_treats_non_finite_and_blank_as_missing(raw):
+    """NaN·무한대는 결측으로 다룬다(합계·최댓값을 망가뜨리지 않게). 0과 쉼표 숫자는 그대로."""
+    from watt_data.query.csv_io import number
+
+    assert number({"x": raw}, "x") is None
+    assert number({"x": "0"}, "x") == 0.0 and number({"x": "1,234.5"}, "x") == 1234.5
