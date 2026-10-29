@@ -17,7 +17,7 @@ from ..common import ToolResult, Usage
 from ..csv_io import number
 from ..declaration import Tool, ToolCall, ToolSpec, enum, frozen
 from ..frames import COL_DATE, Frames, Row
-from ..refusal import AvailableItem, Refusal
+from ..records import AvailableItem, Refusal
 from ..selection import SUPPORTED_END, SUPPORTED_START, Period
 
 SPEC = ToolSpec(

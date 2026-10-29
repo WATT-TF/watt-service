@@ -11,7 +11,7 @@ from datetime import date
 from itertools import groupby
 
 from .. import metrics as m
-from ..common import Evidence, Excluded, FacilityRecord, Members, ToolResult, Usage, ValueRow
+from ..common import Evidence, Excluded, Members, ToolResult, Usage, ValueRow
 from ..csv_io import number
 from ..declaration import Tool, ToolCall, ToolSpec, enum, frozen
 from ..frames import (
@@ -25,6 +25,7 @@ from ..frames import (
     Frames,
     Row,
 )
+from ..records import FacilityRecord
 from ..selection import SUPPORTED_END, SUPPORTED_START, FacilityInfo, Period, overlap
 
 SPEC = ToolSpec(
