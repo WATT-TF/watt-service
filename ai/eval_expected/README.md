@@ -42,7 +42,12 @@ pandas는 저장소 의존성에 넣지 않았다. 채점 이미지와 `uv.lock`
 ```bash
 make public                                              # 실행 리포트 out/public-<시각>.json
 make score REPORTS="out/public-a.json out/public-b.json" # → out/score-<시각>.json·.md
+make score REPORTS="out/public-*.json"                   # 셸이 펼친다(모델별 실행을 한 표로). 옛 리포트(report_version 2 이전)가 섞이면 입력 오류로 멈춘다
+make score REPORTS="out/public-a.json" SCORE_OUT=out/score-a  # 출력 경로 지정
 ```
+
+- 출력 파일이 이미 있으면 덮어쓰지 않고 멈춘다. 같은 초에 다시 돌리면 시각이 같아 이름이 겹치므로 `SCORE_OUT`을 지정한다.
+- 종료 코드: 0 정상, 2 입력 오류, 4 출력 파일이 이미 있음. `make`를 거치면 실패가 모두 2로 합쳐지므로, CI처럼 둘을 구분해야 하면 `uv run python -m watt_ai.eval.score --reports … --out …`을 직접 부른다.
 
 - 에이전트를 다시 돌리지 않고 실행 리포트(`report_version` 2)만 읽는다. 결과는 **내부 회귀·진단**이며 공식 점수가 아니다.
 - 입력 검사: 지원 버전, 문항 중복(입력 오류), 리포트 해시, 실행 중 버전 변경(`single_version`), 실행·로컬·기대값의 데이터와 06 스키마 해시. 하나라도 확인되지 않으면 진단표는 만들되 "비교 불가"로 표시한다. 빠진 문항은 실패로 세고 분모는 그대로 둔다.
