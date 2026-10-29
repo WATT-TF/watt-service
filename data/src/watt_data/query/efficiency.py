@@ -1,0 +1,117 @@
+"""일사량 대비 효율(kwh_per_mj·kwh_per_kw_mj) 계산에 쓰는 날짜별 재료. 기간 효율 계산과 효율 순위가 같이 쓴다.
+
+확정 스키마 3절·7절:
+- 기간 효율 값은 날짜별 비율의 평균이 아니라 **기간 합계끼리의 비율**이다.
+  kwh_per_mj = Σ발전량_kWh ÷ Σ일사합_MJm2, kwh_per_kw_mj = Σ발전량_kWh ÷ Σ(그날 설비용량_kW × 일사합_MJm2)
+- 여러 설비면 날짜 단위로 묶는다: 그날 설비 발전량 합 ÷ 그날 일사(일사는 날짜당 한 번만 센다).
+- 일사 결측·일사 영인 날, 그날 데이터 기간 안에 있는 설비 중 발전량 행(또는 값)이 빠진 설비가 있는 날
+  (kwh_per_kw_mj면 설비용량이 빠진 날도)은
+  분자·분모에서 함께 빼고 사유별 일수를 남긴다. 발전량이 영으로 기록된 날은 값이므로 넣는다.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from .common import ExcludedDays
+from .csv_io import number
+from .date_series import read_series
+from .frames import COL_CAPACITY, COL_DATE, COL_FACILITY_ID, COL_GENERATION, Row
+from .metrics import IRRADIANCE_COLUMN
+from .selection import Period
+
+
+@dataclass(frozen=True)
+class EfficiencyDay:
+    """효율 계산에 쓸 수 있는 하루. `by_facility`: 설비별 (발전량, 용량 × 일사)."""
+
+    day: str
+    irradiance: float
+    by_facility: Mapping[str, tuple[float, float]]
+
+    @property
+    def generation(self) -> float:
+        return sum(gen for gen, _ in self.by_facility.values())
+
+    @property
+    def capacity_irradiance(self) -> float:
+        return sum(cap_irr for _, cap_irr in self.by_facility.values())
+
+
+@dataclass(frozen=True)
+class EfficiencyDays:
+    """유효한 날(날짜 오름차순)과 뺀 날의 사유별 일수, 근거 행 수."""
+
+    days: tuple[EfficiencyDay, ...]
+    excluded: tuple[ExcludedDays, ...]
+    weather_rows: int
+    generation_rows: int
+
+
+def efficiency_days(
+    generation_rows: Sequence[Row],
+    weather_rows: Sequence[Row],
+    facility_ids: Sequence[str],
+    periods: Mapping[str, tuple[date, date]],
+    window: Period | None,
+    per_capacity: bool,
+) -> EfficiencyDays:
+    """`generation_rows`는 대상 설비·기간으로 이미 고른 01 행이다(`facility_days.select_rows`).
+
+    `per_capacity`(kwh_per_kw_mj)일 때만 설비용량이 필요하다. 용량이 빈 날은 `capacity_missing`으로 따로 센다.
+    """
+    if window is None or not facility_ids:
+        return EfficiencyDays((), (), 0, len(generation_rows))
+    irradiance = read_series(weather_rows, IRRADIANCE_COLUMN, window)
+    by_day: dict[str, dict[str, Row]] = defaultdict(dict)
+    for row in generation_rows:
+        by_day[row[COL_DATE]][row[COL_FACILITY_ID]] = row
+    counts: dict[str, int] = defaultdict(int)
+    days = []
+    for offset in range(window.days):
+        current = window.start + timedelta(days=offset)
+        expected = [f for f in facility_ids if f in periods and periods[f][0] <= current <= periods[f][1]]
+        if not expected:
+            continue  # 그날 데이터 기간 안에 있는 설비가 없다(설비 제외는 members가 알린다)
+        day = current.isoformat()
+        irr = irradiance.values.get(day)
+        if irr is None:
+            counts["irradiance_missing"] += 1
+            continue
+        if irr == 0:
+            counts["irradiance_zero"] += 1
+            continue
+        pairs: dict[str, tuple[float, float]] = {}
+        reason = None
+        for facility_id in expected:
+            row = by_day[day].get(facility_id)
+            gen = number(row, COL_GENERATION) if row else None
+            if gen is None:
+                reason = "generation_missing"
+                break
+            cap = number(row, COL_CAPACITY)
+            if per_capacity and cap is None:
+                reason = "capacity_missing"
+                break
+            pairs[facility_id] = (gen, (cap or 0.0) * irr)
+        if reason:
+            counts[reason] += 1
+        else:
+            days.append(EfficiencyDay(day, irr, pairs))
+    excluded = tuple(ExcludedDays(reason, n) for reason, n in sorted(counts.items()))
+    return EfficiencyDays(tuple(days), excluded, irradiance.rows_read, len(generation_rows))
+
+
+def ratio(days: Sequence[EfficiencyDay], per_capacity: bool, facility_id: str | None = None) -> float | None:
+    """기간 합계끼리의 비율. 설비를 주면 그 설비만. 분모가 영이거나 날이 없으면 None(영을 만들지 않는다)."""
+    numerator = denominator = 0.0
+    for day in days:
+        if facility_id and facility_id not in day.by_facility:
+            continue
+        parts = [day.by_facility[facility_id]] if facility_id else list(day.by_facility.values())
+        numerator += sum(gen for gen, _ in parts)
+        denominator += sum(cap_irr for _, cap_irr in parts) if per_capacity else day.irradiance
+    return numerator / denominator if denominator else None
