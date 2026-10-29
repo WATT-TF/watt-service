@@ -1,6 +1,118 @@
 # 도구 계획 LoRA 파인튜닝 (확장 경로)
 
-채점 경로(`run_batch.py`·`LLM_*`)와 무관하다. 학습 데이터·어댑터·병합 모델·FXB는 커밋하지 않는다(`out/`, MinIO·HF private).
+학습 데이터·어댑터·병합 모델·FXB는 커밋하지 않는다(`out/`, MinIO·HF private).
+
+## 인프라 구성 — GPU에서 학습, NPU에서 서빙
+
+채점 경로(`run_batch.py`, 노트북 Ollama, `LLM_*`)는 그대로 두고, RunPod GPU와 RNGD는 확장 경로(`EXT_LLM_*`)에만 쓴다.
+전체 실행 순서와 명령은 [RUNBOOK.md](RUNBOOK.md), RNGD 컴파일·서빙 절차는 [`ai/serving/rngd/README.md` 4절](../serving/rngd/README.md#4-파인튜닝-병합-모델--fp8--fxb-build--서빙--ext_llm_--llm_check)을 따른다.
+
+| 환경 | 역할 | 경로 |
+|---|---|---|
+| 노트북 (RTX 4060 8GB, Ollama) | 채점 실행, 개발, 합성 데이터 생성 | 채점 + 개발 |
+| RunPod GPU (H100, vLLM) | LoRA 학습, 병합, FP8 변환, 품질 기준 평가 | 확장 (학습) |
+| RunPod RNGD (NPU) | FP8 모델 컴파일(`fxb build`)·서빙·성능 측정 | 확장 (서빙) |
+| HF private (또는 MinIO) | 어댑터, 병합본, FP8 모델, 평가 결과 보관 | 공통 저장소 |
+
+```mermaid
+flowchart LR
+    subgraph LAPTOP["노트북 · WSL2 · RTX 4060 8GB"]
+        REPO["watt-service 레포"]
+        SYN["합성 데이터 생성기<br/>+ 누출 검사"]
+        subgraph SCORE["채점 경로 (변경 없음)"]
+            BATCH["run_batch.py"]
+            OLLAMA["Ollama<br/>LLM_*"]
+        end
+        subgraph EXT["확장 경로 · compose app"]
+            API["FastAPI · worker"]
+            FE["React · nginx"]
+        end
+    end
+
+    subgraph GPU["RunPod GPU Pod · H100 · vLLM"]
+        TRAIN["LoRA 학습<br/>bf16"]
+        MERGE["병합 → FP8 변환"]
+        GEVAL["plan_accuracy<br/>품질 기준 평가"]
+    end
+
+    subgraph STORE["HF private / MinIO"]
+        ART["어댑터 · 병합본<br/>FP8 모델 · run JSON"]
+    end
+
+    subgraph NPU["RunPod RNGD Pod · Furiosa"]
+        BUILD["fxb build"]
+        SERVE["furiosa-llm serve<br/>OpenAI 호환 API"]
+        NEVAL["plan_accuracy<br/>성능·정확도 평가"]
+    end
+
+    BATCH --> OLLAMA
+    REPO --> SYN
+    SYN -- "train/eval.jsonl" --> TRAIN
+    TRAIN --> MERGE --> GEVAL
+    MERGE -- "업로드" --> ART
+    ART -- "다운로드" --> BUILD
+    BUILD --> SERVE --> NEVAL
+    API -- "EXT_LLM_* · SSH 터널" --> SERVE
+    FE --> API
+```
+
+### 모델 파이프라인
+
+각 평가 라벨(`base-bf16-gpu` 등)은 `plan_accuracy run --label` 값이다. 관문 4-A의 실행 방법은 [RUNBOOK.md](RUNBOOK.md) 4단계.
+
+```mermaid
+flowchart TD
+    BASE["베이스 모델<br/>Qwen3-8B · 비중국 후보"]
+
+    subgraph G["RunPod GPU"]
+        B0["베이스 평가<br/>base-bf16-gpu"]
+        L1["LoRA 학습 · 1 epoch"]
+        M1["병합 · bf16"]
+        E1["평가<br/>lora-bf16-gpu"]
+        Q1["FP8 변환"]
+        E2["평가<br/>lora-fp8-gpu"]
+    end
+
+    subgraph N["RNGD NPU"]
+        GATE{"관문 4-A<br/>공식 FP8 vs base_fp8<br/>차이 1%p 이내?"}
+        C1["fxb build"]
+        S1["서빙 · 평가<br/>lora-fp8-rngd"]
+        STOP["RNGD 비교 보류<br/>원인 분석"]
+    end
+
+    TABLE["비교표<br/>품질표 · 성능표"]
+
+    BASE --> B0 --> L1 --> M1 --> E1 --> Q1 --> E2
+    Q1 --> GATE
+    GATE -- "통과" --> C1 --> S1
+    GATE -- "실패" --> STOP
+    B0 --> TABLE
+    E1 --> TABLE
+    E2 --> TABLE
+    S1 --> TABLE
+```
+
+### 비교표 설계
+
+```mermaid
+flowchart LR
+    subgraph Q["품질표 · 어떤 모델이 잘하나"]
+        Q1["모델별 strict 정확도<br/>RunPod GPU bf16 기준"]
+        Q2["파인튜닝 효과<br/>base → lora"]
+        Q3["양자화 손실<br/>bf16 → fp8"]
+    end
+    subgraph P["성능표 · 어디서 돌리나"]
+        P1["노트북 Ollama<br/>현장 배포 가능성"]
+        P2["RunPod GPU<br/>클라우드 기준값"]
+        P3["RNGD NPU<br/>지연·처리량·비용"]
+    end
+    Q --> D["모델 선택"]
+    P --> O["운영 환경 선택"]
+```
+
+- GPU bf16 → GPU fp8 차이는 **양자화 손실**, GPU fp8 → RNGD fp8 차이는 **NPU 차이**로 본다.
+- 품질 비교는 RunPod GPU bf16을 기준점으로 삼고, 성능 비교는 같은 모델을 환경별로 잰다.
+- 최종 비교표의 열(라벨)과 관문 결과 첨부 방식은 [RUNBOOK.md](RUNBOOK.md) 5단계.
 
 ## 0. 합성 데이터 (로컬)
 
@@ -44,7 +156,7 @@ python ai/finetune/quantize_fp8.py verify --candidate <베이스를 양자화한
 ```
 
 목표 형식(FP8로 바꿀 텐서, 스케일 이름·dtype·shape, `quantization_config`)은 기준 모델의 config·safetensors 헤더에서 읽는다(`fp8_spec.py`).
-컴파일·서빙 절차는 `ai/serving/rngd/README.md` 4절, 전체 실행 순서는 `RUNBOOK.md`.
+이후 RNGD 컴파일·서빙은 위 [인프라 구성](#인프라-구성--gpu에서-학습-npu에서-서빙) 절의 링크를 따른다.
 
 ## 3. 도구 계획 정확도 평가 (파인튜닝 전후·모델 비교)
 
@@ -62,8 +174,8 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/f
 uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-bf16-gpu --out out/plan_accuracy/base_bf16_gpu_public.json
 ```
 
-파인튜닝 후의 비교 경로(BF16·FP8, GPU·RNGD, 관문)와 최종 비교표 열은 `RUNBOOK.md` 3~5단계를 따른다.
-RNGD: `ai/serving/rngd/README.md`대로 띄우고 `EXT_LLM_BASE_URL`·`EXT_LLM_MODEL`만 바꾼다(코드 변경 없음).
+파인튜닝 후의 비교 경로(BF16·FP8, GPU·RNGD, 관문)는 위 [인프라 구성](#인프라-구성--gpu에서-학습-npu에서-서빙) 절, 실행 명령은 [RUNBOOK.md](RUNBOOK.md) 3~5단계.
+RNGD: [`ai/serving/rngd/README.md`](../serving/rngd/README.md)대로 띄우고 `EXT_LLM_BASE_URL`·`EXT_LLM_MODEL`만 바꾼다(코드 변경 없음).
 Ollama: `EXT_LLM_BASE_URL=http://<호스트>:11434/v1`. thinking 끄는 옵션은 서버마다 달라 `EXT_LLM_EXTRA_BODY`로 넘긴다.
 
 비교표:
