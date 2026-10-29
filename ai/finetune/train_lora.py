@@ -10,7 +10,7 @@
   3. 토큰 길이 실측: 이 Pod의 토크나이저로 전 샘플을 세어 max_seq_length를 정하고(잘리는 샘플 0),
      학습 샘플 평균 토큰으로 예상 학습 시간을 낸다(처리량은 --throughput 가정값). --check-only면 여기서 끝
   4. 학습기 구성 → 프롬프트 마스킹 확인: 손실이 completion(assistant 응답) 토큰에만 걸리는지 실제 배치로 확인
-  5. 학습 → 어댑터·매니페스트 저장(out/ 아래, 커밋 금지). 병합은 merge.py
+  5. 학습 → 어댑터·매니페스트 저장(out/ 아래, 커밋 금지). 어댑터 메타데이터의 베이스는 HF id(--base-id)로 적는다. 병합은 merge.py
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from adapter_meta import AdapterMetaError, resolve_base_id, stamp_base_model  # noqa: E402
 from checks import (  # noqa: E402
     CheckError,
     check_label_mask,
@@ -54,6 +55,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--data", type=Path, default=Path("out/finetune"))
     p.add_argument("--base", required=True, help="베이스 모델(HF id 또는 경로). RNGD 지원 아키텍처(예: Qwen3-8B)")
     p.add_argument("--revision", default=None, help="베이스 모델 revision(재현용, 매니페스트에 기록)")
+    p.add_argument(
+        "--base-id",
+        default=None,
+        help="어댑터 README·adapter_config에 적을 HF id. --base가 로컬 폴더면 필수(예: Qwen/Qwen3-8B)",
+    )
     p.add_argument("--out", type=Path, default=Path("out/lora"))
     p.add_argument("--max-seq-length", type=int, default=None, help="생략하면 실측 최대 + 여유를 64 배수로 올림")
     p.add_argument("--epochs", type=float, default=1.0, help="기본 1. 1 epoch 평가 후 필요하면 늘려 다시 돌린다")
@@ -103,6 +109,7 @@ def verify_masking(trainer, tokenizer, records: list[dict]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    base_id = resolve_base_id(args.base, args.base_id, base_is_dir=Path(args.base).is_dir())  # 학습 전에 멈춘다
     imports = check_training_imports()  # 데이터·토크나이저보다 먼저: 환경 문제를 check-only에서 잡는다
     train_records, eval_records, tools, summary = load_generated(args.data)
     thinking = bool(summary["render"]["thinking"])
@@ -132,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         "lengths": asdict(lengths),
         "training_estimate": estimate,
         "thinking": thinking,
+        "base_id": base_id,
     }
     (args.out / "preflight.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -190,8 +198,10 @@ def main(argv: list[str] | None = None) -> int:
     adapter_dir = args.out / "adapter"
     trainer.save_model(str(adapter_dir))
     tokenizer.save_pretrained(str(adapter_dir))
+    stamp_base_model(adapter_dir, base_id)  # 로컬 경로가 README 메타데이터에 남으면 HF 업로드가 거부된다
     manifest = {
         "base": args.base,
+        "base_id": base_id,
         "revision": args.revision,
         "git_commit": _git_commit(),
         "precision": "bf16 LoRA (no quantization)",
@@ -209,6 +219,6 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except CheckError as error:
+    except (CheckError, AdapterMetaError) as error:
         print(f"점검 실패: {error}", file=sys.stderr)
         raise SystemExit(2) from None
