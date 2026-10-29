@@ -13,6 +13,8 @@ from typing import Any, Literal
 
 from watt_contracts import SOURCE_FILES, UNITS
 
+from .refusal import Refusal
+
 Coverage = Literal["full", "partial", "none"]
 COVERAGES: tuple[str, ...] = ("full", "partial", "none")
 
@@ -239,6 +241,7 @@ class ToolResult:
 
     - `values`: 답변 수치(figures) 후보.
     - `facilities`: 설비 정보(이름·본부·설치유형·데이터 기간). `list_facilities`만 채운다.
+    - `refusal`: 거부 사유와 조회 가능한 기간·지표 대안. `refuse`만 채운다(figures 후보 아님).
     - `diagnostics`: 진단용 값(예: 원본÷보정 배율). **figures 후보가 아니다.** 답 조립은 이 값을 figures에 넣지 않고
       `answer_summary`에도 숫자로 인용하지 않는다(요약은 figures 값만 인용). 출력 허용 여부는 별도 확인 뒤 정한다.
       값이 `values`와 섞이지 않게 필드를 나눴다.
@@ -253,6 +256,7 @@ class ToolResult:
     notes: tuple[str, ...] = field(default=())
     diagnostics: tuple[ValueRow, ...] = field(default=())
     facilities: tuple[FacilityRecord, ...] = field(default=())
+    refusal: Refusal | None = None
 
     def __post_init__(self) -> None:
         if self.coverage not in COVERAGES:
@@ -271,6 +275,7 @@ class ToolResult:
             "notes": list(self.notes),
             "diagnostics": [v.to_dict() for v in self.diagnostics],
             "facilities": [f.to_dict() for f in self.facilities],
+            "refusal": self.refusal.to_dict() if self.refusal else None,
         }
 
 

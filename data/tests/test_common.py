@@ -46,8 +46,9 @@ def test_tool_result_to_dict_matches_schema_shape():
         "notes",
         "diagnostics",
         "facilities",
+        "refusal",
     ]
-    assert out["facilities"] == []
+    assert out["facilities"] == [] and out["refusal"] is None
     assert out["diagnostics"] == [] and out["usage"]["raw_check"] is None
     assert out["values"][0] == {
         "label": "2024-01",
