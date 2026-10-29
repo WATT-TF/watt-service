@@ -66,7 +66,7 @@ SPEC = ToolSpec(
 
 UTILIZATION = m.FACILITY_METRICS[1]
 PICK_DAY = frozenset({"max", "min"})
-LABEL_MATCHED, LABEL_JUDGED = "조건 만족 일수", "조건 판단 일수"
+LABEL_MATCHED, LABEL_JUDGED = "조건 만족 일수", "조건 값이 있는 일수"
 NOTE_TIE = "같은 값인 날이 여럿이면 가장 이른 날짜를 골랐다"
 
 
@@ -125,7 +125,7 @@ def _aggregate(
     label, unit, where = AGGREGATION_LABELS[how], daily.unit, f"where {condition.expression}"
     if target is UTILIZATION and how == "mean":
         utils = [util * 100 for row in daily.rows if (util := number(row, COL_UTILIZATION)) is not None]
-        formula = f"mean({COL_UTILIZATION}) × 100 over 설비-일 행 {where}(용량 가중 없음)"
+        formula = f"mean({COL_UTILIZATION}) × 100 over 설비-일 행(용량 가중 없음) {where}"
         row = ValueRow(
             label, sum(utils) / len(utils), unit, formula, None, window.start, window.end, None, len(daily.values)
         )
