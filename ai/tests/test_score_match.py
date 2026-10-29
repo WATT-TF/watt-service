@@ -33,6 +33,12 @@ def _by_key(result: dict) -> dict:
     }
 
 
+def _tier(want: list[dict], filter_text: str) -> str:
+    """값이 맞는 설비·기간 없는 figure 하나를 evidence 필터로만 판정한 결과."""
+    result = match_figures(want, _answer([_fig(1000.0)], (filter_text,)), TOL, ZERO)["figures"][0]
+    return CONFLICT if result["matched"] is None and result["conflicts"] else result["matched"]["meaning"]
+
+
 @pytest.mark.parametrize(
     ("expected", "actual", "ok"),
     [(1000, 1010, True), (1000, 990, True), (1000, 1010.01, False), (1000, 989.9, False),
@@ -148,13 +154,34 @@ def test_more_required_matches_beat_one_confirmed_match():
         ("설비ID == 'BR-PV01' and 일자 == 2025-01-10", CONFLICT),
         ("설비ID == 'BR-PV01' and 일자 ∈ 조건 만족일(02 강수량_mm >= 20)", UNKNOWN),  # 기간 조건 없음
         ("설비ID == 'BR-PV01' and 2025-01-01 <= 일자 <= 2025-01-31", CONFIRMED),
+        ("not (설비ID == 'BR-PV03') and 2025-01-01 <= 일자 <= 2025-01-31", UNKNOWN),  # 다른 설비 제외 ≠ 충돌
+        ("설비ID NOT IN [BR-PV03] and 2025-01-01 <= 일자 <= 2025-01-31", UNKNOWN),
+        ("설비ID == 'BR-PV01' or 2025-01-01 <= 일자 <= 2025-01-31", UNKNOWN),
+        ("설비ID == 'BR-PV01' 제외, 2025-01-01 <= 일자 <= 2025-01-31", UNKNOWN),
+        ("설비ID == 'BR-PV01' and (2025-01-01 <= 일자 <= 2025-01-31 or 일자 == 2025-02-01)", UNKNOWN),
     ],
 )
 def test_explicit_evidence_conditions_that_exclude_the_target_conflict(filter_text: str, tier: str):
     want = [_want("v", 1000.0, facility_id="BR-PV01", **PERIOD)]
-    result = match_figures(want, _answer([_fig(1000.0)], (filter_text,)), TOL, ZERO)["figures"][0]
-    got = CONFLICT if result["matched"] is None and result["conflicts"] else result["matched"]["meaning"]
-    assert got == tier
+    assert _tier(want, filter_text) == tier
+
+
+@pytest.mark.parametrize(
+    ("target", "filter_text"),
+    [
+        ({"facility_id": "BR-PV01"}, "not (설비ID == 'BR-PV01')"),  # BR-PV01 제외
+        (PERIOD, "2025-01-01 <= 일자 <= 2025-01-31 and 일자 == '2025-01-01'"),  # 1월 1일만
+        ({"facilities": ["BR-PV01", "BR-PV03"]}, "설비ID in [BR-PV01, BR-PV03] and 설비ID == 'BR-PV01'"),
+        ({"facility_id": "BR-PV01"}, "설비ID == 'BR-PV01' and 설비ID == 'BR-PV01'"),  # 같은 조건 반복도 확정하지 않음
+        (PERIOD, "not (2025-01-01 <= 일자 <= 2025-01-31)"),
+        # 부정 표현 없이 조건 밖에 ID·날짜가 있는 경우
+        ({"facility_id": "BR-PV01"}, "설비ID == 'BR-PV01', 비교 대상 BR-PV03"),
+        (PERIOD, "2025-01-01 <= 일자 <= 2025-01-31 and 일자 < 2025-01-15"),
+    ],
+)
+def test_filters_not_read_in_full_are_never_confirmed(target: dict, filter_text: str):
+    # 다른 차원은 "해당 없음"으로 두어 이 필터 하나만으로 판정이 갈리게 한다
+    assert _tier([_want("v", 1000.0, **target)], filter_text) == UNKNOWN
 
 
 def test_huge_integer_values_are_skipped():

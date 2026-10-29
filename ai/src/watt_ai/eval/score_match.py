@@ -5,11 +5,14 @@ then checked on facility and period:
 
 - the figure states them and they agree → confirmed
 - the figure states a different facility or period → conflict, never matched
-- the figure leaves them empty: the linked evidence filter is read, but only its
-  explicit conditions (``설비ID in [...]``·``설비ID == '...'``·``시작 <= 일자 <= 끝``·
-  ``일자 == ...``).  Same target → confirmed; a condition that leaves out part of
-  the expected target → conflict; a wider condition, an unreadable one or none →
-  unknown (matched, but the item needs review)
+- the figure leaves them empty: the linked evidence filter is read, but only a
+  single simple condition per dimension (``설비ID in [...]`` or ``설비ID == '...'``;
+  ``시작 <= 일자 <= 끝`` or ``일자 == ...``).  Same target → confirmed; a condition
+  that leaves out part of the expected target → conflict; a wider condition, none,
+  or anything not read in full → unknown (matched, but the item needs review).
+  "Not read in full" covers negation or ``or`` anywhere in the filter, two or more
+  conditions on the same dimension, and ids or dates outside those conditions —
+  no condition parser, so such filters are never confirmed or called a conflict.
 
 Pairs are assigned one-to-one over the whole item (maximum weight assignment) so
 the result does not depend on figure order.  Priority, in order: more required
@@ -30,6 +33,11 @@ FACILITY_IN = re.compile(r"설비ID\s*in\s*[\[(]([^\])]*)[\])]")
 FACILITY_EQ = re.compile(r"설비ID\s*==?\s*['\"]?((?:BR|SB)-PV\d{2})")
 DATE_RANGE = re.compile(r"(\d{4}-\d{2}-\d{2})\s*<=\s*일자\s*<=\s*(\d{4}-\d{2}-\d{2})")
 DATE_EQ = re.compile(r"일자\s*==?\s*['\"]?(\d{4}-\d{2}-\d{2})")
+# 부정·선택 조건이 섞이면 조건 전체의 뜻을 알 수 없다
+COMPOUND = re.compile(
+    r"(?<![A-Za-z0-9_])(?:not|or|except|exclud\w*)(?![A-Za-z0-9_])|[!~|¬]|제외|아닌|아니|빼고|말고|이외|또는|혹은",
+    re.IGNORECASE,
+)
 CONFIRMED, UNKNOWN, CONFLICT = "confirmed", "unknown", "conflict"
 # 우선순위: 필수 매칭 수 > 필수 중 확인됨 > 권장 매칭 수 > 권장 중 확인됨 (문항당 figure 99개 이하 전제)
 WEIGHTS = {
@@ -79,20 +87,22 @@ def _evidence_filter(answer: dict[str, Any], figure: dict[str, Any]) -> str:
 
 
 def _explicit_facilities(filter_text: str) -> set[str] | None:
-    """필터의 명시적 설비 조건. 조건이 없거나 그 밖의 위치에 설비 ID가 있으면(해석 불가) None."""
-    explicit = {fid for group in FACILITY_IN.findall(filter_text) for fid in FACILITY.findall(group)}
-    explicit |= set(FACILITY_EQ.findall(filter_text))
+    """필터의 단순 설비 조건 하나. 없음·둘 이상·부정이나 or·조건 밖의 설비 ID(해석 불가)면 None."""
+    groups = FACILITY_IN.findall(filter_text) + FACILITY_EQ.findall(filter_text)
+    if len(groups) != 1 or COMPOUND.search(filter_text):
+        return None
+    explicit = set(FACILITY.findall(groups[0]))
     if not explicit or set(FACILITY.findall(filter_text)) != explicit:
         return None
     return explicit
 
 
-def _explicit_ranges(filter_text: str) -> list[tuple[str, str]] | None:
-    """필터의 명시적 기간 조건. 조건이 없거나 그 밖의 위치에 날짜가 있으면(해석 불가) None."""
+def _explicit_range(filter_text: str) -> tuple[str, str] | None:
+    """필터의 단순 기간 조건 하나. 없음·둘 이상·부정이나 or·조건 밖의 날짜(해석 불가)면 None."""
     ranges = DATE_RANGE.findall(filter_text) + [(day, day) for day in DATE_EQ.findall(filter_text)]
-    if not ranges or set(DATE.findall(filter_text)) != {day for pair in ranges for day in pair}:
+    if len(ranges) != 1 or COMPOUND.search(filter_text) or set(DATE.findall(filter_text)) != set(ranges[0]):
         return None
-    return ranges
+    return ranges[0]
 
 
 def _facility(expected: dict[str, Any], figure: dict[str, Any], filter_text: str) -> tuple[str, str]:
@@ -122,14 +132,14 @@ def _period(expected: dict[str, Any], figure: dict[str, Any], filter_text: str) 
             return CONFLICT, f"figure 기간 {got[0]}~{got[1]}"
     if all(isinstance(value, str) for value in got):
         return CONFIRMED, "figure 기간"
-    ranges = _explicit_ranges(filter_text)
-    if ranges is None:
+    explicit = _explicit_range(filter_text)
+    if explicit is None:
         return UNKNOWN, "기간 확인 불가"
-    if want in ranges:
+    if explicit == want:
         return CONFIRMED, "evidence 기간"
-    if not any(start <= want[0] and want[1] <= end for start, end in ranges):
-        return CONFLICT, f"evidence 기간 {ranges}"
-    return UNKNOWN, f"evidence 기간이 더 넓음 {ranges}"
+    if not (explicit[0] <= want[0] and want[1] <= explicit[1]):
+        return CONFLICT, f"evidence 기간 {explicit[0]}~{explicit[1]}"
+    return UNKNOWN, f"evidence 기간이 더 넓음 {explicit[0]}~{explicit[1]}"
 
 
 def meaning(expected: dict[str, Any], figure: dict[str, Any], answer: dict[str, Any]) -> tuple[str, list[str]]:
