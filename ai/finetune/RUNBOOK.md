@@ -62,6 +62,8 @@ torch(cu132)와 torchvision(cu130)의 CUDA 표기가 다르지만 이 조합으�
 |---|---|---|
 | (학습) `from peft import LoraConfig`에서 `RuntimeError: operator torchvision::nms does not exist` | `--system-site-packages` venv에 uv가 requirements 의존성으로 새 torch를 깔았고, 시스템 torchvision은 Pod 이미지 torch용이라 빌드 불일치 | 빈 venv에 requirements의 torch·torchvision 짝을 PyTorch 인덱스에서 함께 설치(위 명령). `train_lora.py --check-only`가 학습 import를 먼저 확인하고 `preflight.json`의 `imports`에 버전을 남긴다 |
 | `Engine core initialization failed` | 그 위에 `FileNotFoundError: ... 'ninja'` — 커널 JIT 빌드에 ninja 실행 파일이 없음 | `apt-get install -y ninja-build`, `vllm download-kernels` 후 서버를 다시 띄운다 |
+| (FP8 서빙) "NVCC version must be at least 12.9" 경고 뒤 `deepgemm_post_process_fp8_weight_block`에서 `Engine core initialization failed` | GPU Pod nvcc가 12.9 미만(`nvcc --version`). 가중치 로딩은 정상이고 DeepGEMM 가중치 후처리 단계에서 실패 — 변환본(`quantize_fp8.py`) 문제가 아님 | FP8 서빙을 `VLLM_USE_DEEP_GEMM=0`으로 띄운다(e1 실측: bf16 대비 ±1%p 이내). BF16 서빙·RNGD Pod(`furiosa-llm serve`)에는 해당 없음 |
+| (HF 업로드) 어댑터 업로드가 README 메타데이터 오류로 거부 | `--base`를 로컬 폴더로 주면 PEFT가 그 경로를 `adapter_config.json`·README `base_model:`에 씀 | `train_lora.py`가 저장 직후 `--base-id`(HF id, `--base`가 HF id면 그 값)로 고쳐 쓴다. 이미 저장된 어댑터: `python ai/finetune/adapter_meta.py <어댑터 폴더> --base-id Qwen/Qwen3-8B` |
 
 서버는 `nohup`으로 백그라운드 실행하고 로그를 파일로 남긴다(SSH가 끊겨도 계속 돈다). 준비되면 `/v1/models`가 응답한다.
 
@@ -180,6 +182,7 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/f
 
 - 시간(1 epoch): 학습 1.31~2.61시간(H100 PCIe, 2단계 실측 토큰 기준) + 병합 10분 + 양자화 5~10분 + 업로드 15~30분(병합본 약 16GB + FP8 약 8GB) + 평가 2회 40~60분.
 - **FP8 서빙 조건**: `lora-fp8-gpu`는 `VLLM_USE_DEEP_GEMM=0`(DeepGEMM 끔)으로 쟀다(e1 실측: 인자 일치 87.1%, bf16 86.1% — ±1%p 이내). 다시 잴 때 같은 조건을 쓴다.
+  이유: GPU Pod nvcc < 12.9라 DeepGEMM 가중치 후처리에서 엔진 초기화가 실패한다(준비 절 환경 문제 해결 표). RNGD Pod에는 해당 없음.
 - **양자화 손실 분리**: `lora-bf16-gpu` 대 `lora-fp8-gpu`(같은 GPU·같은 vLLM·같은 병합본, 정밀도만 다름). 파인튜닝 효과는 `base-bf16-gpu` 대 `lora-bf16-gpu`.
 - FP8 블록 양자화 서빙은 GPU·vLLM 버전에 따라 지원이 다르다(H100·L40S 등 FP8 지원 GPU 권장). A100이면 먼저 `--limit 20` smoke로 뜨는지 확인하고,
   안 되면 `lora-fp8-gpu` 열은 "미측정(GPU 미지원)"으로 남긴다.
@@ -490,6 +493,7 @@ done
 
 ```bash
 export HF_TOKEN=<쓰기 토큰> HF_REPO_ID=<조직>/<저장소>        # 셸·.env에만. 명령·문서에 값을 쓰지 않는다
+python ai/finetune/adapter_meta.py out/lora_e1/adapter --base-id Qwen/Qwen3-8B  # 수정 전 학습분(e1)만: 로컬 경로 메타데이터 → HF id
 huggingface-cli upload "$HF_REPO_ID" out/lora_e1/adapter  "$RUN_ID/adapter"  --private
 huggingface-cli upload "$HF_REPO_ID" out/merged_e1        "$RUN_ID/merged"   --private
 huggingface-cli upload "$HF_REPO_ID" out/base_fp8         "$RUN_ID/base_fp8"      --private
