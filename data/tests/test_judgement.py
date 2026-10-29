@@ -317,3 +317,13 @@ def test_contract_examples_on_real_data():
     # 수치 없이 거절하면 계산에 쓴 행이 없어 UNIT_CORRECTED_2025H1은 넣지 않는다(주최 측 회신 2026-10-29)
     assert _status_caveats(judge((named,), frames)) == ("refused", ("SHORT_HISTORY_FACILITY",))
     assert _status_caveats(judge((mixed,), frames)) == ("partial", ("UNIT_CORRECTED_2025H1", "SHORT_HISTORY_FACILITY"))
+
+
+@pytest.mark.parametrize("dash", ["\u2010", "\u2011", "\u2013", "\u2212", "\uff0d"])
+def test_dash_characters_in_period_judge_like_ascii(frames, dash):
+    """판정기는 LLM이 낸 원래 인자로 기간을 다시 해석한다. 하이픈 모양 문자도 ASCII와 같은 판정이어야 한다(WATT-103)."""
+    ascii_result = _judge(frames, _gen(frames, ["XA-PV01"], "2023-10-01", "2023-11-30"))
+    result = _judge(frames, _gen(frames, ["XA-PV01"], f"2023{dash}10{dash}01", f"2023{dash}11{dash}30"))
+    assert _status_caveats(result) == _status_caveats(ascii_result)
+    assert result.calls[0].reasons == ascii_result.calls[0].reasons
+    assert "period_clipped" in result.calls[0].reasons and "OUT_OF_SCOPE" in result.caveats

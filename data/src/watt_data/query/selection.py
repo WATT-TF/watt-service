@@ -18,6 +18,13 @@ SUPPORTED_START, SUPPORTED_END = date(2023, 11, 1), date(2026, 8, 31)
 
 _DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 _MONTH = re.compile(r"^(\d{4})-(\d{2})$")
+# 하이픈처럼 보이는 문자: U+2010~2015(하이픈·줄바꿈 없는 하이픈·figure dash·en dash·em dash·가로줄), U+2212(마이너스), U+FE63(작은 하이픈), U+FF0D(전각 하이픈)
+_HYPHENS = str.maketrans(dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d"), "-"))
+
+
+def normalize_hyphens(text: str) -> str:
+    """날짜에 쓰인 하이픈 모양 문자를 일반 하이픈으로 바꾼다. 날짜 인자(start_date·end_date)에만 쓴다."""
+    return text.translate(_HYPHENS)
 
 
 @dataclass(frozen=True)
@@ -53,7 +60,7 @@ class FacilitySelection:
 
 def parse_day(text: str, *, is_end: bool, field: str) -> date | ToolError:
     """`YYYY-MM-DD` 또는 `YYYY-MM`. 월만 오면 시작은 1일, 끝은 말일."""
-    value = str(text).strip()
+    value = normalize_hyphens(str(text).strip())
     try:
         if match := _DAY.match(value):
             return date(int(match[1]), int(match[2]), int(match[3]))

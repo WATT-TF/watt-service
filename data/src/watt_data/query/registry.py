@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 from .common import ToolError, ToolResult
 from .declaration import Tool, ToolCall
 from .frames import Frames
-from .selection import FacilitySelection, clip, expand_facilities, parse_period, split_members
+from .selection import FacilitySelection, clip, expand_facilities, normalize_hyphens, parse_period, split_members
 from .tools import capacity, conditional, facilities, generation, monthly, ranking, refuse, settlement, smp, weather
 
 TOOLS: tuple[Tool, ...] = (
@@ -63,6 +63,10 @@ def prepare(tool: Tool, args: Any, frames: Frames) -> ToolCall | ToolError:
     spec = tool.spec
     if not isinstance(args, Mapping):
         return ToolError("bad_arguments", "인자는 JSON 객체여야 한다")
+    args = {
+        k: normalize_hyphens(v) if k in ("start_date", "end_date") and isinstance(v, str) else v
+        for k, v in args.items()
+    }
     error = _schema_error(spec.name, args)
     if error:
         return error

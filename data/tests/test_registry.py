@@ -135,3 +135,30 @@ def test_call_runs_registered_tool(monkeypatch):
     monkeypatch.setattr(registry, "_BY_NAME", tools)
     result = registry.call("get_settlement", {"start_date": "2024-01", "end_date": "2024-01"}, FRAMES)
     assert isinstance(result, ToolResult) and seen[0].members.included == ("XA-PV01", "XB-PV01")
+
+
+DASHES = ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212", "\ufe63", "\uff0d"]
+
+
+@pytest.mark.parametrize("dash", DASHES)
+@pytest.mark.parametrize(
+    ("start", "end"), [("2026-03-05", "2026-04-15"), ("2026-03", "2026-04"), ("2026-03", "2026-04-15")]
+)
+def test_prepare_normalizes_dash_characters_in_start_and_end(dash, start, end):
+    ascii_call = _prepare("get_generation", {"start_date": start, "end_date": end})
+    call = _prepare("get_generation", {"start_date": start.replace("-", dash), "end_date": end.replace("-", dash)})
+    assert isinstance(call, ToolCall) and call.period == ascii_call.period
+    assert (call.args["start_date"], call.args["end_date"]) == (start, end)
+
+
+@pytest.mark.parametrize("dash", DASHES)
+def test_prepare_leaves_facility_ids_and_free_text_untouched(dash):
+    ids = [f"XA{dash}PV01"]
+    call = _prepare("get_generation", {"start_date": "2026-03", "end_date": "2026-04", "facility_ids": ids})
+    assert isinstance(call, ToolCall) and call.args["facility_ids"] == ids  # 설비 이름 해석은 기호를 따로 무시한다
+    refuse = _prepare("refuse", {"reason": "item_not_in_data", "requested": f"2024{dash}06 인버터 효율"})
+    assert isinstance(refuse, ToolCall) and refuse.args["requested"] == f"2024{dash}06 인버터 효율"
+
+
+def test_prepare_still_rejects_other_date_separators():
+    assert isinstance(_prepare("get_generation", {"start_date": "2026/03", "end_date": "2026-04"}), ToolError)

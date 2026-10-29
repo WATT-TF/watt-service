@@ -16,6 +16,7 @@ from watt_data.query.selection import (
     match_items,
     named_facilities,
     overlap,
+    parse_day,
     parse_period,
     split_members,
 )
@@ -156,3 +157,26 @@ def test_expand_is_unchanged_by_item_matching():
 )
 def test_is_short_history_by_data_period(span, short):
     assert is_short_history(span) is short
+
+
+DASHES = ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212", "\ufe63", "\uff0d"]
+
+
+@pytest.mark.parametrize("dash", DASHES)
+def test_parse_day_accepts_dash_like_characters_like_ascii(dash):
+    assert parse_day(f"2024{dash}06{dash}05", is_end=False, field="start_date") == date(2024, 6, 5)
+    assert parse_day(f"2024{dash}06", is_end=False, field="start_date") == date(2024, 6, 1)
+    assert parse_day(f"2024{dash}06", is_end=True, field="end_date") == date(2024, 6, 30)
+    assert parse_period(f"2024{dash}02", f"2024{dash}02") == Period(date(2024, 2, 1), date(2024, 2, 29))
+
+
+@pytest.mark.parametrize("dash", DASHES)
+def test_nonexistent_date_is_still_bad_date_after_normalizing(dash):
+    result = parse_day(f"2024{dash}02{dash}30", is_end=False, field="start_date")
+    assert isinstance(result, ToolError) and result.code == "bad_date"
+
+
+@pytest.mark.parametrize("text", ["2024/06", "2024.06", "2024_06", "2024-06-", "2024\u00ad06", "20240601"])
+def test_parse_day_still_rejects_other_separators_and_malformed_text(text):
+    result = parse_day(text, is_end=False, field="start_date")
+    assert isinstance(result, ToolError) and result.code == "bad_date"
