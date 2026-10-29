@@ -162,3 +162,12 @@ def test_excluded_day_reasons_cover_all_tools():
     )
     for reason in EXCLUDED_DAY_REASONS:
         assert ExcludedDays(reason, 1).reason == reason
+
+
+@pytest.mark.parametrize("raw", ["NaN", "nan", "inf", "-inf", "", "  ", "abc"])
+def test_number_treats_non_finite_and_blank_as_missing(raw):
+    """NaN·무한대는 결측으로 다룬다(합계·최댓값을 망가뜨리지 않게). 0과 쉼표 숫자는 그대로."""
+    from watt_data.query.csv_io import number
+
+    assert number({"x": raw}, "x") is None
+    assert number({"x": "0"}, "x") == 0.0 and number({"x": "1,234.5"}, "x") == 1234.5
