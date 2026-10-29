@@ -109,6 +109,8 @@ def metrics(expected: Expected, items: list[dict[str, Any]], policy: dict[str, A
         "auto_ok": auto_ok,
         "untraced_numbers": sum(len(trace["untraced"]) for trace in traces if trace),
         "bad_source_refs": sum(len(trace["bad_source_refs"]) for trace in traces if trace),
+        "ref_mismatch": sum(len(trace["ref_mismatch"]) for trace in traces if trace),
+        "ref_unverified": sum(len(trace["ref_unverified"]) for trace in traces if trace),
         "pass_line_met": None if auto_ok == len(traces) else False,
         "score": {"basis": "manual_pending", "range": None},
     }
@@ -157,7 +159,10 @@ def manual_review(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             rows.append({"query_id": item["query_id"], "kind": "거부 대안 문장", "detail": refusal["summary"]})
         trace = item["trace"]
         if trace and not trace["auto_ok"]:
-            detail = f"추적 안 된 숫자 {trace['untraced']}, 잘못된 source_ref {trace['bad_source_refs']}"
+            detail = (
+                f"추적 안 된 숫자 {trace['untraced']}, 잘못된 source_ref {trace['bad_source_refs']}, "
+                f"참조 범위 충돌 {trace['ref_mismatch']}, 참조 조건 해석 불가 {trace['ref_unverified']}"
+            )
             rows.append({"query_id": item["query_id"], "kind": "근거 추적", "detail": detail})
     return rows
 

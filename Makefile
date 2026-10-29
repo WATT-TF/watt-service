@@ -75,7 +75,7 @@ public:
 # 에이전트를 다시 돌리지 않고 리포트만 팀 기대값(ai/eval_expected)과 대조한다. 공식 점수가 아니다.
 score:
 	@test -n "$(REPORTS)" || { echo 'REPORTS="out/public-a.json out/public-b.json" 를 지정하세요' >&2; exit 2; }
-	$(PY) -m watt_ai.eval.score --reports $(REPORTS) --out $(SCORE_OUT)
+	$(PY) -m watt_ai.eval.score --reports $(REPORTS) --out "$(SCORE_OUT)"
 
 COMPOSE ?= docker compose
 N ?= 1

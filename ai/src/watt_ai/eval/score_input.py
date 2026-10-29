@@ -26,7 +26,7 @@ SOURCE_FILES = {"generation": "01", "weather": "02", "smp": "03"}
 
 # 팀 내부 판정 정책. 바꾸면 version을 올린다. 명세 07에 산식이 있는 값과 팀이 정한 값을 나눠 적는다.
 POLICY: dict[str, Any] = {
-    "version": "internal-2026-10-29.1",
+    "version": "internal-2026-10-29.2",
     "label": "내부 회귀·진단 결과(팀 기대값 기준, 공식 채점 아님)",
     "spec": {"time_limit_s": 120, "latency_target_s": 30, "retry_count_missing_as": 0},
     "internal": {
@@ -35,6 +35,8 @@ POLICY: dict[str, Any] = {
         "확인할 수 없으면 확인 필요",
         "not_scored_files": "시간 초과·종료 코드≠0 실행이 남긴 결과 파일은 진단용으로만 읽는다",
         "proportional_scores": "산식이 명세에 없는 지표(한계·거부·스키마)의 점수는 비례 가정",
+        "trace": "요약 숫자는 figures·evidence(기간·설비 번호·비교 조건)로만 추적하고 질문에만 있는 숫자는 추적하지 않는다. "
+        "figure의 설비·기간이 참조 evidence의 단순 조건 범위를 벗어나면 충돌, 조건을 해석할 수 없으면 확인 필요",
     },
     "pass_lines": {"numeric": 9 / 11, "limit": 0.9, "refusal": 1.0, "schema_first": 0.9, "evidence": 1.0},
     "points": {"numeric": 20, "evidence": 20, "limit": 20, "refusal": 10, "schema": 10, "latency": 5},

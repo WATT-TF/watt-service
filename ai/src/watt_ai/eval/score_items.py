@@ -175,7 +175,7 @@ def judge_item(
     state = answer_state(item)
     limit = judge_limit(expected, state)
     schema_result = judge_schema(state, schema)
-    trace = trace_summary(state["answer"], (item or {}).get("question", "")) if state["usable"] else None
+    trace = trace_summary(state["answer"]) if state["usable"] else None
     numeric = judge_numeric(expected, state, tolerance, policy["internal"]["zero_abs_tolerance"])
     answer = state["answer"] or {}
     caveats_ok = not any(reason.startswith("missing_caveat") for reason in limit["reasons"])

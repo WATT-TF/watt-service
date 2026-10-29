@@ -86,7 +86,7 @@ def _evidence_filter(answer: dict[str, Any], figure: dict[str, Any]) -> str:
     return ""
 
 
-def _explicit_facilities(filter_text: str) -> set[str] | None:
+def explicit_facilities(filter_text: str) -> set[str] | None:
     """필터의 단순 설비 조건 하나. 없음·둘 이상·부정이나 or·조건 밖의 설비 ID(해석 불가)면 None."""
     groups = FACILITY_IN.findall(filter_text) + FACILITY_EQ.findall(filter_text)
     if len(groups) != 1 or COMPOUND.search(filter_text):
@@ -97,7 +97,7 @@ def _explicit_facilities(filter_text: str) -> set[str] | None:
     return explicit
 
 
-def _explicit_range(filter_text: str) -> tuple[str, str] | None:
+def explicit_range(filter_text: str) -> tuple[str, str] | None:
     """필터의 단순 기간 조건 하나. 없음·둘 이상·부정이나 or·조건 밖의 날짜(해석 불가)면 None."""
     ranges = DATE_RANGE.findall(filter_text) + [(day, day) for day in DATE_EQ.findall(filter_text)]
     if len(ranges) != 1 or COMPOUND.search(filter_text) or set(DATE.findall(filter_text)) != set(ranges[0]):
@@ -112,7 +112,7 @@ def _facility(expected: dict[str, Any], figure: dict[str, Any], filter_text: str
     got = figure.get("facility_id")
     if isinstance(got, str) and got != "ALL":
         return (CONFIRMED, "figure 설비") if {got} == want else (CONFLICT, f"figure 설비 {got}")
-    explicit = _explicit_facilities(filter_text)
+    explicit = explicit_facilities(filter_text)
     if explicit is None:
         return UNKNOWN, "설비 확인 불가"
     if explicit == want:
@@ -132,7 +132,7 @@ def _period(expected: dict[str, Any], figure: dict[str, Any], filter_text: str) 
             return CONFLICT, f"figure 기간 {got[0]}~{got[1]}"
     if all(isinstance(value, str) for value in got):
         return CONFIRMED, "figure 기간"
-    explicit = _explicit_range(filter_text)
+    explicit = explicit_range(filter_text)
     if explicit is None:
         return UNKNOWN, "기간 확인 불가"
     if explicit == want:
