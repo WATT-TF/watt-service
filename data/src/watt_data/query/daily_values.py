@@ -148,12 +148,13 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, only_days: Con
             counts["capacity_missing"] = counts.get("capacity_missing", 0) + 1
     ranked = {(facility_id, day.day) for day in found.days if day.day in values for facility_id in day.by_facility}
     used = tuple(row for row in picked.rows if (row[COL_FACILITY_ID], row[COL_DATE]) in ranked)
-    seen = {(row[COL_FACILITY_ID], row[COL_DATE]) for row in picked.rows}
+    # 행이 없는 설비-일과 행은 있지만 발전량이 빈 설비-일을 함께 센다(발전량·정산과 같은 기준)
+    generation = {(row[COL_FACILITY_ID], row[COL_DATE]): number(row, COL_GENERATION) for row in picked.rows}
     missing = sum(
         1
         for current in _days(window, only_days)
         for facility_id in _expected(included, periods, current)
-        if (facility_id, current.isoformat()) not in seen
+        if generation.get((facility_id, current.isoformat())) is None
     )
     columns = (COL_CAPACITY,) if per_capacity else ()
     evidence = (

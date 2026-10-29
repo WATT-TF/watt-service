@@ -9,6 +9,7 @@ import pytest
 
 from watt_data.query import registry
 from watt_data.query.common import ToolResult
+from watt_data.query.judgement import CallRecord, judge
 
 IRR, TEMP, SNOW = "일사합_MJm2", "평균기온_C", "적설최대_cm"
 SMP_COL = "SMP_주간평균_07to18"
@@ -117,6 +118,20 @@ def test_zero_capacity_day_has_no_denominator_and_does_not_crash(make_frames, we
     )
     result = _call(frames, metric="kwh_per_kw_mj", facility_ids=["XA-PV01"], end_date="2024-07-01")
     assert result.values == () and result.coverage == "none" and _excluded(result) == [("capacity_missing", 1)]
+
+
+@pytest.mark.parametrize("metric", ["kwh_per_mj", "kwh_per_kw_mj"])
+@pytest.mark.parametrize("blank", ["", "NaN"])
+def test_efficiency_blank_generation_counts_as_missing_and_gets_the_caveat(make_frames, weather_row, metric, blank):
+    # 행은 있지만 발전량이 빈 날: 순위에서 빼고(generation_missing) 결측 설비-일로도 센다 → ZERO_OR_MISSING_DAYS
+    rows = [_row("XA-PV01", "2024-07-01", "10"), _row("XA-PV01", "2024-07-02", blank)]
+    weather = [weather_row(day, {IRR: "10"}) for day in ("2024-07-01", "2024-07-02")]
+    frames = make_frames(rows, weather_rows=weather)
+    args = {"metric": metric, "start_date": "2024-07-01", "end_date": "2024-07-02", "facility_ids": ["XA-PV01"]}
+    result = registry.call("get_daily_ranking", args, frames)
+    assert _excluded(result) == [("generation_missing", 1)] and result.usage.missing_days == 1
+    judged = judge([CallRecord("get_daily_ranking", args, result)], frames)
+    assert "ZERO_OR_MISSING_DAYS" in judged.caveats
 
 
 # ── 돌려준 날 기준 usage ──────────────────────────────────────────────────

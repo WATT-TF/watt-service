@@ -115,6 +115,24 @@ def test_condition_runs_before_the_exclusion_counts(make_frames, gen_row, weathe
     assert _labels(result) == ["01"] and _excluded(result) == [("irradiance_zero", 1)]
 
 
+def test_snow_no_record_note_is_limited_to_days_that_meet_the_condition(make_frames, weather_row):
+    # 첫날에 적설 기록이 있으므로 "요청 기간에 기록이 없다"고 말하면 틀린다
+    weather = [
+        weather_row("2024-07-01", {SNOW: "5", TEMP: "-5"}),
+        weather_row("2024-07-02", {TEMP: "10"}),
+        weather_row("2024-07-03", {TEMP: ""}),  # 조건을 판단하지 못한 날
+    ]
+    frames = make_frames([], weather_rows=weather)
+    args = {"metric": "적설", "end_date": "2024-07-03", "condition_metric": "평균기온"}
+    warm = _call(frames, **args, operator=">", threshold=0)
+    assert warm.values == () and "조건을 만족한 날에는 적설 기록이 없다(빈 날을 영으로 채우지 않았다)" in warm.notes
+    assert NOTE_CONDITION_MISSING in warm.notes and not any("요청 기간에" in note for note in warm.notes)
+    none = _call(frames, **args, operator=">", threshold=100)
+    assert NOTE_NO_MATCH in none.notes and not any("기록이 없다" in note for note in none.notes)
+    cold = _call(frames, **args, operator="<", threshold=0)
+    assert [v.value for v in cold.values] == [5.0]
+
+
 def test_no_day_satisfies_the_condition(frames):
     result = _call(frames, metric="발전량", facility_ids=ONE, condition_metric="일사량", operator=">", threshold=100)
     assert result.values == () and result.coverage == "none" and NOTE_NO_MATCH in result.notes

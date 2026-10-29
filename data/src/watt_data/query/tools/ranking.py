@@ -106,7 +106,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
         *((condition_evidence(frames, condition, call.window, judged),) if condition and judged else ()),
     )
     notes = [
-        *_metric_notes(metric, daily, len(call.members.included) if call.members else 0),
+        *_metric_notes(metric, daily, len(call.members.included) if call.members else 0, judged),
         *((NOTE_CONDITION_MISSING,) if judged and judged.missing else ()),
         *((NOTE_NO_MATCH,) if judged and not judged.matched else ()),
         *((NOTE_FEWER,) if chosen and len(daily.values) < count else ()),
@@ -157,7 +157,9 @@ def _row(daily: DailyValues, day: str, value: float, rank: int) -> ValueRow:
     return ValueRow(day, value, daily.unit, daily.formula, None, current, current, rank, 1)
 
 
-def _metric_notes(metric: m.Metric, daily: DailyValues, facility_count: int) -> tuple[str, ...]:
+def _metric_notes(
+    metric: m.Metric, daily: DailyValues, facility_count: int, judged: ConditionDays | None
+) -> tuple[str, ...]:
     """항목별 안내 문장. 뺀 날이 있을 때만 그 사유 문장을 붙인다."""
     reasons = {e.reason for e in daily.excluded}
     if metric.name in EFFICIENCY:
@@ -182,8 +184,17 @@ def _metric_notes(metric: m.Metric, daily: DailyValues, facility_count: int) -> 
     return (
         *((NOTE_BLANK,) if "metric_missing" in reasons else ()),
         *((NOTE_NO_ROW,) if "no_row" in reasons else ()),
-        *sparse_notes(metric, daily.evidence[0].row_count > 0, empty=not daily.values),
+        *_sparse_notes(metric, daily, judged),
     )
+
+
+def _sparse_notes(metric: m.Metric, daily: DailyValues, judged: ConditionDays | None) -> tuple[str, ...]:
+    """적설 안내. 조건이 있으면 "기록 없음"은 조건을 만족한 날에 한정한다(요청 기간 전체로 말하지 않는다)."""
+    if judged is None or daily.values:
+        return sparse_notes(metric, daily.evidence[0].row_count > 0, empty=not daily.values)
+    if metric.sparse and judged.matched:
+        return (f"조건을 만족한 날에는 {metric.name} 기록이 없다(빈 날을 영으로 채우지 않았다)",)
+    return ()  # 만족한 날이 없거나 조건을 판단하지 못한 날은 조건 안내 문장이 설명한다
 
 
 TOOL = Tool(SPEC, run)
