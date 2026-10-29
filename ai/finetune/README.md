@@ -188,3 +188,8 @@ uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/*.json --o
 - 한 run JSON에 모델·엔드포인트(키·쿼리 제거)·temperature·프롬프트 버전·데이터 시드·정규화 규칙(`norm_v1`)·지표·문항별 결과가 남는다.
   같은 커밋·같은 데이터(`summary.json`)로 모델만 바꿔 비교한다. 결과 파일은 커밋하지 않는다(PR 본문·DEC에 표만 붙인다).
 - `--limit N`으로 먼저 몇 문항만 돌려 접속·파서를 확인한다(`parse_sources.content`가 0이 아니면 서버 tool-call 파서 설정 문제).
+- 정답은 학습 목표 호출(`tool_calls`) 하나와, 같은 답을 얻는 다른 타당한 계획(`meta.also_accept`, 예: 설비 하나를 물을 때
+  그 설비 본부로 좁힌 `list_facilities`) 중 어느 것이든 인정한다. 학습 데이터에는 `tool_calls`만 들어간다.
+  도구를 부르지 않고 답하면 설비표로 답할 수 있는 질문이어도 오답이다(근거가 도구 실행 결과여야 한다). `summary.json`의 `answer_policy`.
+- `examples <run> --tool <도구>`: 그 도구의 불일치 문항(정답·예측 예시, 예측 인자 모양별 건수).
+  `rescore <run> [--relabel]`: 모델을 다시 부르지 않고 지금 규칙·정답으로 다시 채점한다(결과에 `rescored` 출처가 남는다).

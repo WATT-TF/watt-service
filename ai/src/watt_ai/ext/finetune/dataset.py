@@ -10,6 +10,13 @@ from typing import Any
 from .generate import Generated, GenerationConfig, Sample
 from .render import messages, render_completion, render_prompt
 
+# 정답 인정 범위(평가 채점과 함께 읽는다). summary.json에 그대로 남긴다.
+ANSWER_POLICY = (
+    "정답은 tool_calls(학습 목표)와 meta.also_accept(같은 답을 얻는 다른 타당한 계획, 평가에서만 인정) 중 어느 것이든 된다",
+    "도구를 부르지 않고 답한 응답은 system 프롬프트 설비표로 답할 수 있는 질문이어도 오답이다"
+    "(모든 답은 도구 실행 결과를 근거로 해야 한다)",
+)
+
 
 def to_record(sample: Sample, system: str, tools: Sequence[dict[str, Any]], *, thinking: bool) -> dict[str, Any]:
     """TRL prompt-completion 형식 + 확인용 대화·메타."""
@@ -22,6 +29,8 @@ def to_record(sample: Sample, system: str, tools: Sequence[dict[str, Any]], *, t
             "group": sample.group,
             "split": sample.split,
             "holdout": list(sample.holdout),
+            # 평가에서 tool_calls와 함께 정답으로 인정할 다른 계획(학습 목표 아님)
+            "also_accept": [[{"name": c.name, "arguments": c.arguments} for c in plan] for plan in sample.alternatives],
         },
     }
 
@@ -61,6 +70,7 @@ def summarize(
             "train_templates": sorted({s.template_id for s in result.train}),
             "rejected_as_close_to_public": result.rejected_public,
         },
+        "answer_policy": list(ANSWER_POLICY),
         "train": _distribution(result.train),
         "eval": _distribution(result.eval),
     }

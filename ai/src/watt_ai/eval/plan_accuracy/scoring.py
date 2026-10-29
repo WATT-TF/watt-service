@@ -2,6 +2,7 @@
 
 - tool_match: 호출한 도구 이름의 다중집합이 정답과 같음
 - args_exact: 정규화한 호출의 다중집합이 정답과 같음(도구 이름 포함)
+  정답은 expected 하나와 생성기가 함께 인정한 계획(alternatives) 중 어느 것이든 된다.
 - schema_valid: 응답에 호출이 하나 이상 있고 모든 호출이 선언 스키마·설비 펼침·기간 해석을 통과
 정답이 없는 문항(공개 질문)은 tool_match·args_exact를 None으로 두고 비율 계산에서 뺀다.
 
@@ -50,8 +51,9 @@ def score(item: EvalItem, prediction: Prediction, normalizer: Normalizer, criter
     valid = bool(calls) and not errors
     if item.expected is None:
         return SampleScore(item, prediction, calls, errors, valid, None, None)
-    names = Counter(c.name for c in calls) == Counter(c.name for c in item.expected)
-    exact = Counter(map(normalizer.key, calls)) == Counter(map(normalizer.key, item.expected))
+    names = any(Counter(c.name for c in calls) == Counter(c.name for c in plan) for plan in item.accepted)
+    keys = Counter(map(normalizer.key, calls))
+    exact = any(keys == Counter(map(normalizer.key, plan)) for plan in item.accepted)
     return SampleScore(item, prediction, calls, errors, valid, names, exact)
 
 

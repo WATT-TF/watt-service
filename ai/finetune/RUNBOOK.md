@@ -54,6 +54,15 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/f
 
 - 시간: 합성 800문항 × 문항당 0.5~1.5초(프롬프트 약 4천 토큰 prefill + 짧은 출력, 순차 요청) = 400~1,200초 ≈ 7~20분, 공개 20문항 1분 미만.
 - smoke에서 `parse_sources.content`가 0인지 먼저 본다(아니면 서버 파서 옵션 확인).
+- 불일치 확인과 다시 채점(모델 재호출 없음):
+
+```bash
+# 한 도구의 불일치 문항: 예측 인자 모양별 건수 + 정답·예측 예시 5건
+uv run python -m watt_ai.eval.plan_accuracy examples out/plan_accuracy/base_bf16_gpu_synthetic.json --tool list_facilities --n 5
+# 정규화·채점 규칙이나 생성기 정답(--relabel, 같은 커밋으로 out/finetune을 다시 만든 뒤)이 바뀌었을 때 기준선 갱신
+uv run python -m watt_ai.eval.plan_accuracy rescore out/plan_accuracy/base_bf16_gpu_synthetic.json --data out/finetune \
+  --relabel --out out/plan_accuracy/base_bf16_gpu_synthetic_rescored.json
+```
 
 ## 2. `train_lora.py --check-only` (5~10분)
 
@@ -65,6 +74,8 @@ python ai/finetune/train_lora.py --data out/finetune --base Qwen/Qwen3-8B --revi
 - `preflight.json`의 `training_estimate`가 **실측 평균 토큰**으로 예상 학습 시간을 낸다(처리량은 `--throughput` 가정값, 기본 2000·4000 토큰/초).
   3단계 시간은 이 값으로 다시 잡는다.
 - `lengths.total_max`가 4단계 빌드의 `--max-model-len 8192` 안에 드는지도 본다(넘으면 빌드 옵션을 다시 정한다).
+- **실측(2026-10-29, H100 PCIe 80GB, 커밋 `8affd65`)**: 템플릿 일치 50건, `total_max` 4,786토큰 → `max_seq_length` 4,864,
+  1 epoch 예상 1.31~2.61시간(처리량 4,000~2,000 토큰/초 가정). 8192 안에 들어 빌드 옵션은 그대로 둔다.
 
 ## 2-1. FP8 양자화 스크립트 검증: 베이스 → FP8 ↔ 공식 `Qwen/Qwen3-8B-FP8` (30~50분, 1단계 평가와 병행 가능)
 
@@ -88,6 +99,10 @@ python ai/finetune/quantize_fp8.py verify --candidate out/base_fp8 --reference /
 - 목표 형식(어떤 텐서를 FP8로, 스케일 이름·dtype·shape, 그대로 두는 텐서)은 공식 폴더의 config·헤더에서 읽는다.
   `quantize_manifest.json`의 `plan`에 그 결과(스케일 dtype·접미어, 그대로 두는 텐서 목록)가 남는다.
 - `out/base_fp8`은 4단계 RNGD 빌드 입력으로 그대로 쓴다(병합본과 같은 스크립트·같은 정밀도).
+- **실측(2026-10-29, H100 PCIe 80GB, 커밋 `8affd65`)**: 종료 코드 0, `metadata.match = true`, `kept_exact.rate = 1.0`,
+  `scale_rel_error = 0.0`(스케일이 공식본과 같음), `fp8_byte_match` 평균 97.0%, `dequant_rel_error` 우리 2.651% / 공식 2.661%.
+  판정: 스케일 계산은 공식본과 같고 복원 오차도 같은 수준이다. 바이트 차이(3%)는 FP8 반올림 경계에서 생긴 차이로 본다.
+  최종 판정은 4-A 관문(RNGD 평가 지표 비교)에서 한다.
 - 공식 양자화 도구(Furiosa SDK 등): 저장소 문서·P3-I02 기록에서 찾지 못함 — **대안 미확인**. 그래서 이 스크립트를 쓰고, 공식본과의 일치는 위 검증과 4단계 관문으로 확인한다.
 
 ## 3. 학습(1 epoch) → 병합 → GPU에서 BF16·FP8 각각 평가
@@ -210,6 +225,97 @@ done
 | `lora-fp8-rngd` | 병합 FP8(우리 양자화), RNGD | RNGD에서의 파인튜닝 효과(대 base-fp8-rngd). 관문 미통과면 "보류" |
 
 관문 결과(`gate_rngd.md`, `official-fp8-rngd` 대 `base-fp8-rngd`)는 최종표 아래에 따로 붙인다.
+
+## 6. (확장) 비중국 모델 베이스 비교 — RunPod GPU BF16
+
+P3-A01 본 경로(Qwen3-8B)와 별개다. **베이스만** 평가해 품질표에 열을 더한다(학습·병합·양자화는 하지 않는다). 코드 변경 없이 서버와 `EXT_LLM_MODEL`만 바꾼다.
+평가 세트는 모델 중립이다: 합성 홀드아웃은 `eval.jsonl`의 `messages`(system·user)와 `tools.json`을 OpenAI `tools`로 보내고, 채팅 템플릿은 서버가 모델 것으로 렌더링한다.
+
+후보는 RNGD에 미리 만든 FXB(SDK 2026.4 세대)가 있는 비중국 모델로 고른다(RNGD 성능표까지 이어 갈 수 있게).
+
+| 라벨 | 모델(HF) | 크기·BF16 용량 | 라이선스 | RNGD 아티팩트(furiosa-ai) | GPU 메모리 |
+|---|---|---|---|---|---|
+| `llama31-8b-bf16-gpu` | `meta-llama/Llama-3.1-8B-Instruct` | 8B · 약 16GB | Llama 3.1 Community(**gated**: HF에서 접근 승인 필요) | `Meta-Llama-3.1-8B-Instruct-FP8-dynamic` | 40GB 이상 |
+| `mistral-nemo-12b-bf16-gpu` | `mistralai/Mistral-Nemo-Instruct-2407` | 12B · 약 25GB | Apache-2.0 | `Mistral-Nemo-Instruct-2407-FP8` | 40GB 이상 |
+| `exaone4-32b-bf16-gpu` | `LGAI-EXAONE/EXAONE-4.0-32B` | 32B · 약 64GB | EXAONE AI Model License(비상업). PoC 비교용으로만 쓰고, 채택 전에 라이선스를 확인한다 | `EXAONE-4.0-32B-FP8`(4장) | **80GB**(A100 80GB·H100). 40GB GPU면 이 열은 "미측정" |
+
+공통 순서(모델마다 서버를 띄우고 → smoke → 전체 → 서버를 내린다. 동시에 둘을 띄우지 않는다):
+
+```bash
+export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_TEMPERATURE=0
+unset EXT_LLM_EXTRA_BODY                                 # thinking 키는 클라이언트가 학습 데이터 값(false)으로 넣는다. 모르는 템플릿은 무시
+run_eval() {  # $1 = 라벨, $2 = 파일 접두어
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label "$1" --limit 20 --out "out/plan_accuracy/$2_smoke.json" &&
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label "$1" --out "out/plan_accuracy/$2_synthetic.json" &&
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label "$1" --out "out/plan_accuracy/$2_public.json"
+}
+```
+
+smoke 결과를 보고 전체 평가로 넘어갈지 정한다. 위 함수는 smoke가 끝나면 바로 다음 단계로 가므로, 처음 한 모델은 smoke 줄만 따로 돌려 확인해도 된다.
+
+**6-1. Llama-3.1-8B-Instruct**
+
+```bash
+vllm serve meta-llama/Llama-3.1-8B-Instruct --revision <커밋> --host 127.0.0.1 --port 8000 \
+  --served-model-name llama31-8b --max-model-len 16384 \
+  --enable-auto-tool-choice --tool-call-parser llama3_json &
+export EXT_LLM_MODEL=llama31-8b
+run_eval llama31-8b-bf16-gpu llama31_8b_bf16_gpu
+```
+
+- 모델 내장 템플릿을 쓴다. smoke에서 `none`이 많으면 vLLM과 같은 버전 태그의 `examples/tool_chat_template_llama3.1_json.jinja`를
+  `--chat-template`으로 주고 다시 잰다. 어느 템플릿을 썼는지 기록한다.
+- reasoning 모델이 아니라 `--reasoning-parser`를 주지 않는다.
+
+**6-2. Mistral-Nemo-Instruct-2407 (12B)**
+
+```bash
+vllm serve mistralai/Mistral-Nemo-Instruct-2407 --revision <커밋> --host 127.0.0.1 --port 8000 \
+  --served-model-name mistral-nemo-12b --max-model-len 16384 \
+  --tokenizer-mode mistral --config-format mistral --load-format mistral \
+  --enable-auto-tool-choice --tool-call-parser mistral &
+export EXT_LLM_MODEL=mistral-nemo-12b
+run_eval mistral-nemo-12b-bf16-gpu mistral_nemo_12b_bf16_gpu
+```
+
+- `--tokenizer-mode mistral`은 HF 채팅 템플릿 대신 mistral_common으로 렌더링한다. smoke에서 `error`(HTTP 400)가 나오면
+  요청의 `chat_template_kwargs`를 거부한 것일 수 있다. 이때는 위 세 `mistral` 옵션을 빼고(HF 토크나이저·템플릿) 다시 띄운다. 어느 쪽으로 쟀는지 기록한다.
+
+**6-3. EXAONE-4.0-32B (80GB GPU에서만)**
+
+```bash
+vllm serve LGAI-EXAONE/EXAONE-4.0-32B --revision <커밋> --host 127.0.0.1 --port 8000 \
+  --served-model-name exaone4-32b --max-model-len 16384 --gpu-memory-utilization 0.92 \
+  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser deepseek_r1 &
+export EXT_LLM_MODEL=exaone4-32b
+run_eval exaone4-32b-bf16-gpu exaone4_32b_bf16_gpu
+```
+
+- 도구 호출 형식은 Qwen3과 같은 hermes(`<tool_call>`)이고 `enable_thinking`(기본 꺼짐)도 같다. 그래서 lenient 기준이 Qwen3처럼 의미를 갖는다.
+- reasoning 파서는 모델 카드 기준 `deepseek_r1`이다. RNGD furiosa-llm은 `exaone4`를 쓴다(`ai/serving/rngd/README.md` 1절).
+  `vllm serve --help`에 `exaone4`가 있으면 그것을 쓰고 기록한다. thinking을 끄므로 두 파서의 차이는 작을 것으로 예상하지만 확인하지 않았다.
+- transformers 4.54·vLLM 0.10 이상이 필요하다(`Exaone4ForCausalLM`).
+
+**판단 기준(smoke)**
+
+- `parse_sources`: `tool_calls`가 대부분이어야 한다. **Llama·Mistral은 hermes 형식이 아니라서 본문 대체 파싱(lenient)이 동작하지 않는다.**
+  그래서 이 두 모델은 strict와 lenient가 같고, 파서 실패는 `content`가 아니라 `none`으로 셈된다. `none`이 20건 중 몇 건 이상이면 템플릿·파서를 먼저 의심한다.
+- run JSON에는 문항별 원문 응답이 남지 않는다. `none`의 원인을 볼 때는 같은 서버에 `curl`로 한 문항을 직접 보내 `message.content`를 본다.
+
+**시간·디스크(추정).** 다운로드 약 105GB(16 + 25 + 64GB)로, Pod 볼륨은 150GB 이상을 잡는다. 서버 적재는 3~10분이다.
+합성 800문항은 8B 7~20분, 12B 10~25분, 32B 20~45분, 공개 질문은 각 1~2분이다. EXAONE까지 포함하면 약 2~3시간이다.
+
+**기록.** run JSON에는 서버 옵션이 남지 않는다. 그래서 모델마다 `vllm --version`과 serve 명령 전체(주소 제외)를
+`out/plan_accuracy/<접두어>.serve.txt`로 저장해 같이 올린다. 품질표는 5단계 `base-bf16-gpu` 파일 뒤에 이어 붙인다:
+
+```bash
+for set in synthetic public; do
+  uv run python -m watt_ai.eval.plan_accuracy compare \
+    out/plan_accuracy/base_bf16_gpu_$set.json out/plan_accuracy/llama31_8b_bf16_gpu_$set.json \
+    out/plan_accuracy/mistral_nemo_12b_bf16_gpu_$set.json out/plan_accuracy/exaone4_32b_bf16_gpu_$set.json \
+    --out out/plan_accuracy/compare_models_$set.md
+done
+```
 
 ## 산출물 저장
 

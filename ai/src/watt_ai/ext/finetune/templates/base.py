@@ -18,13 +18,15 @@ class Call:
 
 
 Filled = tuple[str, list[Call]]
+# 학습 목표는 두 번째 값 하나. 같은 답을 얻는 다른 타당한 계획이 있으면 세 번째 값으로 낸다(평가에서만 함께 인정).
+FilledWithAlternatives = tuple[str, list[Call], list[list[Call]]]
 
 
 @dataclass(frozen=True)
 class Template:
     template_id: str
     group: str  # 분포·샘플링 묶음: 도구 이름, 복합 질의는 "mixed"
-    fill: Callable[[SlotSampler], Filled]
+    fill: Callable[[SlotSampler], Filled | FilledWithAlternatives]
     stratum: str = ""  # 홀드아웃 묶음을 group보다 잘게 나눌 때(예: refuse 사유)
 
     @property

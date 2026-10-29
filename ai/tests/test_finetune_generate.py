@@ -173,3 +173,17 @@ def test_checker_partial_mode_rejects_fully_inside_or_outside(vocab):
     checker.canonical(
         Call("get_smp", {"kind": "주간평균", "start_date": "2026-07", "end_date": "2026-10"}), allow_partial=True
     )
+
+
+def test_single_facility_list_also_accepts_its_headquarters(vocab, result):
+    """설비 하나 정보 질문: 학습 목표는 전체 목록, 그 설비 본부로 좁힌 목록도 평가에서 인정한다."""
+    hq_of = {f.facility_id: f.headquarters for f in vocab.facilities}
+    samples = [s for s in [*result.train, *result.eval] if s.template_id == "lf_since"]
+    assert samples
+    for sample in samples:
+        assert sample.calls == (Call("list_facilities", {}),)
+        ((alternative,),) = sample.alternatives
+        assert alternative.name == "list_facilities"
+        assert alternative.arguments["headquarters"] in hq_of.values()
+    others = [s for s in [*result.train, *result.eval] if s.template_id != "lf_since"]
+    assert all(s.alternatives == () for s in others)

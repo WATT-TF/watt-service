@@ -55,6 +55,7 @@ class Sample:
     group: str
     split: str  # "train" | "eval"
     holdout: tuple[str, ...]  # 평가 샘플이 쓴 홀드아웃 요소: "template"·"alias"
+    alternatives: tuple[tuple[Call, ...], ...] = ()  # 평가에서 함께 인정할 다른 계획(학습 목표는 calls)
 
 
 def _seeded(seed: int, purpose: str) -> random.Random:
@@ -144,18 +145,25 @@ class _Retry(Exception):
     """같은 호출이 두 번 나온 경우처럼 버리고 다시 뽑을 샘플."""
 
 
+Plans = tuple[tuple[Call, ...], ...]
+
+
 def _fill(
     template: Template, sampler: SlotSampler, checker: CallChecker
-) -> tuple[str, tuple[Call, ...], list[tuple[str, str]]]:
+) -> tuple[str, tuple[Call, ...], list[tuple[str, str]], Plans]:
     sampler.used_aliases.clear()
-    question, calls = template.fill(sampler)
-    canonical = tuple(checker.canonical(c, allow_partial=template.group == PARTIAL_GROUP) for c in calls)
+    question, calls, *rest = template.fill(sampler)
+    allow_partial = template.group == PARTIAL_GROUP
+    canonical = tuple(checker.canonical(c, allow_partial=allow_partial) for c in calls)
     if len(set(map(repr, canonical))) != len(canonical):
         raise _Retry
-    return question, canonical, list(sampler.used_aliases)
+    alternatives = tuple(
+        tuple(checker.canonical(c, allow_partial=allow_partial) for c in plan) for plan in (rest[0] if rest else ())
+    )
+    return question, canonical, list(sampler.used_aliases), alternatives
 
 
-Accept = Callable[[Template, str, tuple[Call, ...], list[tuple[str, str]]], Sample | None]
+Accept = Callable[[Template, str, tuple[Call, ...], list[tuple[str, str]], Plans], Sample | None]
 
 
 def _draw(
@@ -215,12 +223,12 @@ def generate(
         seen.add(question)
         return True
 
-    def accept_train(template, question, calls, _used) -> Sample | None:
+    def accept_train(template, question, calls, _used, alternatives) -> Sample | None:
         if not fresh(question):
             return None
-        return Sample(question, calls, template.template_id, template.group, "train", ())
+        return Sample(question, calls, template.template_id, template.group, "train", (), alternatives)
 
-    def accept_eval(template, question, calls, used) -> Sample | None:
+    def accept_eval(template, question, calls, used, alternatives) -> Sample | None:
         hits = (
             ("template", template.template_id in plan.eval_templates),
             ("alias", any(pair in held_aliases for pair in used)),
@@ -228,7 +236,7 @@ def generate(
         reasons = tuple(reason for reason, hit in hits if hit)
         if not reasons or not fresh(question):
             return None
-        return Sample(question, calls, template.template_id, template.group, "eval", reasons)
+        return Sample(question, calls, template.template_id, template.group, "eval", reasons, alternatives)
 
     train_pool = [t for t in templates.values() if t.template_id not in plan.eval_templates]
     rng = _seeded(config.seed, "train")

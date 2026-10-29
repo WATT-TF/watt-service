@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..slots import SlotSampler
-from .base import Filled, call, template, tidy
+from .base import Filled, FilledWithAlternatives, call, template, tidy
 
 
 def _period_args(p) -> dict:
@@ -162,8 +162,10 @@ def _lf_hq(s: SlotSampler) -> Filled:
 
 
 @template("lf_since", "list_facilities")
-def _lf_since(s: SlotSampler) -> Filled:
+def _lf_since(s: SlotSampler) -> FilledWithAlternatives:
+    """설비 하나의 정보: 전체 목록(학습 목표)과 그 설비 본부로 좁힌 목록 모두 답을 담으므로 둘 다 인정한다."""
     t = s.facility()
+    (hq,) = {f.headquarters for f in s.vocab.facilities if f.facility_id in t.ids}
     text = s.choice(
         (
             f"{t.text} 데이터는 언제부터 있어?",
@@ -172,7 +174,7 @@ def _lf_since(s: SlotSampler) -> Filled:
             f"{t.text} 데이터 기간 확인해줘",
         )
     )
-    return text, [call("list_facilities")]
+    return text, [call("list_facilities")], [[call("list_facilities", headquarters=hq)]]
 
 
 # ── 복합 질의 ───────────────────────────────────────────────────────────

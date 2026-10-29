@@ -1,4 +1,4 @@
-"""CLI 끝단: 가짜 OpenAI 호환 서버로 `run` → `compare`를 끝까지 돌린다(제공 데이터 없이, CI에서도 실행).
+"""CLI 끝단: 가짜 OpenAI 호환 서버로 `run` → `rescore` → `compare`·`examples`를 끝까지 돌린다(제공 데이터 없이, CI에서도 실행).
 
 결과 JSON·metrics 구조를 바꾸면 이 테스트가 CLI 출력·비교표까지 함께 확인한다.
 """
@@ -16,6 +16,7 @@ from watt_data.query import registry
 from watt_data.query.selection import FacilityInfo
 
 GEN = {"name": "get_generation", "arguments": {"start_date": "2024-03", "end_date": "2024-03"}}
+GEN_APR = {"name": "get_generation", "arguments": {"start_date": "2024-04", "end_date": "2024-04"}}
 REFUSE = {"name": "refuse", "arguments": {"reason": "period_out_of_range", "requested": "x"}}
 
 
@@ -64,18 +65,22 @@ def data_dir(tmp_path, monkeypatch):
     vocab = build_vocabulary(infos, {"AA-X01": (date(2023, 11, 1), date(2026, 8, 31))}, tools)
     monkeypatch.setattr("watt_ai.ext.finetune.vocab.load_vocabulary", lambda: vocab)
 
+    _write_eval(tmp_path, [GEN, REFUSE, GEN])
+    (tmp_path / "tools.json").write_text(json.dumps(tools, ensure_ascii=False), encoding="utf-8")
+    return tmp_path
+
+
+def _write_eval(data_dir, labels, also_accept=None) -> None:
     rows = []
-    for i, expected in enumerate([GEN, REFUSE, GEN]):
-        call = {"type": "function", "function": expected}
+    for i, expected in enumerate(labels):
         messages = [
             {"role": "system", "content": "s"},
             {"role": "user", "content": f"q{i}"},
-            {"role": "assistant", "content": "", "tool_calls": [call]},
+            {"role": "assistant", "content": "", "tool_calls": [{"type": "function", "function": expected}]},
         ]
-        rows.append({"messages": messages, "meta": {"holdout": ["template"]}})
-    (tmp_path / "eval.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
-    (tmp_path / "tools.json").write_text(json.dumps(tools, ensure_ascii=False), encoding="utf-8")
-    return tmp_path
+        meta = {"holdout": ["template"], "also_accept": (also_accept or {}).get(i, [])}
+        rows.append({"messages": messages, "meta": meta})
+    (data_dir / "eval.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
 
 
 def _summary(data_dir, thinking: bool) -> None:
@@ -99,7 +104,7 @@ def test_run_then_compare_end_to_end(endpoint, data_dir, monkeypatch, capsys, th
     assert set(printed) >= {"label", "chat_template_kwargs", "strict", "lenient"}
 
     result = json.loads(runs[0].read_text(encoding="utf-8"))
-    assert result["schema"] == "plan_accuracy_run_v2" and result["criteria"]["primary"] == "strict"
+    assert result["schema"] == "plan_accuracy_run_v3" and result["criteria"]["primary"] == "strict"
     assert result["thinking"] is thinking and result["chat_template_kwargs"] == {"enable_thinking": thinking}
     assert all(body["chat_template_kwargs"] == {"enable_thinking": thinking} for body in _Server.received)
     assert result["metrics"]["strict"]["overall"]["args_exact"] == round(1 / 3, 4)
@@ -117,3 +122,43 @@ def test_run_then_compare_end_to_end(endpoint, data_dir, monkeypatch, capsys, th
         "66.7%",
     ):
         assert text in markdown, text
+
+
+def test_rescore_relabel_and_examples_without_calling_the_model(endpoint, data_dir, monkeypatch, capsys):
+    _summary(data_dir, False)
+    monkeypatch.setenv("EXT_LLM_BASE_URL", endpoint)
+    monkeypatch.setenv("EXT_LLM_MODEL", "fake")
+    monkeypatch.delenv("EXT_LLM_EXTRA_BODY", raising=False)
+    original = data_dir / "base.json"
+    assert main(["run", "--data", str(data_dir), "--label", "base", "--out", str(original)]) == 0
+    requests = len(_Server.received)
+    load = lambda path: json.loads(path.read_text(encoding="utf-8"))
+
+    same = data_dir / "same.json"  # 정답·규칙이 그대로면 지표도 그대로
+    assert main(["rescore", str(original), "--data", str(data_dir), "--out", str(same)]) == 0
+    assert load(same)["metrics"] == load(original)["metrics"]
+    assert load(same)["rescored"]["relabeled"] is False and load(same)["label"] == "base"
+
+    _write_eval(data_dir, [GEN_APR, REFUSE, GEN])  # q0 정답이 바뀌면 예측(GEN)은 오답
+    changed = data_dir / "changed.json"
+    assert main(["rescore", str(original), "--data", str(data_dir), "--relabel", "--out", str(changed)]) == 0
+    assert load(changed)["metrics"]["strict"]["overall"]["args_exact"] == 0.0
+
+    _write_eval(data_dir, [GEN_APR, REFUSE, GEN], also_accept={0: [[GEN]]})  # 함께 인정하면 다시 정답
+    accepted = data_dir / "accepted.json"
+    assert main(["rescore", str(original), "--data", str(data_dir), "--relabel", "--out", str(accepted)]) == 0
+    result = load(accepted)
+    assert result["schema"] == "plan_accuracy_run_v3" and result["rescored"]["relabeled"] is True
+    assert result["metrics"]["strict"]["overall"]["args_exact"] == round(1 / 3, 4)
+    assert result["samples"][0]["also_accept"] == [[GEN]] and result["samples"][0]["expected"] == [GEN_APR]
+    assert len(_Server.received) == requests  # 모델 재호출 없음
+
+    capsys.readouterr()
+    assert main(["compare", str(original), str(accepted)]) == 0
+    assert "base<br>synthetic_eval<br>strict" in capsys.readouterr().out
+
+    report = data_dir / "examples.json"
+    assert main(["examples", str(changed), "--tool", "get_generation", "--out", str(report)]) == 0
+    text = capsys.readouterr().out
+    assert "인자 불일치 2/2" in text and "(이 도구 호출 없음)" in text
+    assert load(report)["patterns"] == {json.dumps(GEN["arguments"], sort_keys=True): 1, "(이 도구 호출 없음)": 1}

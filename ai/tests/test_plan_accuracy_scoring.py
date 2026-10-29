@@ -57,3 +57,16 @@ def test_strict_ignores_calls_recovered_from_content_lenient_counts_them(pa_norm
     lenient = score(item(0, (GEN,)), recovered, pa_norm, "lenient")
     assert (strict.calls, strict.args_exact, strict.schema_valid) == ((), False, False)
     assert (lenient.args_exact, lenient.schema_valid) == (True, True)
+
+
+def test_alternative_plan_counts_as_correct(pa_norm, pa_hq):
+    everything = C("list_facilities", {})
+    narrowed = C("list_facilities", {"headquarters": pa_hq[0]})
+    with_alt = EvalItem(0, "s", "q0", (everything,), {}, ((narrowed,),))
+    for calls in ([everything], [narrowed]):
+        s = score(with_alt, pred(calls), pa_norm)
+        assert (s.tool_match, s.args_exact) == (True, True)
+    other_hq = score(with_alt, pred([C("list_facilities", {"headquarters": pa_hq[1]})]), pa_norm)
+    assert (other_hq.tool_match, other_hq.args_exact) == (True, False)
+    without_alt = score(item(1, (everything,)), pred([narrowed]), pa_norm)
+    assert without_alt.args_exact is False

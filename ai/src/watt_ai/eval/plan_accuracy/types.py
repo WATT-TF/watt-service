@@ -28,3 +28,8 @@ class EvalItem:
     question: str
     expected: tuple[PlannedCall, ...] | None  # 공개 질문은 None
     meta: dict[str, Any] = field(default_factory=dict)  # template_id·group·holdout
+    alternatives: tuple[tuple[PlannedCall, ...], ...] = ()  # expected와 함께 정답으로 인정할 다른 계획
+
+    @property
+    def accepted(self) -> tuple[tuple[PlannedCall, ...], ...]:
+        return () if self.expected is None else (self.expected, *self.alternatives)
