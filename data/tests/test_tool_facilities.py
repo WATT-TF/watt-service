@@ -60,7 +60,8 @@ def test_short_history_is_judged_by_data_period_not_id(frames):
 def test_facility_without_rows_is_listed_without_values(frames):
     result = _call(frames)
     record = _records(result)["XB-PV01"]
-    assert (record.data_start, record.data_end, record.short_history) == (None, None, True)
+    # 데이터가 아예 없는 설비는 원인을 알 수 없어 짧은 이력으로 단정하지 않는다(DEC-20261028-04 보완)
+    assert (record.data_start, record.data_end, record.short_history) == (None, None, False)
     assert (record.name, record.headquarters, record.install_type) == ("마바태양광", "신보령발전본부", "수상형")
     assert _values(result, "XB-PV01") == []
     # 숫자가 빠진 설비는 members.excluded로 알리고 전체는 partial(D07이 coverage + members로 판정)

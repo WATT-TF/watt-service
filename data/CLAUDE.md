@@ -39,6 +39,7 @@ watt_data/query/
 │  └─ refuse.py      refuse
 ├─ availability.py   지표별 데이터 제공 기간(계산 지표는 입력 교집합, 적설은 행 기준). refuse 대안·D07 판정 공용
 ├─ caveats.py        caveat 조건 함수(README 조건표를 규칙 하나 = 함수 하나로). 적용 시점은 판정기(D07)가 정한다
+├─ judgement.py      D07 판정기 judge: 최종 호출 목록 → 호출별 판정·전체 status·caveat(DEC-20261028-04)
 └─ registry.py       도구 이름 → 함수·인자 스키마, 도구 선언 JSON 한 벌(ai 도구 정의·gemma 학습이 같은 파일을 쓴다)
 ```
 

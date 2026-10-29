@@ -151,7 +151,7 @@ def test_expand_is_unchanged_by_item_matching():
         ((date(2023, 10, 1), date(2026, 9, 30)), False),  # 지원 범위보다 넓어도 전체를 덮으면 아님
         ((date(2026, 4, 1), SUPPORTED_END), True),  # 늦게 시작
         ((SUPPORTED_START, date(2025, 12, 31)), True),  # 일찍 끝남
-        (None, True),  # 데이터 없음: D06 현행 정의(제외할지는 DEC-20261028-04 보완 합의 대기)
+        (None, False),  # 데이터가 아예 없으면 원인을 알 수 없어 짧은 이력이 아니다(DEC-20261028-04 보완)
     ],
 )
 def test_is_short_history_by_data_period(span, short):

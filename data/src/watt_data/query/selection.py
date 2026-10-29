@@ -158,10 +158,10 @@ def expand_facilities(items: Sequence[str] | None, master: Sequence[FacilityInfo
 def is_short_history(span: tuple[date, date] | None) -> bool:
     """데이터 기간이 공통 지원 범위 전체를 덮지 않는 설비(설비 ID가 아니라 데이터 기간으로 판정).
 
-    데이터가 없는 설비(`span is None`)는 지금 D06 정의대로 짧은 이력으로 본다.
-    데이터 없는 설비를 짧은 이력에서 뺄지는 DEC-20261028-04 보완 합의 대기(D07 계약 초안 8절).
+    데이터가 아예 없는 설비(`span is None`)는 원인을 알 수 없어 짧은 이력이 아니다(DEC-20261028-04 보완,
+    2026-10-29 어채은·이주영 합의). `list_facilities`와 판정기(`judgement`)가 이 함수 하나를 쓴다.
     """
-    return span is None or overlap(span[0], span[1], Period(SUPPORTED_START, SUPPORTED_END)) != "full"
+    return span is not None and overlap(span[0], span[1], Period(SUPPORTED_START, SUPPORTED_END)) != "full"
 
 
 def _choices(master: Sequence[FacilityInfo]) -> tuple[str, ...]:
