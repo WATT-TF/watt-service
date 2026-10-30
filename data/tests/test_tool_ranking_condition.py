@@ -171,12 +171,16 @@ def _judge(frames, **args):
     return judge([CallRecord("get_daily_ranking", args, registry.call("get_daily_ranking", args, frames))], frames)
 
 
-def test_judge_condition_metric_beyond_its_availability_makes_it_partial(frames):
+def test_judge_condition_metric_beyond_its_availability_is_not_a_reason(frames):
+    # 조건 지표의 기간 규칙 결측이 일부면 status에 영향이 없다(B2, 조건부 근거 합의 v0.5). 일수는 outside_span으로 알린다
     base = {"metric": "발전량", "start_date": "2024-07-01", "facility_ids": ONE}
     whole = _judge(frames, **base, end_date="2024-07-04", condition_metric="일사량", operator=">=", threshold=0)
     assert (whole.status, whole.caveats) == ("answered", ())
-    beyond = _judge(frames, **base, end_date="2024-07-05", condition_metric="일사량", operator=">=", threshold=0)
-    assert beyond.status == "partial" and "metric_not_available" in beyond.calls[0].reasons
+    args = {**base, "end_date": "2024-07-05", "condition_metric": "일사량", "operator": ">=", "threshold": 0}
+    beyond = _judge(frames, **args)
+    assert (beyond.status, beyond.calls[0].reasons) == ("answered", ())
+    counts = _call(frames, **args).usage.to_dict()["day_counts"]
+    assert (counts["unknown"]["value"], counts["outside_span"]["value"]) == (1, 1)
     assert _judge(frames, **base, end_date="2024-07-05").status == "answered"  # 조건이 없으면 같은 기간이 충분하다
 
 
@@ -199,11 +203,11 @@ def test_judge_weather_ranking_after_data_end_is_refused_with_the_caveat(frames)
     assert judged.status == "refused" and "NO_WEATHER_2026" in judged.caveats
 
 
-def test_single_day_condition_not_met_is_not_a_missing_row_and_unjudged_days_say_no_match(frames):
-    # 07-03은 행이 있지만 일사 8이라 조건(≥ 10) 불성립 → 행 누락(ZERO_OR_MISSING_DAYS)이 아니다
+def test_single_day_condition_not_met_is_answered_not_a_missing_row_and_unjudged_days_say_no_match(frames):
+    # 07-03은 행이 있지만 일사 8이라 조건(≥ 10) 불성립 → "확인한 날 중 없다"로 answered(B3), 행 누락이 아니다
     sunny = {"metric": "발전량", "facility_ids": ONE, "condition_metric": "일사량", "operator": ">=", "threshold": 10}
     unmet = _judge(frames, **sunny, start_date="2024-07-03", end_date="2024-07-03")
-    assert (unmet.status, unmet.calls[0].reasons, unmet.caveats) == ("refused", ("no_valid_values",), ())
+    assert (unmet.status, unmet.calls[0].reasons, unmet.caveats) == ("answered", (), ())
     outside = _call(frames, **sunny, start_date="2020-01-01", end_date="2020-01-31")  # 조건을 판단한 날이 없다
     assert NOTE_NO_MATCH not in outside.notes
 
@@ -237,8 +241,9 @@ def test_notes_have_no_digits_and_result_is_json(frames, args):
 
 @pytest.mark.needs_data
 @pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
-def test_real_data_days_match_period_tools_and_skip_incomplete_days():
-    """하루 값 = 같은 하루를 기간으로 부른 기간 도구 값, 기존 일별 합과 같다, 설비가 빠진 날은 순위에 없다."""
+def test_real_data_days_match_period_tools_and_keep_days_with_missing_facility_rows():
+    """하루 값 = 같은 하루를 기간으로 부른 기간 도구 값 = 기존 일별 합. 설비 행이 빠진 날도 순위에 들고(주최 측 회신
+    2026-10-29), 그 행의 `missing_facilities`는 그날 데이터 기간 안인데 01 행이 없는 설비와 같다."""
     from watt_data.query.calculations import daily_generation
     from watt_data.query.frames import load_frames
 
@@ -247,18 +252,21 @@ def test_real_data_days_match_period_tools_and_skip_incomplete_days():
     for row in frames.generation:
         present.setdefault(row["일자"], set()).add(row["설비ID"])
     periods = frames.facility_periods
-    incomplete = {
-        day
-        for day, who in present.items()
-        if who != {f for f, (a, b) in periods.items() if a.isoformat() <= day <= b.isoformat()}
-    }
+
+    def absent(day: str) -> set[str]:
+        return {f for f, (a, b) in periods.items() if a.isoformat() <= day <= b.isoformat()} - present.get(day, set())
+
     for order in ("top", "bottom"):
         ranked = _call(frames, metric="발전량", order=order, n=31, start_date="2023-11", end_date="2026-08")
-        assert not incomplete & {v.label for v in ranked.values}
+        assert all(set(v.missing_facilities) == absent(v.label) for v in ranked.values)
         legacy = daily_generation(list(frames.generation)).value
         assert all(v.value == pytest.approx(legacy[v.label], rel=1e-12) for v in ranked.values)
 
     period = {"start_date": "2024-01", "end_date": "2024-12"}
+    lowest = _call(frames, metric="발전량", order="bottom", n=10, **period)  # 설비 행이 빠진 날이 하위 날에 든다
+    assert any(v.missing_facilities for v in lowest.values) and all(
+        absent(v.label) == set(v.missing_facilities) for v in lowest.values
+    )
     cases = [
         ("발전량", "get_generation", {}, "기간 합계"),
         ("추정정산액", "get_settlement", {}, "기간 합계"),

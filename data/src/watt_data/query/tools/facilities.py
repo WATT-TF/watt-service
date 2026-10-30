@@ -103,6 +103,10 @@ def _record(info: FacilityInfo, span: Span) -> FacilityRecord:
     return FacilityRecord(info.facility_id, info.name, info.headquarters, info.install_type, first, last, short)
 
 
+# 숫자는 모두 01에서 센다 → 근거 두 줄(00 마스터, 01) 중 01 줄을 가리킨다(values[].evidence)
+GENERATION_EVIDENCE = 1
+
+
 def _facility_values(facility_id: str, rows: Sequence[Row], span: Span) -> list[ValueRow]:
     """설비 하나의 숫자: 용량(값이 같은 구간마다), 데이터 일수, 발전량이 영인 날 수, 데이터 기간 안 행 없는 날 수."""
     if not rows or span is None:
@@ -113,7 +117,18 @@ def _facility_values(facility_id: str, rows: Sequence[Row], span: Span) -> list[
         first, last = date.fromisoformat(part[0][COL_DATE]), date.fromisoformat(part[-1][COL_DATE])
         days = len({r[COL_DATE] for r in part})
         values.append(
-            ValueRow(f"{facility_id} 설비용량", capacity, "kW", F_CAPACITY, facility_id, first, last, None, days)
+            ValueRow(
+                f"{facility_id} 설비용량",
+                capacity,
+                "kW",
+                F_CAPACITY,
+                facility_id,
+                first,
+                last,
+                None,
+                days,
+                GENERATION_EVIDENCE,
+            )
         )
     days = len({r[COL_DATE] for r in rows})
     zero = sum(1 for r in rows if number(r, COL_GENERATION) == 0)
@@ -123,7 +138,10 @@ def _facility_values(facility_id: str, rows: Sequence[Row], span: Span) -> list[
         ("발전량이 영인 날 수", zero, F_ZERO),
         ("데이터 기간 안 행 없는 날 수", absent, F_ABSENT),
     ):
-        values.append(ValueRow(f"{facility_id} {label}", float(value), "일", formula, facility_id, span[0], span[1]))
+        row = ValueRow(
+            f"{facility_id} {label}", float(value), "일", formula, facility_id, *span, evidence=GENERATION_EVIDENCE
+        )
+        values.append(row)
     return values
 
 

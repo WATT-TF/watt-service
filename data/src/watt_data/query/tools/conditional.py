@@ -5,8 +5,8 @@
 
 집계(데이터사전 계산 관례):
 - 발전량·추정정산액 `sum`은 만족한 날의 일별 값 합, `mean`은 날짜별 설비 합의 날짜 평균("일 발전량 평균")이다.
-  두 경우는 설비가 빠진 날도 있는 행만 더한다(`get_generation`·`get_settlement` 기간 합계와 같은 기준).
-  `max`·`min`은 하루를 고르는 것이라 순위 도구와 같이 설비가 모두 있는 날만 비교한다.
+  `max`·`min`도 같은 하루 값으로 고른다. 설비가 빠진 날도 있는 행만 더한다(`get_generation`·`get_settlement` 기간
+  합계·순위 도구와 같은 기준, 주최 측 회신 2026-10-29). 고른 날의 행은 `missing_facilities`에 그날 행이 없는 설비를 담는다.
 - 이용률 `mean`은 만족한 날의 설비-일 행 단순평균 × 100(날짜 평균의 평균이 아님). `max`·`min`은 날짜별 평균 중 최댓값·최솟값.
   이용률 합계는 뜻이 없어 입력 오류로 돌려준다.
 - 기상·SMP는 만족한 날의 날짜당 한 값으로 집계한다.
@@ -76,7 +76,6 @@ SPEC = ToolSpec(
 )
 
 UTILIZATION = m.FACILITY_METRICS[1]
-PICK_DAY = frozenset({"max", "min"})
 LABEL_MATCHED, LABEL_JUDGED = "조건 만족 일수", "조건 값이 있는 일수"
 NOTE_TIE = "같은 값인 날이 여럿이면 가장 이른 날짜를 골랐다"
 
@@ -91,7 +90,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult | ToolError:
         m.METRICS[call.args["condition_metric"]], call.args["operator"], float(call.args["threshold"])
     )
     judged = condition_days(frames, condition, call.window)
-    daily = daily_values(call, frames, target, day_selection(condition, judged), complete=how in PICK_DAY)
+    daily = daily_values(call, frames, target, day_selection(condition, judged))
     row, shown, tie = _aggregate(daily, target, how, condition, call.window)
 
     selection = call.selection if target.per_facility else None
@@ -111,10 +110,16 @@ def run(call: ToolCall, frames: Frames) -> ToolResult | ToolError:
     if row is None or call.window is None:
         return ToolResult(SPEC.name, (), evidence, usage, "none", members, notes)
     bounds = (call.window.start, call.window.end)
-    expression = condition.expression
+    expression, matched_at = condition.expression, len(daily.evidence)  # 조건 근거 두 줄(만족일, 값 있는 날)의 위치
     counts = (
         ValueRow(
-            LABEL_MATCHED, float(len(judged.matched)), "일", f"count({COL_DATE}) where {expression}", None, *bounds
+            LABEL_MATCHED,
+            float(len(judged.matched)),
+            "일",
+            f"count({COL_DATE}) where {expression}",
+            None,
+            *bounds,
+            evidence=matched_at,
         ),
         ValueRow(
             LABEL_JUDGED,
@@ -123,6 +128,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult | ToolError:
             f"count({COL_DATE}) where {condition.metric.column} 값 있음",
             None,
             *bounds,
+            evidence=matched_at + 1,
         ),
     )
     # 조건 값이 없어 뺀 날도 만족했을 수 있으므로 뺀 날이 하나라도 있으면 partial
@@ -150,8 +156,11 @@ def _aggregate(
         row = ValueRow(label, result.value, unit, formula, None, window.start, window.end, None, len(daily.values))
         return row, set(daily.values), False
     day = date.fromisoformat(result.day)
+    missing = daily.missing_facilities.get(result.day, ())
     return (
-        ValueRow(label, result.value, unit, formula, None, day, day, None, len(daily.values)),
+        ValueRow(
+            label, result.value, unit, formula, None, day, day, None, len(daily.values), missing_facilities=missing
+        ),
         {result.day},
         result.tie,
     )

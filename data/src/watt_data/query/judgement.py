@@ -6,6 +6,7 @@
 - `coverage`는 쓰지 않는다. 지표 제공 기간 안의 날짜 단위 결측과 관측값 기준 극값은 불충족이 아니다.
 - 도구 오류가 하나라도 남아 있으면 전체 status를 내지 않는다(None). 재시도 대체는 답 조립 단계 몫이라 여기서 다루지 않는다.
 - caveat 조건은 `caveats.py`(규칙 하나 = 함수 하나), 적용 시점(세 묶음)은 `_caveats`가 정한다.
+- 조건 호출은 대상 쪽을 먼저 보고, 유효하면 조건 쪽 B행(`condition_case`)을 따른다(조건부 근거 합의 v0.5 2절).
 """
 
 from __future__ import annotations
@@ -14,23 +15,22 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from functools import lru_cache
 from typing import Any, Literal
 
 from watt_contracts import CAVEAT_CODES
 
 from . import caveats as cv
 from . import metrics as m
-from .availability import metric_span
+from .availability import metric_span, supported_span
 from .common import ToolError, ToolResult
+from .condition_case import Case, condition_case
 from .frames import Frames
-from .selection import SUPPORTED_END, SUPPORTED_START, Period, clip, is_short_history, named_facilities, parse_period
+from .selection import Period, clip, is_short_history, named_facilities, parse_period
 
 Outcome = Literal["answered", "partial", "unanswered", "tool_error"]
 Status = Literal["answered", "partial", "refused"]
 Purpose = Literal["series", "extrema_only"]
 
-SUPPORTED = Period(SUPPORTED_START, SUPPORTED_END)
 REFUSE, FACILITIES, MONTHLY, CAPACITY = "refuse", "list_facilities", "get_monthly_series", "get_capacity_factor"
 # 정확한 날짜 요청으로 보지 않는 도구(설비 정보·월별 조회는 기간이 하루여도 "그날 값" 요청이 아니다)
 NOT_EXACT_DATE = frozenset({FACILITIES, MONTHLY})
@@ -120,9 +120,13 @@ def _judge_call(index: int, call: CallRecord, frames: Frames) -> CallJudgement:
     presented = any(v.value is not None for v in result.values)  # 숫자 0도 유효
     info = call.tool == FACILITIES and bool(result.facilities)
     no_record = window is not None and any(x.sparse and metric_span(frames, x, window) for x in metrics)
-    has_result = presented or info or no_record  # 적설은 기상 행이 있으면 "기록 없음"도 유효한 답
-    reasons = _reasons(call, result, frames, period, window, named, metrics, has_result)
-    outcome: Outcome = "unanswered" if not has_result else "partial" if reasons else "answered"
+    case = condition_case(call.args, result, frames, window)
+    # 적설은 기상 행이 있으면 "기록 없음"도 유효한 답. 조건 만족 0일(B3)은 "확인한 날 중 없다"가 답이다(주최 측 회신)
+    has_result = presented or info or no_record or case == "B3"
+    reasons = _reasons(call, result, frames, period, window, named, metrics, has_result, case)
+    outcome: Outcome = (
+        "partial" if case == "B5" else "unanswered" if not has_result else "partial" if reasons else "answered"
+    )
     caveats = _caveats(call, result, frames, window, named, metrics, presented, reasons)
     return CallJudgement(index, call.tool, outcome, reasons, caveats)
 
@@ -151,6 +155,7 @@ def _reasons(
     named: set[str],
     metrics: tuple[m.Metric, ...],
     has_result: bool,
+    case: Case | None = None,
 ) -> tuple[str, ...]:
     reasons: list[str] = []
     if call.tool == REFUSE and result.refusal:
@@ -162,8 +167,12 @@ def _reasons(
     excluded = {e.facility_id for e in result.members.excluded} if result.members else set()
     if window is not None and named & excluded:  # 기간이 아예 밖이면 그 기간 사유로 설명된다
         reasons.append("named_facility_no_data")
-    if window is not None and any(_beyond_availability(frames, x, window) for x in metrics):
+    # 대상 쪽이 유효한 조건 호출(case 있음)은 대상 지표만 본다. 조건 지표의 기간 규칙은 B5에서만 사유가 된다
+    checked = metrics[:1] if case else metrics
+    if window is not None and any(_beyond_availability(frames, x, window) for x in checked):
         reasons.append("metric_not_available")
+    if case == "B5":
+        reasons.append("condition_not_available")
     if call.tool == CAPACITY and not has_result and PER_CAPACITY in {x.name for x in metrics}:
         if any(e.reason == "capacity_missing" for e in result.usage.excluded_days):
             reasons.append("capacity_missing")
@@ -226,20 +235,15 @@ def _caveats(
 
 def _beyond_availability(frames: Frames, metric: m.Metric, window: Period) -> bool:
     """요청 기간이 그 지표의 제공 기간(지원 범위 안에서 값이 있는 첫날~마지막 날)을 일부라도 벗어남."""
-    span = _supported_span(frames, metric.name)
+    span = supported_span(frames, metric.name)
     return span is None or window.start < span[0] or window.end > span[1]
-
-
-@lru_cache(maxsize=64)
-def _supported_span(frames: Frames, metric_name: str) -> tuple[date, date] | None:
-    return metric_span(frames, m.METRICS[metric_name], SUPPORTED)
 
 
 def _missing_months(result: ToolResult, frames: Frames, metrics: tuple[m.Metric, ...], window: Period) -> bool:
     """월별 조회에서 지표 제공 기간 안의 월인데 그 월 행이 없음. 적설은 기록 없는 월도 답한 월이다."""
     if not metrics or metrics[0].sparse:
         return False
-    span = _supported_span(frames, metrics[0].name)
+    span = supported_span(frames, metrics[0].name)
     if span is None:
         return False
     start, end = max(window.start, span[0]), min(window.end, span[1])

@@ -19,7 +19,14 @@ from ..csv_io import number
 from ..date_series import period_filter
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, enum, frozen
 from ..efficiency import efficiency_days, ratio
-from ..facility_days import facility_coverage, facility_notes, filter_text, select_rows, used_facility_ids
+from ..facility_days import (
+    facility_coverage,
+    facility_notes,
+    filter_facilities,
+    filter_text,
+    select_rows,
+    used_facility_ids,
+)
 from ..frames import COL_CAPACITY, COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames, Row
 
 SPEC = ToolSpec(
@@ -155,8 +162,9 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, rows: Sequence
 
 
 def _gen_evidence(call: ToolCall, frames: Frames, columns: tuple[str, ...], row_count: int) -> Evidence:
-    included = call.members.included if call.members else ()
-    return Evidence(frames.file_name(m.GENERATION), filter_text(included, call.window), columns, row_count)
+    return Evidence(
+        frames.file_name(m.GENERATION), filter_text(filter_facilities(call), call.window), columns, row_count
+    )
 
 
 TOOL = Tool(SPEC, run)

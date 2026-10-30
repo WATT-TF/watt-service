@@ -12,7 +12,7 @@ import pytest
 from watt_data.query import registry
 from watt_data.query.common import ToolResult
 from watt_data.query.tools.capacity import NOTE_UTIL_BLANK
-from watt_data.query.tools.daily_notes import NOTE_INCOMPLETE
+from watt_data.query.tools.daily_notes import NOTE_NO_ROWS, NOTE_PARTIAL_DAY
 from watt_data.query.tools.ranking import NOTE_FEWER, NOTE_TIE
 from watt_data.query.tools.settlement import NOTE_SMP_MISSING
 
@@ -107,22 +107,43 @@ def test_recorded_zero_is_a_value_not_missing(make_frames, gen_row):
     assert result.usage.used_facilities == ("XA-PV01",) and result.coverage == "full"
 
 
-def test_group_is_daily_sum_and_incomplete_day_is_left_out(make_frames, gen_row):
-    # 07-03은 XB-PV01 행이 없다. 합계 5는 가장 낮지만 설비 하나가 빠진 값이라 비교할 수 없어 순위에서 뺀다
+def test_group_day_with_a_missing_facility_row_keeps_the_present_rows(make_frames, gen_row):
+    # 주최 측 회신(2026-10-29): 07-03은 XB-PV01 행이 없지만 있는 행(5)만 더해 순위에 넣고, 빠진 설비를 행에 남긴다
     rows = [gen_row("XA-PV01", f"2024-07-0{day}", "5") for day in (1, 2, 3, 4)]
     rows += [gen_row("XB-PV01", f"2024-07-0{day}", kwh) for day, kwh in (("1", "1"), ("2", "2"), ("4", "3"))]
     result = _call(
         make_frames(rows), metric="발전량", end_date="2024-07-04", order="bottom", facility_ids=["XA-PV01", "XB-PV01"]
     )
-    assert _ranked(result) == [("2024-07-01", 6.0, 1), ("2024-07-02", 7.0, 2), ("2024-07-04", 8.0, 3)]
-    assert _excluded(result) == [("generation_missing", 1)] and result.usage.missing_days == 1
-    assert result.coverage == "partial" and NOTE_INCOMPLETE in result.notes
+    assert _ranked(result) == [
+        ("2024-07-03", 5.0, 1),
+        ("2024-07-01", 6.0, 2),
+        ("2024-07-02", 7.0, 3),
+        ("2024-07-04", 8.0, 4),
+    ]
+    assert [v.missing_facilities for v in result.values] == [("XB-PV01",), (), (), ()]
+    assert _excluded(result) == [] and result.usage.missing_days == 1 and NOTE_PARTIAL_DAY in result.notes
 
 
-def test_blank_generation_value_is_missing_not_zero(make_frames, gen_row):
+def test_blank_generation_value_counts_as_zero_in_the_day_sum(make_frames, gen_row):
+    # 데이터사전 "결측 행은 합계에 포함(0)": 값이 빈 행도 행이 있으므로 그날은 0인 후보다. 결측 설비-일로는 센다
     frames = make_frames([gen_row("XA-PV01", "2024-07-01", "5"), gen_row("XA-PV01", "2024-07-02", "")])
     result = _call(frames, metric="발전량", facility_ids=ONE, end_date="2024-07-02", order="bottom")
-    assert _ranked(result) == [("2024-07-01", 5.0, 1)] and _excluded(result) == [("generation_missing", 1)]
+    assert _ranked(result) == [("2024-07-02", 0.0, 1), ("2024-07-01", 5.0, 2)] and _excluded(result) == []
+    assert result.usage.missing_days == 1 and result.usage.zero_days == 0  # 빈 값은 영으로 기록된 행이 아니다
+    assert result.values[0].missing_facilities == ()  # 행은 있다
+
+
+def test_day_without_any_target_row_is_left_out_not_filled_with_zero(make_frames, gen_row):
+    rows = [
+        gen_row("XA-PV01", "2024-07-01", "5"),
+        gen_row("XB-PV01", "2024-07-01", "1"),
+        gen_row("XA-PV01", "2024-07-03", "2"),
+    ]
+    rows += [gen_row("XB-PV01", "2024-07-03", "2")]
+    result = _call(make_frames(rows), metric="발전량", end_date="2024-07-03", facility_ids=["XA-PV01", "XB-PV01"])
+    assert [label for label, _, _ in _ranked(result)] == ["2024-07-01", "2024-07-03"]  # 07-02는 두 설비 행 모두 없음
+    assert _excluded(result) == [("generation_missing", 1)] and result.usage.missing_days == 2
+    assert NOTE_NO_ROWS in result.notes
 
 
 def test_facility_that_has_not_started_does_not_make_earlier_days_incomplete(make_frames, gen_row):

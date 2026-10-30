@@ -16,7 +16,7 @@ from watt_data.query.common import ToolError, ToolResult
 from watt_data.query.condition import NOTE_CONDITION_MISSING, NOTE_NO_MATCH
 from watt_data.query.judgement import CallRecord, judge
 from watt_data.query.tools.conditional import LABEL_JUDGED, LABEL_MATCHED, NOTE_TIE
-from watt_data.query.tools.daily_notes import NOTE_INCOMPLETE
+from watt_data.query.tools.daily_notes import NOTE_PARTIAL_DAY
 from watt_data.query.tools.settlement import NOTE_SMP_MISSING
 
 IRR, TEMP, SNOW, RAIN = "일사합_MJm2", "평균기온_C", "적설최대_cm", "강수량_mm"
@@ -83,14 +83,28 @@ def test_generation_sum_and_daily_mean_keep_days_with_a_missing_facility(frames)
     assert _value(total).formula == "sum(sum(발전량_kWh) by 일자) where 평균기온_C >= 20"
 
 
-def test_generation_extremes_pick_a_day_and_skip_incomplete_days_like_the_ranking(frames):
+def test_generation_extremes_keep_days_with_a_missing_facility_like_the_ranking(frames):
+    # 주최 측 회신(2026-10-29): 행이 없는 설비가 있는 날도 있는 행만 더해 비교한다(합계·평균과 같은 하루 값)
     low = _call(frames, target_metric="발전량", aggregation="min", facility_ids=BOTH)
     assert (_value(low).label, _value(low).value, _value(low).period_start) == ("최솟값", 8.0, date(2024, 7, 4))
+    assert _value(low).missing_facilities == ()
     high = _call(frames, target_metric="발전량", aggregation="max", facility_ids=BOTH)
-    # 있는 행만 더하면 07-02(20)가 최댓값이지만 XB-PV01이 빠진 날이라 비교에서 뺀다 → 07-01(15)
-    assert (_value(high).value, _value(high).period_start) == (15.0, date(2024, 7, 1))
-    assert _excluded(high) == [("generation_missing", 1), ("condition_missing", 1)] and NOTE_INCOMPLETE in high.notes
-    assert high.usage.used_facilities == ("XA-PV01", "XB-PV01") and _value(high).observed_days == 2
+    # 07-02는 XB-PV01 행이 없지만 XA-PV01 20으로 최댓값이다. 고른 날의 행이 없는 설비를 값 행에 남긴다
+    assert (_value(high).value, _value(high).period_start) == (20.0, date(2024, 7, 2))
+    assert _value(high).missing_facilities == ("XB-PV01",) and NOTE_PARTIAL_DAY in high.notes
+    assert _excluded(high) == [("condition_missing", 1)] and high.usage.missing_days == 1
+    assert high.usage.used_facilities == ("XA-PV01",) and _value(high).observed_days == 3
+
+
+def test_value_rows_point_at_their_evidence_lines(frames):
+    """집계 값은 대상 근거(0번), 일수 두 행은 조건 근거 두 줄(만족일, 값 있는 날)을 가리킨다."""
+    result = _call(frames, target_metric="추정정산액", aggregation="sum", facility_ids=BOTH)
+    by_label = {v.label: v.evidence for v in result.values}
+    assert by_label == {"합계": 0, LABEL_MATCHED: 2, LABEL_JUDGED: 3}  # 근거: 01, 03(SMP), 조건 만족일, 조건 값
+    assert [e.source_file for e in result.evidence][:2] == [
+        "01_보령태양광_발전량_일별.csv",
+        "03_SMP_육지_일별집계_시간별포함.csv",
+    ]
 
 
 def test_extreme_tie_takes_the_earliest_day(frames):
@@ -179,17 +193,22 @@ def _judge(frames, **args):
 
 def test_judge_answered_partial_and_refused(frames):
     assert _judge(frames, target_metric="SMP", aggregation="mean").status == "answered"
-    beyond = _judge(frames, target_metric="SMP", aggregation="mean", end_date="2024-07-05")  # 기온 제공 기간 밖 하루
-    assert beyond.status == "partial" and "metric_not_available" in beyond.calls[0].reasons
+    # 조건 지표(기온) 제공 기간 밖 하루는 사유가 아니다(B2, 조건부 근거 합의 v0.5). 대상 지표가 벗어나면 사유다(A5)
+    b2 = _judge(frames, target_metric="발전량", aggregation="sum", facility_ids=BOTH, end_date="2024-07-05")
+    assert (b2.status, b2.calls[0].reasons) == ("answered", ())
+    beyond = _judge(frames, target_metric="SMP", aggregation="mean", end_date="2024-07-05")  # SMP 제공 기간 밖 하루
+    assert beyond.status == "partial" and beyond.calls[0].reasons == ("metric_not_available",)
+    # 조건 값 전체가 기간 규칙 결측(2026년 기상): 값이 없어도 partial(B5, 주최 측 회신 2-②)
     later = _judge(frames, target_metric="발전량", aggregation="sum", start_date="2026-01-01", end_date="2026-03-31")
-    assert later.status == "refused" and "NO_WEATHER_2026" in later.caveats
+    assert (later.status, later.calls[0].reasons) == ("partial", ("condition_not_available",))
+    assert later.caveats == ("NO_WEATHER_2026",)
 
 
-def test_judge_single_day_condition_not_met_is_not_a_missing_row(frames):
-    # 07-03은 XA-PV01 행이 있지만 기온 10이라 조건 불성립 → 행 누락(ZERO_OR_MISSING_DAYS)이 아니다
+def test_judge_single_day_condition_not_met_is_answered_not_a_missing_row(frames):
+    # 07-03은 XA-PV01 행이 있지만 기온 10이라 조건 불성립 → "확인한 날 중 없다"로 answered(B3), 행 누락이 아니다
     day = {"start_date": "2024-07-03", "end_date": "2024-07-03", "facility_ids": ["XA-PV01"]}
     unmet = _judge(frames, target_metric="발전량", aggregation="sum", **day)
-    assert (unmet.status, unmet.calls[0].reasons, unmet.caveats) == ("refused", ("no_valid_values",), ())
+    assert (unmet.status, unmet.calls[0].reasons, unmet.caveats) == ("answered", (), ())
     # 07-02는 조건을 만족하지만 XB-PV01 행이 없다 → 행 누락
     gap = {"start_date": "2024-07-02", "end_date": "2024-07-02", "facility_ids": ["XB-PV01"]}
     missing = _judge(frames, target_metric="발전량", aggregation="sum", **gap)

@@ -11,7 +11,7 @@ import pytest
 from watt_data.paths import find_data_dir
 from watt_data.query import metrics as m
 from watt_data.query import registry
-from watt_data.query.common import ToolError, ToolResult, Usage, ValueRow
+from watt_data.query.common import Evidence, ToolError, ToolResult, Usage, ValueRow
 from watt_data.query.judgement import CallRecord, judge
 
 WIND = next(x for x in m.WEATHER_OUTPUT_METRICS if x.unit == "m/s")
@@ -258,7 +258,8 @@ def test_list_facilities_info_and_install_type_shown(frames):
 
 def _manual(tool, values=(), facilities=(), used=(), metrics=(m.FACILITY_METRICS[0].name,), unit_rows=0):
     usage = Usage((), None, None, metrics, unit_corrected_rows=unit_rows, used_facilities=used)
-    return ToolResult(tool, tuple(values), (), usage, "full" if values else "none", None, facilities=facilities)
+    evidence = (Evidence("01_보령태양광_발전량_일별.csv", "f", (), 0),) if values else ()  # 값 행은 근거 줄을 가리킨다
+    return ToolResult(tool, tuple(values), evidence, usage, "full" if values else "none", None, facilities=facilities)
 
 
 def test_list_facilities_without_info_is_unanswered(frames):
