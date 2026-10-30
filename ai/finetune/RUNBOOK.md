@@ -324,11 +324,128 @@ done
   `--data out/finetune_e2`, 라벨 `base-fp8-rngd`·`lora-e2-fp8-rngd`, 출력 `out/plan_accuracy/e2eval/<라벨>_<set>.json`으로 돌린다(5단계 파일 이름).
   4-A 관문은 두 모델을 같은 eval로 비교하는 것이라 e1 eval 결과로 판정해도 된다(판정에 쓴 eval 버전을 함께 적는다).
 
+## 3-E3. "N기" 개수 표현 데이터 e3로 학습 → e3 평가
+
+e2 평가가 끝난 뒤 개수 표현("보령 4기")을 설비 ID 나열로 풀어 쓰는 질의를 학습에 더한 e3로 다시 학습한다.
+라벨 규칙은 DEC-20261028-04 2절(개수 표현이 있으면 그 개수의 설비 ID를 나열, 없으면 본부 이름)이고 확정 내용과 진행 상황은
+[notes/e2-데이터-경위.md](notes/e2-데이터-경위.md)의 "알려진 한계". **시작 조건:** e2 평가가 끝났고 `feat/ai-p3-a01-e3-count`를 push했다.
+e2 산출물(`out/finetune_e2`, `out/lora_e2`, `out/merged_e2*`, `out/plan_accuracy/e2eval`)은 지우지 않는다.
+
+**e3가 바꾼 것.** 학습에 "N기" 변형 약 8%(도구 6종, 도구마다 10%대)를 더했다. 기본 평가 `eval.jsonl`과 도구 목록은 e2와 바이트가 같아
+e2 평가(base·e1·e2 열)를 다시 돌리지 않고 그대로 쓴다. 개수 표현 전용 평가 세트 `eval_count.jsonl`(180건)이 새로 생긴다.
+
+| 데이터 | train.jsonl | eval.jsonl | eval_count.jsonl | tools.json |
+|---|---|---|---|---|
+| e2 | `314a08ed758c9aae…` | `f31c3740…` | 없음 | `551c8ffe…` |
+| e3 | `1839070cda781b59f702fa8dd01f661b0ca37bb25f9748d2d7c2938cf6dc91cd` | `f31c37404168695537b49e646acf3e979b1fd41c5f5667d1b108ed359e6f8f81` | `cd236e0bb7fca49603cfe047d832f56da89a5dd5190429a1dd302e97aec91543` | `551c8ffeda9a5e211059cb3d3135ac5491639c11d682779a56ec251902578d25` |
+
+eval 버전 표기(`compare`의 `eval 버전` 행)는 `eval.jsonl` 평가가 `f31c3740·551c8ffe`, `eval_count` 평가가 `eval_count:cd236e0b·551c8ffe`다.
+
+```bash
+# 노트북 (e2 평가가 끝난 뒤)
+git push -u origin feat/ai-p3-a01-e3-count
+git rev-parse HEAD                                                                       # <e3 커밋>, Pod에 고정할 값
+
+# Pod: e3 커밋으로 옮기고 데이터를 다시 만든다(e2 데이터 out/finetune_e2는 그대로 둔다)
+cd /workspace/watt-service && git fetch origin && git checkout --detach <e3 커밋>
+export WATT_DATA_DIR=/workspace/watt-data UV_CACHE_DIR=/workspace/uv-cache
+uv sync --all-packages
+uv run python -m watt_ai.ext.finetune --out out/finetune_e3 > /workspace/logs/gen_e3.json
+sha256sum out/finetune_e3/{train,eval,eval_count}.jsonl out/finetune_e3/tools.json     # 위 표 e3 값과 같아야 한다(다르면 멈춘다)
+python3 -c "import json; s=json.load(open('out/finetune_e3/summary.json')); c=s['count_expression']; print(s['leakage']['passed'], s['feature_coverage']['passed'], c['eval_count']['coverage']['passed'], c['train']['ratio_actual'])"
+#   True True True 0.0848 (건수 비율은 시드가 같으면 같다)
+export RUN_ID=<e1 RUN_ID>                                                               # e1·e2와 공유(HF 폴더는 _e3로 구분)
+
+# 학습 전 점검 → 학습(약 1시간 45분, e2와 같은 크기) → 병합 → FP8
+pkill -f "vllm serve"; sleep 15
+mkdir -p out/lora_e3
+/workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e3 \
+  --base /workspace/models/Qwen3-8B --base-id Qwen/Qwen3-8B --out out/lora_e3 --epochs 1 --check-only
+python3 -c "import json; p=json.load(open('out/lora_e3/preflight.json')); print(p['lengths'])"   # 잘리는 샘플 0
+PYTHONUNBUFFERED=1 nohup /workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e3 \
+  --base /workspace/models/Qwen3-8B --base-id Qwen/Qwen3-8B --out out/lora_e3 --epochs 1 > out/lora_e3/train.log 2>&1 &
+echo $! > out/lora_e3/train.pid
+# 끝나면(out/lora_e3/manifest.json 생김)
+/workspace/venv-train/bin/python ai/finetune/merge.py --base /workspace/models/Qwen3-8B --adapter out/lora_e3/adapter --out out/merged_e3
+/workspace/venv-train/bin/python ai/finetune/quantize_fp8.py quantize --source out/merged_e3 \
+  --reference /workspace/models/Qwen3-8B-FP8 --out out/merged_e3_fp8 --device cuda
+```
+
+**e3 평가.** 새 모델은 세 세트(합성 홀드아웃·공개 20건·개수 표현)로, 비교 열(base·e2)은 개수 표현 세트만 새로 돌린다
+(합성·공개는 e2eval 결과를 그대로 쓴다: 문항·도구 목록 해시가 같다). `--split eval_count`는 `--data` 폴더의 `eval_count.jsonl`을 읽는다.
+
+```bash
+export EXT_LLM_BASE_URL=http://127.0.0.1:8000/v1 EXT_LLM_TEMPERATURE=0; unset EXT_LLM_EXTRA_BODY
+mkdir -p out/plan_accuracy/e3eval
+serve_eval() {   # $1 모델 폴더, $2 라벨, $3… 평가 세트(synthetic public count)
+  pkill -f "vllm serve"; sleep 15
+  VLLM_USE_DEEP_GEMM=0 nohup /workspace/venv-serve/bin/vllm serve "$1" --host 127.0.0.1 --port 8000 --served-model-name "$2" \
+    --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 > "/workspace/logs/vllm_$2.log" 2>&1 &
+  until curl -sf http://127.0.0.1:8000/v1/models > /dev/null; do sleep 10; done
+  export EXT_LLM_MODEL="$2"
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e3 --label "$2" --limit 20 \
+    --out "out/plan_accuracy/e3eval/$2_smoke.json" || return 1                          # parse_sources.content 0 확인
+  for set in "${@:3}"; do
+    case $set in count) opts="--dataset synthetic --split eval_count";; *) opts="--dataset $set";; esac
+    uv run python -m watt_ai.eval.plan_accuracy run $opts --data out/finetune_e3 --label "$2" \
+      --out "out/plan_accuracy/e3eval/$2_$set.json"
+  done
+}
+serve_eval out/merged_e3     lora-e3-bf16-gpu synthetic public count
+serve_eval out/merged_e3_fp8 lora-e3-fp8-gpu  synthetic public count
+serve_eval /workspace/models/Qwen3-8B base-bf16-gpu count
+serve_eval out/merged_e2     lora-e2-bf16-gpu count
+pkill -f "vllm serve"
+```
+
+- 시간: 모델당 적재 3~5분 + 합성 7~20분 + 공개 1분 + 개수 세트 2~5분 → 약 1~1.5시간(추정).
+- 읽는 법: `eval_count`의 문항 meta에 `tags`가 있다(`unseen`·`seen`·`control`, 집합 종류, `shape_visible`·`shape_hidden`).
+  `shape_hidden`(본부 이름으로 답해도 펼친 설비 집합이 같은 문항)은 strict·lenient가 구별하지 못하므로 `shape_visible`만 따로 본다.
+- 확인 3가지: ① 합성 홀드아웃(800건)이 e2보다 떨어지지 않았는가(개수 표현 학습이 다른 질의를 해치지 않았는가), ② `unseen` 문항의
+  `shape_visible` 인자 일치(처음 보는 문구에도 ID를 나열하는가), ③ `control` 문항이 본부 이름을 유지하는가(개수 표현이 없는데 ID를 나열하면 과적용).
+
+```bash
+for label in base-bf16-gpu lora-e2-bf16-gpu lora-e3-bf16-gpu lora-e3-fp8-gpu; do
+  python3 - "$label" <<'PY'
+import json, sys
+from collections import defaultdict
+r = json.load(open(f"out/plan_accuracy/e3eval/{sys.argv[1]}_count.json"))
+acc = defaultdict(lambda: [0, 0, 0])
+for s in r["samples"]:
+    tags = s["meta"]["tags"]
+    for key in {tags[0], tags[-1] if tags[0] != "control" else "control", "all"}:
+        acc[key][0] += 1; acc[key][1] += s["tool_match"]["strict"]; acc[key][2] += s["args_exact"]["strict"]
+print(sys.argv[1], {k: f"tool {v[1]}/{v[0]} args {v[2]}/{v[0]}" for k, v in sorted(acc.items())})
+PY
+done
+```
+
+- GPU 비교표(CPU로 가능). 합성·공개는 e2eval 결과와 e3eval 결과를 섞어 넘긴다(eval 버전 같음).
+
+```bash
+E2=out/plan_accuracy/e2eval; E3=out/plan_accuracy/e3eval
+for set in synthetic public; do
+  uv run python -m watt_ai.eval.plan_accuracy compare "$E2/base-bf16-gpu_$set.json" "$E2/lora-e2-bf16-gpu_$set.json" \
+    "$E3/lora-e3-bf16-gpu_$set.json" "$E3/lora-e3-fp8-gpu_$set.json" --out "out/plan_accuracy/compare_e3_gpu_$set.md"
+done
+uv run python -m watt_ai.eval.plan_accuracy compare "$E3/base-bf16-gpu_count.json" "$E3/lora-e2-bf16-gpu_count.json" \
+  "$E3/lora-e3-bf16-gpu_count.json" "$E3/lora-e3-fp8-gpu_count.json" --out out/plan_accuracy/compare_e3_gpu_count.md
+```
+
+- RNGD(4-C)도 `merged_e3_fp8`로 같은 세트를 돈다.
+
 ## 4. RNGD: 관문(공식 FP8 대 우리 base_fp8) → 기준선·파인튜닝 빌드·평가
 
-`ai/serving/rngd/README.md` 4절 순서대로 한다. 빌드는 **모두 같은 옵션**이다:
-`-tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir <캐시 경로>`.
-서빙 장치는 P3-I02(PR #22)의 8B 설정과 같다: 1장 `--devices "npu:4"`.
+`ai/serving/rngd/README.md` 4절 순서대로 한다. 2026-10-30 실측으로 고친 내용이다.
+
+**환경(실측).**
+- RNGD는 RunPod가 아니라 **교육용 서버**다. sudo가 없고, 큰 파일(모델 폴더·`.fxb`·컴파일러 캐시)은 `/tmp` 아래에 둔다.
+- 평가는 서버에서 직접 한다. 채점 정규화가 설비 마스터를 쓰므로 **제공 데이터가 서버에 있어야 한다**(`WATT_DATA_DIR`).
+  저장소·제공 데이터를 서버에 두고 `uv sync --all-packages`까지 한 뒤 시작한다. 합성 데이터 폴더(`out/finetune_e2` 등)도 서버에서 같은 커밋으로 다시 만들어 해시를 확인한다.
+- 빌드는 **모두 같은 옵션**이다: `fxb build <모델폴더> <출력> -tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir <캐시>`.
+  출력 `.fxb`에는 **가중치가 없다**(약 364MB). 서빙 때 가중치 폴더를 따로 준다. 컴파일은 처음(official, cold)이 44분 57초,
+  같은 아키텍처의 다른 가중치(warm, 캐시 공유)는 약 9초라 `base_fp8`·`merged_*_fp8`은 거의 바로 끝난다.
+- 서빙 장치 `--devices "npu:4"`는 장치 `npu4` **한 장**이다(P3-I02, PR #22의 8B 설정과 같다).
 
 **4-A. 관문 — 양자화 스크립트가 공식 FP8과 같은 품질을 내는가.** 공식 `Qwen/Qwen3-8B-FP8`과 우리 `base_fp8`을 같은 옵션으로 빌드·평가해
 strict 지표를 비교한다. **strict 도구 이름 일치율·인자 완전 일치율·스키마 유효율(합성 홀드아웃) 중 하나라도 차이가 1%p를 넘으면
@@ -337,60 +454,112 @@ strict 지표를 비교한다. **strict 도구 이름 일치율·인자 완전 �
 ```bash
 # Pod → RNGD 서버: FP8 폴더를 HF private에 올리고 서버에서 받는다(공식본은 서버에서 HF에서 바로 받는다)
 huggingface-cli upload "$HF_REPO_ID" out/base_fp8      "$RUN_ID/base_fp8"      --private
-huggingface-cli upload "$HF_REPO_ID" out/merged_e1_fp8 "$RUN_ID/merged_e1_fp8" --private
-# RNGD 서버에서
-huggingface-cli download "$HF_REPO_ID" --include "$RUN_ID/*_fp8/*" --local-dir <받을 폴더>
-huggingface-cli download Qwen/Qwen3-8B-FP8 --revision <2-1과 같은 커밋> --local-dir <받을 폴더>/official_fp8
-for d in base_fp8 merged_e1_fp8; do (cd <받을 폴더>/$RUN_ID/$d && python3 -c "import json,hashlib,pathlib; m=json.load(open('quantize_manifest.json'))['shards']; print('$d', all(hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()==h for f,h in m.items()))"); done
-BUILD_OPTS="-tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir <캐시 경로>"
-fxb build <받을 폴더>/official_fp8           <FXB 출력>/official_fp8  $BUILD_OPTS
-fxb build <받을 폴더>/$RUN_ID/base_fp8      <FXB 출력>/base_fp8      $BUILD_OPTS
-fxb build <받을 폴더>/$RUN_ID/merged_e1_fp8 <FXB 출력>/merged_e1_fp8 $BUILD_OPTS
-# 서빙(모델마다 하나씩 띄우고 평가한 뒤 내린다)
-furiosa-llm serve <FXB 출력>/<official_fp8|base_fp8|merged_e1_fp8> --devices "npu:4" --host 127.0.0.1 --port <포트> \
+huggingface-cli upload "$HF_REPO_ID" out/merged_e2_fp8 "$RUN_ID/merged_e2_fp8" --private      # e3는 merged_e3_fp8도
+# RNGD 서버에서 (큰 파일은 /tmp 아래)
+T=/tmp/$USER/watt; mkdir -p $T/{models,fxb,cache}
+huggingface-cli download "$HF_REPO_ID" --include "$RUN_ID/*_fp8/*" --local-dir $T/models
+huggingface-cli download Qwen/Qwen3-8B-FP8 --revision 220b46e3b2180893580a4454f21f22d3ebb187d3 --local-dir $T/models/official_fp8
+#   공식 FP8 revision: 220b46e3b2180893580a4454f21f22d3ebb187d3 (2-1에는 기록이 없어 저장소 최신 커밋 2025-07-26으로 확인)
+for d in base_fp8 merged_e2_fp8; do (cd $T/models/$RUN_ID/$d && python3 -c "import json,hashlib,pathlib; m=json.load(open('quantize_manifest.json'))['shards']; print('$d', all(hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()==h for f,h in m.items()))"); done
+BUILD_OPTS="-tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir $T/cache"
+fxb build $T/models/official_fp8           $T/fxb/official_fp8  $BUILD_OPTS      # cold 약 45분
+fxb build $T/models/$RUN_ID/base_fp8      $T/fxb/base_fp8      $BUILD_OPTS      # warm 약 9초
+fxb build $T/models/$RUN_ID/merged_e2_fp8 $T/fxb/merged_e2_fp8 $BUILD_OPTS
+# 서빙(모델마다 하나씩 띄우고 평가한 뒤 내린다). 첫 인자는 가중치 폴더, --fxb는 위에서 만든 .fxb
+furiosa-llm serve $T/models/<official_fp8|$RUN_ID/base_fp8|$RUN_ID/merged_e2_fp8> --fxb $T/fxb/<…>/<파일>.fxb \
+  --devices "npu:4" --host 127.0.0.1 --port <포트> --served-model-name <라벨> --no-enable-prefix-caching \
   --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 \
   --default-chat-template-kwargs '{"enable_thinking": false}'
 ```
 
+**prefix cache를 끄는 이유.** FXB에 `hub_repo_id`가 없어 L3 캐시 공간이 모델이 아니라 **아키텍처 기준**으로 정해진다.
+같은 아키텍처의 다른 가중치(base_fp8과 병합 모델 등)가 KV를 공유할 위험이 있어 `--no-enable-prefix-caching`으로 끈다.
+따라서 **RNGD 응답시간은 GPU vLLM(prefix cache 켬)과 조건이 달라 직접 비교하지 않는다.**
+
 ```bash
-# 노트북에서: SSH 터널 → .env EXT_LLM_*(모델 id는 /v1/models 값) → make llm-check → smoke(--limit 20) → 전체 평가
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label official-fp8-rngd --out out/plan_accuracy/official_fp8_rngd_synthetic.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label base-fp8-rngd     --out out/plan_accuracy/base_fp8_rngd_synthetic.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label base-fp8-rngd     --out out/plan_accuracy/base_fp8_rngd_public.json
-uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/official_fp8_rngd_synthetic.json out/plan_accuracy/base_fp8_rngd_synthetic.json --out out/plan_accuracy/gate_rngd.md
+# RNGD 서버에서 직접 평가: 같은 서버의 서빙 주소를 쓴다(SSH 터널 불필요)
+export WATT_DATA_DIR=<제공 데이터 폴더>
+export EXT_LLM_BASE_URL=http://127.0.0.1:<포트>/v1 EXT_LLM_MODEL=<라벨> EXT_LLM_TEMPERATURE=0 REASONING_EFFORT=   # REASONING_EFFORT는 비운다
+unset EXT_LLM_EXTRA_BODY
+make llm-check
+# smoke
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e2 --label <라벨> --limit 20 --out out/plan_accuracy/e2eval/<라벨>_smoke.json
+# 전체
+E=out/plan_accuracy/e2eval
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e2 --label official-fp8-rngd --out $E/official-fp8-rngd_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e2 --label base-fp8-rngd     --out $E/base-fp8-rngd_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune_e2 --label base-fp8-rngd     --out $E/base-fp8-rngd_public.json
+uv run python -m watt_ai.eval.plan_accuracy compare $E/official-fp8-rngd_synthetic.json $E/base-fp8-rngd_synthetic.json --out out/plan_accuracy/gate_rngd.md
 python3 - <<'PY'
 import json
-a = json.load(open("out/plan_accuracy/official_fp8_rngd_synthetic.json"))["metrics"]["strict"]["overall"]
-b = json.load(open("out/plan_accuracy/base_fp8_rngd_synthetic.json"))["metrics"]["strict"]["overall"]
+E = "out/plan_accuracy/e2eval"
+a = json.load(open(f"{E}/official-fp8-rngd_synthetic.json"))["metrics"]["strict"]["overall"]
+b = json.load(open(f"{E}/base-fp8-rngd_synthetic.json"))["metrics"]["strict"]["overall"]
 diff = {k: round((b[k] - a[k]) * 100, 2) for k in ("tool_match", "args_exact", "schema_valid")}
 print("strict 차이(%p, base_fp8 − 공식):", diff, "→", "보류" if any(abs(v) > 1 for v in diff.values()) else "통과")
 PY
 ```
 
-**4-B. (관문 통과 시) 파인튜닝 모델.** `merged_e1_fp8`을 띄우고 평가한다.
+**4-A 결과(2026-10-30 실측, eval `f31c3740·551c8ffe`, strict 합성 홀드아웃): 통과.**
+
+| | 도구 이름 일치 | 인자 완전 일치 | 스키마 유효 |
+|---|---|---|---|
+| 공식 FP8 (`official-fp8-rngd`) | 81.8% | 67.1% | 98.1% |
+| 우리 base_fp8 (`base-fp8-rngd`) | 81.4% | 66.5% | 98.1% |
+| 차이(%p) | −0.38 | −0.63 | 0.00 |
+
+**4-B. (관문 통과 시) e2 파인튜닝 모델.** `merged_e2_fp8`을 띄우고 같은 방식으로 평가한다(라벨 `lora-e2-fp8-rngd`).
 
 ```bash
-uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label lora-fp8-rngd --out out/plan_accuracy/lora_fp8_rngd_synthetic.json
-uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune --label lora-fp8-rngd --out out/plan_accuracy/lora_fp8_rngd_public.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e2 --label lora-e2-fp8-rngd --out $E/lora-e2-fp8-rngd_synthetic.json
+uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/finetune_e2 --label lora-e2-fp8-rngd --out $E/lora-e2-fp8-rngd_public.json
 ```
 
-- 시간: 컴파일은 처음이라 미측정(빌드 3회, `--compiler-cache-dir` 공유, 기록 대상), 서빙 적재 5~10분 × 3, 평가는 SSH 터널 경유 순차 요청이라 모델당 20~40분(추정).
+**4-C. e3 파인튜닝 모델(3-E3 이후).** `merged_e3_fp8`을 HF에 올려 받고 위와 같이 빌드(warm 약 9초)·서빙한다. 서버에서 `out/finetune_e3`를 같은 커밋으로
+만들어 해시를 확인한 뒤 세 세트를 돈다(라벨 `lora-e3-fp8-rngd`, 출력 `out/plan_accuracy/e3eval`). 비교 열인 `base-fp8-rngd`는 개수 세트만 새로 돈다.
+
+```bash
+E3=out/plan_accuracy/e3eval; mkdir -p $E3
+for set in synthetic public; do
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset $set --data out/finetune_e3 --label lora-e3-fp8-rngd --out $E3/lora-e3-fp8-rngd_$set.json
+done
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --split eval_count --data out/finetune_e3 --label lora-e3-fp8-rngd --out $E3/lora-e3-fp8-rngd_count.json
+# base_fp8을 띄운 뒤
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --split eval_count --data out/finetune_e3 --label base-fp8-rngd --out $E3/base-fp8-rngd_count.json
+```
+
+**RNGD 최종 결과(2026-10-30, e2 eval, prefix cache 끔).**
+
+| 열 | 도구 이름 일치 | 인자 완전 일치 | 스키마 유효 | 평균 / p95 응답 |
+|---|---|---|---|---|
+| `base-fp8-rngd` | 81.4% | 66.5% | 98.1% | 1.15s / 1.70s |
+| `lora-e2-fp8-rngd` | 99.8% | 98.8% | 100.0% | 1.05s / 1.53s |
+
+공개 20건: 스키마 유효 95%(base)·100%(lora-e2), 거부 5%(집계만 적는다. 질문 원문·모델 호출은 쓰지 않는다).
+
+- 시간: 컴파일은 처음 약 45분(cold)·이후 약 9초(warm), 서빙 적재 5~10분, 평가는 서버에서 직접 돌려 모델당 20~40분(추정).
 - 4-3 일치 확인: `summary.json`의 `render.thinking` = 서빙 `enable_thinking`, 파서 hermes, `prompt_version` 동일.
 
 ## 5. 최종 비교표
 
-**모든 열을 e2 eval(`f31c3740·551c8ffe`)로 통일한다**(3-E2). 열 순서는 `compare`에 넘기는 파일 순서다. 합성 홀드아웃과 공개 질문을 따로 만든다.
+**합성·공개 표는 모든 열을 e2 eval(`f31c3740·551c8ffe`)로 통일한다**(3-E2). e3 데이터의 `eval.jsonl`·도구 목록은 e2와 바이트가 같아
+e3 열(`lora-e3-*`)도 같은 표에 넣는다. 개수 표현 세트는 아래 따로 만든다. 열 순서는 `compare`에 넘기는 파일 순서다. 합성 홀드아웃과 공개 질문을 따로 만든다.
 `compare` 표의 `eval 버전` 행이 모든 열에서 같아야 하고, 다르면 표 아래에 "직접 비교하지 않는다" 주의가 붙는다
 (eval 버전을 기록하기 전 run은 `미기록` — e1 run이 섞였다는 뜻이다).
 
 ```bash
-E=out/plan_accuracy/e2eval
+E=out/plan_accuracy/e2eval; E3=out/plan_accuracy/e3eval
 for set in synthetic public; do
   uv run python -m watt_ai.eval.plan_accuracy compare \
     $E/base-bf16-gpu_$set.json $E/lora-e1-bf16-gpu_$set.json $E/lora-e2-bf16-gpu_$set.json $E/lora-e2-fp8-gpu_$set.json \
-    $E/base-fp8-rngd_$set.json $E/lora-e2-fp8-rngd_$set.json \
+    $E3/lora-e3-bf16-gpu_$set.json $E3/lora-e3-fp8-gpu_$set.json \
+    $E/base-fp8-rngd_$set.json $E/lora-e2-fp8-rngd_$set.json $E3/lora-e3-fp8-rngd_$set.json \
     --out out/plan_accuracy/compare_final_$set.md
 done
+# 개수 표현 세트(eval_count): 비교 열은 e3eval에서 새로 돈 결과
+uv run python -m watt_ai.eval.plan_accuracy compare \
+  $E3/base-bf16-gpu_count.json $E3/lora-e2-bf16-gpu_count.json $E3/lora-e3-bf16-gpu_count.json $E3/lora-e3-fp8-gpu_count.json \
+  $E3/base-fp8-rngd_count.json $E3/lora-e3-fp8-rngd_count.json --out out/plan_accuracy/compare_final_count.md
 ```
 
 | 열 | 모델(학습 데이터) | 정밀도·장치 | eval 버전 | 읽는 법 |
@@ -401,6 +570,24 @@ done
 | `lora-e2-fp8-gpu` | 병합(e2) | FP8(우리 양자화), GPU vLLM | e2 | 양자화 손실(대 lora-e2-bf16-gpu) |
 | `base-fp8-rngd` | 베이스 | FP8(우리 양자화), RNGD | e2 | RNGD 기준선(관문 4-A 통과분) |
 | `lora-e2-fp8-rngd` | 병합(e2) | FP8(우리 양자화), RNGD | e2 | RNGD에서의 파인튜닝 효과(대 base-fp8-rngd). 관문 미통과면 "보류" |
+| `lora-e3-bf16-gpu` | 병합(e3) | BF16, GPU vLLM | e2(= e3 `eval.jsonl`) | 개수 표현 학습이 다른 질의를 해치지 않았는가(대 lora-e2-bf16-gpu) |
+| `lora-e3-fp8-gpu` | 병합(e3) | FP8(우리 양자화), GPU vLLM | e2 | e3의 양자화 손실(대 lora-e3-bf16-gpu) |
+| `lora-e3-fp8-rngd` | 병합(e3) | FP8(우리 양자화), RNGD | e2 | RNGD에서의 e3 |
+
+**count 세트 표**(`compare_final_count.md`, eval 버전 행이 `eval_count:cd236e0b·551c8ffe`로 위 표의 `f31c3740·551c8ffe`와 구분된다).
+`eval_count`는 문항 meta의 `tags`로 나눠 읽는다(3-E3의 집계 스크립트): `unseen`(학습에 없는 문구 틀)·`seen`·`control`(개수 표현 없음 → 본부 이름 유지).
+`shape_hidden` 문항은 본부 이름으로 답해도 펼친 설비 집합이 같아 정규화가 구별하지 못하니 `shape_visible`만 읽는다.
+
+| 열 | 전체 | `unseen`·`shape_visible` | `seen`·`shape_visible` | `control` |
+|---|---|---|---|---|
+| `base-bf16-gpu` | | | | |
+| `lora-e2-bf16-gpu` | | | | |
+| `lora-e3-bf16-gpu` | | | | |
+| `lora-e3-fp8-gpu` | | | | |
+| `base-fp8-rngd` | | | | |
+| `lora-e3-fp8-rngd` | | | | |
+
+(칸 값 = strict 인자 완전 일치율. 평가 후 채운다.)
 
 - e2 데이터 수정은 e1 홀드아웃 결과를 보고 정했다. `lora-e2-*`의 홀드아웃 점수는 낙관적으로 읽고 공개 질문 결과와 함께 본다(경위 노트).
 - e1 eval(`0afae06e·1726dd3e`)로 잰 e1 결과(`lora-bf16-gpu`·`lora-fp8-gpu`)는 경위 노트에만 남긴다.
@@ -528,6 +715,13 @@ huggingface-cli upload "$HF_REPO_ID" out/merged_e2_fp8    "$RUN_ID/merged_e2_fp8
 huggingface-cli upload "$HF_REPO_ID" out/lora_e2 "$RUN_ID/lora_meta_e2" --include "preflight.json" --include "manifest.json" --private
 huggingface-cli upload "$HF_REPO_ID" out/finetune_e2 "$RUN_ID/data_e2" --include "summary.json" --private
 huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy" --private   # e2eval/·compare_gpu_*.md 포함(e1 파일과 이름 안 겹침)
+
+# e3(3-E3): 같은 방식, 폴더 이름에 _e3. 데이터는 eval_count 구성이 든 summary.json만 올린다
+huggingface-cli upload "$HF_REPO_ID" out/lora_e3/adapter  "$RUN_ID/adapter_e3"       --private
+huggingface-cli upload "$HF_REPO_ID" out/merged_e3_fp8    "$RUN_ID/merged_e3_fp8"    --private
+huggingface-cli upload "$HF_REPO_ID" out/lora_e3 "$RUN_ID/lora_meta_e3" --include "preflight.json" --include "manifest.json" --private
+huggingface-cli upload "$HF_REPO_ID" out/finetune_e3 "$RUN_ID/data_e3" --include "summary.json" --private
+huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy" --private   # e3eval/·compare_e3_*·compare_final_*.md 포함
 ```
 
 - 저장소 폴더 구성: `<RUN_ID>/{adapter,merged,base_fp8,merged_e1_fp8,plan_accuracy,lora_meta,data}/`. 학습 데이터 원본(`train/eval.jsonl`)은 같은 커밋·시드로 다시 만들 수 있으므로 올리지 않는다(해시만 기록).
