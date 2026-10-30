@@ -14,6 +14,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from .run_item import parse_answer_json
 from .score_match import UNKNOWN, match_figures
+from .score_spans import DataSpans
 from .score_trace import trace_summary
 
 PASS, FAIL, REVIEW = "pass", "fail", "review"
@@ -170,12 +171,17 @@ def validation_diff(state: dict[str, Any], schema_ok: bool, caveats_ok: bool, tr
 
 
 def judge_item(
-    expected: dict[str, Any], item: dict[str, Any] | None, schema: dict[str, Any], tolerance: float, policy: dict
+    expected: dict[str, Any],
+    item: dict[str, Any] | None,
+    schema: dict[str, Any],
+    tolerance: float,
+    policy: dict,
+    spans: DataSpans | None = None,
 ) -> dict[str, Any]:
     state = answer_state(item)
     limit = judge_limit(expected, state)
     schema_result = judge_schema(state, schema)
-    trace = trace_summary(state["answer"]) if state["usable"] else None
+    trace = trace_summary(state["answer"], spans) if state["usable"] else None
     numeric = judge_numeric(expected, state, tolerance, policy["internal"]["zero_abs_tolerance"])
     answer = state["answer"] or {}
     caveats_ok = not any(reason.startswith("missing_caveat") for reason in limit["reasons"])

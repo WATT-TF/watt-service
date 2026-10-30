@@ -19,6 +19,7 @@ from watt_contracts import load_schema, schema_path
 from .score_input import EXPECTED_PATH, POLICY, ScoreInputError, file_sha256, load_expected, load_run, local_data
 from .score_markdown import render
 from .score_report import build_result
+from .score_spans import local_spans
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -34,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     except ScoreInputError as exc:
         print(json.dumps({"error_code": "invalid_input", "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
-    result = build_result(expected, runs, load_schema(), file_sha256(schema_path()), POLICY)
+    result = build_result(expected, runs, load_schema(), file_sha256(schema_path()), POLICY, local_spans())
     json_path, md_path = Path(f"{args.out}.json"), Path(f"{args.out}.md")
     json_path.parent.mkdir(parents=True, exist_ok=True)
     try:

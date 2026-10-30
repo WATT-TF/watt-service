@@ -67,6 +67,16 @@ def _item_rows(run: dict[str, Any]) -> list[str]:
     return rows
 
 
+def _spans_line(spans: dict[str, Any]) -> str:
+    if not spans.get("available"):
+        return "- 근거 추적: 제공 파일을 읽지 못해 데이터 기간 경계 날짜는 추적하지 않았다(해당 날짜는 '추적 안 됨'으로 남는다)."
+    common = spans.get("common") or ["?", "?"]
+    return (
+        f"- 근거 추적: 데이터 기간 경계는 제공 파일에서 계산했다(공통 지원 기간 {common[0]}~{common[1]}, "
+        f"설비 {spans.get('facilities')}기·열 {spans.get('columns')}개)."
+    )
+
+
 def render(result: dict[str, Any]) -> str:
     policy, expected = result["policy"], result["expected"]
     out = [
@@ -76,6 +86,7 @@ def render(result: dict[str, Any]) -> str:
         f"- 기대값 `{expected['sha256'][:12]}` (spec `{(expected['spec_sha256'] or '')[:12]}`) · "
         f"06 스키마 `{result['schema_sha256'][:12]}` · 허용 오차 ±{expected['tolerance'] * 100:g}%",
         "- 팀 기대값과 비교한 결과다. 평가자 정답표가 아니며 공식 점수로 쓰지 않는다.",
+        _spans_line(result.get("data_spans") or {}),
         "- 수동 확인 대기는 0점이나 통과로 바꾸지 않았다. `a~b점`은 수동 확인 결과에 따른 하한~상한이다.",
         "- [명세]는 명세 07에 산식이 있는 점수, [가정]은 산식이 없어 비례로 계산한 내부 가정이다.",
         "",

@@ -4,7 +4,8 @@ Spec 07 §6 (and DEC-20261028-04 §4) asks that every number in the summary be
 traceable to figures or evidence, so numbers are traced by meaning, never by
 appearing somewhere in the answer or the question:
 calculated values → a figure value (display rounding allowed), dates → figure
-periods or evidence filter dates, facility ids and display numbers ("#3") → a
+periods or evidence filter dates, or a data-period boundary the answer's own
+evidence allows (``score_spans``, DEC-20261028-04 보완 7), facility ids and display numbers ("#3") → a
 facility in the figures or filters, filter numbers → the condition, only when
 used in a comparison ("20mm 이상").  A number that appears only in the question
 is not traced.  ``row_count`` is never a trace target.
@@ -23,6 +24,7 @@ import re
 from typing import Any
 
 from .score_match import FACILITY, explicit_facilities, explicit_range
+from .score_spans import DataSpans, boundary_dates
 
 ISO_DAY = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 ISO_MONTH = re.compile(r"(?<![\d-])(\d{4})-(\d{2})(?![\d-])")
@@ -116,16 +118,32 @@ def _ref_checks(answer: dict[str, Any]) -> tuple[list[int], list[dict[str, Any]]
     return bad, mismatch, unverified
 
 
-def trace_summary(answer: dict[str, Any]) -> dict[str, Any]:
+def _suffix_period(text: str, value: float, suffix: str, own: set[str], boundary: set[str]) -> str | None:
+    """ "2024년"·"3월"·"7일": 연도는 그대로, 월·일은 끝자리가 같은 달·날짜가 있는지로 본다(기존 규칙과 같다)."""
+    if suffix == "년":
+        return _period(text, own, boundary)
+    tail = f"-{int(value):02d}"
+    hits = {key for key, values in (("기간", own), ("데이터 기간", boundary)) if any(v.endswith(tail) for v in values)}
+    return "기간" if "기간" in hits else "데이터 기간" if hits else None
+
+
+def _period(text: str, own: set[str], boundary: set[str]) -> str | None:
+    """답의 기간(figure·evidence)이면 "기간", 이 답이 인용해도 되는 데이터 기간 경계면 "데이터 기간"."""
+    return "기간" if text in own else "데이터 기간" if text in boundary else None
+
+
+def trace_summary(answer: dict[str, Any], spans: DataSpans | None = None) -> dict[str, Any]:
+    """`spans`가 없으면(제공 파일을 못 읽음) 데이터 기간 경계 날짜는 추적하지 않는다."""
     summary = answer.get("answer_summary") if isinstance(answer.get("answer_summary"), str) else ""
     dates, filters, values = _dates(answer), _filters(answer), _figure_values(answer)
+    bounds = boundary_dates(answer, spans) if spans else set()
     facilities = set(FACILITY.findall(filters)) | {
         f["facility_id"] for f in _dicts(answer, "figures") if isinstance(f.get("facility_id"), str)
     }
     display_numbers = {int(f[-2:]) for f in facilities if FACILITY.fullmatch(f)}
     conditions = _plain_numbers(filters)
-    years = {d[:4] for d in dates}
-    months = {d[:7] for d in dates}
+    years, bound_years = {d[:4] for d in dates}, {d[:4] for d in bounds}
+    months, bound_months = {d[:7] for d in dates}, {d[:7] for d in bounds}
     traced: list[dict[str, str]] = []
     untraced: list[str] = []
 
@@ -134,10 +152,10 @@ def trace_summary(answer: dict[str, Any]) -> dict[str, Any]:
 
     rest = summary
     for match in ISO_DAY.finditer(summary):
-        mark(match.group(0), "기간" if match.group(0) in dates else None)
+        mark(match.group(0), _period(match.group(0), dates, bounds))
     rest = ISO_DAY.sub(" ", rest)
     for match in ISO_MONTH.finditer(rest):
-        mark(match.group(0), "기간" if match.group(0) in months else None)
+        mark(match.group(0), _period(match.group(0), months, bound_months))
     rest = ISO_MONTH.sub(" ", rest)
     for facility in FACILITY.findall(rest):
         mark(facility, "설비" if facility in facilities else None)
@@ -148,12 +166,9 @@ def trace_summary(answer: dict[str, Any]) -> dict[str, Any]:
         factor = SCALE.get(scale or "", 1)
         half = 0.5 * 10**-decimals * factor + 1e-9
         compared = COMPARED_AFTER.match(rest, match.end(1)) or COMPARED_BEFORE.search(rest, 0, match.start(1))
-        if suffix == "년" and text in years:
-            category: str | None = "기간"
-        elif suffix == "월" and any(m.endswith(f"-{int(value):02d}") for m in months):
-            category = "기간"
-        elif suffix == "일" and any(d.endswith(f"-{int(value):02d}") for d in dates):
-            category = "기간"
+        period = {"년": (years, bound_years), "월": (months, bound_months), "일": (dates, bounds)}.get(suffix or "")
+        if period and (hit := _suffix_period(text, value, suffix or "", *period)):
+            category: str | None = hit
         elif DISPLAY_NUMBER.search(rest, 0, match.start(1)) and value.is_integer() and int(value) in display_numbers:
             category = "설비"
         elif any(abs(v - value * factor) <= half for v in values):

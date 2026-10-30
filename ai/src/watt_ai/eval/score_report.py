@@ -15,6 +15,7 @@ from typing import Any
 
 from .score_input import Expected, Run, canonical
 from .score_items import FAIL, PASS, REVIEW, judge_item
+from .score_spans import DataSpans, describe
 
 
 def _line(confirmed: int, upper: int, total: int, line: float) -> bool | None:
@@ -167,8 +168,12 @@ def manual_review(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
-def score_run(run: Run, expected: Expected, schema: dict[str, Any], policy: dict[str, Any]) -> dict[str, Any]:
-    items = [judge_item(e, run.items.get(e["query_id"]), schema, expected.tolerance, policy) for e in expected.items]
+def score_run(
+    run: Run, expected: Expected, schema: dict[str, Any], policy: dict[str, Any], spans: DataSpans | None = None
+) -> dict[str, Any]:
+    items = [
+        judge_item(e, run.items.get(e["query_id"]), schema, expected.tolerance, policy, spans) for e in expected.items
+    ]
     m = metrics(expected, items, policy)
     report = run.report
     env = report.get("run_environment") if isinstance(report.get("run_environment"), dict) else {}
@@ -200,7 +205,12 @@ def score_run(run: Run, expected: Expected, schema: dict[str, Any], policy: dict
 
 
 def build_result(
-    expected: Expected, runs: list[Run], schema: dict[str, Any], schema_sha256: str, policy: dict[str, Any]
+    expected: Expected,
+    runs: list[Run],
+    schema: dict[str, Any],
+    schema_sha256: str,
+    policy: dict[str, Any],
+    spans: DataSpans | None = None,
 ) -> dict[str, Any]:
     return {
         "label": policy["label"],
@@ -214,5 +224,7 @@ def build_result(
             "basis": expected.data.get("basis"),
         },
         "schema_sha256": schema_sha256,
-        "runs": [score_run(run, expected, schema, policy) for run in runs],
+        # 근거 추적의 데이터 기간 경계(DEC-20261028-04 보완 7). 없으면 경계 날짜는 추적하지 않았다
+        "data_spans": describe(spans),
+        "runs": [score_run(run, expected, schema, policy, spans) for run in runs],
     }
