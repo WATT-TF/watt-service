@@ -109,6 +109,15 @@ def efficiency_days(
     return EfficiencyDays(tuple(days), excluded, irradiance.rows_read, len(generation_rows))
 
 
+def efficiency_formula(base: str, per_capacity: bool) -> str:
+    """효율 값의 `formula`. 데이터사전 계산 관례에 효율 규칙이 없어 팀이 정의를 세운다(명세 07 도전 문항).
+
+    관례와 다르게 뺀 날은 figures.formula에 적어야 하므로(데이터사전 계산 관례), 뺀 날의 기준을 산식 뒤에 붙인다.
+    """
+    blank = "발전량·설비용량" if per_capacity else "발전량"
+    return f"{base}, 제외: 일사 결측·0인 날, 데이터 기간 안 대상 설비 중 {blank} 값이 없는 설비가 있는 날"
+
+
 def ratio(days: Sequence[EfficiencyDay], per_capacity: bool, facility_id: str | None = None) -> float | None:
     """기간 합계끼리의 비율. 설비를 주면 그 설비만. 분모가 영이거나 날이 없으면 None(영을 만들지 않는다)."""
     numerator = denominator = 0.0

@@ -93,7 +93,15 @@ def test_generation_extremes_keep_days_with_a_missing_facility_like_the_ranking(
     assert (_value(high).value, _value(high).period_start) == (20.0, date(2024, 7, 2))
     assert _value(high).missing_facilities == ("XB-PV01",) and NOTE_PARTIAL_DAY in high.notes
     assert _excluded(high) == [("condition_missing", 1)] and high.usage.missing_days == 1
-    assert high.usage.used_facilities == ("XA-PV01",) and _value(high).observed_days == 3
+    assert _value(high).observed_days == 3
+
+
+def test_extremes_count_caveat_inputs_over_every_matched_day(frames):
+    # 최고·최저는 만족한 날을 모두 계산해 고른다 → 영 행·누락·기여 설비는 고른 날이 아니라 만족한 날 전체 기준(보완 8)
+    high = _call(frames, target_metric="발전량", aggregation="max", facility_ids=BOTH)
+    assert _value(high).period_start == date(2024, 7, 2)  # 고른 날에는 영 행도, XB-PV01 행도 없다
+    assert (high.usage.zero_days, high.usage.missing_days) == (1, 1)  # 07-04 XA-PV01 영 행, 07-02 XB-PV01 행 없음
+    assert high.usage.used_facilities == ("XA-PV01", "XB-PV01")  # XB-PV01은 07-01·04 계산에 썼다
 
 
 def test_value_rows_point_at_their_evidence_lines(frames):

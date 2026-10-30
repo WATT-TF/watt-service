@@ -100,7 +100,10 @@ def test_period_efficiency_is_ratio_of_sums_not_mean_of_ratios(make_frames, weat
     total = _first(result)
     assert (total.label, total.unit, total.observed_days) == ("기간 kwh_per_mj", "kWh/MJ", 2)
     assert total.value == pytest.approx(40 / 35)
-    assert total.formula == "Σ발전량_kWh ÷ Σ일사합_MJm2"
+    # 효율 정의는 팀이 정하므로 뺀 날의 기준까지 formula에 적는다(데이터사전: 다른 방식은 formula에 명시)
+    assert total.formula == (
+        "Σ발전량_kWh ÷ Σ일사합_MJm2, 제외: 일사 결측·0인 날, 데이터 기간 안 대상 설비 중 발전량 값이 없는 설비가 있는 날"
+    )
     assert result.coverage == "full" and result.usage.excluded_days == ()
 
 

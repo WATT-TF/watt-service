@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Container, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -28,7 +28,7 @@ from .condition import Condition, ConditionDays, DaySelection
 from .csv_io import number
 from .date_series import DaySeries, period_filter, read_series, series_evidence
 from .declaration import ToolCall
-from .efficiency import efficiency_days
+from .efficiency import efficiency_days, efficiency_formula
 from .facility_days import filter_facilities, filter_text, select_rows, used_facility_ids
 from .frames import COL_CAPACITY, COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames, Row
 from .records import DayCount
@@ -79,11 +79,15 @@ def daily_usage(
     condition: Condition | None,
     daily: DailyValues,
     judged: ConditionDays | None,
-    shown: Container[str],
     day_counts: tuple[DayCount, ...] = (),
 ) -> Usage:
-    """판정 재료. 발전량 영·단위 보정 행·기여 설비는 답에 낸 날(`shown`)의 01 행 기준이다."""
-    rows = [row for row in daily.rows if row[COL_DATE] in shown]
+    """판정 재료. 발전량 영·단위 보정 행·누락·기여 설비는 하루 값을 계산한 후보 날 전체(`daily.rows`) 기준이다.
+
+    순위·최고·최저는 후보 날을 모두 계산해 고르므로 답에 내지 않은 날의 행도 계산에 쓴 행이다(데이터사전
+    `ZERO_OR_MISSING_DAYS` 적용 조건 "계산에 쓴 설비·기간(또는 선택한 날짜)", 주최 측 회신 2026-10-29
+    "계산에 쓴 행", DEC-04 2절 "그룹으로 선택했지만 짧은 이력 설비가 실제 계산에 포함됨"). 조건이 있으면
+    후보 날은 조건을 만족한 날이다. 순위·최고·최저에 이 회신을 적용한 것은 팀 해석이다(DEC-04 보완 8).
+    """
     selection = call.selection if metric.per_facility else None
     included = call.members.included if call.members else ()
     efficiency = metric.name in m.names(m.EFFICIENCY_METRICS)
@@ -96,13 +100,13 @@ def daily_usage(
         metrics=(metric.name, *((cond.name,) if cond else ())),
         weather_requested=metric.source == m.WEATHER or efficiency or bool(cond and cond.source == m.WEATHER),
         irradiance_requested=m.uses_irradiance(metric) or efficiency or bool(cond and m.uses_irradiance(cond)),
-        zero_days=sum(1 for row in rows if number(row, COL_GENERATION) == 0),
+        zero_days=sum(1 for row in daily.rows if number(row, COL_GENERATION) == 0),
         missing_days=daily.missing_days,
-        unit_corrected_rows=sum(1 for row in rows if str(row.get(COL_UNIT_FLAG, "")).strip().startswith("Y")),
+        unit_corrected_rows=sum(1 for row in daily.rows if str(row.get(COL_UNIT_FLAG, "")).strip().startswith("Y")),
         clipped=call.clipped,
         install_type_used=selection.install_type_used if selection else False,
         excluded_days=(*daily.excluded, *(judged.excluded if judged else ())),
-        used_facilities=used_facility_ids(included, rows) if metric.per_facility else (),
+        used_facilities=used_facility_ids(included, daily.rows) if metric.per_facility else (),
         day_counts=day_counts,
     )
 
@@ -205,9 +209,8 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, only: DaySelec
         _generation_evidence(frames, filter_facilities(call), window, picked.rows, only, COL_GENERATION, *columns),
         _series_evidence(frames.file_name(m.WEATHER), m.IRRADIANCE_COLUMN, irradiance, window, only),
     )
-    return DailyValues(
-        values, metric.unit or "", f"{metric.formula} by {COL_DATE}", used, _excluded(counts), evidence, missing
-    )
+    formula = efficiency_formula(f"{metric.formula} by {COL_DATE}", per_capacity)
+    return DailyValues(values, metric.unit or "", formula, used, _excluded(counts), evidence, missing)
 
 
 def _facility_formula(metric: m.Metric) -> str:

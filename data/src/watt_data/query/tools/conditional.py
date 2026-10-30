@@ -91,13 +91,11 @@ def run(call: ToolCall, frames: Frames) -> ToolResult | ToolError:
     )
     judged = condition_days(frames, condition, call.window)
     daily = daily_values(call, frames, target, day_selection(condition, judged))
-    row, shown, tie = _aggregate(daily, target, how, condition, call.window)
+    row, tie = _aggregate(daily, target, how, condition, call.window)
 
     selection = call.selection if target.per_facility else None
     members = call.members if selection else None  # 날짜 값 항목(기상·SMP)은 설비 구성원과 무관하다
-    usage = daily_usage(
-        call, target, condition, daily, judged, shown, day_counts(call.window, daily, condition, judged)
-    )
+    usage = daily_usage(call, target, condition, daily, judged, day_counts(call.window, daily, condition, judged))
     evidence = (*daily.evidence, *condition_evidence(frames, condition, call.window, judged))
     notes = (
         *metric_notes(target, daily, len(call.members.included) if call.members else 0, judged),
@@ -138,10 +136,10 @@ def run(call: ToolCall, frames: Frames) -> ToolResult | ToolError:
 
 def _aggregate(
     daily: DailyValues, target: m.Metric, how: str, condition: Condition, window: Period | None
-) -> tuple[ValueRow | None, set[str], bool]:
-    """집계 한 줄, 그 값이 기댄 날(usage 집계용), 극값 동률 여부. 값이 없으면 (None, 빈 집합, False)."""
+) -> tuple[ValueRow | None, bool]:
+    """집계 한 줄과 극값 동률 여부. 값이 없으면 (None, False). caveat 재료는 후보 날 전체 기준이다(`daily_usage`)."""
     if not daily.values or window is None:
-        return None, set(), False
+        return None, False
     label, unit, where = AGGREGATION_LABELS[how], daily.unit, f"where {condition.expression}"
     if target is UTILIZATION and how == "mean":
         utils = [util * 100 for row in daily.rows if (util := number(row, COL_UTILIZATION)) is not None]
@@ -149,19 +147,18 @@ def _aggregate(
         row = ValueRow(
             label, sum(utils) / len(utils), unit, formula, None, window.start, window.end, None, len(daily.values)
         )
-        return row, set(daily.values), False
+        return row, False
     result = aggregate(daily.values, how)
     formula = f"{how}({daily.formula}) {where}"
     if result.day is None:
         row = ValueRow(label, result.value, unit, formula, None, window.start, window.end, None, len(daily.values))
-        return row, set(daily.values), False
+        return row, False
     day = date.fromisoformat(result.day)
     missing = daily.missing_facilities.get(result.day, ())
     return (
         ValueRow(
             label, result.value, unit, formula, None, day, day, None, len(daily.values), missing_facilities=missing
         ),
-        {result.day},
         result.tie,
     )
 
