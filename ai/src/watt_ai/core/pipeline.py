@@ -72,7 +72,7 @@ def run(
     if judgement.status is None:
         code = "tool_error" if judgement.tool_errors else "no_calls"
         raise PipelineError(code, f"계획 {len(attempts)}회 뒤에도 status를 정할 수 없다({code})")
-    assembled = assemble(final.executed, judgement)
+    assembled = assemble(final.executed, judgement, frames)
     answer: dict[str, Any] = {
         "query_id": query_id,
         "question": question,

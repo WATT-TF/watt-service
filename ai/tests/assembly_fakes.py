@@ -17,6 +17,7 @@ from watt_data.query.records import DayCount
 GEN_FILE = "01_보령태양광_발전량_일별.csv"
 SMP_FILE = "03_SMP_육지_일별집계_시간별포함.csv"
 WEATHER_FILE = "02_보령ASOS_일별집계.csv"
+JAN_2025 = (date(2025, 1, 1), date(2025, 1, 31))
 
 
 @dataclass(frozen=True)
@@ -48,21 +49,23 @@ def result(
     day_counts: tuple[DayCount, ...] = (),
     diagnostics: Sequence[ValueRow] = (),
     tool: str = "get_generation",
+    period: tuple[date, date] = JAN_2025,
 ) -> ToolResult:
+    """`period` = 계산 기간(`usage.start~end`). 파생 수치는 이 기간과 `frames`의 데이터 기간을 비교한다."""
     members = Members(tuple(used or ())) if facility_tool else None
     return ToolResult(
         tool,
         tuple(values),
         tuple(evidences) or (evidence(),),
-        usage(used, day_counts=day_counts),
+        usage(used, *period, day_counts=day_counts),
         "full",
         members,
         diagnostics=tuple(diagnostics),
     )
 
 
-def total(value: float, unit: str = "kWh", label: str = "기간 합계") -> ValueRow:
-    return ValueRow(label, value, unit, "sum(x)", None, date(2025, 1, 1), date(2025, 1, 31))
+def total(value: float, unit: str = "kWh", label: str = "기간 합계", period: tuple[date, date] = JAN_2025) -> ValueRow:
+    return ValueRow(label, value, unit, "sum(x)", None, *period)
 
 
 def executed(tool: str, args: dict, res: ToolResult) -> ExecutedCall:

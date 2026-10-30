@@ -28,11 +28,18 @@ fx = _fakes()
 JAN = {"start_date": "2025-01-01", "end_date": "2025-01-31"}
 
 
-def test_source_ref_is_offset_by_previous_evidence_and_uses_row_index():
+@pytest.fixture
+def frames(tmp_path):
+    return fx.synthetic_frames(tmp_path, [f"2025-01-{d:02d}" for d in range(1, 32)])
+
+
+def test_source_ref_is_offset_by_previous_evidence_and_uses_row_index(frames):
     two = (fx.evidence(), fx.evidence(fx.SMP_FILE, "2025-01-01<=일자<=2025-01-31"))
     first = fx.result([fx.total(1.0)], two)
     second = fx.result([fx.RefRow("값", 2.0, "kWh", "f", evidence=1)], two)
-    answer = assemble([fx.executed("get_settlement", JAN, first), fx.executed("x", JAN, second)], fx.judgement())
+    answer = assemble(
+        [fx.executed("get_settlement", JAN, first), fx.executed("x", JAN, second)], fx.judgement(), frames
+    )
     refs = [f["source_ref"] for f in answer.figures]
     assert refs == [0, 3]  # 첫 호출 0번(주 근거), 둘째 호출 = 앞 2줄 + 도구 안 1번
     assert len(answer.evidence) == 4
@@ -45,9 +52,9 @@ def test_total_without_row_index_points_to_primary_evidence_not_smp_line():
     assert figure.source_ref == 0
 
 
-def test_single_used_facility_fills_facility_and_dedups_rank_row():
+def test_single_used_facility_fills_facility_and_dedups_rank_row(frames):
     rows = [fx.total(100.0), ValueRow("BR-PV01", 100.0 + 1e-11, "kWh", "by", "BR-PV01", rank=1)]
-    answer = assemble([fx.executed("get_generation", JAN, fx.result(rows))], fx.judgement())
+    answer = assemble([fx.executed("get_generation", JAN, fx.result(rows))], fx.judgement(), frames)
     assert len(answer.figures) == 1
     assert answer.figures[0]["facility_id"] == "BR-PV01"
 
@@ -88,18 +95,40 @@ def test_nonzero_unknown_days_are_kept():
     assert [f.value for f in call_figures(fx.result([], day_counts=counts), 0)] == [2.0]
 
 
+@pytest.mark.parametrize(("candidate", "matched"), [(0, 0), (23, 23)])
+def test_matched_count_survives_assembly_even_when_equal_to_candidate(frames, candidate, matched):
+    # 일수 figure는 값·기간이 같아도 뜻이 달라 중복 제거하지 않는다(v0.5: judged·matched는 0이어도 반드시)
+    counts = (
+        DayCount("candidate", "계산한 날 수", candidate, "count", 0),
+        DayCount("judged", "조건 값이 있는 일수", 31, "count", 0),
+        DayCount("matched", "조건 만족 일수", matched, "count", 0),
+    )
+    res = fx.result([fx.total(0.0)], day_counts=counts)
+    answer = assemble([fx.executed("get_conditional_summary", JAN, res)], fx.judgement(), frames)
+    names = [f["name"] for f in answer.figures]
+    assert names == ["기간 합계", "계산한 날 수", "조건 값이 있는 일수", "조건 만족 일수"]
+
+
 def test_bad_row_evidence_index_is_an_error():
-    res = fx.result([fx.RefRow("값", 1.0, "kWh", "f", evidence=5)])
+    # 값 행 인덱스는 ToolResult를 만들 때 data가 검사한다(만드는 줄을 raises 안에 둔다)
+    with pytest.raises(ValueError):
+        call_figures(fx.result([fx.RefRow("값", 1.0, "kWh", "f", evidence=5)]), 0)
+
+
+def test_bad_count_evidence_index_is_an_error():
+    # 일수 행 인덱스는 만들 때 검사하지 않으므로 조립(`_local_ref`)이 막는다
+    res = fx.result([], day_counts=(DayCount("judged", "조건 값이 있는 일수", 3, "count", 5),))
     with pytest.raises(ValueError):
         call_figures(res, 0)
 
 
-def test_status_and_caveats_come_from_judgement():
+def test_status_and_caveats_come_from_judgement(frames):
     res = fx.result([fx.total(1.0)])
-    answer = assemble([fx.executed("get_generation", JAN, res)], fx.judgement("partial", ("ZERO_OR_MISSING_DAYS",)))
+    judgement = fx.judgement("partial", ("ZERO_OR_MISSING_DAYS",))
+    answer = assemble([fx.executed("get_generation", JAN, res)], judgement, frames)
     assert (answer.status, answer.caveats) == ("partial", ("ZERO_OR_MISSING_DAYS",))
 
 
-def test_no_status_is_not_assembled():
+def test_no_status_is_not_assembled(frames):
     with pytest.raises(ValueError):
-        assemble([fx.executed("get_generation", JAN, fx.result([fx.total(1.0)]))], fx.judgement(None))
+        assemble([fx.executed("get_generation", JAN, fx.result([fx.total(1.0)]))], fx.judgement(None), frames)

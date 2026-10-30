@@ -7,7 +7,8 @@
   도구 안 인덱스는 값 행·일수 행의 `evidence`를 쓴다. 값 행에 없으면 0번(도구의 주 근거 줄 — 정산액이면 01 발전량 줄).
 - figure 설비·기간: 값 행에 있으면 그대로. 없으면 기간은 호출의 계산 기간(`usage.start/end`), 설비는 계산에 쓴 설비가
   하나일 때만 그 설비. 여러 설비 합계는 null(`ALL`은 8기 전체로 읽힐 수 있어 쓰지 않는다).
-- (값·단위·설비·기간)이 같은 줄은 처음 것만 남긴다(설비 하나 조회의 기간 합계 = 설비 순위 1위 줄).
+- 값 figure·파생 figure는 (값·단위·설비·기간)이 같은 줄을 처음 것만 남긴다(설비 하나 조회의 기간 합계 = 설비 순위 1위 줄).
+  일수 figure는 지우지 않는다. 같은 호출의 `candidate`·`matched`처럼 값·기간이 같아도 뜻이 다르다(v0.5: judged·matched는 반드시).
 - `diagnostics`는 figures에 넣지 않는다. `usage.day_counts`가 있으면 일수는 거기서만 쓰고 단위 `일` 값 행은 뺀다.
 - 일수 0은 그대로 넣는다. 0이면 빼도 되는 일수는 `DROPPABLE_ZERO_DAYS`(unknown·outside_span)뿐이다.
 - status·caveat는 판정기(`watt_data.query.judgement`) 결과를 그대로 쓴다.
@@ -21,6 +22,7 @@ from datetime import date
 from typing import Any
 
 from watt_data.query.common import ToolResult, ValueRow
+from watt_data.query.frames import Frames
 from watt_data.query.judgement import Judgement
 from watt_data.query.records import DayCount
 
@@ -40,8 +42,11 @@ class Assembled:
     caveats: tuple[str, ...]
 
 
-def assemble(executed: Sequence[ExecutedCall], judgement: Judgement) -> Assembled:
-    """도구 오류가 남은 호출 목록은 받지 않는다(판정 status가 None이면 조립하지 않는다)."""
+def assemble(executed: Sequence[ExecutedCall], judgement: Judgement, frames: Frames) -> Assembled:
+    """도구 오류가 남은 호출 목록은 받지 않는다(판정 status가 None이면 조립하지 않는다).
+
+    `frames`는 파생 수치가 호출의 데이터 기간을 볼 때 쓴다(`compare.derivable`).
+    """
     if judgement.status is None:
         raise ValueError("판정 status가 없다(도구 오류가 남았거나 호출이 없다) — 재계획 또는 실패로 처리한다")
     results = [item.result for item in executed]
@@ -49,19 +54,29 @@ def assemble(executed: Sequence[ExecutedCall], judgement: Judgement) -> Assemble
         raise ValueError("도구 오류가 남은 호출은 조립하지 않는다")
     tool_results = [r for r in results if isinstance(r, ToolResult)]
     offsets = _offsets(tool_results)
-    figures = [f for index, r in enumerate(tool_results) for f in call_figures(r, offsets[index])]
-    figures += derived_figures(executed, offsets)
+    seen: set[tuple[float, str, str | None, date | None, date | None]] = set()
+    figures: list[Figure] = []
+    for index, result in enumerate(tool_results):
+        figures += _first_seen(_value_figures(result, offsets[index]), seen)
+        figures += _count_figures(result, offsets[index])
+    figures += _first_seen(derived_figures(executed, offsets, frames), seen)
     evidence = tuple(e.to_dict() for r in tool_results for e in r.evidence)
-    return Assembled(judgement.status, tuple(f.to_dict() for f in _unique(figures)), evidence, judgement.caveats)
+    return Assembled(judgement.status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats)
 
 
 def call_figures(result: ToolResult, offset: int) -> list[Figure]:
-    """한 호출의 figures 후보. `offset` = 이 호출 앞 호출들의 evidence 수."""
+    """한 호출의 figures 후보(값 figure 다음 일수 figure). `offset` = 이 호출 앞 호출들의 evidence 수."""
+    return _value_figures(result, offset) + _count_figures(result, offset)
+
+
+def _value_figures(result: ToolResult, offset: int) -> list[Figure]:
     counts = result.usage.day_counts
     rows = [r for r in result.values if r.value is not None and not (counts and r.unit == DAY_UNIT)]
-    figures = [_value_figure(result, row, offset) for row in rows]
-    figures += [_count_figure(result, count, offset) for count in counts if _keep_count(count)]
-    return figures
+    return [_value_figure(result, row, offset) for row in rows]
+
+
+def _count_figures(result: ToolResult, offset: int) -> list[Figure]:
+    return [_count_figure(result, count, offset) for count in result.usage.day_counts if _keep_count(count)]
 
 
 def _value_figure(result: ToolResult, row: ValueRow, offset: int) -> Figure:
@@ -112,8 +127,10 @@ def _offsets(results: Sequence[ToolResult]) -> list[int]:
     return offsets
 
 
-def _unique(figures: Sequence[Figure]) -> list[Figure]:
-    seen: set[tuple[float, str, str | None, date | None, date | None]] = set()
+def _first_seen(
+    figures: Sequence[Figure], seen: set[tuple[float, str, str | None, date | None, date | None]]
+) -> list[Figure]:
+    """`seen`에 없는 figure만 남기고 `seen`에 더한다(값 figure·파생 figure 공용, 일수 figure는 거치지 않는다)."""
     kept = []
     for figure in figures:
         key = figure.identity
