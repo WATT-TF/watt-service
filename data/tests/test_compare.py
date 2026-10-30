@@ -8,7 +8,14 @@ import pytest
 
 from watt_data.query import registry
 from watt_data.query.common import ToolResult, ValueRow
-from watt_data.query.compare import compare, derivable, representative, shortened
+from watt_data.query.compare import (
+    compare,
+    derivable,
+    member_mismatch,
+    pair_derivable,
+    representative,
+    shortened,
+)
 
 IRR, TEMP = "일사합_MJm2", "평균기온_C"
 SMP_COLUMNS = ("SMP_주간평균_07to18", "SMP_일가중평균_KPX", "SMP_단순평균", "SMP_최대", "SMP_최소")
@@ -188,12 +195,14 @@ def _span(first: str, last: str) -> list[str]:
 
 @pytest.fixture
 def spans(make_frames, weather_row):
-    """XA = 지원 범위 처음~끝 데이터(2023-11·2024-06~08·2026-08, 2024-07-15 하나 빠짐), XB = 2024-08만. 일사 2024-07-10부터."""
+    """XA = 지원 범위 처음~끝 데이터(2023-11·2024-06~08·2026-08, 2024-07-15 하나 빠짐), XB = 2024-08만. 일사 2024-07-10부터.
+
+    XA-PV02(가본부, 마스터 미등재·건물형)는 2024-08만 있다. 가본부 = XA-PV01·XA-PV02(BR-PV06·07이 2026-04부터인 것과 같은 경우).
+    """
     xa = [d for d in _span("2023-11-01", "2023-11-30") + _span("2024-06-01", "2024-08-31") if d != "2024-07-15"]
     xa += _span("2026-08-01", "2026-08-31")
-    rows = [_row("XA-PV01", d, "10") for d in xa] + [
-        _row("XB-PV01", d, "10") for d in _span("2024-08-01", "2024-08-31")
-    ]
+    august = _span("2024-08-01", "2024-08-31")
+    rows = [_row("XA-PV01", d, "10") for d in xa] + [_row(f, d, "10") for f in ("XB-PV01", "XA-PV02") for d in august]
     weather = [weather_row(d, {IRR: "5"}) for d in _span("2024-07-10", "2024-08-31")]
     return make_frames(rows, weather_rows=weather)
 
@@ -246,3 +255,41 @@ def test_weather_calls_and_shortened_calls_are_not_derivable(spans):
     assert not derivable(
         _call(spans, "get_generation", facility_ids=["XB-PV01"], start_date="2024-07-01", end_date="2024-08-31"), spans
     )
+
+
+def test_same_request_with_a_facility_missing_on_one_side_is_not_derived(spans):
+    # 결정 10: 가본부를 펼치면 7월은 XA-PV02가 빠지고(그 기간 데이터 없음) 8월은 들어간다 → 1기 합계 vs 2기 합계
+    jul = _call(spans, "get_generation", facility_ids=["가본부"], **JUL)
+    aug = _call(spans, "get_generation", facility_ids=["가본부"], **AUG)
+    assert jul.members is not None and [e.facility_id for e in jul.members.excluded] == ["XA-PV02"]
+    assert aug.members is not None and not aug.members.excluded
+    assert derivable(jul, spans) and derivable(aug, spans)  # 호출마다는 잘리지 않았다(결정 9에는 걸리지 않는다)
+    assert member_mismatch(jul, aug) and not pair_derivable(jul, aug, spans)
+    # 같은 설비를 ID로 지명해도 같다(펼친 설비로 본다)
+    ids = {"facility_ids": ["XA-PV01", "XA-PV02"]}
+    named = [_call(spans, "get_generation", **ids, **period) for period in (JUL, AUG)]
+    assert member_mismatch(*named) and not pair_derivable(*named, spans)
+
+
+def test_different_requests_or_the_same_missing_facility_on_both_sides_are_derived(spans):
+    # 설비를 다르게 고른 비교는 파생한다
+    xa = _call(spans, "get_generation", facility_ids=["XA-PV01"], **AUG)
+    xb = _call(spans, "get_generation", facility_ids=["XB-PV01"], **AUG)
+    assert not member_mismatch(xa, xb) and pair_derivable(xa, xb, spans)
+    # 6월·7월 모두 XA-PV02가 빠지면 넣은 설비가 같아 파생한다
+    jun = _call(spans, "get_generation", facility_ids=["가본부"], start_date="2024-06-01", end_date="2024-06-30")
+    jul = _call(spans, "get_generation", facility_ids=["가본부"], **JUL)
+    assert jun.members is not None and jul.members is not None and jun.members.excluded == jul.members.excluded
+    assert not member_mismatch(jun, jul) and pair_derivable(jun, jul, spans)
+    # 설비를 받지 않는 도구(members 없음)는 해당하지 않는다
+    weather = [_call(spans, "get_weather", metric="일사량", aggregation="sum", **p) for p in (JUL, AUG)]
+    assert not member_mismatch(*weather)
+
+
+def test_pair_derivable_also_needs_each_call_derivable(spans):
+    # 짝 조건이 맞아도 한쪽이 잘렸거나(결정 9) 기상이면(결정 8) 파생하지 않는다
+    xa_aug = _call(spans, "get_generation", facility_ids=["XA-PV01"], **AUG)
+    xa_cut = _call(spans, "get_generation", facility_ids=["XA-PV01"], start_date="2026-08-01", end_date="2026-09-30")
+    assert not member_mismatch(xa_aug, xa_cut) and not pair_derivable(xa_aug, xa_cut, spans)
+    weather = [_call(spans, "get_weather", metric="일사량", aggregation="sum", **p) for p in (AUG, AUG)]
+    assert not pair_derivable(*weather, spans)
