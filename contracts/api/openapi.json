@@ -142,6 +142,28 @@
             ],
             "description": "06 status. 답을 만들지 못했으면 null",
             "title": "Status"
+          },
+          "user_login": {
+            "description": "물은 사람 로그인 ID",
+            "title": "User Login",
+            "type": "string"
+          },
+          "user_name": {
+            "description": "물은 사람 이름(질의 시점)",
+            "title": "User Name",
+            "type": "string"
+          },
+          "user_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "물은 사람 소속(질의 시점)",
+            "title": "User Team"
           }
         },
         "required": [
@@ -154,6 +176,9 @@
           "model",
           "ext_llm_model",
           "elapsed_ms",
+          "user_login",
+          "user_name",
+          "user_team",
           "answer"
         ],
         "title": "HistoryDetail",
@@ -227,6 +252,28 @@
             ],
             "description": "06 status. 답을 만들지 못했으면 null",
             "title": "Status"
+          },
+          "user_login": {
+            "description": "물은 사람 로그인 ID",
+            "title": "User Login",
+            "type": "string"
+          },
+          "user_name": {
+            "description": "물은 사람 이름(질의 시점)",
+            "title": "User Name",
+            "type": "string"
+          },
+          "user_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "물은 사람 소속(질의 시점)",
+            "title": "User Team"
           }
         },
         "required": [
@@ -238,9 +285,64 @@
           "error_code",
           "model",
           "ext_llm_model",
-          "elapsed_ms"
+          "elapsed_ms",
+          "user_login",
+          "user_name",
+          "user_team"
         ],
         "title": "HistoryItem",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "properties": {
+          "login_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Login Id",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login_id",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "Me": {
+        "properties": {
+          "login_id": {
+            "title": "Login Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "required": [
+          "login_id",
+          "name",
+          "team"
+        ],
+        "title": "Me",
         "type": "object"
       },
       "ValidationError": {
@@ -318,6 +420,26 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -372,6 +494,91 @@
         "summary": "질의 1건에 06 스키마 답을 돌려주고 이력에 남긴다",
         "tags": [
           "qa"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login_route_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "로그인. 맞으면 세션 쿠키(httpOnly)를 준다",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout_route_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "로그아웃(세션 쿠키 지움)",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -511,6 +718,47 @@
         "summary": "이력 1건(답 전체)",
         "tags": [
           "history"
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "me_api_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "지금 로그인한 사용자(상단바 이름·소속). 401이면 로그인 화면으로",
+        "tags": [
+          "auth"
         ]
       }
     }

@@ -8,11 +8,13 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from watt_be.app import HISTORY_HEADER, create_app, get_agent, get_store  # noqa: E402
+from watt_be.app import HISTORY_HEADER, create_app, get_agent, get_current_user, get_store  # noqa: E402
 from watt_be.history import PgHistoryStore, QaRecord, StoredRecord  # noqa: E402
 from watt_be.ports import AgentFailure  # noqa: E402
 from watt_be.settings import DBSettings  # noqa: E402
+from watt_be.users import PgUserStore, User  # noqa: E402
 
+USER = User(7, "syn-user", "합성 사용자", "합성팀")
 ANSWER = {"status": "answered", "meta": {"model": "none", "prompt_version": "p0"}, "validation": {"schema_ok": True}}
 
 
@@ -41,7 +43,7 @@ class FakeStore:
         r = self.records[i - 1]
         return StoredRecord(
             i, datetime(2026, 1, 1, tzinfo=UTC), r.query_id, r.question, r.status, r.error_code,
-            r.meta.get("model"), r.ext_llm_model, r.elapsed_ms, r.answer,
+            r.meta.get("model"), r.ext_llm_model, r.elapsed_ms, r.user.login_id, r.user.name, r.user.team, r.answer,
         )  # fmt: skip
 
     def recent(self, limit):
@@ -59,6 +61,7 @@ def client_with(agent, store):
     app = create_app()
     app.dependency_overrides[get_agent] = lambda: agent
     app.dependency_overrides[get_store] = lambda: store
+    app.dependency_overrides[get_current_user] = lambda: USER
     return TestClient(app)
 
 
@@ -69,6 +72,7 @@ def test_ask_saves_answer_and_returns_history_id():
     assert response.headers[HISTORY_HEADER] == "1"
     (record,) = store.records
     assert record.question == "합성 질의" and record.status == "answered" and record.error_code is None
+    assert record.user == USER
 
 
 def test_agent_failure_is_saved_with_error_code():
@@ -94,6 +98,7 @@ def test_history_list_and_detail():
     assert [i["query_id"] for i in items] == ["syn-2"] and "answer" not in items[0]
     detail = client.get("/api/history/1").json()
     assert detail["question"] == "첫 질의" and detail["answer"] == ANSWER
+    assert (detail["user_login"], detail["user_name"], detail["user_team"]) == ("syn-user", "합성 사용자", "합성팀")
     assert client.get("/api/history/99").status_code == 404
 
 
@@ -108,21 +113,26 @@ def test_deps_reports_db_failure():
     assert body["status"] == "degraded" and body["db"]["status"] == "error"
 
 
-# 실제 DB 왕복. make db-app-schema 를 마친 DB 에 watt_app 비밀번호를 줄 때만 돈다
-@pytest.mark.skipif(not os.environ.get("WATT_TEST_APP_DB_PASSWORD"), reason="WATT_TEST_APP_DB_PASSWORD 없음")
+# 실제 DB 왕복. make db-app-schema·user-add 를 마친 DB 에 watt_app 비밀번호와 등록된 사용자를 줄 때만 돈다
+@pytest.mark.skipif(
+    not (os.environ.get("WATT_TEST_APP_DB_PASSWORD") and os.environ.get("WATT_TEST_USER_LOGIN")),
+    reason="WATT_TEST_APP_DB_PASSWORD·WATT_TEST_USER_LOGIN 없음",
+)
 def test_pg_store_round_trip():
     env = os.environ
-    store = PgHistoryStore(
-        DBSettings(
-            host=env.get("WATT_TEST_DB_HOST", "localhost"),
-            port=int(env.get("WATT_TEST_DB_PORT", "5432")),
-            name=env.get("WATT_TEST_DB_NAME", "watt_local"),
-            user="watt_app",
-            password=env["WATT_TEST_APP_DB_PASSWORD"],
-        )
+    db = DBSettings(
+        host=env.get("WATT_TEST_DB_HOST", "localhost"),
+        port=int(env.get("WATT_TEST_DB_PORT", "5432")),
+        name=env.get("WATT_TEST_DB_NAME", "watt_local"),
+        user="watt_app",
+        password=env["WATT_TEST_APP_DB_PASSWORD"],
     )
+    user = PgUserStore(db).find_active(env["WATT_TEST_USER_LOGIN"])
+    assert user is not None and user.id is not None
+    store = PgHistoryStore(db)
     store.ping()
-    record = QaRecord(query_id="syn-pg", question="합성 질의", answer_schema="v", elapsed_ms=1, ext_llm_model="m",
-                      answer=ANSWER)  # fmt: skip
+    record = QaRecord(query_id="syn-pg", question="합성 질의", user=user, answer_schema="v", elapsed_ms=1,
+                      ext_llm_model="m", answer=ANSWER)  # fmt: skip
     row = store.get(store.save(record))
     assert row is not None and row.status == "answered" and row.answer == ANSWER and row.model == "none"
+    assert row.user_login == user.login_id and row.user_name == user.name

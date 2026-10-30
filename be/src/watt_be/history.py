@@ -9,15 +9,18 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
 
+from .db import connect
 from .settings import DBSettings
+from .users import User
 
 
 @dataclass(frozen=True)
 class QaRecord:
-    """/api/ask 한 번. answer와 error_code 중 하나만 채운다."""
+    """/api/ask 한 번. answer와 error_code 중 하나만 채운다. user 는 요청한 사람(그 시점 이름·소속)."""
 
     query_id: str
     question: str
+    user: User
     answer_schema: str
     elapsed_ms: int
     ext_llm_model: str
@@ -46,6 +49,9 @@ class StoredRecord:
     model: str | None
     ext_llm_model: str | None
     elapsed_ms: int
+    user_login: str
+    user_name: str
+    user_team: str | None
     answer: dict[str, Any] | None = field(default=None)
 
 
@@ -63,43 +69,38 @@ class HistoryStore(Protocol):
         ...
 
 
-_COLUMNS = "id, created_at, query_id, question, status, error_code, model, ext_llm_model, elapsed_ms"
+_COLUMNS = (
+    "id, created_at, query_id, question, status, error_code, model, ext_llm_model, elapsed_ms,"
+    " user_login, user_name, user_team"
+)
 
 
 class PgHistoryStore:
-    """psycopg로 watt_app 계정에 접속한다. 요청마다 연결을 연다(시연 규모)."""
+    """watt_app 계정(db.connect). 이 계정은 이력을 추가·조회만 할 수 있다(app_schema.sql)."""
 
     def __init__(self, db: DBSettings) -> None:
-        self._conninfo = {
-            "host": db.host,
-            "port": db.port,
-            "dbname": db.name,
-            "user": db.user,
-            "password": db.password,
-            "connect_timeout": 3,
-            "application_name": "watt-api",
-        }
-
-    def _connect(self):  # noqa: ANN202
-        import psycopg
-
-        return psycopg.connect(**self._conninfo)
+        self._db = db
 
     def save(self, record: QaRecord) -> int:
         from psycopg.types.json import Jsonb
 
         meta = record.meta
-        with self._connect() as conn:
+        with connect(self._db) as conn:
             row = conn.execute(
                 """
-                INSERT INTO app.qa_history (query_id, question, status, error_code, error_message, answer,
-                  answer_schema, model, prompt_version, ext_llm_model, tool_calls, validation, elapsed_ms)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO app.qa_history (query_id, question, user_id, user_login, user_name, user_team,
+                  status, error_code, error_message, answer, answer_schema, model, prompt_version, ext_llm_model,
+                  tool_calls, validation, elapsed_ms)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
                     record.query_id,
                     record.question,
+                    record.user.id,
+                    record.user.login_id,
+                    record.user.name,
+                    record.user.team,
                     record.status,
                     record.error_code,
                     record.error_message,
@@ -116,7 +117,7 @@ class PgHistoryStore:
         return int(row[0])
 
     def recent(self, limit: int) -> list[StoredRecord]:
-        with self._connect() as conn:
+        with connect(self._db) as conn:
             rows = conn.execute(
                 f"SELECT {_COLUMNS} FROM app.qa_history ORDER BY id DESC LIMIT %s",  # noqa: S608
                 (limit,),
@@ -124,7 +125,7 @@ class PgHistoryStore:
         return [StoredRecord(*row) for row in rows]
 
     def get(self, history_id: int) -> StoredRecord | None:
-        with self._connect() as conn:
+        with connect(self._db) as conn:
             row = conn.execute(
                 f"SELECT {_COLUMNS}, answer FROM app.qa_history WHERE id = %s",  # noqa: S608
                 (history_id,),
@@ -132,5 +133,5 @@ class PgHistoryStore:
         return StoredRecord(*row) if row else None
 
     def ping(self) -> None:
-        with self._connect() as conn:
+        with connect(self._db) as conn:
             conn.execute("SELECT 1 FROM app.qa_history LIMIT 0")
