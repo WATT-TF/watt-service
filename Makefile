@@ -8,8 +8,10 @@
 UV ?= uv
 PY := $(UV) run python
 STAMP := $(shell date +%Y%m%dT%H%M%S)
+# 채점 결과 경로 접두어(.json·.md가 붙는다). 같은 초에 다시 돌리면 이름이 겹치므로 바꿔 쓸 수 있게 둔다
+SCORE_OUT ?= out/score-$(STAMP)
 
-.PHONY: help sync sync-all check lint format test public verify-data agent-build compose-one \
+.PHONY: help sync sync-all check lint format test public score verify-data agent-build compose-one \
 	config up up-all down db-up db-init db-psql db-prepare db-grants db-load db-verify smoke \
 	storage-init storage-check embed-build embed-up embed-check llm-check
 
@@ -21,6 +23,7 @@ help:
 	@echo "make test         pytest 전체 (원본 없으면 needs_data 건너뜀)"
 	@echo "make verify-data  제공 원본 위치·해시 확인"
 	@echo "make public       공개 20건 실행 → out/public-<시각>.json"
+	@echo "make score        실행 리포트 채점(내부 진단) REPORTS=\"out/public-a.json …\" → out/score-<시각>.json·.md (SCORE_OUT=접두어)"
 	@echo "make agent-build  채점 이미지 빌드"
 	@echo "make compose-one  채점 컨테이너로 공개 질문 1건 실행 (N=몇 번째 줄, 기본 1)"
 	@echo "── 인프라 (docker compose) ──"
@@ -68,6 +71,11 @@ verify-data:
 
 public:
 	$(PY) -m watt_ai.eval.run_public --report out/public-$(STAMP).json
+
+# 에이전트를 다시 돌리지 않고 리포트만 팀 기대값(ai/eval_expected)과 대조한다. 공식 점수가 아니다.
+score:
+	@test -n "$(REPORTS)" || { echo 'REPORTS="out/public-a.json out/public-b.json" 를 지정하세요' >&2; exit 2; }
+	$(PY) -m watt_ai.eval.score --reports $(REPORTS) --out "$(SCORE_OUT)"
 
 COMPOSE ?= docker compose
 N ?= 1

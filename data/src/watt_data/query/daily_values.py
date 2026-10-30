@@ -1,8 +1,10 @@
 """항목 하나를 '날짜 → 값'으로 바꾼다. 날짜별 순위와 조건부 집계가 같이 쓴다.
 
-항목별 하루 값(확정 스키마 7절):
-- 발전량·추정정산액: 고른 설비의 날짜별 합. 그날 데이터 기간 안에 있는 설비 중 발전량 행·값이 빠진 설비가 있으면
-  합계끼리 비교할 수 없으므로 그날은 뺀다(`generation_missing`). 아래 효율 지표와 같은 규칙이다. 추정정산액은 SMP가 없는 날도 뺀다.
+항목별 하루 값(확정 스키마 7절, 조건부 근거 합의 v0.5 2-1절 — 주최 측 회신 2026-10-29):
+- 발전량·추정정산액: 고른 설비의 날짜별 합. 그날 대상 설비 행이 **하나라도 있으면** 있는 행만 더해 후보로 둔다.
+  값이 빈 행은 합계에 0으로 들어간다(데이터사전 "결측 행은 합계에 포함"). 행이 하나도 없는 날만 뺀다(`generation_missing`,
+  0으로 채우지 않음). 그날 데이터 기간 안인데 행 자체가 없는 설비는 `missing_facilities[날짜]`에 남긴다(요약 문장용).
+  순위·최댓값·최솟값·합계·평균이 모두 이 기준이다. 추정정산액은 SMP가 없는 날도 뺀다.
 - 이용률: 그날 설비 행의 단순평균 × 100(용량 가중 없음). 값이 빈 행은 평균에서 뺀다(`metric_missing`, 설비-일 수).
 - 기상·SMP: 02·03의 날짜당 한 값. 값이 빈 날(`metric_missing`)과 행이 없는 날(`no_row`)은 뺀다.
   적설은 관측된 날만 값이 있으므로 빈 날은 뺀 날로 세지 않는다(기록 없음).
@@ -10,19 +12,14 @@
 
 `only`(조건 만족일)를 주면 그 날만 후보로 본다. 뺀 날의 일수와 결측 설비-일은 후보 날만 센다. 대상 근거는 `filter`에
 조건 만족일 문구를 덧붙이고 그 날의 행만 센다(`row_count` = filter가 선택하는 원천 행 수, 조건부 근거 합의 2026-10-29).
-0은 값이다. 값이 없는 날을 0으로 채우지 않는다.
-
-`complete=False`(기간 합계·평균용)이면 발전량·추정정산액은 설비가 빠진 날도 있는 행만 더한다. 데이터사전 계산 관례
-("발전량 0 또는 결측 행은 합계에 그대로 포함", "일 발전량 평균은 날짜별로 대상 설비 발전량을 합한 값의 날짜 평균")와
-`get_generation`·`get_settlement`의 기간 합계와 같은 기준이다. 값이 하나도 없는 날만 뺀다. 하루를 고르는 순위·최댓값·최솟값은
-기본값(`complete=True`)을 쓴다.
+0은 값이다. 행이 없는 날을 0으로 채우지 않는다.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Container, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from . import metrics as m
@@ -31,8 +28,8 @@ from .condition import Condition, ConditionDays, DaySelection
 from .csv_io import number
 from .date_series import DaySeries, period_filter, read_series, series_evidence
 from .declaration import ToolCall
-from .efficiency import efficiency_days
-from .facility_days import filter_text, select_rows, used_facility_ids
+from .efficiency import efficiency_days, efficiency_formula
+from .facility_days import filter_facilities, filter_text, select_rows, used_facility_ids
 from .frames import COL_CAPACITY, COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames, Row
 from .records import DayCount
 from .selection import Period
@@ -50,6 +47,7 @@ class DailyValues:
     - `rows`: 값 계산에 쓴 01 행(설비 기여·발전량 영·단위 보정 집계용). 기상·SMP는 비어 있다.
     - `excluded`: 후보 날 중 값을 만들지 못해 뺀 날의 사유별 일수.
     - `missing_days`: 후보 날에서 발전량 행이 없거나 값이 빈 설비-일 수(`Usage.missing_days`).
+    - `missing_facilities`: 값을 낸 날 → 그날 데이터 기간 안인데 01 행 자체가 없는 설비(발전량·추정정산액·효율).
     """
 
     values: Mapping[str, float]
@@ -59,7 +57,7 @@ class DailyValues:
     excluded: tuple[ExcludedDays, ...] = ()
     evidence: tuple[Evidence, ...] = ()
     missing_days: int = 0
-    complete: bool = True
+    missing_facilities: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def daily_values(
@@ -67,12 +65,11 @@ def daily_values(
     frames: Frames,
     metric: m.Metric,
     only: DaySelection | None = None,
-    complete: bool = True,
 ) -> DailyValues:
     if metric.name in m.names(m.EFFICIENCY_METRICS):
         return _efficiency(call, frames, metric, only)
     if metric.per_facility:
-        return _facility(call, frames, metric, only, complete)
+        return _facility(call, frames, metric, only)
     return _series(call, frames, metric, only)
 
 
@@ -82,11 +79,15 @@ def daily_usage(
     condition: Condition | None,
     daily: DailyValues,
     judged: ConditionDays | None,
-    shown: Container[str],
     day_counts: tuple[DayCount, ...] = (),
 ) -> Usage:
-    """판정 재료. 발전량 영·단위 보정 행·기여 설비는 답에 낸 날(`shown`)의 01 행 기준이다."""
-    rows = [row for row in daily.rows if row[COL_DATE] in shown]
+    """판정 재료. 발전량 영·단위 보정 행·누락·기여 설비는 하루 값을 계산한 후보 날 전체(`daily.rows`) 기준이다.
+
+    순위·최고·최저는 후보 날을 모두 계산해 고르므로 답에 내지 않은 날의 행도 계산에 쓴 행이다(데이터사전
+    `ZERO_OR_MISSING_DAYS` 적용 조건 "계산에 쓴 설비·기간(또는 선택한 날짜)", 주최 측 회신 2026-10-29
+    "계산에 쓴 행", DEC-04 2절 "그룹으로 선택했지만 짧은 이력 설비가 실제 계산에 포함됨"). 조건이 있으면
+    후보 날은 조건을 만족한 날이다. 순위·최고·최저에 이 회신을 적용한 것은 팀 해석이다(DEC-04 보완 8).
+    """
     selection = call.selection if metric.per_facility else None
     included = call.members.included if call.members else ()
     efficiency = metric.name in m.names(m.EFFICIENCY_METRICS)
@@ -99,26 +100,25 @@ def daily_usage(
         metrics=(metric.name, *((cond.name,) if cond else ())),
         weather_requested=metric.source == m.WEATHER or efficiency or bool(cond and cond.source == m.WEATHER),
         irradiance_requested=m.uses_irradiance(metric) or efficiency or bool(cond and m.uses_irradiance(cond)),
-        zero_days=sum(1 for row in rows if number(row, COL_GENERATION) == 0),
+        zero_days=sum(1 for row in daily.rows if number(row, COL_GENERATION) == 0),
         missing_days=daily.missing_days,
-        unit_corrected_rows=sum(1 for row in rows if str(row.get(COL_UNIT_FLAG, "")).strip().startswith("Y")),
+        unit_corrected_rows=sum(1 for row in daily.rows if str(row.get(COL_UNIT_FLAG, "")).strip().startswith("Y")),
         clipped=call.clipped,
         install_type_used=selection.install_type_used if selection else False,
         excluded_days=(*daily.excluded, *(judged.excluded if judged else ())),
-        used_facilities=used_facility_ids(included, rows) if metric.per_facility else (),
+        used_facilities=used_facility_ids(included, daily.rows) if metric.per_facility else (),
         day_counts=day_counts,
     )
 
 
-def _facility(
-    call: ToolCall, frames: Frames, metric: m.Metric, only: DaySelection | None, complete: bool
-) -> DailyValues:
+def _facility(call: ToolCall, frames: Frames, metric: m.Metric, only: DaySelection | None) -> DailyValues:
     included = call.members.included if call.members else ()
     window, periods = call.window, frames.facility_periods
     picked = select_rows(frames.generation, included, window, periods)
     by_day = _rows_by_day(picked.rows)
     smp = read_series(frames.smp, COL_SMP, window) if metric is SETTLEMENT else None
     values: dict[str, float] = {}
+    no_row: dict[str, tuple[str, ...]] = {}
     used: list[Row] = []
     counts: dict[str, int] = defaultdict(int)
     missing = 0
@@ -138,25 +138,26 @@ def _facility(
                 used.extend(row for row, _ in usable)
             continue
         kwh = {f: value for f in expected if f in present and (value := number(present[f], COL_GENERATION)) is not None}
-        missing += len(expected) - len(kwh)
-        if not kwh or (complete and len(kwh) < len(expected)):
-            counts["generation_missing"] += 1
+        missing += len(expected) - len(kwh)  # 행이 없는 설비-일 + 값이 빈 설비-일
+        if not any(f in present for f in expected):
+            counts["generation_missing"] += 1  # 대상 설비 행이 하나도 없는 날(0으로 채우지 않는다)
             continue
         if smp is None:
-            values[day] = sum(kwh.values())
+            values[day] = sum(kwh.values())  # 값이 빈 행은 0으로 들어간다(더하지 않음)
         elif (price := smp.values.get(day)) is None:
             counts["smp_missing"] += 1
             continue
         else:
             values[day] = sum(value * price for value in kwh.values())
+        no_row[day] = tuple(f for f in expected if f not in present)
         used.extend(present[f] for f in kwh)
     value_column = COL_UTILIZATION if metric is UTILIZATION else COL_GENERATION
-    evidence = [_generation_evidence(frames, included, window, picked.rows, only, value_column)]
+    evidence = [_generation_evidence(frames, filter_facilities(call), window, picked.rows, only, value_column)]
     if smp is not None:
         evidence.append(_series_evidence(frames.file_name(m.SMP), COL_SMP, smp, window, only))
     formula = _facility_formula(metric)
     return DailyValues(
-        values, metric.unit or "", formula, tuple(used), _excluded(counts), tuple(evidence), missing, complete
+        values, metric.unit or "", formula, tuple(used), _excluded(counts), tuple(evidence), missing, no_row
     )
 
 
@@ -205,12 +206,12 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, only: DaySelec
     columns = (COL_CAPACITY,) if per_capacity else ()
     irradiance = read_series(frames.weather, m.IRRADIANCE_COLUMN, window)
     evidence = (
-        _generation_evidence(frames, included, window, picked.rows, only, COL_GENERATION, *columns),
+        _generation_evidence(frames, filter_facilities(call), window, picked.rows, only, COL_GENERATION, *columns),
         _series_evidence(frames.file_name(m.WEATHER), m.IRRADIANCE_COLUMN, irradiance, window, only),
     )
-    return DailyValues(
-        values, metric.unit or "", f"{metric.formula} by {COL_DATE}", used, _excluded(counts), evidence, missing
-    )
+    formula = efficiency_formula(f"{metric.formula} by {COL_DATE}", per_capacity)
+    no_row = {day.day: day.missing for day in found.days if day.day in values}  # 회신 ①: 있는 행만 더한 날
+    return DailyValues(values, metric.unit or "", formula, used, _excluded(counts), evidence, missing, no_row)
 
 
 def _facility_formula(metric: m.Metric) -> str:
@@ -223,15 +224,16 @@ def _facility_formula(metric: m.Metric) -> str:
 
 def _generation_evidence(
     frames: Frames,
-    included: Sequence[str],
+    facility_ids: Sequence[str],
     window: Period | None,
     rows: Sequence[Row],
     only: DaySelection | None,
     *value_columns: str,
 ) -> Evidence:
-    """01 근거. 조건 만족일로 한정하면 filter에 그 문구를 덧붙이고 그 날의 행만 센다(값이 빈 행 포함)."""
+    """01 근거. 조건 만족일로 한정하면 filter에 그 문구를 덧붙이고 그 날의 행만 센다(값이 빈 행 포함).
+    `facility_ids`는 `filter_facilities`(계산 대상 + 데이터가 없는 지명 설비)다."""
     columns = (COL_FACILITY_ID, COL_DATE, *value_columns, COL_UNIT_FLAG)
-    text = filter_text(included, window)
+    text = filter_text(facility_ids, window)
     if only is None:
         return Evidence(frames.file_name(m.GENERATION), text, columns, len(rows))
     count = sum(1 for row in rows if row[COL_DATE] in only.days)

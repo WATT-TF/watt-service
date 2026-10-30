@@ -4,9 +4,11 @@
 - 기간 효율 값은 날짜별 비율의 평균이 아니라 **기간 합계끼리의 비율**이다.
   kwh_per_mj = Σ발전량_kWh ÷ Σ일사합_MJm2, kwh_per_kw_mj = Σ발전량_kWh ÷ Σ(그날 설비용량_kW × 일사합_MJm2)
 - 여러 설비면 날짜 단위로 묶는다: 그날 설비 발전량 합 ÷ 그날 일사(일사는 날짜당 한 번만 센다).
-- 일사 결측·일사 영인 날, 그날 데이터 기간 안에 있는 설비 중 발전량 행(또는 값)이 빠진 설비가 있는 날
-  (kwh_per_kw_mj면 설비용량이 빠진 날도)은
-  분자·분모에서 함께 빼고 사유별 일수를 남긴다. 발전량이 영으로 기록된 날은 값이므로 넣는다.
+- 그날 01 행이 있는 설비만 더한다(주최 측 회신 2026-10-29 ①과 데이터사전 계산 관례 "결측 행은 합계에 0으로 포함,
+  행이 없는 날은 보간하지 않는다", DEC-04 보완 8). 발전량이 빈 행은 0으로 넣고, kwh_per_kw_mj 분모의 용량도
+  행이 있는 설비의 그날 용량만 더한다. 행이 없는 설비는 그날의 `missing`에 남긴다.
+- 일사 결측·일사 영인 날, 대상 설비 행이 하나도 없는 날(kwh_per_kw_mj면 설비용량이 빈 행이 있는 날도)은
+  분자·분모에서 함께 빼고 사유별 일수를 남긴다.
 """
 
 from __future__ import annotations
@@ -26,11 +28,15 @@ from .selection import Period
 
 @dataclass(frozen=True)
 class EfficiencyDay:
-    """효율 계산에 쓸 수 있는 하루. `by_facility`: 설비별 (발전량, 용량 × 일사)."""
+    """효율 계산에 쓸 수 있는 하루. `by_facility`: 행이 있는 설비별 (발전량, 용량 × 일사).
+
+    `missing`: 그날 데이터 기간 안인데 01 행이 없는 설비(값에 넣지 않았다).
+    """
 
     day: str
     irradiance: float
     by_facility: Mapping[str, tuple[float, float]]
+    missing: tuple[str, ...] = ()
 
     @property
     def generation(self) -> float:
@@ -88,25 +94,35 @@ def efficiency_days(
         if irr == 0:
             counts["irradiance_zero"] += 1
             continue
-        pairs: dict[str, tuple[float, float]] = {}
-        reason = None
-        for facility_id in expected:
-            row = by_day[day].get(facility_id)
-            gen = number(row, COL_GENERATION) if row else None
-            if gen is None:
-                reason = "generation_missing"
-                break
-            cap = number(row, COL_CAPACITY)
-            if per_capacity and cap is None:
-                reason = "capacity_missing"
-                break
-            pairs[facility_id] = (gen, (cap or 0.0) * irr)
-        if reason:
-            counts[reason] += 1
-        else:
-            days.append(EfficiencyDay(day, irr, pairs))
+        present = {f: row for f in expected if (row := by_day[day].get(f)) is not None}
+        if not present:
+            counts["generation_missing"] += 1  # 대상 설비 행이 하나도 없는 날만 뺀다
+            continue
+        if per_capacity and any(number(row, COL_CAPACITY) is None for row in present.values()):
+            counts["capacity_missing"] += 1
+            continue
+        pairs = {
+            f: (number(row, COL_GENERATION) or 0.0, (number(row, COL_CAPACITY) or 0.0) * irr)  # 빈 발전량은 0
+            for f, row in present.items()
+        }
+        days.append(EfficiencyDay(day, irr, pairs, tuple(f for f in expected if f not in present)))
     excluded = tuple(ExcludedDays(reason, n) for reason, n in sorted(counts.items()))
     return EfficiencyDays(tuple(days), excluded, irradiance.rows_read, len(generation_rows))
+
+
+def efficiency_formula(base: str, per_capacity: bool) -> str:
+    """효율 값의 `formula`. 데이터사전 계산 관례에 효율 규칙이 없어 팀이 정의를 세운다(명세 07 도전 문항).
+
+    어떤 행을 더하고 어떤 날을 뺐는지 산식 뒤에 붙인다(데이터사전: 다른 방식은 figures.formula에 명시). 특히
+    kwh_per_kw_mj 분모의 용량이 행이 있는 설비만인지 읽히게 적는다.
+    """
+    if per_capacity:
+        kept = "분자·분모 모두 그날 01 행이 있는 설비만 더함(분모 용량 = 행이 있는 설비의 그날 설비용량, 빈 발전량은 0)"
+        dropped = "일사 결측·0인 날, 대상 설비 행이 하나도 없는 날, 설비용량이 빈 행이 있는 날"
+    else:
+        kept = "분자는 그날 01 행이 있는 설비만 더함(빈 발전량은 0), 일사는 날짜당 한 번"
+        dropped = "일사 결측·0인 날, 대상 설비 행이 하나도 없는 날"
+    return f"{base}, {kept}, 제외: {dropped}"
 
 
 def ratio(days: Sequence[EfficiencyDay], per_capacity: bool, facility_id: str | None = None) -> float | None:

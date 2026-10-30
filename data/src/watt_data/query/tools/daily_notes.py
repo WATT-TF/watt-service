@@ -17,8 +17,8 @@ GENERATION, UTILIZATION, SETTLEMENT = m.FACILITY_METRICS
 EFFICIENCY = frozenset(m.names(m.EFFICIENCY_METRICS))
 EFFICIENCY_EXCLUDED = frozenset({"irradiance_missing", "irradiance_zero", "generation_missing", "capacity_missing"})
 NOTE_SUM = "여러 설비의 날짜별 값은 설비 합계다"
-NOTE_INCOMPLETE = "그날 데이터 기간 안 설비 중 발전량이 빠진 설비가 있는 날은 합계를 다른 날과 비교할 수 없어 뺐다"
-NOTE_NO_GENERATION = "발전량 값이 하나도 없는 날은 계산에서 뺐다"
+NOTE_PARTIAL_DAY = "그날 행이 없는 설비가 있는 날은 있는 설비 행만 더해 포함했다(행이 없는 설비는 값 행에 따로 적었다)"
+NOTE_NO_ROWS = "대상 설비 행이 하나도 없는 날은 영으로 채우지 않고 계산에서 뺐다"
 NOTE_BLANK = "항목 값이 비어 있는 날은 영으로 채우지 않고 계산에서 뺐다"
 NOTE_NO_ROW = "제공 자료에 행이 없는 날은 계산에서 뺐다"
 
@@ -36,15 +36,17 @@ def metric_notes(
                 else ()
             ),
             *((NOTE_GROUP,) if facility_count > 1 else ()),
+            *((NOTE_PARTIAL_DAY,) if any(daily.missing_facilities.get(day) for day in daily.values) else ()),
         )
     if metric is UTILIZATION:
         return (NOTE_SIMPLE, *((NOTE_UTIL_BLANK,) if "metric_missing" in reasons else ()))
     if metric is GENERATION or metric is SETTLEMENT:
-        missing_note = NOTE_INCOMPLETE if daily.complete else NOTE_NO_GENERATION
+        partial_day = any(daily.missing_facilities.get(day) for day in daily.values)
         return (
             *((NOTE_ESTIMATE,) if metric is SETTLEMENT else ()),
             *((NOTE_SUM,) if facility_count > 1 else ()),
-            *((missing_note,) if "generation_missing" in reasons else ()),
+            *((NOTE_PARTIAL_DAY,) if partial_day else ()),
+            *((NOTE_NO_ROWS,) if "generation_missing" in reasons else ()),
             *((NOTE_SMP_MISSING,) if "smp_missing" in reasons else ()),
         )
     return (
