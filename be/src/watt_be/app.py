@@ -63,6 +63,7 @@ class HistoryItem(BaseModel):
     user_login: str = Field(description="물은 사람 로그인 ID")
     user_name: str = Field(description="물은 사람 이름(질의 시점)")
     user_team: str | None = Field(description="물은 사람 소속(질의 시점)")
+    auth_method: str = Field(description="session(로그인) | dev(로그인 없이 기록, 개발용)")
 
 
 class HistoryDetail(HistoryItem):
@@ -235,6 +236,7 @@ def create_app() -> FastAPI:
             "query_id": query_id,
             "question": body.question,
             "user": user,
+            "auth_method": settings.auth.mode,
             "answer_schema": SCHEMA_VERSION,
             "ext_llm_model": settings.ext_llm.model,
         }

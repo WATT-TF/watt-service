@@ -21,6 +21,7 @@ class QaRecord:
     query_id: str
     question: str
     user: User
+    auth_method: str  # session(로그인) | dev(로그인 없이 개발용 사용자)
     answer_schema: str
     elapsed_ms: int
     ext_llm_model: str
@@ -52,6 +53,7 @@ class StoredRecord:
     user_login: str
     user_name: str
     user_team: str | None
+    auth_method: str
     answer: dict[str, Any] | None = field(default=None)
 
 
@@ -71,7 +73,7 @@ class HistoryStore(Protocol):
 
 _COLUMNS = (
     "id, created_at, query_id, question, status, error_code, model, ext_llm_model, elapsed_ms,"
-    " user_login, user_name, user_team"
+    " user_login, user_name, user_team, auth_method"
 )
 
 
@@ -88,10 +90,10 @@ class PgHistoryStore:
         with connect(self._db) as conn:
             row = conn.execute(
                 """
-                INSERT INTO app.qa_history (query_id, question, user_id, user_login, user_name, user_team,
+                INSERT INTO app.qa_history (query_id, question, user_id, user_login, user_name, user_team, auth_method,
                   status, error_code, error_message, answer, answer_schema, model, prompt_version, ext_llm_model,
                   tool_calls, validation, elapsed_ms)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
@@ -101,6 +103,7 @@ class PgHistoryStore:
                     record.user.login_id,
                     record.user.name,
                     record.user.team,
+                    record.auth_method,
                     record.status,
                     record.error_code,
                     record.error_message,

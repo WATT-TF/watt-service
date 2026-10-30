@@ -9,7 +9,7 @@ import threading
 from collections import defaultdict, deque
 
 MAX_FAILURES = 5
-WINDOW_S = 300
+WINDOW_S = 60  # 시연 중 누가 틀려도 계정이 오래 잠기지 않게 짧게(분당 5회 = 시간당 300회 상한)
 
 
 class LoginLimiter:

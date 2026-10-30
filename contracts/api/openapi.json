@@ -76,6 +76,11 @@
             "description": "06 답 전체",
             "title": "Answer"
           },
+          "auth_method": {
+            "description": "session(로그인) | dev(로그인 없이 기록, 개발용)",
+            "title": "Auth Method",
+            "type": "string"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -179,6 +184,7 @@
           "user_login",
           "user_name",
           "user_team",
+          "auth_method",
           "answer"
         ],
         "title": "HistoryDetail",
@@ -186,6 +192,11 @@
       },
       "HistoryItem": {
         "properties": {
+          "auth_method": {
+            "description": "session(로그인) | dev(로그인 없이 기록, 개발용)",
+            "title": "Auth Method",
+            "type": "string"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -288,7 +299,8 @@
           "elapsed_ms",
           "user_login",
           "user_name",
-          "user_team"
+          "user_team",
+          "auth_method"
         ],
         "title": "HistoryItem",
         "type": "object"

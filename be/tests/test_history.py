@@ -43,7 +43,8 @@ class FakeStore:
         r = self.records[i - 1]
         return StoredRecord(
             i, datetime(2026, 1, 1, tzinfo=UTC), r.query_id, r.question, r.status, r.error_code,
-            r.meta.get("model"), r.ext_llm_model, r.elapsed_ms, r.user.login_id, r.user.name, r.user.team, r.answer,
+            r.meta.get("model"), r.ext_llm_model, r.elapsed_ms, r.user.login_id, r.user.name, r.user.team,
+            r.auth_method, r.answer,
         )  # fmt: skip
 
     def recent(self, limit):
@@ -72,7 +73,7 @@ def test_ask_saves_answer_and_returns_history_id():
     assert response.headers[HISTORY_HEADER] == "1"
     (record,) = store.records
     assert record.question == "합성 질의" and record.status == "answered" and record.error_code is None
-    assert record.user == USER
+    assert record.user == USER and record.auth_method == "session"
 
 
 def test_agent_failure_is_saved_with_error_code():
@@ -131,7 +132,7 @@ def test_pg_store_round_trip():
     assert user is not None and user.id is not None
     store = PgHistoryStore(db)
     store.ping()
-    record = QaRecord(query_id="syn-pg", question="합성 질의", user=user, answer_schema="v", elapsed_ms=1,
+    record = QaRecord(query_id="syn-pg", question="합성 질의", user=user, auth_method="session", answer_schema="v", elapsed_ms=1,
                       ext_llm_model="m", answer=ANSWER)  # fmt: skip
     row = store.get(store.save(record))
     assert row is not None and row.status == "answered" and row.answer == ANSWER and row.model == "none"
