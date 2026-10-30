@@ -50,8 +50,13 @@ F_UTILIZATION = f"mean({COL_UTILIZATION}) × 100 over 설비-일 행(용량 가�
 # notes는 숫자를 쓰지 않는다(요약에 옮겨져도 숫자 추적이 끊기지 않게)
 NOTE_SIMPLE = "이용률은 설비-일 행의 단순평균이며 용량으로 가중하지 않았다"
 NOTE_UTIL_BLANK = "이용률 값이 빈 설비-일은 영으로 채우지 않고 평균에서 뺐다"
-NOTE_EXCLUDED = "일사가 없거나 영인 날과 발전량이 빠진 날은 분자와 분모에서 함께 뺐다"
-NOTE_EXCLUDED_PER_CAPACITY = "일사가 없거나 영인 날과 발전량·설비용량이 빠진 날은 분자와 분모에서 함께 뺐다"
+NOTE_EXCLUDED = "일사가 없거나 영인 날과 대상 설비 행이 하나도 없는 날은 분자와 분모에서 함께 뺐다"
+NOTE_EXCLUDED_PER_CAPACITY = (
+    "일사가 없거나 영인 날, 대상 설비 행이 하나도 없는 날, 설비용량이 빠진 행이 있는 날은 분자와 분모에서 함께 뺐다"
+)
+NOTE_PARTIAL_EFFICIENCY = (
+    "그날 행이 없는 설비가 있는 날은 행이 있는 설비만 더해 포함했다(행이 없는 설비를 채우지 않았다)"
+)
 NOTE_GROUP = "여러 설비는 날짜별 발전량 합을 그날 일사로 나눈 기준이다"
 
 
@@ -143,6 +148,7 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, rows: Sequence
         for n, show in (
             (NOTE_EXCLUDED_PER_CAPACITY if per_capacity else NOTE_EXCLUDED, bool(found.excluded)),
             (NOTE_GROUP, len(included) > 1),
+            (NOTE_PARTIAL_EFFICIENCY, any(d.missing for d in found.days)),
         )
         if show
     ) + tuple(facility_notes(usage))

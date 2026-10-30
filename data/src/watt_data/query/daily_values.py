@@ -47,7 +47,7 @@ class DailyValues:
     - `rows`: 값 계산에 쓴 01 행(설비 기여·발전량 영·단위 보정 집계용). 기상·SMP는 비어 있다.
     - `excluded`: 후보 날 중 값을 만들지 못해 뺀 날의 사유별 일수.
     - `missing_days`: 후보 날에서 발전량 행이 없거나 값이 빈 설비-일 수(`Usage.missing_days`).
-    - `missing_facilities`: 값을 낸 날 → 그날 데이터 기간 안인데 01 행 자체가 없는 설비(발전량·추정정산액만).
+    - `missing_facilities`: 값을 낸 날 → 그날 데이터 기간 안인데 01 행 자체가 없는 설비(발전량·추정정산액·효율).
     """
 
     values: Mapping[str, float]
@@ -210,7 +210,8 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, only: DaySelec
         _series_evidence(frames.file_name(m.WEATHER), m.IRRADIANCE_COLUMN, irradiance, window, only),
     )
     formula = efficiency_formula(f"{metric.formula} by {COL_DATE}", per_capacity)
-    return DailyValues(values, metric.unit or "", formula, used, _excluded(counts), evidence, missing)
+    no_row = {day.day: day.missing for day in found.days if day.day in values}  # 회신 ①: 있는 행만 더한 날
+    return DailyValues(values, metric.unit or "", formula, used, _excluded(counts), evidence, missing, no_row)
 
 
 def _facility_formula(metric: m.Metric) -> str:

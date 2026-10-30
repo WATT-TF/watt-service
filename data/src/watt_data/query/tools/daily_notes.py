@@ -36,6 +36,7 @@ def metric_notes(
                 else ()
             ),
             *((NOTE_GROUP,) if facility_count > 1 else ()),
+            *((NOTE_PARTIAL_DAY,) if any(daily.missing_facilities.get(day) for day in daily.values) else ()),
         )
     if metric is UTILIZATION:
         return (NOTE_SIMPLE, *((NOTE_UTIL_BLANK,) if "metric_missing" in reasons else ()))

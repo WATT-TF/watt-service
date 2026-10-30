@@ -87,7 +87,7 @@ def test_smp_ranking_uses_the_weekly_average_column(make_frames, smp_row):
 
 @pytest.fixture
 def efficiency_frames(make_frames, weather_row):
-    """07-01: 합 30 ÷ 일사 10 · 07-02: 30 ÷ 5 · 07-03 일사 0 · 07-04 일사 없음 · 07-05 XB-PV01 발전량 빔."""
+    """07-01: 합 30 ÷ 일사 10 · 07-02: 30 ÷ 5 · 07-03 일사 0 · 07-04 일사 없음 · 07-05 XB-PV01 발전량 빔(0으로 넣음)."""
     gen = {"1": ("10", "20"), "2": ("12", "18"), "3": ("1", "1"), "4": ("1", "1"), "5": ("4", "")}
     rows = [_row("XA-PV01", f"2024-07-0{d}", xa) for d, (xa, _) in gen.items()]
     rows += [_row("XB-PV01", f"2024-07-0{d}", xb, capacity="300") for d, (_, xb) in gen.items()]
@@ -97,8 +97,14 @@ def efficiency_frames(make_frames, weather_row):
 
 def test_efficiency_is_the_daily_ratio_over_the_selected_facilities(efficiency_frames):
     result = _call(efficiency_frames, metric="kwh_per_mj", facility_ids=BOTH)
-    assert _ranked(result) == [("2024-07-02", pytest.approx(6.0), 1), ("2024-07-01", pytest.approx(3.0), 2)]
-    assert _excluded(result) == [("generation_missing", 1), ("irradiance_missing", 1), ("irradiance_zero", 1)]
+    # 07-05: (4 + 빈 값 0) ÷ 2 = 2.0 (데이터사전 "결측 행은 합계에 0으로 포함", 회신 ①)
+    assert _ranked(result) == [
+        ("2024-07-02", pytest.approx(6.0), 1),
+        ("2024-07-01", pytest.approx(3.0), 2),
+        ("2024-07-05", pytest.approx(2.0), 3),
+    ]
+    assert _excluded(result) == [("irradiance_missing", 1), ("irradiance_zero", 1)]
+    assert result.usage.missing_days == 1  # 빈 발전량은 결측 설비-일로 센다 → ZERO_OR_MISSING_DAYS 재료
     usage = result.usage
     assert (usage.weather_requested, usage.irradiance_requested, result.coverage) == (True, True, "partial")
     assert usage.used_facilities == ("XA-PV01", "XB-PV01") and result.values[0].unit == "kWh/MJ"
@@ -107,12 +113,17 @@ def test_efficiency_is_the_daily_ratio_over_the_selected_facilities(efficiency_f
 
 def test_per_capacity_efficiency_divides_by_that_days_capacity_times_irradiance(efficiency_frames):
     result = _call(efficiency_frames, metric="kwh_per_kw_mj", facility_ids=BOTH, order="bottom")
-    # 07-01 30 ÷ ((100+300)×10), 07-02 30 ÷ ((100+300)×5)
-    assert _ranked(result) == [("2024-07-01", pytest.approx(0.0075), 1), ("2024-07-02", pytest.approx(0.015), 2)]
+    # 07-05 4 ÷ ((100+300)×2), 07-01 30 ÷ ((100+300)×10), 07-02 30 ÷ ((100+300)×5)
+    assert _ranked(result) == [
+        ("2024-07-05", pytest.approx(0.005), 1),
+        ("2024-07-01", pytest.approx(0.0075), 2),
+        ("2024-07-02", pytest.approx(0.015), 3),
+    ]
     assert result.values[0].unit == "kWh/kW/MJ" and "설비용량_kW" in result.evidence[0].columns
     assert result.values[0].formula == (
-        "Σ발전량_kWh ÷ Σ(설비용량_kW × 일사합_MJm2) by 일자, 제외: 일사 결측·0인 날, "
-        "데이터 기간 안 대상 설비 중 발전량·설비용량 값이 없는 설비가 있는 날"
+        "Σ발전량_kWh ÷ Σ(설비용량_kW × 일사합_MJm2) by 일자, 분자·분모 모두 그날 01 행이 있는 설비만 더함"
+        "(분모 용량 = 행이 있는 설비의 그날 설비용량, 빈 발전량은 0), "
+        "제외: 일사 결측·0인 날, 대상 설비 행이 하나도 없는 날, 설비용량이 빈 행이 있는 날"
     )
 
 
@@ -126,14 +137,16 @@ def test_zero_capacity_day_has_no_denominator_and_does_not_crash(make_frames, we
 
 @pytest.mark.parametrize("metric", ["kwh_per_mj", "kwh_per_kw_mj"])
 @pytest.mark.parametrize("blank", ["", "NaN"])
-def test_efficiency_blank_generation_counts_as_missing_and_gets_the_caveat(make_frames, weather_row, metric, blank):
-    # 행은 있지만 발전량이 빈 날: 순위에서 빼고(generation_missing) 결측 설비-일로도 센다 → ZERO_OR_MISSING_DAYS
+def test_efficiency_blank_generation_counts_as_zero_and_gets_the_caveat(make_frames, weather_row, metric, blank):
+    # 행은 있지만 발전량이 빈 날: 0으로 넣고(데이터사전 "결측 행은 합계에 0으로 포함") 결측 설비-일로 센다
+    # → ZERO_OR_MISSING_DAYS
     rows = [_row("XA-PV01", "2024-07-01", "10"), _row("XA-PV01", "2024-07-02", blank)]
     weather = [weather_row(day, {IRR: "10"}) for day in ("2024-07-01", "2024-07-02")]
     frames = make_frames(rows, weather_rows=weather)
     args = {"metric": metric, "start_date": "2024-07-01", "end_date": "2024-07-02", "facility_ids": ["XA-PV01"]}
     result = registry.call("get_daily_ranking", args, frames)
-    assert _excluded(result) == [("generation_missing", 1)] and result.usage.missing_days == 1
+    assert _excluded(result) == [] and result.usage.missing_days == 1
+    assert [(v.label, v.value) for v in result.values if v.value == 0] == [("2024-07-02", 0.0)]
     judged = judge([CallRecord("get_daily_ranking", args, result)], frames)
     assert "ZERO_OR_MISSING_DAYS" in judged.caveats
 

@@ -37,7 +37,7 @@ RAW_CHECKS: tuple[str, ...] = ("ok", "not_applicable", "raw_missing", "zero_deno
 #   metric_missing: 그날 행은 있지만 그 항목 값이 비어 있어 뺌(일사·일조 결측 등)
 #   no_row: 요청 기간의 그날에 행 자체가 없어 뺌(예: 제공 기상 기간 밖)
 #   irradiance_missing·irradiance_zero: 효율 계산에서 그날 일사가 없거나 영이라 분모를 만들 수 없음
-#   generation_missing: 효율 계산 = 그날 데이터 기간 안 설비 중 발전량이 빠진 설비가 있음, 발전량·정산 = 대상 설비 행이 하나도 없음
+#   generation_missing: 대상 설비 행이 하나도 없는 날(발전량·정산·kwh_per_mj·kwh_per_kw_mj 공통, DEC-04 보완 8)
 #   capacity_missing: kwh_per_kw_mj 계산에서 그날 설비용량 값이 빠진 설비가 있음(kwh_per_mj는 용량을 쓰지 않음)
 #   condition_missing: 조건 항목(기상·SMP) 값이 없어 조건을 판단할 수 없는 날(행이 없거나 값이 빔)
 # 설비 도구에서 `metric_missing`은 그 지표 값이 빈 설비-일 수다(예: 이용률). 기상·SMP에서는 날짜 수다
