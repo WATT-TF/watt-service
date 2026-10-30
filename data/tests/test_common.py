@@ -117,7 +117,7 @@ def test_tool_error_to_dict_omits_empty_fields():
 
 
 def test_difference_and_ratio():
-    assert difference(10.0, 15.0) == 5.0  # b - a
+    assert difference(10.0, 15.0) == 5.0 and difference(15.0, 10.0) == 5.0  # |b − a| (DEC-20261030-01)
     assert ratio(10.0, 15.0) == 1.5  # b / a
     assert ratio(0.0, 5.0) is None  # 0으로 나누지 않는다
     assert difference(None, 1.0) is None and ratio(1.0, None) is None
