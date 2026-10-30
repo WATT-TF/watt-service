@@ -12,7 +12,7 @@ STAMP := $(shell date +%Y%m%dT%H%M%S)
 SCORE_OUT ?= out/score-$(STAMP)
 
 .PHONY: help sync sync-all check lint format test public score verify-data agent-build compose-one \
-	config up up-all down db-up db-init db-app-schema db-psql db-prepare db-grants db-replay-init db-load db-verify smoke \
+	config up up-all down db-up db-init db-app-schema user-add user-disable db-psql db-prepare db-grants db-replay-init db-load db-verify smoke \
 	storage-init storage-check embed-build embed-up embed-check llm-check ext-check
 
 help:
@@ -31,7 +31,9 @@ help:
 	@echo "make up / down    확장 경로 서비스(api·web·postgres·minio) 기동·중지 (+ 버킷 준비)"
 	@echo "make up-all       통합 서버용: 위 + embed (KURE-v1 모델 폴더 EMBED_MODEL_DIR 필요)"
 	@echo "make db-init      서비스 스키마(app·rag·lg)·계정 3개·권한 생성 (반복 실행 안전)"
-	@echo "make db-app-schema 질의 이력 표(app.qa_history) 생성 (db-init 뒤, 반복 실행 안전)"
+	@echo "make db-app-schema 사용자·질의 이력 표(app.users·app.qa_history) 생성 (db-init 뒤, 반복 실행 안전)"
+	@echo "make user-add LOGIN=… NAME=… [TEAM=…]  로그인 사용자 추가·비밀번호 변경(비밀번호 입력, app.users)"
+	@echo "make user-disable LOGIN=…  사용자 막기(active=false, 기존 로그인 끊김)"
 	@echo "make db-psql      관리자(watt)로 대상 DB 접속"
 	@echo "make db-prepare   데이터 스키마 4개를 watt_loader 소유로 준비"
 	@echo "make db-grants    권한 점검 → watt_app·watt_readonly 에 데이터 읽기 권한 → 권한 점검"
@@ -129,6 +131,12 @@ db-init: db-up
 
 db-app-schema: db-up
 	$(PSQL_ADMIN) -f /work/infra/db/app_schema.sql
+
+user-add: db-up
+	COMPOSE="$(COMPOSE)" bash infra/scripts/user_admin.sh add "$(LOGIN)" "$(NAME)" "$(TEAM)"
+
+user-disable: db-up
+	COMPOSE="$(COMPOSE)" bash infra/scripts/user_admin.sh disable "$(LOGIN)"
 
 db-psql:
 	$(COMPOSE) --profile app exec postgres sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

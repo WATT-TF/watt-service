@@ -70,7 +70,13 @@ services:
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
       WATT_DATA_DIR: /app/data/provided
       WATT_CORS_ORIGINS: ${WATT_CORS_ORIGINS:-http://localhost:5173}
-      # 질의 이력(app.qa_history, make db-app-schema). 비밀번호가 비면 api 가 이력 저장을 끈다
+      # 누가 물었는지: 로그인(POST /api/auth/login) 뒤 서명된 세션 쿠키로 확인한다(be/src/watt_be/auth.py)
+      WATT_AUTH_MODE: ${WATT_AUTH_MODE:-session}
+      WATT_SESSION_SECRET: ${WATT_SESSION_SECRET:-}
+      WATT_SESSION_HOURS: ${WATT_SESSION_HOURS:-8}
+      WATT_COOKIE_SECURE: ${WATT_COOKIE_SECURE:-false}
+      WATT_DEV_USER: ${WATT_DEV_USER:-}
+      # 사용자·질의 이력(app.users·app.qa_history, make db-app-schema). 비밀번호가 비면 api 가 이력 저장을 끈다
       WATT_DB_HOST: postgres
       WATT_DB_PORT: "5432"
       WATT_DB_NAME: ${WATT_DB_NAME:-watt_local}
