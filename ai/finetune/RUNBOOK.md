@@ -351,12 +351,19 @@ cd /workspace/watt-service && git fetch origin && git checkout --detach <e3 커�
 export WATT_DATA_DIR=/workspace/watt-data UV_CACHE_DIR=/workspace/uv-cache
 uv sync --all-packages
 uv run python -m watt_ai.ext.finetune --out out/finetune_e3 > /workspace/logs/gen_e3.json
-sha256sum out/finetune_e3/{train,eval,eval_count}.jsonl out/finetune_e3/tools.json     # 위 표 e3 값과 같아야 한다(다르면 멈춘다)
-python3 -c "import json; s=json.load(open('out/finetune_e3/summary.json')); c=s['count_expression']; print(s['leakage']['passed'], s['feature_coverage']['passed'], c['eval_count']['coverage']['passed'], c['train']['ratio_actual'])"
-#   True True True 0.0848 (건수 비율은 시드가 같으면 같다)
-export RUN_ID=<e1 RUN_ID>                                                               # e1·e2와 공유(HF 폴더는 _e3로 구분)
+# 네 해시가 모두 맞고 summary 점검이 True여야 학습할 수 있다. 하나라도 다르면 .hash_ok가 생기지 않아 아래 학습 단계가 막힌다
+rm -f out/finetune_e3/.hash_ok
+sha256sum -c - <<'SUMS' && python3 -c "import json; s=json.load(open('out/finetune_e3/summary.json')); c=s['count_expression']; ok=[s['leakage']['passed'], s['feature_coverage']['passed'], c['eval_count']['coverage']['passed']]; print(ok, c['train']['ratio_actual']); raise SystemExit(0 if all(ok) else 1)" && touch out/finetune_e3/.hash_ok && echo "e3 데이터 검증 통과: 학습 진행" || echo "e3 데이터 검증 실패: 여기서 멈춘다(학습 금지)"
+1839070cda781b59f702fa8dd01f661b0ca37bb25f9748d2d7c2938cf6dc91cd  out/finetune_e3/train.jsonl
+f31c37404168695537b49e646acf3e979b1fd41c5f5667d1b108ed359e6f8f81  out/finetune_e3/eval.jsonl
+cd236e0bb7fca49603cfe047d832f56da89a5dd5190429a1dd302e97aec91543  out/finetune_e3/eval_count.jsonl
+551c8ffeda9a5e211059cb3d3135ac5491639c11d682779a56ec251902578d25  out/finetune_e3/tools.json
+SUMS
+#   기대 출력: 파일 4개 OK, [True, True, True] 0.0848(건수 비율은 시드가 같으면 같다), "e3 데이터 검증 통과"
+export RUN_ID=p3a01-20261029-8affd65                                                    # e1·e2와 공유(HF 폴더는 _e3로 구분). 8affd65는 e1 코드 커밋, e3 코드(<e3 커밋>)와 다르다
 
 # 학습 전 점검 → 학습(약 1시간 45분, e2와 같은 크기) → 병합 → FP8
+test -f out/finetune_e3/.hash_ok && echo "해시 검증 확인" || echo "해시 검증 실패: 아래를 실행하지 말고 멈춘다"   # 멈춤 문구가 나오면 학습 금지
 pkill -f "vllm serve"; sleep 15
 mkdir -p out/lora_e3
 /workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e3 \
@@ -719,7 +726,8 @@ huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy
 # e3(3-E3): 같은 방식, 폴더 이름에 _e3. 데이터는 eval_count 구성이 든 summary.json만 올린다
 huggingface-cli upload "$HF_REPO_ID" out/lora_e3/adapter  "$RUN_ID/adapter_e3"       --private
 huggingface-cli upload "$HF_REPO_ID" out/merged_e3_fp8    "$RUN_ID/merged_e3_fp8"    --private
-huggingface-cli upload "$HF_REPO_ID" out/lora_e3 "$RUN_ID/lora_meta_e3" --include "preflight.json" --include "manifest.json" --private
+git rev-parse HEAD > out/lora_e3/code_commit.txt                                        # e3 코드 커밋(RUN_ID의 8affd65와 다르다는 기록). Pod 체크아웃이 <e3 커밋>인지 확인
+huggingface-cli upload "$HF_REPO_ID" out/lora_e3 "$RUN_ID/lora_meta_e3" --include "preflight.json" --include "manifest.json" --include "code_commit.txt" --private
 huggingface-cli upload "$HF_REPO_ID" out/finetune_e3 "$RUN_ID/data_e3" --include "summary.json" --private
 huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy" --private   # e3eval/·compare_e3_*·compare_final_*.md 포함
 ```
