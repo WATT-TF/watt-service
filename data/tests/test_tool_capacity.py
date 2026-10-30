@@ -100,7 +100,11 @@ def test_period_efficiency_is_ratio_of_sums_not_mean_of_ratios(make_frames, weat
     total = _first(result)
     assert (total.label, total.unit, total.observed_days) == ("기간 kwh_per_mj", "kWh/MJ", 2)
     assert total.value == pytest.approx(40 / 35)
-    assert total.formula == "Σ발전량_kWh ÷ Σ일사합_MJm2"
+    # 효율 정의는 팀이 정하므로 더한 행과 뺀 날의 기준까지 formula에 적는다(데이터사전: 다른 방식은 formula에 명시)
+    assert total.formula == (
+        "Σ발전량_kWh ÷ Σ일사합_MJm2, 분자는 그날 01 행이 있는 설비만 더함(빈 발전량은 0), 일사는 날짜당 한 번, "
+        "제외: 일사 결측·0인 날, 대상 설비 행이 하나도 없는 날"
+    )
     assert result.coverage == "full" and result.usage.excluded_days == ()
 
 
@@ -148,7 +152,7 @@ def test_excluded_days_by_reason_and_zero_generation_is_kept(make_frames, weathe
             ("XB-PV01", "2024-08-03", "10", "100"),
             ("XB-PV01", "2024-08-04", "10", "100"),
             ("XB-PV01", "2024-08-05", "10", "100"),
-            ("XB-PV01", "2024-08-07", "10", "100"),  # 08-06: XA·XB 모두 데이터 기간 안인데 XB 행 없음
+            ("XB-PV01", "2024-08-07", "10", "100"),  # 08-06: XA·XB 모두 데이터 기간 안인데 XB 행 없음 → XA만 더한다
             ("XA-PV01", "2024-08-06", "10", "100"),
             ("XA-PV01", "2024-08-07", "10", "100"),
         ],
@@ -162,10 +166,12 @@ def test_excluded_days_by_reason_and_zero_generation_is_kept(make_frames, weathe
         },
     )
     result = _call(frames, start_date="2024-08-01", end_date="2024-08-07", metric="kwh_per_mj")
-    assert _excluded(result) == [("generation_missing", 1), ("irradiance_missing", 2), ("irradiance_zero", 1)]
+    assert _excluded(result) == [("irradiance_missing", 2), ("irradiance_zero", 1)]
     total = _first(result)
-    assert total.observed_days == 3  # 08-01, 08-02, 08-07
-    assert total.value == pytest.approx((20 + 10 + 20) / 30)  # 발전량 영인 날의 분자 0과 분모 일사가 함께 들어간다
+    assert total.observed_days == 4  # 08-01, 08-02, 08-06(XA만), 08-07
+    # 발전량 영인 날의 분자 0과 분모 일사가 함께 들어가고, XB 행이 없는 08-06은 XA 10만 더한다(회신 ①)
+    assert total.value == pytest.approx((20 + 10 + 10 + 20) / 40)
+    assert any("행이 있는 설비만 더해" in n for n in result.notes)
     assert result.coverage == "partial" and any("함께 뺐다" in n for n in result.notes)
     assert not any("용량" in n for n in result.notes)  # kwh_per_mj는 용량을 쓰지 않으므로 안내에도 넣지 않는다
 

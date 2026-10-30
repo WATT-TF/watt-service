@@ -21,7 +21,14 @@ from ..common import Evidence, ExcludedDays, ToolError, ToolResult, Usage, Value
 from ..csv_io import number
 from ..date_series import excluded_days, period_filter, read_series, series_coverage, series_notes
 from ..declaration import AGGREGATION, FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, enum, frozen
-from ..facility_days import facility_coverage, facility_notes, filter_text, select_rows, used_facility_ids
+from ..facility_days import (
+    facility_coverage,
+    facility_notes,
+    filter_facilities,
+    filter_text,
+    select_rows,
+    used_facility_ids,
+)
 from ..frames import COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames
 from ..selection import Period
 from .capacity import COL_UTILIZATION, NOTE_SIMPLE, NOTE_UTIL_BLANK
@@ -205,10 +212,11 @@ def _formula(metric: m.Metric, how: str) -> str:
 
 
 def _gen_evidence(call: ToolCall, frames: Frames, metric: m.Metric, row_count: int) -> Evidence:
-    included = call.members.included if call.members else ()
     value_column = COL_UTILIZATION if metric is UTILIZATION else COL_GENERATION
     columns = (COL_FACILITY_ID, COL_DATE, value_column, COL_UNIT_FLAG)
-    return Evidence(frames.file_name(m.GENERATION), filter_text(included, call.window), columns, row_count)
+    return Evidence(
+        frames.file_name(m.GENERATION), filter_text(filter_facilities(call), call.window), columns, row_count
+    )
 
 
 def _month_bounds(key: str) -> tuple[date, date]:

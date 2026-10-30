@@ -21,7 +21,7 @@ from watt_data.query.judgement import CallRecord, judge
 TEMP, IRR, SMP_COL = "평균기온_C", "일사합_MJm2", "SMP_주간평균_07to18"
 BOTH = ["XA-PV01", "XB-PV01"]
 WARM = {"condition_metric": "평균기온", "operator": ">=", "threshold": 20}
-KEYS = ["candidate", "judged", "matched", "unknown"]
+KEYS = ["candidate", "judged", "matched", "unknown", "outside_span"]
 
 
 def _call(frames, tool, **args):
@@ -95,10 +95,14 @@ def test_day_counts_shape_values_and_evidence_index(frames):
     assert all(
         set(c) == {"label", "value", "unit", "formula", "evidence"} and c["unit"] == "일" for c in counts.values()
     )
-    assert {k: c["value"] for k, c in counts.items()} == {"candidate": 3, "judged": 4, "matched": 3, "unknown": 1}
+    # 합성 기상은 07-04가 기온의 마지막 값이라(07-05 빈 값) 제공 기간이 07-01~07-04다 → 07-05는 제공 기간 밖
+    values = {"candidate": 3, "judged": 4, "matched": 3, "unknown": 1, "outside_span": 1}
+    assert {k: c["value"] for k, c in counts.items()} == values
     assert counts["candidate"]["value"] == result.values[0].observed_days
-    # 각 일수는 자기 근거 줄을 가리킨다: candidate → 대상, matched → 만족일 줄, judged·unknown → 값 있는 날 줄
-    assert [counts[k]["evidence"] for k in KEYS] == [0, 2, 1, 2]
+    # 각 일수는 자기 근거 줄을 가리킨다: candidate → 대상, matched → 만족일 줄, judged·unknown·outside_span → 값 있는 날 줄
+    assert [counts[k]["evidence"] for k in KEYS] == [0, 2, 1, 2, 2]
+    assert counts["outside_span"]["label"] == "조건 지표 제공 기간 밖 일수"
+    assert counts["outside_span"]["formula"] == "count(일자) where 일자 ∉ 2024-07-01~2024-07-04(평균기온_C 제공 기간)"
     assert counts["matched"]["value"] == result.evidence[1].row_count
     assert counts["judged"]["value"] == result.evidence[2].row_count
     assert counts["candidate"]["formula"].startswith("count(distinct 일자) where 하루 값 있음[")
@@ -122,6 +126,7 @@ def test_day_count_invariants(frames, tool, args, threshold):
     counts = {k: c["value"] for k, c in _counts(result).items()}
     assert counts["candidate"] <= counts["matched"] <= counts["judged"]
     assert counts["judged"] + counts["unknown"] == 5  # 교집합 달력일
+    assert counts["outside_span"] <= counts["unknown"]
     if result.values and tool == "get_conditional_summary":
         assert counts["candidate"] == result.values[0].observed_days
 
@@ -180,6 +185,7 @@ def test_real_data_evidence_counts_day_counts_and_all_missing_caveat():
         "judged": 365,
         "matched": 23,
         "unknown": 0,
+        "outside_span": 0,
     }
     # 기간 전체가 행 누락인 설비-기간은 caveat가 붙고, 데이터 시작 전 설비는 붙지 않는다
     gap = {"start_date": "2024-12-12", "end_date": "2024-12-17", "facility_ids": ["SB-PV01"]}

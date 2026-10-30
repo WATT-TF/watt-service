@@ -5,8 +5,10 @@
 판단할 수 없어 뺀다. 같은 값이면 날짜 오름차순이고 순위는 1부터 이어진다. 계산할 수 있는 날이 n보다 적으면 있는 만큼 낸다.
 
 반환: 순위 행 하나가 하루다(라벨·기간 = 그 날짜, `observed_days` = 하루). `usage.metrics`는 [순위 항목, 조건 항목] 순이다.
-발전량 영·단위 보정 행·기여 설비는 **돌려준 날**의 01 행 기준이다(답에 나가는 수치가 기댄 행).
+발전량 영·단위 보정 행·누락·기여 설비는 값을 계산한 **후보 날 전체** 기준이다(정렬에 쓴 행 = 계산에 쓴 행, DEC-04 보완 8).
 근거는 후보 검토 범위다(조건이 있으면 조건 만족일의 행 + 조건 근거 두 줄). 후보 일수는 `usage.day_counts.candidate`에 있다.
+여러 설비 발전량·추정정산액은 그날 행이 없는 설비가 있어도 있는 행만 더해 후보로 둔다(주최 측 회신 2026-10-29). 그런 날의
+순위 행은 `missing_facilities`에 그 설비를 담는다(조건부 근거 합의 v0.5 2-1절).
 """
 
 from __future__ import annotations
@@ -92,7 +94,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
     selection = call.selection if metric.per_facility else None
     members = call.members if selection else None  # 날짜 값 항목(기상·SMP)은 설비 구성원과 무관하다
     counts = day_counts(call.window, daily, condition, judged)
-    usage = daily_usage(call, metric, condition, daily, judged, {day for day, _ in chosen}, counts)
+    usage = daily_usage(call, metric, condition, daily, judged, counts)
     evidence = (
         *daily.evidence,
         *(condition_evidence(frames, condition, call.window, judged) if condition and judged else ()),
@@ -114,8 +116,10 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
 
 
 def _row(daily: DailyValues, day: str, value: float, rank: int) -> ValueRow:
+    """순위 행 하나 = 하루. 대상 근거(0번 줄)에 기대고, 그날 행이 없는 설비를 함께 넘긴다(요약 문장용)."""
     current = date.fromisoformat(day)
-    return ValueRow(day, value, daily.unit, daily.formula, None, current, current, rank, 1)
+    missing = daily.missing_facilities.get(day, ())
+    return ValueRow(day, value, daily.unit, daily.formula, None, current, current, rank, 1, missing_facilities=missing)
 
 
 TOOL = Tool(SPEC, run)
