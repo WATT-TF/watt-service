@@ -214,6 +214,14 @@ kill -0 "$(cat out/lora_e1/train.pid)" && echo running                          
 e1 회귀 경위와 e2 변경은 [notes/e2-데이터-경위.md](notes/e2-데이터-경위.md). **시작 조건:** e1의 `lora-fp8-gpu` 평가가 끝났고
 `feat/ai-p3-a01-e2-data`를 push했다. 그 전까지 GPU·RNGD Pod는 b77dfce에 고정한다. e1 산출물(`out/finetune`, `out/lora_e1`, `out/merged_e1*`)은 지우지 않는다.
 
+**환경 메모(실제 운영).**
+- 커밋을 옮긴 뒤에는 다른 명령보다 `uv sync --all-packages`를 먼저 한다(병합된 main의 의존성이 다를 수 있다).
+- Pod를 Stop하면 `/workspace` 밖(uv, tmux, apt 패키지 — `ninja-build` 등)이 사라진다. 다시 시작하면 준비 절의 설치를 다시 한다
+  (`/workspace` 안의 venv·uv 캐시·모델·`out/`은 남는다).
+- 회귀 확인·`compare`·HF 업로드는 GPU가 필요 없다. 이 단계만 남았으면 Pod를 CPU로 시작해도 된다.
+- 베이스 가중치는 2-1에서 받은 로컬 폴더(`/workspace/models/Qwen3-8B`)를 쓴다(e1 `manifest.json`의 `base`도 이 폴더였고 e2도 같은 가중치로 학습했다).
+  명령의 `<…>` 자리표시자는 값으로 바꿔 넣는다. `<커밋>`을 글자 그대로 넣으면 셸이 `<`를 입력 리다이렉션으로 읽어 명령이 실패한다.
+
 | 데이터 | train.jsonl | eval.jsonl | eval 버전(문항·도구 sha256 앞 8자) |
 |---|---|---|---|
 | e1 (b77dfce) | `24ef0233…2da139` | `0afae06e…fcc3da9d` | `0afae06e·1726dd3e` |
@@ -232,22 +240,22 @@ uv run python -m watt_ai.ext.finetune --out out/finetune_e2 > /workspace/logs/ge
 sha256sum out/finetune_e2/train.jsonl out/finetune_e2/eval.jsonl                         # 위 표 e2 값과 같아야 한다(다르면 멈춘다)
 python3 -c "import json; s=json.load(open('out/finetune_e2/summary.json')); c=s['feature_coverage']; print(s['leakage']['passed'], c['passed'], c['uncovered'], list(c['intentionally_uncovered']))"
 #   True True [] ['mix_two_periods']
-export RUN_ID=p3a01-e2-$(date +%Y%m%d)-$(git rev-parse --short HEAD)
+export RUN_ID=<e1 RUN_ID>                                                               # e1과 공유(HF 폴더는 _e2로 구분, 산출물 저장 절)
 
 # 학습 전 점검: 도구 enum이 늘어 프롬프트가 92자 길어졌다(e1 total_max 4,786토큰 → e1의 4864로는 모자랄 수 있다).
 # 학습 명령은 --max-seq-length를 생략해 실측 길이로 정하게 한다(잘리는 샘플 0, 값은 preflight.json에 남는다)
 pkill -f "vllm serve"; sleep 15
 mkdir -p out/lora_e2
-/workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e2 --base Qwen/Qwen3-8B --revision <커밋> \
-  --out out/lora_e2 --epochs 1 --check-only
+/workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e2 \
+  --base /workspace/models/Qwen3-8B --base-id Qwen/Qwen3-8B --out out/lora_e2 --epochs 1 --check-only
 python3 -c "import json; p=json.load(open('out/lora_e2/preflight.json')); print(p['lengths'])"   # total_max·max_seq_length 확인
 
 # 학습(약 1시간 45분, H100 PCIe e1 실측) → 병합 → FP8
 PYTHONUNBUFFERED=1 nohup /workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e2 \
-  --base Qwen/Qwen3-8B --revision <커밋> --out out/lora_e2 --epochs 1 > out/lora_e2/train.log 2>&1 &
+  --base /workspace/models/Qwen3-8B --base-id Qwen/Qwen3-8B --out out/lora_e2 --epochs 1 > out/lora_e2/train.log 2>&1 &
 echo $! > out/lora_e2/train.pid
 # 끝나면(out/lora_e2/manifest.json 생김)
-/workspace/venv-train/bin/python ai/finetune/merge.py --base Qwen/Qwen3-8B --revision <커밋> --adapter out/lora_e2/adapter --out out/merged_e2
+/workspace/venv-train/bin/python ai/finetune/merge.py --base /workspace/models/Qwen3-8B --adapter out/lora_e2/adapter --out out/merged_e2
 /workspace/venv-train/bin/python ai/finetune/quantize_fp8.py quantize --source out/merged_e2 \
   --reference /workspace/models/Qwen3-8B-FP8 --out out/merged_e2_fp8 --device cuda
 ```
@@ -283,7 +291,7 @@ pkill -f "vllm serve"
 - 회귀 확인: 홀드아웃 3종(`rk_conditional`·`smp_peak`·`lf_since`)과 의도적 미커버 `mix_two_periods`를 템플릿별로 본다.
 
 ```bash
-for label in base-bf16-gpu lora-e1-bf16-gpu lora-e2-bf16-gpu; do
+for label in base-bf16-gpu lora-e1-bf16-gpu lora-e2-bf16-gpu lora-e2-fp8-gpu; do
   python3 - "$label" <<'PY'
 import json, sys
 from collections import defaultdict
@@ -295,6 +303,18 @@ for s in r["samples"]:
         acc[t][0] += 1; acc[t][1] += s["tool_match"]["strict"]; acc[t][2] += s["args_exact"]["strict"]
 print(sys.argv[1], {t: f"tool {v[1]}/{v[0]} args {v[2]}/{v[0]}" for t, v in sorted(acc.items())})
 PY
+done
+```
+
+- GPU 4열 비교표(CPU로 가능). RNGD 2열(`base-fp8-rngd`·`lora-e2-fp8-rngd`)은 파일이 있을 때만 붙고, 없으면 빠진다.
+  전체 6열 최종표는 5단계.
+
+```bash
+E=out/plan_accuracy/e2eval
+for set in synthetic public; do
+  runs=("$E/base-bf16-gpu_$set.json" "$E/lora-e1-bf16-gpu_$set.json" "$E/lora-e2-bf16-gpu_$set.json" "$E/lora-e2-fp8-gpu_$set.json")
+  for f in "$E/base-fp8-rngd_$set.json" "$E/lora-e2-fp8-rngd_$set.json"; do [ -f "$f" ] && runs+=("$f"); done
+  uv run python -m watt_ai.eval.plan_accuracy compare "${runs[@]}" --out "out/plan_accuracy/compare_gpu_$set.md"
 done
 ```
 
@@ -501,6 +521,13 @@ huggingface-cli upload "$HF_REPO_ID" out/merged_e1_fp8    "$RUN_ID/merged_e1_fp8
 huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy" --private
 huggingface-cli upload "$HF_REPO_ID" out/lora_e1 "$RUN_ID/lora_meta" --include "preflight.json" --include "manifest.json" --private
 huggingface-cli upload "$HF_REPO_ID" out/finetune "$RUN_ID/data" --include "summary.json" --private
+
+# e2(3-E2): RUN_ID는 e1과 공유한다(같은 export 값). 폴더 이름이 e1과 겹치지 않게 _e2를 붙인다
+huggingface-cli upload "$HF_REPO_ID" out/lora_e2/adapter  "$RUN_ID/adapter_e2"       --private   # base_model은 학습 때 HF id로 기록됨
+huggingface-cli upload "$HF_REPO_ID" out/merged_e2_fp8    "$RUN_ID/merged_e2_fp8"    --private
+huggingface-cli upload "$HF_REPO_ID" out/lora_e2 "$RUN_ID/lora_meta_e2" --include "preflight.json" --include "manifest.json" --private
+huggingface-cli upload "$HF_REPO_ID" out/finetune_e2 "$RUN_ID/data_e2" --include "summary.json" --private
+huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy" --private   # e2eval/·compare_gpu_*.md 포함(e1 파일과 이름 안 겹침)
 ```
 
 - 저장소 폴더 구성: `<RUN_ID>/{adapter,merged,base_fp8,merged_e1_fp8,plan_accuracy,lora_meta,data}/`. 학습 데이터 원본(`train/eval.jsonl`)은 같은 커밋·시드로 다시 만들 수 있으므로 올리지 않는다(해시만 기록).
