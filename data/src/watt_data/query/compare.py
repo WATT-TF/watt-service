@@ -1,10 +1,15 @@
 """두 호출 결과의 파생 비교(차이·비율) — DEC-20261030-01(M3, 쟁점 F).
 
-계산만 한다. 어떤 두 호출을 짝지을지(같은 종류 호출이 정확히 2개일 때)와 figure 조립은 답 조립이 한다.
+값 계산과 "파생에 쓸 수 있는 호출인가"만 정한다. 어떤 두 호출을 짝지을지(같은 종류 호출이 정확히 2개일 때)와
+figure 조립은 답 조립이 한다.
 
+- 파생에 쓰는 호출(`derivable`): 기상(`get_weather`) 호출이 아니고(결정 8), 실제 계산 기간이 요청 기간보다 짧지 않다
+  (`shortened`, 결정 9). 기상 호출의 값 행은 그대로 figure가 되고 차이·비율만 내지 않는다.
 - 대표 값(`representative`, 후보 = 설비·순위가 없는 값 행, 일수 행 제외):
+  - "설비 없음"은 조립 전 도구 결과(`ValueRow.facility_id`) 기준이다. 답 조립이 설비 하나 조회의 figure에 설비를
+    채우는 것(M2)과 다르다.
   - 기간이 그 호출의 계산 기간 전체인 첫 후보. 발전량·정산 `기간 합계`(뒤의 `일 평균`이 아님), 이용률·효율 `기간 …`,
-    SMP `기간 평균`, 기상·조건부의 합계·평균.
+    SMP `기간 평균`, 기상·조건부의 합계·평균. "첫"은 도구 출력 순서를 따른다(순서는 테스트로 고정한다).
   - 그런 후보가 없으면 후보가 하나뿐일 때 그 행. 기상·조건부의 최댓값·최솟값은 행 기간이 그 값이 나온 하루다.
   - 그 밖(여러 달 월별 시계열처럼 후보가 여럿, 순위처럼 후보가 없음)은 None → 파생하지 않는다.
 - 차이: 절댓값 |b − a| 하나다(`common.difference`). 어느 쪽이 큰지는 `larger`로 돌려주고 이름에 적는다.
@@ -16,10 +21,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
+from . import metrics as m
+from .availability import supported_span
 from .common import ToolResult, ValueRow, difference, ratio
+from .frames import Frames
+from .selection import Period, overlap
 
+NOT_DERIVED_TOOLS = frozenset({"get_weather"})  # 결정 8
 RATIO_UNIT = "배"
 NO_RATIO_UNITS = frozenset({"°C"})
 COUNT_UNIT = "일"
@@ -36,6 +47,39 @@ class Derived:
     unit: str
     larger: Side | Literal["same"] | None = None
     numerator: Side | None = None
+
+
+def derivable(result: ToolResult, frames: Frames) -> bool:
+    """파생에 쓸 수 있는 호출인가(결정 8·9). 답 조립은 두 호출이 모두 True일 때만 대표 값을 비교한다."""
+    return result.tool not in NOT_DERIVED_TOOLS and not shortened(result, frames)
+
+
+def shortened(result: ToolResult, frames: Frames) -> bool:
+    """실제 계산 기간이 요청 기간보다 짧은가(결정 9). 시작 쪽·끝 쪽을 모두 본다.
+
+    짧다 = 다음 중 하나라도 맞음.
+    - 요청 기간이 지원 범위(2023-11-01~2026-08-31)로 잘렸다(`usage.clipped`).
+    - 계산에 넣은 설비(`members.included`) 중 데이터 기간이 계산 기간 전체를 덮지 않는 설비가 있다(BR-PV06·07은 2026-04-01부터).
+    - 호출 지표(`usage.metrics`, 조건 지표 포함)의 제공 기간이 계산 기간 전체를 덮지 않는다(일사 2024-03-07~, 기상 ~2025-12-31).
+
+    잘림이 아닌 것: 기간 중간의 결측일(`excluded_days`·caveat가 알린다), 달 길이 차이(6월 30일·7월 31일),
+    기간 전체에 데이터가 없어 뺀 설비(`members.excluded`, 계산 기간이 아니라 설비 구성의 차이다).
+    """
+    usage = result.usage
+    if usage.clipped:
+        return True
+    if usage.start is None or usage.end is None:
+        return False
+    window = Period(usage.start, usage.end)
+    spans = frames.facility_periods
+    included = result.members.included if result.members else ()
+    if any(_short(spans.get(facility_id), window) for facility_id in included):
+        return True
+    return any(_short(supported_span(frames, name), window) for name in usage.metrics if name in m.METRICS)
+
+
+def _short(span: tuple[date, date] | None, window: Period) -> bool:
+    return span is None or overlap(span[0], span[1], window) != "full"
 
 
 def representative(result: ToolResult) -> ValueRow | None:
