@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from . import daily, facility, partial, refusal, shared  # noqa: F401  (등록용 import)
+from . import counted, daily, facility, partial, refusal, shared  # noqa: F401  (등록용 import)
 from .base import TEMPLATES, Call, Template
 
 __all__ = ["TEMPLATES", "Call", "Template"]

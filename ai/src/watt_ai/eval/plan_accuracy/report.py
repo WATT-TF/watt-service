@@ -39,11 +39,14 @@ def _row(name: str, cells: Sequence[str]) -> str:
 
 
 def eval_version(run: dict[str, Any]) -> str:
-    """문항 파일·도구 목록 해시 앞 8자(`eval·tools`). 기록 전 run은 `미기록`."""
+    """문항 파일·도구 목록 해시 앞 8자(`eval·tools`). eval 외 합성 세트는 `세트:` 접두. 기록 전 run은 `미기록`."""
     dataset = run["dataset"]
     if "sha256" not in dataset:
         return "미기록"
-    return f"{dataset['sha256'][:8]}·{dataset['tools_sha256'][:8]}"
+    version = f"{dataset['sha256'][:8]}·{dataset['tools_sha256'][:8]}"
+    # 기본 평가(synthetic_eval)와 다른 합성 세트(예: eval_count)는 이름을 앞에 붙여 한눈에 구분한다
+    split = dataset["name"].removeprefix("synthetic_")
+    return version if not dataset["name"].startswith("synthetic_") or split == "eval" else f"{split}:{version}"
 
 
 def _consistency_notes(runs: Sequence[dict[str, Any]]) -> list[str]:

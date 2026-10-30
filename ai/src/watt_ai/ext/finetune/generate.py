@@ -4,6 +4,8 @@
 - 홀드아웃 묶음(도구 그룹, refuse는 사유별)마다 템플릿 일부(`holdout_template_ratio`, 그룹당 최소 1개, 템플릿이 하나뿐인 그룹은 제외)는 평가에만 쓴다.
 - 설비마다 이름 별칭 일부(`holdout_alias_ratio`, 설비 ID는 항상 학습)는 평가에만 쓴다.
 - 학습 전용 템플릿(`train_only`)은 홀드아웃 후보와 평가 샘플에서 빠진다(홀드아웃 기능 조합을 다른 문구로 학습에 채우는 용도).
+- 별도 평가 전용 템플릿(`eval_only`)은 학습·기본 평가·홀드아웃 선택 어디에도 들어가지 않는다. 개수 표현 질의는 그룹 `count_expr`로
+  묶어 학습 샘플의 `count_ratio`만큼만 뽑는다(`count_eval.py`가 평가 세트를 만든다).
 - 학습 샘플은 학습 템플릿·학습 별칭만 쓴다. 평가 샘플은 홀드아웃 템플릿 또는 홀드아웃 별칭을 적어도 하나 쓴다.
 - 같은 질의 문장은 학습·평가에 한 번만 나온다. 시드가 같으면 결과가 같다.
 """
@@ -23,6 +25,7 @@ from watt_data.query.selection import expand_facilities
 
 from .slots import SlotSampler
 from .templates import TEMPLATES, Call, Template
+from .templates.counted import COUNT_GROUP
 from .vocab import Vocabulary
 
 REFUSE_GROUP = "refuse"
@@ -39,6 +42,9 @@ class GenerationConfig:
     holdout_template_ratio: float = 0.2
     holdout_alias_ratio: float = 0.25
     include_partial_overlap: bool = False
+    # 학습 샘플 중 개수 표현("N기") 질의 비율. 근거는 summary.json `count_expression`
+    count_ratio: float = 0.08
+    eval_count_size: int = 180  # 개수 표현 평가 세트(eval_count.jsonl) 건수. 0이면 만들지 않는다
 
 
 @dataclass(frozen=True)
@@ -57,6 +63,7 @@ class Sample:
     split: str  # "train" | "eval"
     holdout: tuple[str, ...]  # 평가 샘플이 쓴 홀드아웃 요소: "template"·"alias"
     alternatives: tuple[tuple[Call, ...], ...] = ()  # 평가에서 함께 인정할 다른 계획(학습 목표는 calls)
+    tags: tuple[str, ...] = ()  # 평가 결과를 나눠 볼 표지(개수 표현 평가 세트가 쓴다)
 
 
 def _seeded(seed: int, purpose: str) -> random.Random:
@@ -70,7 +77,7 @@ def _holdout_count(n: int, ratio: float) -> int:
 def plan_holdout(vocab: Vocabulary, templates: Mapping[str, Template], config: GenerationConfig) -> HoldoutPlan:
     rng = _seeded(config.seed, "holdout")
     by_group: dict[str, list[str]] = {}
-    for template_id in sorted(t for t in templates if not templates[t].train_only):
+    for template_id in sorted(t for t in templates if not templates[t].train_only and not templates[t].eval_only):
         by_group.setdefault(templates[template_id].holdout_group, []).append(template_id)
     eval_templates: set[str] = set()
     for group in sorted(by_group):
@@ -175,8 +182,13 @@ def _draw(
     refuse_ratio: float,
     checker: CallChecker,
     accept: Accept,
+    extra: Sequence[Template] = (),
+    extra_ratio: float = 0.0,
 ) -> list[Sample]:
-    """그룹(refuse 여부 → 조회 그룹 균등)을 먼저 정하고, 그 그룹 안에서 받아들여질 때까지 다시 뽑는다."""
+    """그룹(refuse 여부 → 조회 그룹 균등)을 먼저 정하고, 그 그룹 안에서 받아들여질 때까지 다시 뽑는다.
+
+    extra: 그룹 균등 뽑기와 따로 `extra_ratio` 확률로 뽑는 템플릿(없으면 난수를 쓰지 않아 기존 결과가 그대로다).
+    """
     by_group: dict[str, list[Template]] = {}
     for item in sorted(pool, key=lambda t: t.template_id):
         by_group.setdefault(item.group, []).append(item)
@@ -185,10 +197,13 @@ def _draw(
     for _ in range(size * _MAX_TRIES_PER_SAMPLE):
         if len(samples) >= size:
             break
-        use_refuse = REFUSE_GROUP in by_group and (not query_groups or rng.random() < refuse_ratio)
-        group = REFUSE_GROUP if use_refuse else rng.choice(query_groups)
+        if extra and rng.random() < extra_ratio:
+            candidates = list(extra)
+        else:
+            use_refuse = REFUSE_GROUP in by_group and (not query_groups or rng.random() < refuse_ratio)
+            candidates = by_group[REFUSE_GROUP if use_refuse else rng.choice(query_groups)]
         for _try in range(_MAX_TRIES_PER_SAMPLE):
-            template = rng.choice(by_group[group])
+            template = rng.choice(candidates)
             try:
                 sample = accept(template, *_fill(template, sampler, checker))
             except _Retry:
@@ -239,7 +254,14 @@ def generate(
             return None
         return Sample(question, calls, template.template_id, template.group, "eval", reasons, alternatives)
 
-    train_pool = [t for t in templates.values() if t.template_id not in plan.eval_templates]
+    counted = sorted(
+        (t for t in templates.values() if t.group == COUNT_GROUP and t.train_only), key=lambda t: t.template_id
+    )
+    train_pool = [
+        t
+        for t in templates.values()
+        if t.template_id not in plan.eval_templates and not t.eval_only and t.group != COUNT_GROUP
+    ]
     rng = _seeded(config.seed, "train")
     train = _draw(
         config.train_size,
@@ -249,6 +271,8 @@ def generate(
         config.refuse_ratio,
         checker,
         accept_train,
+        counted,
+        config.count_ratio,
     )
     rng = _seeded(config.seed, "eval")
     all_aliases = {f.facility_id: f.aliases for f in vocab.facilities}
@@ -256,7 +280,7 @@ def generate(
         config.eval_size,
         rng,
         SlotSampler(vocab, rng, all_aliases, prefer=plan.eval_aliases),
-        [t for t in templates.values() if not t.train_only],
+        [t for t in templates.values() if not t.train_only and not t.eval_only],
         config.refuse_ratio,
         checker,
         accept_eval,

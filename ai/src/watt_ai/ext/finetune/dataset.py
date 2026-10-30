@@ -22,18 +22,21 @@ ANSWER_POLICY = (
 
 def to_record(sample: Sample, system: str, tools: Sequence[dict[str, Any]], *, thinking: bool) -> dict[str, Any]:
     """TRL prompt-completion 형식 + 확인용 대화·메타."""
+    meta: dict[str, Any] = {
+        "template_id": sample.template_id,
+        "group": sample.group,
+        "split": sample.split,
+        "holdout": list(sample.holdout),
+        # 평가에서 tool_calls와 함께 정답으로 인정할 다른 계획(학습 목표 아님)
+        "also_accept": [[{"name": c.name, "arguments": c.arguments} for c in plan] for plan in sample.alternatives],
+    }
+    if sample.tags:  # 표지가 있는 샘플(개수 표현 평가 세트)만. 없으면 기존 레코드와 바이트가 같다
+        meta["tags"] = list(sample.tags)
     return {
         "prompt": render_prompt(system, tools, sample.question, thinking=thinking),
         "completion": render_completion(sample.calls, thinking=thinking),
         "messages": messages(system, sample.question, sample.calls),
-        "meta": {
-            "template_id": sample.template_id,
-            "group": sample.group,
-            "split": sample.split,
-            "holdout": list(sample.holdout),
-            # 평가에서 tool_calls와 함께 정답으로 인정할 다른 계획(학습 목표 아님)
-            "also_accept": [[{"name": c.name, "arguments": c.arguments} for c in plan] for plan in sample.alternatives],
-        },
+        "meta": meta,
     }
 
 

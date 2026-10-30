@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from dataclasses import fields
@@ -17,6 +18,7 @@ from pathlib import Path
 from watt_ai.eval.leakage_synthetic import audit_synthetic_questions, too_close_filter
 from watt_data.paths import find_data_dir, public_questions_path
 
+from .count_eval import count_summary, generate_count_eval
 from .dataset import summarize, to_record
 from .generate import GenerationConfig, generate
 from .lexicon import check_lexicon
@@ -62,8 +64,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     records = _public_records()
-    result = generate(vocab, config, reject=too_close_filter(records) if records else None)
+    close = too_close_filter(records) if records else None
+    result = generate(vocab, config, reject=close)
     train, eval_samples = result.train, result.eval
+    eval_count, rejected_count = generate_count_eval(
+        vocab, config, TEMPLATES, {s.question for s in [*train, *eval_samples]}, reject=close
+    )
     prompt = system_prompt(vocab, args.prompt_version)
     system = prompt.text
     args.out.mkdir(parents=True, exist_ok=True)
@@ -71,6 +77,11 @@ def main(argv: list[str] | None = None) -> int:
     _write_jsonl(
         args.out / "eval.jsonl", (to_record(s, system, vocab.tools, thinking=args.thinking) for s in eval_samples)
     )
+    if eval_count:
+        _write_jsonl(
+            args.out / "eval_count.jsonl",
+            (to_record(s, system, vocab.tools, thinking=args.thinking) for s in eval_count),
+        )
     (args.out / "tools.json").write_text(json.dumps(list(vocab.tools), ensure_ascii=False, indent=2), encoding="utf-8")
 
     summary = summarize(
@@ -81,10 +92,17 @@ def main(argv: list[str] | None = None) -> int:
         tool_names=vocab.tool_names(),
         templates=TEMPLATES,
     )
+    summary["count_expression"] = count_summary(vocab, config, train, eval_count, TEMPLATES, rejected_count)
     if records:
-        summary["leakage"] = audit_synthetic_questions((s.question for s in [*train, *eval_samples]), records)
+        summary["leakage"] = audit_synthetic_questions(
+            (s.question for s in [*train, *eval_samples, *eval_count]), records
+        )
     else:
         summary["leakage"] = {"passed": None, "reason": "공개 질문 파일 없음(미실행)"}
+    names = ("train", "eval", "eval_count") if eval_count else ("train", "eval")
+    summary["output_sha256"] = {
+        name: hashlib.sha256((args.out / f"{name}.jsonl").read_bytes()).hexdigest() for name in names
+    } | {"tools": hashlib.sha256((args.out / "tools.json").read_bytes()).hexdigest()}
     (args.out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 1 if summary["leakage"].get("passed") is False else 0

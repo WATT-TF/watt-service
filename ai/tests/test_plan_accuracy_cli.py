@@ -194,3 +194,26 @@ def test_rescore_relabel_and_examples_without_calling_the_model(endpoint, data_d
     text = capsys.readouterr().out
     assert "인자 불일치 2/2" in text and "(이 도구 호출 없음)" in text
     assert load(report)["patterns"] == {json.dumps(GEN["arguments"], sort_keys=True): 1, "(이 도구 호출 없음)": 1}
+
+
+def test_eval_count_split_is_labelled_apart_from_the_default_eval(endpoint, data_dir, monkeypatch):
+    """`--split eval_count`(개수 표현 평가 세트)는 dataset 이름·eval 버전 표기가 기본 평가와 구분된다."""
+    _summary(data_dir, False)
+    monkeypatch.setenv("EXT_LLM_BASE_URL", endpoint)
+    monkeypatch.setenv("EXT_LLM_MODEL", "fake")
+    monkeypatch.delenv("EXT_LLM_EXTRA_BODY", raising=False)
+    _write_eval(data_dir, [GEN_APR, REFUSE])
+    (data_dir / "eval_count.jsonl").write_text((data_dir / "eval.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
+    _write_eval(data_dir, [GEN, REFUSE, GEN])  # eval.jsonl은 다른 내용
+    base, counted = data_dir / "base.json", data_dir / "count.json"
+    assert main(["run", "--data", str(data_dir), "--label", "m", "--out", str(base)]) == 0
+    assert main(["run", "--data", str(data_dir), "--split", "eval_count", "--label", "m", "--out", str(counted)]) == 0
+    result = json.loads(counted.read_text(encoding="utf-8"))
+    assert result["dataset"]["name"] == "synthetic_eval_count" and result["dataset"]["n"] == 2
+    out = data_dir / "cmp.md"
+    assert main(["compare", str(base), str(counted), "--out", str(out)]) == 0
+    markdown = out.read_text(encoding="utf-8")
+    sha = lambda name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()[:8]
+    tools = hashlib.sha256((data_dir / "tools.json").read_bytes()).hexdigest()[:8]
+    assert f"{sha('eval.jsonl')}·{tools}" in markdown and f"eval_count:{sha('eval_count.jsonl')}·{tools}" in markdown
+    assert "synthetic_eval_count" in markdown and "eval 버전이 run마다 다르다" not in markdown
