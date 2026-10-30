@@ -3,7 +3,7 @@
 #
 #   bash infra/scripts/db_smoke.sh [load_id]      # load_id를 빼면 가장 최근 적재
 #
-# 1. 권한 점검(관리자, infra/db/db_privilege_check.sql)
+# 1. 권한 점검(관리자, infra/db/db_privilege_check.sql + app 표 app_privilege_check.sql)
 # 2. 적재 판정(watt_readonly, infra/scripts/db_verify_gate.py)
 # 3. watt_app·watt_readonly가 데이터 영역을 읽을 수 있음
 # 4. watt_app·watt_readonly가 데이터 영역에 쓰기·구조 변경을 못 함(permission denied여야 통과).
@@ -41,6 +41,8 @@ expect_denied() {
 
 echo "== 1. 권한 점검(관리자)"
 psql_as watt POSTGRES_PASSWORD -f /work/infra/db/db_privilege_check.sql
+# app 표(사용자·질의 이력)의 책임 소재 제한. 표가 없으면 건너뛴다(APP_PRIVILEGE_CHECK_SKIP)
+psql_as watt POSTGRES_PASSWORD -f /work/infra/db/app_privilege_check.sql
 
 echo "== 2. 적재 판정(watt_readonly)"
 if [[ -n "$load_id" ]]; then

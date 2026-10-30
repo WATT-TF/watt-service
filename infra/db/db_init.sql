@@ -59,10 +59,12 @@ ALTER SCHEMA lg OWNER TO watt_app;
 
 -- ── 권한: app·rag ─────────────────────────────────────────
 -- watt_app: 읽기·쓰기(구조 변경 없음), watt_readonly: 읽기, watt_loader: 없음
+-- 이미 있는 app 표의 권한은 여기서 다시 주지 않는다. app_schema.sql(make db-app-schema)이 표마다 정한다
+-- (이력 추가만·사용자 조회만·읽기 계정에 비밀번호 해시 숨김). db-init 을 다시 돌려도 그 제한이 풀리지 않게 하기 위해서다.
 GRANT USAGE ON SCHEMA app, rag TO watt_app, watt_readonly;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA app, rag TO watt_app;
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA app, rag TO watt_app;
-GRANT SELECT ON ALL TABLES IN SCHEMA app, rag TO watt_readonly;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA rag TO watt_app;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA rag TO watt_app;
+GRANT SELECT ON ALL TABLES IN SCHEMA rag TO watt_readonly;
 ALTER DEFAULT PRIVILEGES FOR ROLE watt IN SCHEMA app, rag
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO watt_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE watt IN SCHEMA app, rag
