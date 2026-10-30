@@ -47,6 +47,18 @@ def select_rows(
     return FacilityDays(tuple(chosen), missing)
 
 
+def filter_facilities(call: ToolCall) -> tuple[str, ...]:
+    """근거 filter에 적는 설비: 계산 대상(`members.included`) + 직접 지명했지만 요청 기간에 데이터가 없는 설비.
+
+    지명한 설비는 데이터가 없어도 0행 조회로 남긴다(06 거부 예시와 같은 방식, DEC-20261028-04 4절 "거절 근거").
+    그룹 확장(본부·설치유형·생략)으로 들어와 빠진 설비는 적지 않는다. 행 수는 바뀌지 않는다(데이터가 없는 설비라 0행).
+    """
+    included = call.members.included if call.members else ()
+    keep = set(included) | set(call.named)
+    order = call.selection.facility_ids if call.selection else tuple(included)
+    return tuple(facility_id for facility_id in order if facility_id in keep)
+
+
 def filter_text(facility_ids: Sequence[str], window: Period | None) -> str:
     """근거(`evidence.filter`)에 쓰는 사람이 읽을 수 있는 조건."""
     ids = ", ".join(facility_ids)

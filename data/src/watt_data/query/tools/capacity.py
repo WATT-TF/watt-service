@@ -18,8 +18,15 @@ from ..common import Evidence, ExcludedDays, ToolResult, Usage, ValueRow
 from ..csv_io import number
 from ..date_series import period_filter
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, enum, frozen
-from ..efficiency import efficiency_days, ratio
-from ..facility_days import facility_coverage, facility_notes, filter_text, select_rows, used_facility_ids
+from ..efficiency import efficiency_days, efficiency_formula, ratio
+from ..facility_days import (
+    facility_coverage,
+    facility_notes,
+    filter_facilities,
+    filter_text,
+    select_rows,
+    used_facility_ids,
+)
 from ..frames import COL_CAPACITY, COL_DATE, COL_FACILITY_ID, COL_GENERATION, COL_UNIT_FLAG, Frames, Row
 
 SPEC = ToolSpec(
@@ -43,8 +50,13 @@ F_UTILIZATION = f"mean({COL_UTILIZATION}) × 100 over 설비-일 행(용량 가�
 # notes는 숫자를 쓰지 않는다(요약에 옮겨져도 숫자 추적이 끊기지 않게)
 NOTE_SIMPLE = "이용률은 설비-일 행의 단순평균이며 용량으로 가중하지 않았다"
 NOTE_UTIL_BLANK = "이용률 값이 빈 설비-일은 영으로 채우지 않고 평균에서 뺐다"
-NOTE_EXCLUDED = "일사가 없거나 영인 날과 발전량이 빠진 날은 분자와 분모에서 함께 뺐다"
-NOTE_EXCLUDED_PER_CAPACITY = "일사가 없거나 영인 날과 발전량·설비용량이 빠진 날은 분자와 분모에서 함께 뺐다"
+NOTE_EXCLUDED = "일사가 없거나 영인 날과 대상 설비 행이 하나도 없는 날은 분자와 분모에서 함께 뺐다"
+NOTE_EXCLUDED_PER_CAPACITY = (
+    "일사가 없거나 영인 날, 대상 설비 행이 하나도 없는 날, 설비용량이 빠진 행이 있는 날은 분자와 분모에서 함께 뺐다"
+)
+NOTE_PARTIAL_EFFICIENCY = (
+    "그날 행이 없는 설비가 있는 날은 행이 있는 설비만 더해 포함했다(행이 없는 설비를 채우지 않았다)"
+)
 NOTE_GROUP = "여러 설비는 날짜별 발전량 합을 그날 일사로 나눈 기준이다"
 
 
@@ -136,6 +148,7 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, rows: Sequence
         for n, show in (
             (NOTE_EXCLUDED_PER_CAPACITY if per_capacity else NOTE_EXCLUDED, bool(found.excluded)),
             (NOTE_GROUP, len(included) > 1),
+            (NOTE_PARTIAL_EFFICIENCY, any(d.missing for d in found.days)),
         )
         if show
     ) + tuple(facility_notes(usage))
@@ -143,20 +156,22 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, rows: Sequence
     if total is None:  # 효율 값을 만들지 못했으면 수치에 기여한 설비가 없다
         return ToolResult(SPEC.name, (), evidence, replace(usage, used_facilities=()), "none", call.members, notes)
     bounds = (call.window.start, call.window.end) if call.window else (None, None)
-    unit, formula = metric.unit or "", metric.formula
+    unit, formula = metric.unit or "", efficiency_formula(metric.formula, per_capacity)
+    by_facility = efficiency_formula(f"{metric.formula} by {COL_FACILITY_ID}", per_capacity)
     values = [ValueRow(f"기간 {metric.name}", total, unit, formula, None, *bounds, None, len(found.days))]
     per_facility = [(fid, ratio(found.days, per_capacity, fid)) for fid in included]
     ranked = sorted(((fid, v) for fid, v in per_facility if v is not None), key=lambda item: (-item[1], item[0]))
     for rank, (fid, value) in enumerate(ranked, 1):
         days = sum(1 for d in found.days if fid in d.by_facility)
-        values.append(ValueRow(fid, value, unit, f"{formula} by {COL_FACILITY_ID}", fid, rank=rank, observed_days=days))
+        values.append(ValueRow(fid, value, unit, by_facility, fid, rank=rank, observed_days=days))
     partial = bool(found.excluded) or facility_coverage(call, True) == "partial"
     return ToolResult(SPEC.name, tuple(values), evidence, usage, "partial" if partial else "full", call.members, notes)
 
 
 def _gen_evidence(call: ToolCall, frames: Frames, columns: tuple[str, ...], row_count: int) -> Evidence:
-    included = call.members.included if call.members else ()
-    return Evidence(frames.file_name(m.GENERATION), filter_text(included, call.window), columns, row_count)
+    return Evidence(
+        frames.file_name(m.GENERATION), filter_text(filter_facilities(call), call.window), columns, row_count
+    )
 
 
 TOOL = Tool(SPEC, run)
