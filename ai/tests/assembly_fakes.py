@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 from watt_ai.core.execution import ExecutedCall
 from watt_ai.core.planning import PlannedCall
-from watt_data.query.common import Evidence, Members, ToolResult, Usage, ValueRow
+from watt_data.query.common import Evidence, Excluded, Members, ToolResult, Usage, ValueRow
 from watt_data.query.frames import Frames
 from watt_data.query.judgement import Judgement
 from watt_data.query.records import DayCount
@@ -50,9 +50,14 @@ def result(
     diagnostics: Sequence[ValueRow] = (),
     tool: str = "get_generation",
     period: tuple[date, date] = JAN_2025,
+    excluded: Sequence[str] = (),
 ) -> ToolResult:
-    """`period` = 계산 기간(`usage.start~end`). 파생 수치는 이 기간과 `frames`의 데이터 기간을 비교한다."""
-    members = Members(tuple(used or ())) if facility_tool else None
+    """`period` = 계산 기간(`usage.start~end`). 파생 수치는 이 기간과 `frames`의 데이터 기간을 비교한다.
+
+    `excluded` = 요청했지만 그 기간에 데이터가 없어 뺀 설비(`members.excluded`, 사유 no_data_in_period).
+    """
+    gone = tuple(Excluded(f, "no_data_in_period") for f in excluded)
+    members = Members(tuple(used or ()), gone) if facility_tool else None
     return ToolResult(
         tool,
         tuple(values),
@@ -82,10 +87,19 @@ GEN_HEADER = "설비ID,발전설비명_원본,발전본부,설치유형_추정,�
 SMP_HEADER = "일자,SMP_주간평균_07to18,SMP_일가중평균_KPX,SMP_단순평균,SMP_최대,SMP_최소"
 
 
-def synthetic_frames(root: Path, days: Sequence[str], kwh: float = 10.0) -> Frames:
-    rows = [f"BR-PV01,가나태양광,보령발전본부,지상형,{d},100,{kwh},0.1,N,{kwh}," for d in days]
+def synthetic_frames(
+    root: Path, days: Sequence[str], kwh: float = 10.0, more: Mapping[str, Sequence[str]] | None = None
+) -> Frames:
+    """BR-PV01의 `days` 행. `more` = {설비 ID: 날짜들}로 다른 설비 행을 더한다(설비 데이터 기간이 다른 경우)."""
+    extra = dict(more or {})
+    rows = [
+        f"{facility_id},가나태양광,보령발전본부,지상형,{d},100,{kwh},0.1,N,{kwh},"
+        for facility_id, facility_days in {"BR-PV01": days, **extra}.items()
+        for d in facility_days
+    ]
+    master = MASTER + "".join(f"{f},가나태양광,가나 태양광,보령발전본부,지상형\n" for f in extra)
     texts = {
-        "00_설비마스터.csv": MASTER,
+        "00_설비마스터.csv": master,
         GEN_FILE: "\n".join((GEN_HEADER, *rows)) + "\n",
         WEATHER_FILE: "ASOS지점,일자\n",
         SMP_FILE: SMP_HEADER + "\n",

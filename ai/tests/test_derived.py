@@ -145,3 +145,23 @@ def test_multi_month_series_has_no_representative_value(frames):
         return fx.executed("get_monthly_series", args, res)
 
     assert derived_figures([series("BR-PV01", 1.0, 2.0), series("BR-PV03", 3.0, 4.0)], [0, 1], frames) == []
+
+
+def test_same_request_with_a_facility_missing_on_one_side_is_not_derived(tmp_path):
+    # 결정 10: 같은 두 설비를 요청했는데 1월은 BR-PV03이 빠지고(그 기간 데이터 없음) 3월은 들어간다 → 1기 합계 vs 2기 합계
+    def days(*months: int) -> list[str]:
+        return [f"2025-{m:02d}-{d:02d}" for m in months for d in range(1, calendar.monthrange(2025, m)[1] + 1)]
+
+    frames = fx.synthetic_frames(tmp_path, days(1, 2, 3), more={"BR-PV03": days(3)})
+
+    def call(month: str, value: float, used: tuple[str, ...], excluded: tuple[str, ...] = ()):
+        period = _month(month)
+        args = {"start_date": month, "end_date": month, "facility_ids": ["BR-PV01", "BR-PV03"]}
+        res = fx.result([fx.total(value, period=period)], used=used, period=period, excluded=excluded)
+        return fx.executed("get_generation", args, res)
+
+    jan = call("2025-01", 1.0, ("BR-PV01",), ("BR-PV03",))
+    feb = call("2025-02", 2.0, ("BR-PV01",), ("BR-PV03",))
+    mar = call("2025-03", 5.0, ("BR-PV01", "BR-PV03"))
+    assert derived_figures([jan, mar], [0, 1], frames) == []
+    assert len(derived_figures([jan, feb], [0, 1], frames)) == 3  # 양쪽에서 같은 설비가 빠지면 파생한다

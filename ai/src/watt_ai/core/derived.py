@@ -6,7 +6,8 @@ figure 이름·산식만 정한다.
 발동 조건(질의 문구와 무관한 일반 규칙):
 - "같은 종류 호출" = 도구가 같고, 기간·설비(`start_date`·`end_date`·`facility_ids`)를 뺀 나머지 인자가 기본값까지
   모두 같은 호출(`value_basis`·`aggregation`·`metric` 포함). 그런 호출이 **정확히 2개**이고 기간 또는 설비가 다를 때만 낸다.
-- 두 호출 모두 `compare.derivable`이어야 한다(기상 호출이 아니고, 실제 계산 기간이 요청 기간보다 짧지 않다. 결정 8·9).
+- 두 호출이 `compare.pair_derivable`이어야 한다. 호출마다 기상 호출이 아니고 실제 계산 기간이 요청 기간보다 짧지 않으며
+  (결정 8·9), 짝으로는 요청 설비가 같은데 넣은 설비가 다르지 않다(결정 10, 예: 보령 6기 2025-05 vs 2026-05).
 - 각 호출의 대표 값(`compare.representative`) 1개끼리만 계산한다. 여러 달 월별 시계열·순위는 대표 값이 없다.
 - 절대차는 하나(이름에 큰 쪽 `>`, 같으면 `=`), 비율은 양방향(이름에 분자 ÷ 분모). 값은 `compare.compare`가 낸다.
 - a = 계획 순서상 앞 호출. 파생 figure의 설비·기간은 null이다(두 근거에 걸친 값이라 한 근거 범위에 넣지 않는다).
@@ -23,7 +24,7 @@ from typing import Any
 
 from watt_data.query import registry
 from watt_data.query.common import ToolResult
-from watt_data.query.compare import Derived, compare, derivable, representative
+from watt_data.query.compare import Derived, compare, pair_derivable, representative
 from watt_data.query.frames import Frames
 
 from .execution import ExecutedCall
@@ -49,10 +50,10 @@ def derived_figures(executed: Sequence[ExecutedCall], offsets: Sequence[int], fr
 
 
 def _pair(first: ExecutedCall, second: ExecutedCall, offset_b: int, frames: Frames) -> list[Figure]:
-    results = (first.result, second.result)
-    if not all(isinstance(r, ToolResult) and derivable(r, frames) for r in results):
+    ra, rb = first.result, second.result
+    if not (isinstance(ra, ToolResult) and isinstance(rb, ToolResult) and pair_derivable(ra, rb, frames)):
         return []
-    a, b = (representative(r) for r in results if isinstance(r, ToolResult))
+    a, b = representative(ra), representative(rb)
     if a is None or b is None:
         return []
     ref = offset_b + b.evidence
