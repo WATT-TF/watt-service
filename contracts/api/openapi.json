@@ -477,6 +477,22 @@
         "title": "ErrorBody",
         "type": "object"
       },
+      "Facets": {
+        "properties": {
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "Facets",
+        "type": "object"
+      },
       "FacilityItem": {
         "properties": {
           "capacity_kw": {
@@ -813,6 +829,38 @@
         "title": "HistoryItem",
         "type": "object"
       },
+      "Latency": {
+        "properties": {
+          "avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "required": [
+          "avg",
+          "max"
+        ],
+        "title": "Latency",
+        "type": "object"
+      },
       "LatestDataDates": {
         "properties": {
           "generation": {
@@ -855,6 +903,377 @@
           "weather"
         ],
         "title": "LatestDataDates",
+        "type": "object"
+      },
+      "LogDetail": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "attempts": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ai 로그(X06) 뒤 채움. null 이면 표를 숨김",
+            "title": "Attempts"
+          },
+          "auth_method": {
+            "title": "Auth Method",
+            "type": "string"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "data_scope": {
+            "additionalProperties": true,
+            "title": "Data Scope",
+            "type": "object"
+          },
+          "documents": {
+            "description": "이 질의로 만든 스크랩·보고서(id·category·format·title)",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "env": {
+            "additionalProperties": true,
+            "description": "model·ext_llm_model·prompt_version·latency_ms·retry_count",
+            "title": "Env",
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "query_id": {
+            "title": "Query Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "retry_pass",
+              "blocked",
+              "refused",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "timing_ms": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ai 로그(X06) 뒤 채움",
+            "title": "Timing Ms"
+          },
+          "tool_calls": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ai 로그(X06) 뒤 채움",
+            "title": "Tool Calls"
+          },
+          "user": {
+            "additionalProperties": true,
+            "title": "User",
+            "type": "object"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation"
+          }
+        },
+        "required": [
+          "query_id",
+          "question",
+          "at",
+          "user",
+          "auth_method",
+          "result",
+          "scope",
+          "references",
+          "env",
+          "data_scope",
+          "validation",
+          "attempts",
+          "timing_ms",
+          "tool_calls",
+          "answer",
+          "blocked",
+          "error",
+          "documents"
+        ],
+        "title": "LogDetail",
+        "type": "object"
+      },
+      "LogList": {
+        "properties": {
+          "facets": {
+            "$ref": "#/components/schemas/Facets"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LogListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_all": {
+            "title": "Total All",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "facets",
+          "page",
+          "size",
+          "total",
+          "total_all"
+        ],
+        "title": "LogList",
+        "type": "object"
+      },
+      "LogListItem": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "documents_count": {
+            "title": "Documents Count",
+            "type": "integer"
+          },
+          "latency_s": {
+            "title": "Latency S",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "답의 meta.model(규칙 기반이면 none)",
+            "title": "Model"
+          },
+          "query_id": {
+            "title": "Query Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "retry_pass",
+              "blocked",
+              "refused",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/LogUser"
+          }
+        },
+        "required": [
+          "query_id",
+          "at",
+          "question",
+          "user",
+          "model",
+          "result",
+          "latency_s",
+          "documents_count"
+        ],
+        "title": "LogListItem",
+        "type": "object"
+      },
+      "LogSummary": {
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "first_pass": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "latency_s": {
+            "$ref": "#/components/schemas/Latency"
+          },
+          "pass_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "(pass + retry_pass) / total. 0건이면 null",
+            "title": "Pass Rate Pct"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          },
+          "retry_pass": {
+            "$ref": "#/components/schemas/RetryPass"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "pass_rate_pct",
+          "first_pass",
+          "retry_pass",
+          "blocked",
+          "refused",
+          "failed",
+          "latency_s"
+        ],
+        "title": "LogSummary",
+        "type": "object"
+      },
+      "LogUser": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "required": [
+          "name",
+          "team"
+        ],
+        "title": "LogUser",
         "type": "object"
       },
       "LoginRequest": {
@@ -1169,6 +1588,31 @@
         "title": "QueryScope",
         "type": "object"
       },
+      "Rate": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct"
+          }
+        },
+        "required": [
+          "count",
+          "pct"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
       "RecentQueries": {
         "properties": {
           "items": {
@@ -1325,6 +1769,31 @@
           "type"
         ],
         "title": "Reference",
+        "type": "object"
+      },
+      "RetryPass": {
+        "properties": {
+          "avg_retry": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Retry"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "avg_retry"
+        ],
+        "title": "RetryPass",
         "type": "object"
       },
       "ScrapRequest": {
@@ -2353,6 +2822,335 @@
         "summary": "이력 1건(답 전체)",
         "tags": [
           "history"
+        ]
+      }
+    },
+    "/api/logs": {
+      "get": {
+        "operationId": "log_list_api_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "result",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "pass",
+                      "retry_pass",
+                      "blocked",
+                      "refused",
+                      "failed"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Result"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "LOGS 목록(모든 사용자의 질의)",
+        "tags": [
+          "logs"
+        ]
+      }
+    },
+    "/api/logs/summary": {
+      "get": {
+        "operationId": "log_summary_api_logs_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "LOGS 상단 지표(기간 = 질의 일시)",
+        "tags": [
+          "logs"
+        ]
+      }
+    },
+    "/api/logs/{query_id}": {
+      "get": {
+        "operationId": "log_detail_api_logs__query_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "query_id",
+            "required": true,
+            "schema": {
+              "title": "Query Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "LOGS 상세(질문·사용자·환경·검증·답·만든 문서)",
+        "tags": [
+          "logs"
         ]
       }
     },

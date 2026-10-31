@@ -87,3 +87,30 @@ def test_documents_round_trip_and_delete_rules(db):
     assert docs.delete([mine_id], user.id) == 0  # 이미 지운 문서
     assert docs.get(mine_id) is None and docs.titles([mine_id]) == {mine_id: (mine.title, True)}
     assert history.find_query(query_id).document_ids == ()
+
+
+def test_logs_sql_result_matches_python_rule(db):
+    from watt_be.logs import LogFilter, PgLogStore, result_of
+
+    user = PgUserStore(db).find_active(os.environ["WATT_TEST_USER_LOGIN"])
+    history, logs = PgHistoryStore(db), PgLogStore(db)
+    tag = f"syn-log-{uuid.uuid4()}"
+    cases = {
+        "pass": dict(answer={"status": "answered", "meta": {"retry_count": 0}}),
+        "retry_pass": dict(answer={"status": "partial", "meta": {"retry_count": 2}}),
+        "refused": dict(answer={"status": "refused", "meta": {"retry_count": 1}}),
+        "blocked": dict(error_code="schema_invalid", error_message="검증 실패"),
+        "failed": dict(error_code="other_error", error_message="오류"),
+    }
+    for name, outcome in cases.items():
+        history.save(QaRecord(query_id=f"{tag}-{name}", question=f"{tag} {name}", user=user, auth_method="dev",
+                              answer_schema="v", elapsed_ms=1000, ext_llm_model="m", **outcome))  # fmt: skip
+    page = logs.list(LogFilter(q=tag, size=10))
+    assert page.total == 5 and page.total_all >= 5
+    for item in page.items:
+        expected = item.query_id.rsplit("-", 1)[1] if "retry" not in item.query_id else "retry_pass"
+        rec = logs.detail(item.query_id)
+        assert item.result == expected == result_of(rec.error_code, rec.answer)
+    only = logs.list(LogFilter(results=("blocked", "failed"), q=tag))
+    assert {i.result for i in only.items} == {"blocked", "failed"}
+    assert sum(c.count for c in logs.counts(None, None)) >= 5

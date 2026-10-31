@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from watt_contracts import SCHEMA_VERSION
 
-from . import auth, routes_catalog, routes_documents, routes_queries
+from . import auth, routes_catalog, routes_documents, routes_logs, routes_queries
 from .api_common import (  # get_agent·get_current_user 는 테스트가 여기서 가져다 바꿔 끼운다
     ErrorBody,
     auth_http,
@@ -41,6 +41,7 @@ from .deps import check_db, check_ext_llm
 from .documents import PgDocumentStore
 from .history import HistoryStore, PgHistoryStore, QaRecord, StoredRecord
 from .login_limit import LoginLimiter
+from .logs import PgLogStore
 from .ports import AgentFailure, AgentPort
 from .sessions import COOKIE_NAME
 from .settings import Settings, check_startup, load_settings
@@ -140,6 +141,7 @@ def create_app() -> FastAPI:
     app.state.users = PgUserStore(settings.db) if settings.db.enabled else None
     app.state.catalog = PgDataCatalog(settings.db) if settings.db.enabled else None
     app.state.documents = PgDocumentStore(settings.db) if settings.db.enabled else None
+    app.state.logs = PgLogStore(settings.db) if settings.db.enabled else None
     app.state.limiter = LoginLimiter()
     app.add_middleware(
         CORSMiddleware,
@@ -152,6 +154,7 @@ def create_app() -> FastAPI:
     app.include_router(routes_queries.router)
     app.include_router(routes_catalog.router)
     app.include_router(routes_documents.router)
+    app.include_router(routes_logs.router)
 
     @app.get("/api/health", tags=["system"])
     def health() -> dict[str, str]:

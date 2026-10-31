@@ -12,6 +12,7 @@ from .auth import AuthError
 from .catalog import DataCatalog
 from .documents import DocumentStore
 from .history import HistoryStore
+from .logs import LogStore
 from .ports import AgentPort, InProcessAgent
 from .sessions import COOKIE_NAME
 from .settings import Settings
@@ -58,6 +59,10 @@ def get_catalog(request: Request) -> DataCatalog | None:
 
 def get_documents(request: Request) -> DocumentStore | None:
     return request.app.state.documents
+
+
+def get_logs(request: Request) -> LogStore | None:
+    return request.app.state.logs
 
 
 def get_current_user(
