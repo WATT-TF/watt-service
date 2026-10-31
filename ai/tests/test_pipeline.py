@@ -1,0 +1,100 @@
+"""흐름(`core.pipeline`) — 계획 → 실행 → 재계획 1회 → 판정 → 조립 → 검증. 합성 CSV와 고정 계획기만 쓴다(LLM 없음)."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+from watt_ai.core.pipeline import MAX_PLANS, PipelineError, run
+from watt_ai.core.planning import Plan, PlannedCall
+from watt_contracts import schema_errors
+
+
+def _fakes():
+    path = Path(__file__).with_name("assembly_fakes.py")
+    spec = importlib.util.spec_from_file_location("assembly_fakes", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("assembly_fakes", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+fx = _fakes()
+DAYS = [f"2025-01-{d:02d}" for d in range(1, 32)] + [f"2025-02-{d:02d}" for d in range(1, 29)]
+
+
+class Scripted:
+    """시도마다 정해 둔 계획을 낸다. 받은 피드백을 기록한다."""
+
+    def __init__(self, *plans: list[PlannedCall]) -> None:
+        self.plans, self.feedbacks = list(plans), []
+
+    def plan(self, question, feedback=()):
+        self.feedbacks.append(tuple(feedback))
+        return Plan(tuple(self.plans[len(self.feedbacks) - 1]), "rules")
+
+
+def gen(start: str, end: str, **extra) -> PlannedCall:
+    return PlannedCall("get_generation", {"start_date": start, "end_date": end, "facility_ids": ["BR-PV01"], **extra})
+
+
+@pytest.fixture
+def frames(tmp_path):
+    return fx.synthetic_frames(tmp_path, DAYS)
+
+
+def test_two_periods_answer_passes_schema_with_derived_figures(frames):
+    run_ = run("Q1", "합성 질문", Scripted([gen("2025-01", "2025-01"), gen("2025-02", "2025-02")]), frames)
+    answer = run_.answer
+    assert schema_errors(answer) == []
+    assert answer["status"] == "answered"
+    assert answer["validation"]["schema_ok"] and answer["validation"]["figures_traceable"]
+    assert {"kWh", "배"} <= {f["unit"] for f in answer["figures"]}
+    assert all(0 <= f["source_ref"] < len(answer["evidence"]) for f in answer["figures"])
+    assert answer["meta"]["retry_count"] == 0 and run_.replans == 0
+
+
+def test_tool_error_triggers_one_replan_with_feedback(frames):
+    bad = PlannedCall("get_generation", {"start_date": "2025-01", "end_date": "2025-01", "aggregation": "sum"})
+    planner = Scripted([bad], [gen("2025-01", "2025-01")])
+    run_ = run("Q2", "합성 질문", planner, frames)
+    assert run_.replans == 1
+    assert planner.feedbacks[1][0].error["error"] == "bad_arguments"
+    assert run_.answer["status"] == "answered"
+
+
+def test_tool_error_after_last_plan_fails_without_partial_answer(frames):
+    bad = PlannedCall("없는_도구", {})
+    with pytest.raises(PipelineError) as caught:
+        run("Q3", "합성 질문", Scripted(*([[gen("2025-01", "2025-01"), bad]] * MAX_PLANS)), frames)
+    assert caught.value.code == "tool_error"
+
+
+def test_empty_plan_is_an_error(frames):
+    with pytest.raises(PipelineError) as caught:
+        run("Q4", "합성 질문", Scripted([]), frames)
+    assert caught.value.code == "no_calls"
+
+
+def test_period_outside_data_is_refused_with_zero_row_evidence(frames):
+    answer = run("Q5", "합성 질문", Scripted([gen("2030-01", "2030-01")]), frames).answer
+    assert answer["status"] == "refused"
+    assert answer["figures"] == []
+    assert "OUT_OF_SCOPE" in answer["data_caveats"]
+    assert schema_errors(answer) == []
+
+
+def test_summary_has_no_digits_until_a05(frames):
+    answer = run("Q6", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames).answer
+    assert not any(ch.isdigit() for ch in answer["answer_summary"])
+
+
+def test_answer_with_unknown_top_level_field_fails_schema(frames):
+    """검증기 task: 06 스키마는 additionalProperties=false라 계약 밖 필드(예: missing_facilities)는 스키마 검증에서 막힌다."""
+    answer = run("Q7", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames).answer
+    answer["missing_facilities"] = ["BR-PV01"]
+    assert schema_errors(answer)

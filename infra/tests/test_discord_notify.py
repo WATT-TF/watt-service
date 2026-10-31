@@ -104,6 +104,13 @@ def test_merge_card(notify):
     fields = _fields(embed)
     assert fields["Task"] == "`P1-I01`"
     assert fields["Base"] == "`main`" and fields["Compare"] == "`chore/infra-p1-i01-sample`"
+    assert "변경 영역" not in fields  # 파일 목록을 못 받으면 칸을 만들지 않는다
+
+
+def test_changed_areas_keep_fixed_order_and_group_root_files(notify):
+    files = ["docs/a.md", "ai/x.py", ".env.example", ".github/workflows/ci.yml", "data/pyproject.toml", "ai/y.py"]
+    assert notify.changed_areas(files) == ["data", "ai", "docs", "루트 설정"]
+    assert notify.changed_areas(["fe/src/a.ts"]) == ["fe"]
 
 
 def test_merge_lists_only_infra_files(notify):
@@ -122,6 +129,7 @@ def test_merge_lists_only_infra_files(notify):
     assert fields["병합한 사람"] == "merger1"
     infra = fields["🛠 인프라 파일 2개"]
     assert "`docker-compose.yml`" in infra and "data/src/x.py" not in infra
+    assert fields["변경 영역"] == "data · infra · 루트 설정 · 파일 3개"
     assert calls == ["pulls/7/files?per_page=100&page=1"]
 
 
@@ -130,6 +138,7 @@ def test_merge_without_infra_files_has_no_infra_line(notify):
         "pull_request_target", _pr_event("closed", merged=True), lambda _: [{"filename": "fe/src/a.ts"}]
     )
     assert not any("인프라 파일" in name for name in _fields(embed))
+    assert _fields(embed)["변경 영역"] == "fe · 파일 1개"
 
 
 def test_push_from_merged_pr_is_silent(notify):
@@ -169,7 +178,8 @@ def test_long_title_and_file_list_are_clipped(notify):
     )
     assert len(embed["title"]) == notify.MAX_TITLE and embed["title"].endswith("…")
     infra = _fields(embed)["🛠 인프라 파일 12개"]
-    assert "`infra/f9.sql`" in infra and "`infra/f10.sql`" not in infra and infra.endswith("외 2개")
+    assert infra == "`infra/f0.sql`, `infra/f1.sql`, `infra/f2.sql` 외 9개"
+    assert _fields(embed)["변경 영역"] == "infra · 파일 12개"
 
 
 def test_main_without_webhook_skips(notify, monkeypatch):

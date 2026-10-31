@@ -7,6 +7,8 @@
 # 필요: docker(postgres:16 이미지), python3, psycopg가 있는 Python(DB_PY, 미설정이면 data/db/.venv/bin/python. scripts/db_python.sh)
 #   Python 확인에 실패하면 로그·컨테이너를 만들기 전에 종료코드 2로 멈춘다.
 #   9단계 동등성 테스트에는 첫째·둘째 인자(원본·근거 폴더)를 WATT_POC_INPUT·EVIDENCE_RESULTS로 넘긴다.
+#   9단계의 repository.py·test_db_contract.py는 watt_data.evidence를 import 한다. psycopg만 든 venv에서도 되도록
+#   data/src를 PYTHONPATH 앞에 붙인다(시작 전 확인과 9단계에만. 1단계 etl.py는 표준 라이브러리만 쓴다).
 set -euo pipefail
 DB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PROVIDED="${1:?제공 데이터 폴더(00~04)}"
@@ -15,6 +17,11 @@ LOG="${3:-$DB_DIR/out/pg16_check_$(date -u +%Y%m%dT%H%M%SZ)_$$.log}"
 . "$DB_DIR/scripts/db_python.sh"
 resolve_db_python "$DB_DIR" || exit 2
 PY="$DB_PYTHON"
+PYPATH="$(cd "$DB_DIR/../src" && pwd)${PYTHONPATH:+:$PYTHONPATH}"
+if ! PYTHONPATH="$PYPATH" "$PY" -c 'import watt_data.evidence.alert_query' >/dev/null 2>&1; then
+  echo "중단: '$PY'에서 watt_data.evidence를 불러올 수 없음(PYTHONPATH=$PYPATH). Python 3.12 이상인지 확인한다" >&2
+  exit 2
+fi
 mkdir -p "$(dirname "$LOG")"
 # 로그는 새 파일로만 만든다(noclobber). 이미 있거나 만들 수 없으면 아무 작업도 하지 않고 끝낸다.
 if [ -e "$LOG" ] || ! ( set -o noclobber; : > "$LOG" ) 2>/dev/null; then
@@ -104,7 +111,7 @@ grep -o "ERROR:.*" "$OUT/a.err" | head -1
 [ "$(q "SELECT count(*) FROM pipeline.active_load")" = "0" ] || fail "active_load가 바뀜"
 
 echo "== 9. 파일 ↔ DB 조회 동등성 (알림 39건)"
-WATT_POC_INPUT="$PROVIDED" EVIDENCE_RESULTS="$EVIDENCE" "$PY" -m unittest discover -s "$DB_DIR" -p 'test_db_contract.py' -v 2>&1 | tail -15
-WATT_POC_INPUT="$PROVIDED" EVIDENCE_RESULTS="$EVIDENCE" "$PY" -m unittest discover -s "$DB_DIR" -p 'test_db_contract.py' >/dev/null 2>&1 || fail "동등성 테스트 실패"
+PYTHONPATH="$PYPATH" WATT_POC_INPUT="$PROVIDED" EVIDENCE_RESULTS="$EVIDENCE" "$PY" -m unittest discover -s "$DB_DIR" -p 'test_db_contract.py' -v 2>&1 | tail -15
+PYTHONPATH="$PYPATH" WATT_POC_INPUT="$PROVIDED" EVIDENCE_RESULTS="$EVIDENCE" "$PY" -m unittest discover -s "$DB_DIR" -p 'test_db_contract.py' >/dev/null 2>&1 || fail "동등성 테스트 실패"
 
 echo "== 완료: 모든 단계 통과 (load_id=$LOAD_ID, evidence_build_id=$EBID). 컨테이너는 종료 시 삭제됨."
