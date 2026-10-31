@@ -3,7 +3,9 @@
 -- 이력은 추가·조회만, 사용자 목록은 조회만(관리는 관리자 make user-add·user-disable), 읽기 계정에 비밀번호 해시 숨김.
 -- 끝에 app_privilege_check.sql 로 확인한다(make smoke 도 같은 확인을 한다).
 -- 로그인은 api 가 password_hash 로 확인하고 서명된 세션 쿠키를 준다(be/src/watt_be/auth.py·passwords.py).
--- 잠정안(P3-B01, 2026-10-30): 필드는 X06 로그 필드가 정해지면 맞춘다. 표 생성 방식(Alembic·SQL)도 그때 정한다.
+-- 잠정안(P3-B01, 2026-10-30): 필드는 X06 로그 필드가 정해지면 맞춘다.
+-- 표 생성은 이 SQL 파일로 한다(2026-10-31, 동결 전). 필드를 바꿀 때는 ALTER TABLE … ADD COLUMN IF NOT EXISTS 를
+-- 덧붙여 반복 실행 안전을 지킨다. Alembic 전환은 시연(11/05) 뒤 검토한다.
 
 -- 사용자. 지우지 않고 active=false로 막는다(이력 user_id 연결 유지).
 -- 비밀번호 원문은 저장하지 않는다. password_hash 는 scrypt(be/src/watt_be/passwords.py) 결과다.

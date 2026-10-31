@@ -26,7 +26,7 @@
 | 역할 | 계정 | 할 수 있는 것 |
 |---|---|---|
 | 조회만 (UI, 데이터 확인, LLM) | `watt_readonly` | 모든 스키마 읽기. 쓰기는 막혀 있다 |
-| 백엔드 API·worker 개발 | `watt_app` | 데이터 영역 읽기, 서비스 영역(`app`·`rag`) 읽기·쓰기, `lg` 사용. 테이블 생성·구조 변경은 불가(Alembic은 리뷰 후 인프라가 실행) |
+| 백엔드 API·worker 개발 | `watt_app` | 데이터 영역 읽기, `app`은 표마다 다르다(질의 이력 `app.qa_history`는 추가·조회만, 사용자 `app.users`는 조회만), `rag` 읽기·쓰기, `lg` 사용. 테이블 생성·구조 변경은 불가(인프라가 실행: `app`은 `make db-app-schema`, `rag`는 리뷰한 Alembic) |
 | 데이터 적재 | `watt_loader` | 공용 적재 절차에서만 사용. 데이터 스키마의 주인이라 그 안에서 구조 변경도 할 수 있으므로 평소 조회에 쓰지 않는다. 새 스키마는 만들 수 없다 |
 
 관리자 계정(`watt`)은 인프라만 쓴다.
@@ -119,11 +119,11 @@ DATABASE_URL=postgresql://watt_app:<비밀번호>@127.0.0.1:15432/watt_poc
 | 스키마 | 내용 | 만드는 쪽 |
 |---|---|---|
 | `provided`·`metadata`·`monitoring`·`pipeline` | 데이터 영역(제공 데이터, 근거, 알림, 적재 이력) | 스키마는 관리자가 미리 만들고([`data/db/admin/`](../../data/db/admin/README.md)), 표는 데이터 파트 적재 SQL(`--schema-mode precreated`)이 만든다 |
-| `app` | 서비스 데이터(작업, 보고서 기록 등) | 백엔드 Alembic(인프라가 실행) |
+| `app` | 서비스 데이터(지금은 사용자 `app.users`·질의 이력 `app.qa_history`) | 인프라가 `make db-app-schema`([`infra/db/app_schema.sql`](../../infra/db/app_schema.sql))로 만든다(`make db-init` 뒤) |
 | `rag` | 문서 조각·임베딩(`vector(1024)`) | 백엔드 Alembic |
 | `lg` | LangGraph 대화 상태 | 체크포인터 `setup()` |
 
-데이터 영역 스키마 이름(`evidence` → `metadata`)은 [DEC-20261026-05](../decisions/legacy/DEC-20261026-05-DB스키마-metadata-이름변경.md)(제안)에 따른다. 적재 전에는 데이터 영역이 비어 있다.
+데이터 영역 스키마 이름(`evidence` → `metadata`)은 [DEC-20261026-05](../decisions/legacy/DEC-20261026-05-DB스키마-metadata-이름변경.md)(제안)에 따른다. 로컬 DB(`watt_local`)는 적재 전에는 데이터 영역이 비어 있다. 공용 DB(`watt_poc`)에 무엇이 적재됐는지는 `pipeline.loads`로, 서비스에 쓰는 적재는 `pipeline.active_load`로 확인한다.
 
 ## 3. 내 PC에 로컬 DB 띄우기
 

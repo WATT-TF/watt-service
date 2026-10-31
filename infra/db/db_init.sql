@@ -48,7 +48,7 @@ SELECT format('CREATE DATABASE %I OWNER watt', :'db_name')
 CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 
 -- ── 서비스 스키마 ─────────────────────────────────────────
--- app·rag: 주인 watt. 구조 변경은 관리자가 Alembic으로(생성 SQL 리뷰 후).
+-- app·rag: 주인 watt. 구조 변경은 관리자가 한다: app 은 app_schema.sql(make db-app-schema), rag 는 Alembic(생성 SQL 리뷰 후).
 -- lg: 주인 watt_app(B안). LangGraph 체크포인터가 setup()으로 테이블을 직접 만든다.
 CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION watt;
 CREATE SCHEMA IF NOT EXISTS rag AUTHORIZATION watt;
