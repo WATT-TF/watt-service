@@ -63,12 +63,14 @@ torch(cu132)와 torchvision(cu130)의 CUDA 표기가 다르지만 이 조합으�
 | (학습) `from peft import LoraConfig`에서 `RuntimeError: operator torchvision::nms does not exist` | `--system-site-packages` venv에 uv가 requirements 의존성으로 새 torch를 깔았고, 시스템 torchvision은 Pod 이미지 torch용이라 빌드 불일치 | 빈 venv에 requirements의 torch·torchvision 짝을 PyTorch 인덱스에서 함께 설치(위 명령). `train_lora.py --check-only`가 학습 import를 먼저 확인하고 `preflight.json`의 `imports`에 버전을 남긴다 |
 | `Engine core initialization failed` | 그 위에 `FileNotFoundError: ... 'ninja'` — 커널 JIT 빌드에 ninja 실행 파일이 없음 | `apt-get install -y ninja-build`, `vllm download-kernels` 후 서버를 다시 띄운다 |
 | (FP8 서빙) "NVCC version must be at least 12.9" 경고 뒤 `deepgemm_post_process_fp8_weight_block`에서 `Engine core initialization failed` | GPU Pod nvcc가 12.9 미만(`nvcc --version`). 가중치 로딩은 정상이고 DeepGEMM 가중치 후처리 단계에서 실패 — 변환본(`quantize_fp8.py`) 문제가 아님 | FP8 서빙을 `VLLM_USE_DEEP_GEMM=0`으로 띄운다(e1 실측: bf16 대비 ±1%p 이내). BF16 서빙·RNGD Pod(`furiosa-llm serve`)에는 해당 없음 |
+| (새 Pod) `huggingface-cli download`가 `hf_transfer` 패키지가 없다며 실패 | Pod 이미지가 `HF_HUB_ENABLE_HF_TRANSFER=1`을 켜 두었는데 venv에 `hf_transfer`가 없음 | `uv pip install --python /workspace/venv-train/bin/python hf_transfer` 후 다시 받는다(2026-10-30 새 Pod에서 확인) |
 | (HF 업로드) 어댑터 업로드가 README 메타데이터 오류로 거부 | `--base`를 로컬 폴더로 주면 PEFT가 그 경로를 `adapter_config.json`·README `base_model:`에 씀 | `train_lora.py`가 저장 직후 `--base-id`(HF id, `--base`가 HF id면 그 값)로 고쳐 쓴다. 이미 저장된 어댑터: `python ai/finetune/adapter_meta.py <어댑터 폴더> --base-id Qwen/Qwen3-8B` |
 
 서버는 `nohup`으로 백그라운드 실행하고 로그를 파일로 남긴다(SSH가 끊겨도 계속 돈다). 준비되면 `/v1/models`가 응답한다.
 
 - GPU: 40GB 이상(A100 40/80GB, L40S, H100). 서빙과 학습은 같은 GPU에서 순서대로 한다(동시에 띄우지 않는다).
 - 모델 revision은 처음 받을 때 커밋 해시를 적어 두고 이후 모든 명령에 `--revision`으로 고정한다.
+  e1·e2·e3에 쓴 베이스 `Qwen/Qwen3-8B` revision은 **`b968826d9c46dd6066d109eabc6255188de91218`**이다(로컬 폴더로 학습해 e1·e2·e3 `manifest.json`의 revision은 `None`으로 남았다. 이 값이 기록이다).
 
 ## 1. 베이스 Qwen3-8B 기준선 (30~50분)
 
@@ -453,6 +455,8 @@ uv run python -m watt_ai.eval.plan_accuracy compare "$E3/base-bf16-gpu_count.jso
   출력 `.fxb`에는 **가중치가 없다**(약 364MB). 서빙 때 가중치 폴더를 따로 준다. 컴파일은 처음(official, cold)이 44분 57초,
   같은 아키텍처의 다른 가중치(warm, 캐시 공유)는 약 9초라 `base_fp8`·`merged_*_fp8`은 거의 바로 끝난다.
 - 서빙 장치 `--devices "npu:4"`는 장치 `npu4` **한 장**이다(P3-I02, PR #22의 8B 설정과 같다).
+- 서버에는 `huggingface-cli`가 따로 깔려 있지 않다. 서버에서 HF로 올릴 때(결과 JSON 등)는
+  `uv run --with huggingface_hub huggingface-cli upload "$HF_REPO_ID" <폴더> <저장소 경로> --private`로 실행한다(2026-10-30 확인).
 
 **4-A. 관문 — 양자화 스크립트가 공식 FP8과 같은 품질을 내는가.** 공식 `Qwen/Qwen3-8B-FP8`과 우리 `base_fp8`을 같은 옵션으로 빌드·평가해
 strict 지표를 비교한다. **strict 도구 이름 일치율·인자 완전 일치율·스키마 유효율(합성 홀드아웃) 중 하나라도 차이가 1%p를 넘으면
@@ -587,17 +591,41 @@ uv run python -m watt_ai.eval.plan_accuracy compare \
 `eval_count`는 문항 meta의 `tags`로 나눠 읽는다(3-E3의 집계 스크립트): `unseen`(학습에 없는 문구 틀)·`seen`·`control`(개수 표현 없음 → 본부 이름 유지).
 `shape_hidden` 문항은 본부 이름으로 답해도 펼친 설비 집합이 같아 정규화가 구별하지 못하니 `shape_visible`만 읽는다.
 
-| 열 | 전체 | `unseen`·`shape_visible` | `seen`·`shape_visible` | `control` |
-|---|---|---|---|---|
-| `base-bf16-gpu` | | | | |
-| `lora-e2-bf16-gpu` | | | | |
-| `lora-e3-bf16-gpu` | | | | |
-| `lora-e3-fp8-gpu` | | | | |
-| `base-fp8-rngd` | | | | |
-| `lora-e2-fp8-rngd` | | | | |
-| `lora-e3-fp8-rngd` | | | | |
+| 열 | 전체 (180) | `shape_visible` (103) | `unseen`·`shape_visible` (57) | `seen`·`shape_visible` (46) | `control` (27) | `shape_hidden` (50) |
+|---|---|---|---|---|---|---|
+| `base-bf16-gpu` | 78 | 32 | 23 | 9 | 19 | 27 |
+| `lora-e2-bf16-gpu` | 70 | 11 | 5 | 6 | 27 | 32 |
+| `lora-e3-bf16-gpu` | 177 | 100 | 54 | 46 | 27 | 50 |
+| `lora-e3-fp8-gpu` | 179 | 102 | 56 | 46 | 27 | 50 |
+| `base-fp8-rngd` | 75 | 26 | 18 | 8 | 21 | 28 |
+| `lora-e2-fp8-rngd` | 71 | 6 | 2 | 4 | 27 | 38 |
+| `lora-e3-fp8-rngd` | 178 | 101 | 55 | 46 | 27 | 50 |
 
-(칸 값 = strict 인자 완전 일치율. 평가 후 채운다. e3 개선 판정은 같은 장치의 e2 열 대비: `lora-e3-bf16-gpu` 대 `lora-e2-bf16-gpu`, `lora-e3-fp8-rngd` 대 `lora-e2-fp8-rngd`.)
+(칸 값 = strict 인자 완전 일치 건수, 괄호는 문항 수. 2026-10-30 실측. e3 개선 판정은 같은 장치의 e2 열 대비: `lora-e3-bf16-gpu` 대 `lora-e2-bf16-gpu`, `lora-e3-fp8-rngd` 대 `lora-e2-fp8-rngd`.)
+
+- 판정: `shape_visible`이 e2 11 → e3 100(GPU BF16), e2 6 → e3 101(RNGD)로 올랐다. 처음 보는 문구(`unseen`)도 54~56/57.
+  `control`은 e2·e3 모든 열 27/27로 과적용이 없다. e2는 개수 표현을 본부 이름으로 답해 베이스보다도 낮다(e2 학습이 본부 이름을 강화한 결과).
+
+**합성 홀드아웃·공개 20건 e3 결과(2026-10-30, strict, eval `f31c3740·551c8ffe`).**
+
+| 열 | 도구 이름 일치 | 인자 완전 일치 | 스키마 유효 | 평균 / p95 응답 | 공개 20 스키마 유효 |
+|---|---|---|---|---|---|
+| `lora-e2-bf16-gpu` | 99.5% | 98.0% | 99.9% | 0.64s / 1.09s (H100 PCIe) | 100% |
+| `lora-e2-fp8-gpu` | 99.4% | 98.1% | 100.0% | 0.46s / 0.77s (H100 PCIe) | 95% |
+| `lora-e2-fp8-rngd` | 99.8% | 98.8% | 100.0% | 1.05s / 1.53s | 100% |
+| `lora-e3-bf16-gpu` | 98.0% | 94.6% | 99.9% | 0.42s / 0.72s (H100 SXM) | 95% |
+| `lora-e3-fp8-gpu` | 98.75% | 94.5% | 100.0% | 0.33s / 0.56s (H100 SXM) | 95% |
+| `lora-e3-fp8-rngd` | 98.75% | 95.0% | 99.9% | 1.05s / 1.53s | 95% |
+
+- 공개 20건 거부 비율은 e3 세 열 모두 5%. 공개 스키마 무효 1건은 e3 세 열이 같은 문항으로, 데이터에 없는 설비를 존재하지 않는 ID로 바꾼 호출이다(e2 0건).
+  공개 20건 중 7건에서 e2와 e3의 도구·설비 ID 개수가 다르다(집계만 적는다).
+- **e3는 합성 홀드아웃에서 e2보다 떨어졌다**(인자 −3.4%p GPU BF16, −3.8%p RNGD). 홀드아웃 template 그룹 인자 일치가 e2 96.2%(GPU)·97.9%(RNGD) →
+  e3 89.8%·90.6%이고, 회귀 35건 중 31건이 `mo_best_month`·`cf_rank`·`gen_daily_avg`·`wx_basic`·`smp_peak`에서 나왔다. 원인 세 가지:
+  1. `get_monthly_series.aggregation="mean"`을 넣은 예측 13건(e2 3건). 채점 규칙 문제일 수 있다(norm_v2 후보, 확인 대기).
+  2. N기 339건이 다른 도구 샘플을 **대체**했다(학습 크기 4000 고정). weather −46, smp −38, refuse −32, list_facilities −29건.
+  3. 도구 설명 겹침(`cf_rank`, `wx_basic` 11건).
+- 응답시간: e3 GPU는 H100 SXM에서 쟀고 e2는 H100 PCIe라 직접 비교하지 않는다. RNGD는 e2·e3가 같은 수준(prefix cache 끔). `merged_e3_fp8` 빌드는 warm 약 9초.
+- e4 보강 후보: 없는 설비 거부 샘플(`refuse(item_not_in_data)`), 개수 표현 없는 그룹 이름 유지 샘플, N기 샘플은 다른 도구를 대체하지 않고 **추가**하는 방식.
 
 - e2 데이터 수정은 e1 홀드아웃 결과를 보고 정했다. `lora-e2-*`의 홀드아웃 점수는 낙관적으로 읽고 공개 질문 결과와 함께 본다(경위 노트).
 - e1 eval(`0afae06e·1726dd3e`)로 잰 e1 결과(`lora-bf16-gpu`·`lora-fp8-gpu`)는 경위 노트에만 남긴다.
@@ -610,6 +638,7 @@ P3-A01 본 경로(Qwen3-8B)와 별개다. **베이스만** 평가해 품질표�
 평가 세트는 모델 중립이다: 합성 홀드아웃은 `eval.jsonl`의 `messages`(system·user)와 `tools.json`을 OpenAI `tools`로 보내고, 채팅 템플릿은 서버가 모델 것으로 렌더링한다.
 
 후보는 RNGD에 미리 만든 FXB(SDK 2026.4 세대)가 있는 비중국 모델로 고른다(RNGD 성능표까지 이어 갈 수 있게).
+RNGD에서 이어 볼 후보는 **EXAONE 4.0 32B FP8**(furiosa-ai 사전 컴파일본)이다. 파인튜닝 없이 **베이스 비교만** 한다.
 
 | 라벨 | 모델(HF) | 크기·BF16 용량 | 라이선스 | RNGD 아티팩트(furiosa-ai) | GPU 메모리 |
 |---|---|---|---|---|---|
