@@ -206,3 +206,17 @@ def test_train_only_templates_change_neither_holdout_nor_eval(vocab, result):
     }  # 추가 템플릿은 compose가 따로 뽑는다
     assert drawn <= {s.template_id for s in result.train}
     assert not {s.template_id for s in result.train} & (train_only - drawn)
+
+
+def test_eval_seed_redraws_only_the_evaluation_sentences(vocab, result):
+    """eval_seed는 평가 문장 추출만 바꾼다: 홀드아웃 선택·학습 샘플은 그대로, 기본값(0)은 기존 결과와 같다."""
+    from dataclasses import replace
+
+    same = generate(vocab, replace(SMALL, eval_seed=0))
+    assert [(s.question, s.calls) for s in same.eval] == [(s.question, s.calls) for s in result.eval]
+    other = generate(vocab, replace(SMALL, eval_seed=99))
+    assert other.plan == result.plan  # 홀드아웃 템플릿·별칭이 같아 학습한 문구가 평가에 섞이지 않는다
+    assert [(s.question, s.calls) for s in other.train] == [(s.question, s.calls) for s in result.train]
+    assert {s.question for s in other.eval} != {s.question for s in result.eval}
+    assert all(s.template_id in other.plan.eval_templates or "alias" in s.holdout for s in other.eval)
+    assert not {s.question for s in other.eval} & {s.question for s in other.train}

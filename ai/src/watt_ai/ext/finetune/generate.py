@@ -50,6 +50,7 @@ class GenerationConfig:
     count_mode: str = "replace"
     keep_name_size: int = 0  # add 전용: 개수 표현 없는 본부·설치유형 질의(이름 유지) 추가 건수
     ghost_size: int = 0  # add 전용: 없는 설비 거부 추가 건수
+    eval_seed: int = 0  # 0이면 seed. 평가 문장 추출만 바꾼다(홀드아웃 템플릿·별칭은 seed로 고정): 독립 평가셋용
 
 
 @dataclass(frozen=True)
@@ -282,7 +283,7 @@ def generate(
         counted,
         config.count_ratio,
     )
-    rng = _seeded(config.seed, "eval")
+    rng = _seeded(config.eval_seed or config.seed, "eval")
     all_aliases = {f.facility_id: f.aliases for f in vocab.facilities}
     eval_samples = _draw(
         config.eval_size,

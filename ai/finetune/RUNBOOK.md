@@ -459,7 +459,7 @@ e3는 plan_v0로 학습했으므로 학습 때 본 적 없는 프롬프트의 �
 
 - plan_v1은 "집계 방식(합계·평균·최댓값·최솟값)을 말했을 때만 aggregation"이라 적어 "최고 달과 최저 달" 질의를 `max`·`min` 두 번 호출로 읽게 했다(이중 호출 13건). plan_v2가 월별 값 도구는 최고·최저 달을 한 번에 돌려준다고 고쳤다.
 - plan_v2의 새 회귀: SMP 최고·최저일 질의를 `get_daily_ranking`으로(11건), "조건인 날 중 상위 N일"을 `get_conditional_summary`로(5건) 부른다. 프롬프트 문구로 더 조이지 않고 e4 학습으로 푼다.
-- 이 800건은 plan_v2를 만들면서 한 번 본 셋이라 개선은 낙관적으로 읽는다. e4 평가는 다른 시드의 합성 평가셋을 더해 확인한다.
+- 이 800건은 plan_v2를 만들면서 한 번 본 셋이라 개선은 낙관적으로 읽는다. e4 평가는 `--eval-seed`로 평가 문장만 새로 뽑은 평가셋을 더해 확인한다(아래 e4 평가 결과 절).
 - plan_v1 데이터(`out/finetune_e4`, train `8fe6e94a…`, eval `2794c301…`, eval_count `3900d3e2…`)는 학습에 쓰지 않는다.
 
 **e4 데이터(plan_v2, 2026-10-31 RNGD 서버 생성·검증).**
@@ -547,7 +547,22 @@ uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/e3eval/lor
 
 읽을 때 확인할 것:
 ① `get_smp`·`get_daily_ranking` 도구 이름 일치가 plan_v0 수준(100%)으로 돌아왔는가, ② `get_monthly_series` 이중 호출이 없는가, ③ 공개 20건 스키마 유효 100%가 유지되는가(1문항 차이는 노이즈),
-④ 기존 800건은 plan_v2를 만들면서 본 셋이라 낙관적이다. 다른 시드의 합성 평가셋에서도 같은 방향인지 확인한다.
+④ 기존 800건은 plan_v2를 만들면서 본 셋이라 낙관적이다. `--eval-seed`로 평가 문장만 새로 뽑은 평가셋에서도 같은 방향인지 확인한다.
+   (`--seed`를 바꾸면 안 된다: 홀드아웃 템플릿·별칭 선택이 함께 바뀌어 새 평가셋에 학습한 문구가 섞인다. `--eval-seed`는 평가 문장 추출만 바꾸고 홀드아웃은 `seed`로 고정한다.
+   평가 전용 폴더에 만들고 학습에 쓰지 않는다. 같은 학습 데이터의 `train.jsonl`과 문장이 겹치지 않는지 아래 명령으로 확인한다.)
+
+```bash
+# 독립 평가셋(평가 전용). 옵션은 e4 데이터와 같고 --eval-seed만 다르다
+uv run python -m watt_ai.ext.finetune --out out/finetune_e4v2_evalB --prompt-version plan_v2 --count-mode add --keep-name-size 200 --ghost-size 200 --eval-seed 20261101 > gen_e4v2_evalB.json
+# 학습에 쓴 e4 데이터(out/finetune_e4v2/train.jsonl)와 평가 문장이 겹치면 안 된다(0이어야 한다)
+python3 - <<'PY'
+import json
+q = lambda f: {json.loads(l)['messages'][1]['content'] for l in open(f)}
+train = q('out/finetune_e4v2/train.jsonl')
+print({n: len(q(f'out/finetune_e4v2_evalB/{n}.jsonl') & train) for n in ('eval', 'eval_count')})
+PY
+```
+
 
 ## 4. RNGD: 관문(공식 FP8 대 우리 base_fp8) → 기준선·파인튜닝 빌드·평가
 

@@ -131,3 +131,12 @@ def test_summary_records_ratio_basis_and_coverage(vocab, result, counted_eval):
     assert summary["eval_count"]["coverage"]["passed"] is True
     assert summary["eval_count"]["samples"] == CONFIG.eval_count_size
     assert summary["eval_count"]["shape"]["shape_visible"] > 0
+
+
+def test_eval_seed_redraws_the_count_evaluation_too(vocab, result):
+    existing = {s.question for s in [*result.train, *result.eval]}
+    base, _ = generate_count_eval(vocab, CONFIG, TEMPLATES, existing)
+    same, _ = generate_count_eval(vocab, replace(CONFIG, eval_seed=0), TEMPLATES, existing)
+    other, _ = generate_count_eval(vocab, replace(CONFIG, eval_seed=99), TEMPLATES, existing)
+    assert [(s.question, s.calls) for s in same] == [(s.question, s.calls) for s in base]
+    assert {s.question for s in other} != {s.question for s in base}

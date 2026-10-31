@@ -57,7 +57,7 @@ def generate_count_eval(
     sizes[ROLE_UNSEEN] += config.eval_count_size - sum(sizes.values())
     for role, size in sizes.items():
         pool = [t for t in templates.values() if t.group == COUNT_GROUP and COUNT_ROLES.get(t.template_id) == role]
-        rng = _seeded(config.seed, f"eval_count:{role}")
+        rng = _seeded(config.eval_seed or config.seed, f"eval_count:{role}")
 
         def accept(template, question, calls, _used, alternatives, role=role, rng=rng) -> Sample | None:
             nonlocal rejected
