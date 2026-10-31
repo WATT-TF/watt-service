@@ -515,11 +515,12 @@ python3 -c "import json; p=json.load(open('out/lora_e4/preflight.json')); print(
 **[장소: RunPod → RNGD 서버]** 양자화가 끝나면 FP8 폴더를 HF private에 올리고, RNGD 서버에서 받아 빌드·서빙·평가한다(4-C와 같은 절차, 라벨만 e4).
 
 ```bash
-# RunPod: 올리기 (HF_REPO_ID, RUN_ID는 서버 ~/p3a01/env.sh와 같은 값)
-huggingface-cli upload "$HF_REPO_ID" out/merged_e4_fp8 "$RUN_ID/merged_e4_fp8" --private
-# RNGD 서버: 받기 → 해시 확인 → 빌드. 작업 폴더는 env.sh의 $T(예: /tmp/std1-p3a01), 빌드 산출물은 $T/art/<이름>.fxb
+# RunPod에서 올린다(out/merged_e4_fp8은 Pod에만 있다). HF_REPO_ID·RUN_ID·HF_TOKEN은 서버 ~/p3a01/env.sh와 같은 값.
+# 최신 huggingface_hub는 명령 이름이 huggingface-cli가 아니라 hf다
+uv run --with huggingface_hub hf upload "$HF_REPO_ID" out/merged_e4_fp8 "$RUN_ID/merged_e4_fp8" --private
+# 여기부터 RNGD 서버: 받기 → 해시 확인 → 빌드. 작업 폴더는 env.sh의 $T(예: /tmp/std1-p3a01), 빌드 산출물은 $T/art/<이름>.fxb
 source ~/p3a01/env.sh
-huggingface-cli download "$HF_REPO_ID" --include "$RUN_ID/merged_e4_fp8/*" --local-dir $T/models
+hf download "$HF_REPO_ID" --include "$RUN_ID/merged_e4_fp8/*" --local-dir $T/models
 (cd $T/models/$RUN_ID/merged_e4_fp8 && python3 -c "import json,hashlib,pathlib; m=json.load(open('quantize_manifest.json'))['shards']; print(all(hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()==h for f,h in m.items()))")   # True
 BUILD_OPTS="-tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir $T/cache"
 fxb build $T/models/$RUN_ID/merged_e4_fp8 $T/art/merged_e4_fp8.fxb $BUILD_OPTS            # 출력 경로 형식은 e3 때(art/merged_e3_fp8.fxb)와 같다고 가정. 첫 e4 빌드 후 확정
