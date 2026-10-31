@@ -275,14 +275,14 @@ class ToolResult:
 
 
 def difference(a: float | None, b: float | None) -> float | None:
-    """두 값의 차이 b − a(쟁점 F). 어느 쪽이 a인지는 답 조립 규칙이 정한다. 한쪽이 없으면 None."""
+    """두 값의 차이 절댓값 |b − a|(DEC-20261030-01). 어느 쪽이 큰지는 이름에 적는다(`compare`). 한쪽이 없으면 None."""
     if a is None or b is None:
         return None
-    return b - a
+    return abs(b - a)
 
 
 def ratio(a: float | None, b: float | None) -> float | None:
-    """비율 b ÷ a, 단위 `배`(쟁점 F). a가 0이거나 한쪽이 없으면 None(0으로 나누지 않는다)."""
+    """비율 b ÷ a, 단위 `배`(DEC-20261030-01: 두 방향 모두 낸다). a가 0이거나 한쪽이 없으면 None(0으로 나누지 않는다)."""
     if a is None or b is None or a == 0:
         return None
     return b / a
