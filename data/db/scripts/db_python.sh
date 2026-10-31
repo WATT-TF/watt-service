@@ -1,4 +1,5 @@
-# PG16 검증 스크립트(pg16_check.sh, pg16_schema_rename_check.sh)가 함께 쓰는 psycopg Python 확인. source로 불러 쓴다.
+# PG16 검증 스크립트(pg16_check.sh)가 쓰는 psycopg Python 확인. source로 불러 쓴다.
+# 함께 쓰던 pg16_schema_rename_check.sh는 새 저장소로 옮기지 않았다(이전 저장소 DB/scripts/).
 #
 # DB_PY  psycopg 3가 설치된 Python 실행 파일 경로. 미설정이면 기존 기본값 data/db/.venv/bin/python.
 #        상대 경로는 현재 작업 디렉터리 기준이다. 경로 안 공백은 그대로 쓴다.
