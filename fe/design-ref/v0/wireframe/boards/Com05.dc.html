@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>COM_05 공용 빈 상태</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+.lb{flex:none;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#C62828;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lb.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0;font-size:11px}
+.lb.n{border-radius:4px;background:#1B1D22}
+.stage{position:relative;background:#FFFFFF;border:2px solid #1B1D22;border-radius:12px;display:flex;flex-direction:column}
+.stage-tag{position:absolute;top:-13px;left:16px;height:24px;padding:0 10px;border-radius:12px;background:#1B1D22;font-size:12px;font-weight:700;color:#FFFFFF;display:flex;align-items:center}
+.btn{height:36px;padding:0 14px;border:1px solid #8A909C;border-radius:6px;background:#FFFFFF;font:inherit;font-size:13px;color:#1B1D22}
+.btn.p{border:none;background:#1B1D22;color:#FFFFFF;font-weight:500}
+.stg{position:relative;border:2px solid #1B1D22;border-radius:12px;overflow:hidden;background:#FFFFFF}
+.lab{position:absolute;top:66px;left:16px;z-index:3;height:26px;padding:0 12px;border-radius:13px;background:#FFFFFF;border:1px solid #1B1D22;font-size:12px;font-weight:700;display:flex;align-items:center}
+.tbar{height:52px;background:#FFFFFF;border-bottom:1px solid #D0D4DB;display:flex;align-items:center;gap:28px;padding:0 24px;font-size:13px;color:#3F4450}
+.guide{position:absolute;z-index:2;border:2px dashed #3D35E0;border-radius:10px;pointer-events:none}
+.nb{position:absolute;z-index:3;min-width:22px;height:22px;box-sizing:border-box;border-radius:4px;background:#1B1D22;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.cap{font-size:14px;font-weight:700;color:#1B1D22}
+.gtag{position:absolute;z-index:3;height:24px;padding:0 10px;border-radius:12px;background:#3D35E0;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;white-space:nowrap}
+.chipf{height:28px;padding:0 12px;border-radius:14px;border:1px solid #8A909C;font-size:12px;display:inline-flex;align-items:center;background:#FFFFFF}
+.chipf.on{background:#1B1D22;border-color:#1B1D22;color:#FFFFFF}
+.fld{height:34px;box-sizing:border-box;border:1px solid #8A909C;border-radius:6px;padding:0 10px;display:flex;align-items:center;font-size:12px;color:#1B1D22;background:#FFFFFF}
+.cbx{width:16px;height:16px;border:1.5px solid #8A909C;border-radius:4px;box-sizing:border-box;display:inline-block}
+.th{display:grid;grid-template-columns:140px 1fr 160px;background:#F4F5F7;border-top:1px solid #C3C8D0;border-bottom:1px solid #C3C8D0;font-size:12px;font-weight:700;color:#3F4450;align-items:center}
+.th span{padding:11px 12px}
+.emp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.ei{width:56px;height:56px;border-radius:28px;background:#F4F5F7;display:flex;align-items:center;justify-content:center}
+.et{margin:0;font-size:16px;font-weight:700}
+.es{margin:0;font-size:13px;line-height:1.6;color:#5B616E;word-break:keep-all}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1280px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 28px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="width: 30px; height: 30px; border-radius: 6px; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">5</span>
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">COM_05</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">공용 빈 상태</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">목록에 표시할 문서가 없을 때 보여 주는 안내 화면입니다.<br>보관함 · 검증로그 목록의 본문 자리에 같은 문구가 들어갑니다.</p>
+</header>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div class="cap">목록에 문서가 없을 때 (예: DOCUS list)</div>
+<div class="stg" style="height: 590px">
+<div class="tbar"><strong style="font-size: 14px; color: #1B1D22">보령 태양광 근거형 질의응답 PoC</strong><span>질문하기</span><span>보관함</span><span>검증로그</span><span>로그아웃</span></div>
+<div style="padding: 56px 40px 0; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 900">보관함</h2>
+<div style="border: 1px solid #C3C8D0; border-radius: 10px; padding: 14px 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px">
+<strong style="font-size: 12px; color: #5B616E; margin-right: 4px">보관형식</strong><span class="chipf on">전체</span><span class="chipf">스크랩</span><span class="chipf">보고서</span>
+<span style="width: 1px; height: 22px; background: #E2E5EA; margin: 0 6px"></span>
+<strong style="font-size: 12px; color: #5B616E; margin-right: 4px">생성기간</strong><span class="fld" style="width: 130px">2024.12.25</span><span>~</span><span class="fld" style="width: 130px">2026.12.25</span>
+<span style="flex: 1"></span><button type="button" class="btn">초기화</button><button type="button" class="btn p">조회 적용</button>
+</div>
+<div style="position: relative">
+<div class="th"><span>구분</span><span>제목</span><span>생성 일자</span></div>
+<div style="position: relative; height: 290px">
+<span class="guide" style="inset: 10px 0 0"></span><span class="nb" style="top: 20px; right: 12px">A</span>
+<div class="emp" style="height: 100%">
+<span class="ei"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8A909C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4M9 12h6M9 16h4"></path></svg></span>
+<span class="rel"><h3 class="et">문서가 없어요</h3><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; right: -28px">1</span></span>
+</div>
+</div>
+</div>
+</div>
+<span class="nb" style="top: 74px; right: 40px">A</span>
+</div>
+</div>
+
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">화면별 문구</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450"><b>쓰는 곳</b> [DOCUS list] 보관함 · [LOGS list] 검증로그 &nbsp;|&nbsp; <b>문구</b> 문서가 없어요 (설명 · 버튼 없음). 항목이 하나도 없을 때와 선택한 기간 · 필터에 맞는 항목이 없을 때 모두 같은 문구를 씀</p>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<div style="font-size: 14px; line-height: 1.5; color: #3F4450">없음 (보기 전용)</div>
+<sc-for list="{{interactions}}" as="it" hint-placeholder-count="2">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb">{{it.n}}</span><span>{{it.t}}</span></div>
+</sc-for>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<sc-for list="{{data}}" as="d" hint-placeholder-count="1">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">{{d.n}}</span><span>{{d.t}}</span></div>
+</sc-for>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">NOTE · 동작과 쓰는 곳</h2>
+<sc-for list="{{notes}}" as="nt" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb n">{{nt.n}}</span><span>{{nt.t}}</span></div>
+</sc-for>
+</section>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">화면별 문구의 [ALARMS list] · [COM_07] 삭제된 참고자료 줄 · 알림함 안내 · 알림 스크랩 칩 · 상단 메뉴의 발전소 현황 · 알림함 · SMP 현황과 사용자 이름. 그림의 상단 메뉴는 V0 메뉴(질문하기 · 보관함 · 검증로그)만 보임</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":1280}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+accent: this.props.accent ?? '#3D35E0',
+interactions: [],
+data: [{"n": "1", "t": "안내 제목 (문서가 없어요)"}],
+notes: [{"n": "A", "t": "팝업이 아니라 목록 표의 본문 자리(파란 점선)에 바로 들어감. 상단 필터 · 검색 · 표 머리글은 그대로 보이고, 페이지 번호는 숨김"}]
+};
+}
+}
+</script>
+</body>
+</html>

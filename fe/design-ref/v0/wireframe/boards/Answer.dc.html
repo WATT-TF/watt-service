@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>QUESTIONS answer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#3D35E0}a:hover{color:#2A23A8}
+
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+.lb{flex:none;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#C62828;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lb.n{border-radius:4px;background:#1B1D22}
+.cb{flex:none;width:20px;height:20px;border-radius:5px;border:1.5px solid #8A909C;background:#FFFFFF;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.cb.on{background:#3D35E0;border-color:#3D35E0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 3720px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">QUESTIONS</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">answer · 답변 화면</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">질문과 답변을 대화 형태의 카드로 쌓아 확인하는 화면입니다.<br>답변의 수치와 근거, 데이터 한계를 확인하고 질문하기 · 스크랩으로 이어갈 수 있습니다.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; flex: 1; min-height: 0; align-items: start">
+
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">GLOBAL COMPONENT</h2>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<sc-for list="{{interactions}}" as="it" hint-placeholder-count="13">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{it.n}}</span><span>{{it.t}}</span></div>
+</sc-for>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">NOTE · 동작 설명</h2>
+<sc-for list="{{notes}}" as="nt" hint-placeholder-count="10">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{nt.n}}</span><span>{{nt.t}}</span></div>
+</sc-for>
+</section>
+</aside>
+
+<div style="background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 52px; background: #E9EBEF; border-bottom: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+
+<div style="padding: 32px 40px; display: flex; flex-direction: column; gap: 28px; position: relative">
+<span class="ob" aria-hidden="true" style="top: 12px; left: auto; right: 12px">5</span>
+<div style="display: flex"><span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">← 돌아가기</button><span class="ob" aria-hidden="true">1</span></span></div>
+
+<section style="border: 2px solid #C62828; border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="border: 1px solid #C3C8D0; border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 8px"><h3 style="margin: 0; font-size: 18px; font-weight: 700">AI로 질문 </h3><span style="width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px"><span style="color: rgb(63, 68, 80)">대상 설비 선택 (다중 선택 가능) · 총 8개 선택됨</span><span style="height: 30px; padding: 0px 12px; border: 1px solid rgb(138, 144, 156); border-radius: 6px; background: rgb(255, 255, 255); font-size: 12px; display: flex; align-items: center">전체 선택</span></div>
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px"><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">BR-PV01</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">보령화력태양광#1</span></label><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">BR-PV03</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">보령 #3태양광</span></label><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">BR-PV04</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">보령화력태양광#4</span></label><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">BR-PV05</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">보령화력수상태양광</span></label><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">BR-PV06</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">보령에너지월드태양광</span></label><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">BR-PV07</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">보령순수드림센터태양광</span></label><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">SB-PV01</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">신보령화력태양광</span></label><label style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box"><span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">SB-PV02</strong></span><span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">신보령화력 태양광 #2 발전소</span></label></div>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F4450"><span>자주 확인하는 내용</span><span style="display: flex; align-items: center; gap: 8px; height: 40px; border: 1px solid #8A909C; border-radius: 6px; padding: 0 12px; color: #1B1D22"><span style="flex: 1">직접 입력 (자유 질문)</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F4450"><span style="font-size: 12px; color: #5B616E">조회 가능 기간 2023-11-01 ~ 2026-08-31</span>
+<div style="display: flex; align-items: center; gap: 10px"><span style="position: relative; flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; border: 1px solid #8A909C; border-radius: 6px; padding: 0 12px; color: #1B1D22"><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">1</span><span style="flex: 1">2026.08.01</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span><span style="color: #5B616E">~</span><span style="position: relative; flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; border: 1px solid #8A909C; border-radius: 6px; padding: 0 12px; color: #1B1D22"><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">2</span><span style="flex: 1">2026.08.31</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span></div></div>
+</div>
+<div style="border: 1px solid #8A909C; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<label style="display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">질문 입력</span><textarea rows="3" placeholder="발전량, 기상관측, 결측 여부 또는 정산 관련 질문을 자연어로 입력해 보세요 (예: 2025 상반기 발전량 합계는?)" style="flex: 1; border: none; resize: none; font: inherit; font-size: 14px; color: #1B1D22; background: transparent"></textarea></label>
+<div style="display: flex; justify-content: space-between"><button type="button" style="height: 36px; padding: 0 16px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">Clear</button><span class="rel"><button type="button" style="height: 36px; padding: 0 20px; border: none; border-radius: 6px; background: #1B1D22; font: inherit; font-size: 13px; font-weight: 500; color: #FFFFFF">질문하기</button><span class="ob" aria-hidden="true">2</span></span></div>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5B616E"><span style="width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">C</span></div>
+
+<article style="position: relative; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border: 1.5px dashed #3D35E0; background: #FBFBFF">
+<span class="lb n" aria-hidden="true" style="position: absolute; top: -11px; right: 16px">G</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #E2E5EA">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0"><h4 style="margin: 0; font-size: 16px; font-weight: 700">[방금 입력한 질문]</h4></div>
+<div style="flex: none; display: flex; align-items: center; gap: 14px">
+<span class="rel" style="font-size: 12px; color: #3D35E0; font-weight: 700; white-space: nowrap; padding-right: 14px">[n]초 경과<span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">13</span></span>
+<span style="height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: #ECEBFD; color: #3D35E0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3D35E0" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"></path></svg>답변 만드는 중</span>
+</div>
+</div>
+<div class="rel" style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 0; font-size: 12px; color: #3F4450"><span>처리 중 · 120초 안에 끝나지 않으면 시스템 오류(시간 초과) 카드로 바뀌고 서버가 로그에 남김</span><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -26px; top: 2px">14</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 12px; width: 62%; border-radius: 6px; background: #ECEEF2"></span><span style="height: 12px; width: 84%; border-radius: 6px; background: #F1F2F5"></span><span style="height: 12px; width: 48%; border-radius: 6px; background: #F1F2F5"></span></div>
+<span style="font-size: 12px; color: #5B616E">답변과 검증이 끝나면 이 자리에 바로 표시돼요.</span>
+</article>
+
+<article style="position: relative; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border: 1.5px solid #8A909C">
+<span class="lb n" aria-hidden="true" style="position: absolute; top: -11px; right: 16px">H</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #E2E5EA">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0"><h4 style="margin: 0; font-size: 16px; font-weight: 700">[설비] [기간] 발전량과 이용률은?</h4></div>
+<div style="flex: none; display: flex; align-items: center; gap: 14px">
+<span class="rel" style="font-size: 12px; color: #5B616E; white-space: nowrap; padding-right: 14px">응답 [n]초 · 재시도 2회<span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">12</span></span>
+<span class="rel"><span style="height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: #1B1D22; color: #FFFFFF">답변 차단 · 검증 실패</span><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">4</span></span>
+</div>
+</div>
+<div style="position: relative; background: #F7F8FA; border: 1px solid #C3C8D0; border-radius: 8px; padding: 14px 18px; font-size: 14px; line-height: 1.7">
+검증을 통과하지 못해 답변을 보여 드리지 않아요. 근거로 확인되지 않은 수치는 내보내지 않습니다. 다시 질문하려면 위 입력란에 같은 질문을 넣어 다시 질문해 주세요.
+<span class="rel" style="display: flex; margin-top: 6px; font-size: 13px; color: #3F4450">막힌 이유 · [마지막 시도의 rule_errors 요약 · 예: 요약의 숫자가 수치 목록에 없음]<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -30px; top: 2px">15</span></span>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 12px">
+<span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">검증로그 보기</button><span class="ob" aria-hidden="true">6</span></span>
+</div>
+</article>
+
+<article style="position: relative; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border: 1.5px solid #C62828; background: #FFFCFC">
+<span class="lb n" aria-hidden="true" style="position: absolute; top: -11px; right: 16px">I</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #E2E5EA">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0"><h4 style="margin: 0; font-size: 16px; font-weight: 700">[설비] [기간] 발전량과 이용률은?</h4></div>
+<div style="flex: none; display: flex; align-items: center; gap: 14px">
+<span style="font-size: 12px; color: #5B616E; white-space: nowrap">응답 [n]초</span>
+<span style="height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: #C62828; color: #FFFFFF">시스템 오류 · 응답 실패</span>
+</div>
+</div>
+<div style="position: relative; background: #F7F8FA; border: 1px solid #C3C8D0; border-radius: 8px; padding: 14px 18px; font-size: 14px; line-height: 1.7">
+시스템 문제로 답변을 만들지 못했어요. 잠시 후 위 입력란에 같은 질문을 넣어 다시 질문해 주세요.
+<span style="display: flex; margin-top: 6px; font-size: 13px; color: #3F4450">오류 구분 · [시간 초과(timeout) / 그 밖의 오류(모델 연결 실패 llm_unavailable · other_error)]</span>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 12px">
+<button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">검증로그 보기</button>
+</div>
+</article>
+
+<sc-for list="{{answers}}" as="q" hint-placeholder-count="3">
+<article style="{{q.cardStyle}}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #E2E5EA">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0"><span class="rel" style="min-width: 0"><h4 style="margin: 0; font-size: 16px; font-weight: 700; text-align: left">{{q.question}}</h4><sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">3</span></sc-if></span></div>
+<div style="flex: none; display: flex; align-items: center; gap: 14px">
+<span class="rel" style="font-size: 12px; color: #3F4450">{{q.range}}<sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -26px">11</span></sc-if></span>
+<span class="rel" style="font-size: 12px; color: #5B616E; white-space: nowrap; padding-right: 14px">응답 [n]초<sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">12</span></sc-if></span>
+<span class="rel"><span style="{{q.statusStyle}}">{{q.status}}</span><sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">4</span></sc-if></span>
+</div>
+</div>
+
+<div style="position: relative; background: #F7F8FA; border: 1px solid #C3C8D0; border-radius: 8px; padding: 14px 18px; font-size: 14px; line-height: 1.7">
+<sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">5</span></sc-if>
+<span style="display: block; font-size: 11px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px; margin-bottom: 4px">요약 (3문장 이내)</span>{{q.summary}}
+</div>
+
+
+<sc-if value="{{q.refused}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 1.5px solid #3D35E0; border-radius: 8px; padding: 12px 16px; background: #F5F4FE">
+<div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px"><strong>조회 가능한 대안</strong><span style="color: #3F4450">{{q.alt}}</span></div>
+<span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1.5px solid #3D35E0; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; color: #3D35E0">대안으로 질문하기</button><span class="ob" aria-hidden="true">4</span></span>
+</div>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 14px 12px; font-size: 13px; line-height: 1.6">
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">수치</span>
+<div style="position: relative">
+<sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: 2px; left: -30px">6</span></sc-if>
+<sc-if value="{{q.hasFigs}}" hint-placeholder-val="{{true}}">
+<div style="border: 1px solid #E2E5EA; border-radius: 6px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 1.3fr 1fr 0.6fr 1.6fr 0.5fr; background: #F4F5F7; font-size: 12px; font-weight: 700; color: #3F4450"><span style="padding: 7px 10px">이름</span><span style="padding: 7px 10px">값</span><span style="padding: 7px 10px">단위</span><span style="padding: 7px 10px">산식</span><span style="padding: 7px 10px">근거</span></div>
+<sc-for list="{{q.figs}}" as="f" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: 1.3fr 1fr 0.6fr 1.6fr 0.5fr; border-top: 1px solid #E2E5EA; font-size: 12px; color: #3F4450"><span style="padding: 7px 10px">{{f.name}}</span><span style="padding: 7px 10px; font-weight: 700; color: #1B1D22">{{f.value}}</span><span style="padding: 7px 10px">{{f.unit}}</span><span style="padding: 7px 10px; font-family: ui-monospace, monospace; font-size: 11px">{{f.formula}}</span><span style="padding: 7px 10px">[{{f.ref}}]</span></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{q.refused}}" hint-placeholder-val="{{false}}"><span style="color: #5B616E">없음 · 범위 밖 질문이라 수치를 만들지 않음</span></sc-if>
+</div>
+
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">근거</span>
+<div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: 2px; left: -30px">7</span></sc-if>
+<sc-for list="{{q.evid}}" as="e" hint-placeholder-count="1"><div style="display: flex; flex-wrap: wrap; gap: 4px 14px; color: #3F4450"><strong style="color: #1B1D22">[{{e.i}}] {{e.file}}</strong><span>필터 {{e.filter}}</span><span>열 {{e.cols}}</span><span>행 {{e.rows}}</span></div></sc-for>
+</div>
+
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">데이터 한계</span>
+<div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: 2px; left: -30px">8</span></sc-if>
+<sc-for list="{{q.cav}}" as="c" hint-placeholder-count="1"><div style="display: flex; align-items: center; gap: 10px; color: #3F4450"><span style="height: 22px; padding: 0 8px; border-radius: 4px; background: #FFF1DB; color: #8A4B00; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">{{c.code}}</span><span>{{c.desc}}</span></div></sc-for>
+</div>
+
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">해석</span>
+<div style="position: relative; color: #3F4450">
+<sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: 2px; left: -30px">9</span></sc-if>
+<span style="height: 20px; padding: 0 6px; border-radius: 4px; background: #E9EBEF; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; margin-right: 8px">추정</span>{{q.interp}}
+</div>
+</div>
+
+<sc-if value="{{q.hasChart}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; height: 150px; border: 1.5px dashed #C3C8D0; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #5B616E">
+<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">10</span>차트 영역 (응답의 chart 값이 있을 때만 · line/bar/scatter)
+</div>
+</sc-if>
+
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px">
+<div style="display: flex; gap: 12px">
+<span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">스크랩</button><sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob" aria-hidden="true">3</span></sc-if></span><span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">JSON 원문 보기</button><sc-if value="{{q.first}}" hint-placeholder-val="{{false}}"><span class="ob" aria-hidden="true">7</span></sc-if></span>
+</div>
+</div>
+</article>
+</sc-for>
+
+<div style="height: 96px; border: 1.5px dashed #C3C8D0; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: #5B616E"><span style="width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">D</span></div>
+</section>
+</div>
+
+<div style="height: 52px; background: #E9EBEF; border-top: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 24px; font-size: 14px">
+<sc-for list="{{data}}" as="d" hint-placeholder-count="15">
+<span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 11px; border: 2px solid {{accent}}; color: {{accent}}; box-sizing: border-box; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{d.n}}</span>{{d.t}}</span>
+</sc-for>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">d_search 전환 · 선택 내보내기 · 차단 카드 다시 질문 체크 · 참고자료 칩 · 상세 답변(06 스키마 v0.1에 없는 필드) · 카드별 내보내기 · 최근 조회 내용 · 질문 여러 개 선택(전체 선택 · 카드 체크 · 선택 스크랩 · 선택으로 보고서 제작). 스크랩은 질문 1건씩 카드 버튼으로만 만듦. 보고서 제작 버튼은 삭제 (보고서는 [QUESTIONS]의 “월간 보고서 만들기”로 분리)<!--</p-->
+</p></section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":3720}}'>
+class Component extends DCLogic {
+renderVals() {
+var empty = { q: '질문', a: '답변' };
+return {
+accent: this.props.accent ?? '#3D35E0',
+interactions: [{"n": "1", "t": "← 돌아가기 → 질문 입력 화면(d_search)으로"}, {"n": "2", "t": "답변 내용에 새 질문을 더해 질문하기"}, {"n": "3", "t": "이 답변을 보관함에 스크랩 (질문 1건 = 스크랩 1건 · 답변 카드 그대로 저장 · 모든 답변 카드 공통)"}, {"n": "4", "t": "답변 불가 카드의 대안 질문을 입력란에 넣고 바로 질문"}, {"n": "5", "t": "화면 상하 스크롤"}, {"n": "6", "t": "검증로그 보기 → 이 질문의 [LOGS detail]로 이동해 단계 · 검증 결과 확인 (차단 · 시스템 오류 카드)"}, {"n": "7", "t": "JSON 원문 보기 → 이 답변의 06 스키마 JSON 원문을 카드 아래에 펼치기 · 다시 누르면 접힘 (읽기 전용 · 복사 가능 · 답변 완료 · 부분 답변 · 답변 불가 카드 공통)"}],
+notes: [{"n": "A", "t": "상단 질문 영역은 [QUESTIONS d_search]와 같은 구성(설비 선택 · 자주 확인하는 내용 · 조회 기간 · 질문 입력 · 질문하기)으로 항상 펼쳐 보임. 이 화면에서는 질문하기 ②와 기간 ①②만 번호를 표시하고 나머지 동작은 d_search와 같음"}, {"n": "B", "t": "조회 기간: [QUESTIONS d_search]에서 고른 기간이 기본값으로 들어오고, 원하는 기간(2023-11-01 ~ 2026-08-31 안)으로 바꿔 질문할 수 있음. 바꾼 기간은 질문하기 ②의 조건으로 함께 전달"}, {"n": "C", "t": "답변 목록은 위로 갈수록 최신 질문, 아래로 갈수록 오래된 질문"}, {"n": "D", "t": "질문이 추가되면 가장 오래된 질문이 맨 아래로 내려옴"}, {"n": "E", "t": "답변 카드는 06 스키마 순서로 표시: 상태 → 요약 → 수치(figures) → 근거(evidence) → 데이터 한계(caveat 코드) → 해석(추정) → 차트"}, {"n": "F", "t": "상태는 제목 줄 오른쪽에 한글 칩으로 표시: 답변 완료(answered) · 부분 답변(partial, 못 답한 항목을 함께 표기) · 답변 불가(refused, 범위 밖·데이터 없음 사유 표기 + 조회 가능한 대안 제시). 스키마 원래 값은 [LOGS detail]에서 확인"}, {"n": "G", "t": "답변 만드는 중: 질문하면 맨 위에 바로 카드가 생기고 경과 시간을 1초마다 보여 줌. 중간 처리 단계는 실시간으로 보여 주지 않음 (단계별 시간은 끝난 뒤 [LOGS detail]에 기록). 끝나면 같은 카드가 답변으로 바뀜. 만드는 동안은 스크랩 비활성"}, {"n": "H", "t": "답변 차단: 재시도 2회 뒤에도 검증을 통과하지 못하면 답변 대신 이 카드를 보여 줌. 답변 불가(범위 밖, 정상 응답)와 달리 답을 만들었지만 검증에서 막힌 경우. 답이 없어 스크랩 버튼 없음"}, {"n": "I", "t": "시스템 오류: 서버가 120초 안에 답을 끝내지 못하거나(시간 초과) 모델 연결 실패 등 처리 중 오류가 나면 답변 대신 이 카드를 보여 줌 ([G] 만드는 중 카드가 이 카드로 바뀜). 검증 실패(차단)와 달리 시스템 문제이며, 서버가 오류 기록(error_code)을 로그에 남기고 늦게 끝난 답은 저장하지 않음. 답이 없어 스크랩 버튼 없음"}, {"n": "J", "t": "JSON 원문: 화면에 풀어 쓴 값의 원본. 06 스키마 필드(query_id · status · answer_summary · figures · evidence · data_caveats · interpretation · chart · meta · validation)를 그대로 보여 주며, 화면용으로 고치거나 줄이지 않음"}, {"n": "K", "t": "수치 표시: 수치 표(figures)의 값은 반올림하지 않은 계산값을 그대로 보여 줌 (단위 · 산식 함께). 반올림은 요약 문장(answer_summary)에서만 하고, 요약의 숫자는 모두 수치 표에 있는 값이어야 함"}, {"n": "L", "t": "데이터 한계: 코드와 설명을 한 줄씩 보여 주고, 이 답변에 실제로 해당하는 코드만 나옴 (8개를 일괄로 붙이지 않음). 코드: UNIT_CORRECTED_2025H1 · NO_IRRADIANCE_BEFORE_2024_03 · NO_WEATHER_2026 · SHORT_HISTORY_FACILITY(BR-PV06 · 07이 대상일 때) · ESTIMATED_SETTLEMENT(정산액을 보일 때, 수치에 “추정” 표기) · CAPACITY_FACTOR_SIMPLE(이용률 등) · ZERO_OR_MISSING_DAYS · OUT_OF_SCOPE(답변 불가 카드)"}],
+answers: [{"first": true, "refused": false, "hasFigs": true, "hasChart": true, "status": "답변 완료", "statusStyle": "height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; background: #E8F3EC; color: #1E6B3A", "cardStyle": "position: relative; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border: 1px solid #8A909C", "question": "보령본부 2025년 상반기 발전량 합계는?", "range": "2025-01-01 ~ 2025-06-30", "summary": "보령본부(BR-PV01·03·04·05)의 2025년 1월 1일~6월 30일 발전량 합계는 1,938,887 kWh입니다. 이 기간 발전량은 원본 기록을 1,000으로 나눈 보정값 기준입니다.", "figs": [{"name": "발전량 합계", "value": "1938887", "unit": "kWh", "formula": "sum(발전량_kWh)", "ref": "0"}], "evid": [{"i": "0", "file": "04_통합_설비일별_발전x기상xSMP.csv", "filter": "설비ID in [BR-PV01, BR-PV03, BR-PV04, BR-PV05] and 2025-01-01<=일자<=2025-06-30", "cols": "설비ID, 일자, 발전량_kWh", "rows": "[n]"}], "cav": [{"code": "UNIT_CORRECTED_2025H1", "desc": "2025년 상반기는 원본 단위 불일치를 보정한 값"}], "interp": "[해석 없음이면 이 줄은 숨김]", "alt": "", "attach": "", "sel": true, "unsel": false, "closed": false}, {"first": false, "refused": false, "hasFigs": true, "hasChart": false, "status": "부분 답변 · 기상 데이터 없음", "statusStyle": "height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; background: #FFF1DB; color: #8A4B00", "cardStyle": "position: relative; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border: 1px solid #8A909C", "question": "[설비] [기간] 추정 정산액과 그 기간 기상 특징은?", "range": "[YYYY-MM-DD ~ YYYY-MM-DD]", "summary": "[답할 수 있는 항목(추정 정산액)은 수치와 함께 답하고, 데이터가 없는 항목(기상)은 데이터 없음으로 밝히는 3문장 요약]", "figs": [{"name": "추정 정산액 합계", "value": "[값]", "unit": "원", "formula": "sum(발전량_kWh*SMP_주간평균_07to18)", "ref": "0"}], "evid": [{"i": "0", "file": "04_통합_설비일별_발전x기상xSMP.csv", "filter": "[설비·기간 조건]", "cols": "설비ID, 일자, 발전량_kWh, SMP_주간평균_07to18", "rows": "[n]"}], "cav": [{"code": "ESTIMATED_SETTLEMENT", "desc": "추정 정산액 = 발전량 × 주간평균 SMP(07~18시). 실제 정산과 다른 근사치"}, {"code": "NO_WEATHER_2026", "desc": "기상 데이터는 2025-12-31까지만 있어 2026년 기상은 답하지 못함"}], "interp": "[데이터 밖 일반 지식 해석 · 수치 인용 없음]", "alt": "", "attach": "", "sel": true, "unsel": false, "closed": true}, {"first": false, "refused": true, "hasFigs": false, "hasChart": false, "status": "답변 불가 · 범위 밖", "statusStyle": "height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; background: #C62828; color: #FFFFFF", "cardStyle": "position: relative; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border: 1.5px dashed #C62828; background: #FFFCFC", "question": "[설비]의 [연도] 고장 이력은?", "range": "—", "summary": "[제공 데이터에는 고장 이력이 없어 답할 수 없다는 안내 · 대신 조회할 수 있는 내용을 문장으로 제시]", "figs": [], "evid": [{"i": "—", "file": "[범위 판정에 쓴 파일]", "filter": "[확인한 조건]", "cols": "[열]", "rows": "[n]"}], "cav": [{"code": "OUT_OF_SCOPE", "desc": "데이터 밖 항목(고장 이력·REC·실제 정산 등) 또는 기간 밖"}, {"code": "SHORT_HISTORY_FACILITY", "desc": "[BR-PV06·07이 대상일 때만] 2026-04-01 이후 데이터만 있음"}], "interp": "[없음]", "alt": "[같은 설비의 0값 기록일 · 이용률이 낮았던 날 조회]", "attach": "", "sel": true, "unsel": false, "closed": false}],
+cards: [
+{ q: '2024년 7월 신보령화력 태양광 #2 발전소의 총발전량과 평균 이용률은?', a: '31일 합계 120,323.828 kWh, 평균 이용률 약 14.25% (caveat: CAPACITY_FACTOR_SIMPLE). 31일 치 데이터가 빠짐없이 있고, 발전량 0인 날도 없었습니다.' },
+empty, empty, empty
+],
+data: [{"n": "1", "t": "참고할 데이터 시작일 (데이트 피커 또는 기본값)"}, {"n": "2", "t": "참고할 데이터 종료일 (데이트 피커 또는 기본값)"}, {"n": "3", "t": "사용자 질문 (question)"}, {"n": "4", "t": "답변 상태 (status → 한글 라벨 · 사유는 data_caveats 코드에서)"}, {"n": "5", "t": "3문장 요약 (answer_summary)"}, {"n": "6", "t": "수치 목록 (figures: 이름·값(반올림 없음)·단위·산식·근거 번호)"}, {"n": "7", "t": "근거 (evidence: 파일·필터·열·행 수)"}, {"n": "8", "t": "데이터 한계 코드와 설명 (data_caveats)"}, {"n": "9", "t": "해석 · 추정 (interpretation, 없으면 숨김)"}, {"n": "10", "t": "차트 (chart, 있을 때만)"}, {"n": "11", "t": "답변이 참고한 데이터 기간"}, {"n": "12", "t": "응답 시간 · 재시도 횟수 (06 실행 정보 latency · retry_count)"}, {"n": "13", "t": "만드는 중 경과 시간 (1초마다 갱신)"}, {"n": "14", "t": "처리 중 안내 · 시간 제한 120초 (단계별 시간은 로그에만 기록)"}, {"n": "15", "t": "차단 사유 (마지막 시도의 rule_errors)"}, {"n": "16", "t": "답변 JSON 원문 (06 스키마 그대로, 읽기 전용)"}]
+};
+}
+}
+</script>
+</body>
+</html>

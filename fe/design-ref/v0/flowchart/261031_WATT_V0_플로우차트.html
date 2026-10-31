@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WATT V0 화면 플로우차트</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f5f6f8;color:#1b1d22;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif}
+.page{max-width:1500px;margin:auto;padding:34px 30px 60px}
+h1{margin:0 0 7px;font-size:30px} .sub{color:#616875;margin-bottom:28px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:24px;font-size:13px}.dot{width:12px;height:12px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:-1px}
+.main{background:#1b1d22}.q{background:#3d35e0}.d{background:#0369a1}.l{background:#4b5563}
+.flow{display:grid;grid-template-columns:220px 52px 260px 52px 260px 52px 260px;align-items:start;gap:0;overflow-x:auto;padding:24px;background:white;border:1px solid #d4d8df;border-radius:14px}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}.arrow{display:flex;align-items:center;justify-content:center;height:100%;font-size:28px;color:#8a909c}
+.card{border:1px solid #c9ced6;border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.05)}
+.head{padding:10px 13px;color:#fff;font-weight:750;font-size:14px}.body{padding:13px 14px;font-size:13px;line-height:1.55}.body b{display:block;margin-bottom:5px}
+.chip{display:inline-block;margin-top:7px;padding:3px 8px;border-radius:12px;background:#eef0f4;color:#555d69;font-size:11px}
+.branch{margin-top:26px;border-top:1px dashed #c5cad2;padding-top:18px}
+.section{margin-top:30px;background:#fff;border:1px solid #d4d8df;border-radius:14px;padding:22px}
+.section h2{margin:0 0 14px;font-size:19px}.mini{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.node{padding:9px 12px;border:1px solid #cbd0d8;border-radius:8px;background:#fafbfc;font-size:13px}.arr{color:#7c838e;font-weight:700}
+.note{margin-top:22px;padding:16px 18px;background:#fff8e1;border:1px solid #e2c46a;border-radius:10px;font-size:13px;line-height:1.6}
+@media(max-width:900px){.flow{grid-template-columns:220px 40px 240px 40px 240px 40px 240px}}
+</style>
+</head>
+<body><div class="page">
+<h1>WATT V0 화면 플로우차트</h1>
+<div class="sub">PoC 채점 범위에 남아 있는 화면 이동만 재구성 · 화면 내부 필터/선택 동작은 제외</div>
+<div class="legend"><span><i class="dot main"></i>MAIN</span><span><i class="dot q"></i>QUESTIONS</span><span><i class="dot d"></i>DOCUS</span><span><i class="dot l"></i>LOGS</span></div>
+
+<div class="flow">
+  <div class="col">
+    <div class="card"><div class="head l">⓪ LOGIN · 로그인</div><div class="body"><b>로그인 화면</b>로그인 성공 → MAIN<br>로그인 만료(401) 시 여기로 돌아옴</div></div>
+    <div class="card"><div class="head main">① MAIN · 메인</div><div class="body"><b>시작 화면</b>질문 입력 → answer<br>상단바 → 질문하기 / 보관함 / 검증로그<br>상단바 로그아웃 → LOGIN</div></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="card"><div class="head q">② QUESTIONS · d_search</div><div class="body"><b>설비·기간 선택 질문</b>질문하기 → answer<br>월간 보고서 만들기 → report<span class="chip">돌아가기 → MAIN/이전 화면</span></div></div>
+    <div class="card branch"><div class="head d">② DOCUS · list</div><div class="body"><b>보관함</b>보고서·스크랩 행 클릭 → viewer</div></div>
+    <div class="card branch"><div class="head l">② LOGS · list</div><div class="body"><b>검증 로그</b>로그 행 클릭 → detail</div></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="card"><div class="head q">③ QUESTIONS · answer</div><div class="body"><b>답변 화면</b>추가 질문 → 같은 화면<br>스크랩 → DOCUS 저장<br>차단 → LOGS detail<span class="chip">돌아가기 → d_search</span></div></div>
+    <div class="card"><div class="head q">③ QUESTIONS · report</div><div class="body"><b>월간 보고서 보기</b>만들어질 때 자동 저장<br>보관함 보기 → DOCUS<br>PDF 출력<span class="chip">돌아가기 → d_search</span></div></div>
+    <div class="card branch"><div class="head d">③ DOCUS · viewer</div><div class="body"><b>문서 보기</b>REPORT 또는 SCRAP 본문 표시<br>데이터 원본 검증 → LOGS detail<br>PDF 출력 (보고서·스크랩 모두)</div></div>
+    <div class="card branch"><div class="head l">③ LOGS · detail</div><div class="body"><b>로그 상세</b>처리 단계·검증 결과 확인<span class="chip">돌아가기 → LOGS list</span></div></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="card"><div class="head d">저장 결과</div><div class="body"><b>질문 스크랩</b>answer 카드 1건을 그대로 보관</div></div>
+    <div class="card"><div class="head d">저장 결과</div><div class="body"><b>월간 보고서</b>월간 보고서 만들기와 동시에 자동 저장된 문서</div></div>
+    <div class="card"><div class="head l">검증 추적</div><div class="body"><b>원본 질의 로그</b>DOCUS viewer 또는 차단 답변에서 진입</div></div>
+  </div>
+</div>
+
+<div class="section">
+<h2>핵심 업무 흐름 3개</h2>
+<div class="mini"><span class="node">질문</span><span class="arr">→</span><span class="node">answer</span><span class="arr">→</span><span class="node">스크랩</span><span class="arr">→</span><span class="node">DOCUS</span></div><br>
+<div class="mini"><span class="node">월 선택</span><span class="arr">→</span><span class="node">월간 보고서 만들기</span><span class="arr">→</span><span class="node">report (자동 저장)</span><span class="arr">→</span><span class="node">보관함 보기</span><span class="arr">→</span><span class="node">DOCUS</span></div><br>
+<div class="mini"><span class="node">차단 답변 / 저장 문서</span><span class="arr">→</span><span class="node">데이터 원본 검증</span><span class="arr">→</span><span class="node">LOGS detail</span></div>
+</div>
+
+<div class="note"><b>V0 제외:</b> EFOS · ALARMS · SMPV · n_search · r_search/r_search_c · 질문 선택 · 플로팅 알림 · 문서 삭제 · HWP 내보내기. REPORT/SCRAP은 별도 서비스 화면이 아니라 표시용 템플릿으로 취급합니다.</div>
+</div></body></html>

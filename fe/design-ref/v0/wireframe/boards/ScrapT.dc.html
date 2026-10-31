@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCRAP 스크랩 템플릿</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1B1D22}a:hover{color:#3D35E0}
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+.lb{flex:none;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#C62828;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lb.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0;font-size:11px}
+.lb.n{border-radius:4px;background:#1B1D22}
+.ph{border:1.5px dashed #C3C8D0;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#5B616E;text-align:center}
+.tb{display:flex;flex-direction:column;font-size:12px}
+.th{background:#F4F5F7;color:#3F4450;font-weight:700;border-bottom:1px solid #C3C8D0}
+.th>span,.td>span{padding:9px 10px}
+.td{color:#5B616E;border-bottom:1px solid #E2E5EA}
+.tk{display:inline-flex;align-items:center;height:20px;padding:0 6px;margin:0 2px;border-radius:4px;background:#ECEBFD;color:#3D35E0;font-family:ui-monospace,monospace;font-size:0.82em;font-weight:700;vertical-align:middle;white-space:nowrap}
+.seg{display:flex;border:1px solid #8A909C;border-radius:6px;overflow:hidden}.seg>span{height:32px;padding:0 14px;display:flex;align-items:center;font-size:13px;border-right:1px solid #C3C8D0}.seg>span:last-child{border-right:none}.seg>span.on{background:#1B1D22;color:#FFFFFF;font-weight:500}
+.pt{display:grid;grid-template-columns:96px repeat(3,minmax(0,1fr));font-size:12px;line-height:1.45}
+.pt>span{padding:8px 8px;border-bottom:1px solid #E2E5EA}
+.pt>span.h{background:#F4F5F7;font-weight:700;color:#3F4450;border-bottom:1px solid #C3C8D0}
+.pt>span.k{font-weight:700;color:#1B1D22}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1580px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">SCRAP</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">template · 스크랩 구성</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">QUESTIONS answer의 답변 카드를 그대로 저장하는 스크랩 본문 템플릿입니다.<br>카드 구성이 바뀌면 이 템플릿도 같이 바뀝니다.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; align-items: start">
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb">1</span><span>문서 상하 스크롤</span></div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">NOTE · 동작 설명</h2>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb n">A</span><span>스크랩은 질문 1건의 답변 카드를 그대로 저장함. 본문 카드는 [QUESTIONS answer]와 같은 구성이라 answer 카드가 바뀌면 이 템플릿도 같이 바뀜</span></div><div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb n">B</span><span>카드 순서는 06 스키마 순서: 질문 · 기간 · 응답 시간 · 상태 → 요약 → 수치 → 근거 → 데이터 한계 → 해석 → 차트</span></div><div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb n">C</span><span>답변을 못 만든 카드(만드는 중 · 차단 · 시스템 오류)는 스크랩할 수 없음. 답변 불가(refused)는 사유와 대안 문장까지 그대로 저장</span></div><div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb n">D</span><span>저장 시점의 값을 그대로 보관. 이후 데이터가 바뀌어도 스크랩 내용은 바꾸지 않음</span></div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">1</span>문서 구분 (질문 스크랩)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">2</span>문서 제목</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">3</span>생성 일시 (스크랩한 일시 · 서버 실제 시각) · 자료 기준 (만들 때의 공개 상한 · 리플레이 중 만든 문서만 "· 모의 수집")</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">4</span>대상 기간 (답변이 참고한 데이터 기간) · 대상 설비 · 만든 곳</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">5</span>사용자 질문</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">6</span>답변이 참고한 데이터 기간</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">7</span>응답 시간 · 재시도 횟수 (meta.latency_ms · retry_count)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">8</span>답변 상태 칩 (답변 완료 · 부분 답변)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">9</span>3문장 요약 (answer_summary)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">10</span>수치 표 (figures: 이름 · 값 · 단위 · 산식 · 근거 번호)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">11</span>근거 (evidence: 파일 · 필터 · 열 · 행 수)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">12</span>데이터 한계 코드와 설명 (data_caveats)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">13</span>해석 · 추정 (interpretation, 없으면 숨김)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">14</span>차트 (chart, 있을 때만)</span><span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">15</span>꼬리 줄: 데이터 출처 · 스크랩 번호 · 검증 서명(본문 JSON SHA-256 앞 8자리) · 모델 · 프롬프트 버전 · query_id</span>
+</section>
+</aside>
+<div style="display: flex; flex-direction: column; gap: 20px">
+<article style="background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; padding: 40px 48px; display: flex; flex-direction: column; gap: 30px; position: relative">
+<span class="ob" aria-hidden="true" style="top: 12px; left: auto; right: 12px">1</span>
+<article style="border: 1px solid #8A909C; border-radius: 10px; padding: 28px 32px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; border-bottom: 1px solid #C3C8D0">
+<span class="rel" style="align-self: flex-start"><span style="height: 24px; padding: 0 10px; border-radius: 12px; background: #E9EBEF; font-size: 12px; font-weight: 700; display: flex; align-items: center">[문서 구분] 질문 스크랩</span><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">1</span></span>
+<span class="rel" style="align-self: flex-start"><h3 style="margin: 0; font-size: 26px; font-weight: 900">[문서 제목] 신보령화력태양광 2024-12-12 ~ 12-17 발전 이력</h3><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">2</span></span>
+<div style="display: flex; flex-wrap: wrap; gap: 28px; font-size: 13px; color: #3F4450; padding-top: 6px">
+<span class="rel">생성 일시 [YYYY-MM-DD HH:MM] · 자료 기준 ~[YYYY-MM-DD] <span style="color: #8A909C">[· 모의 수집]</span><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -24px">3</span></span>
+<span class="rel">대상 기간 [YYYY-MM-DD ~ YYYY-MM-DD]<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -24px">4</span></span>
+<span>대상 설비 [n]기</span><span>만든 곳 QUESTIONS answer 카드</span>
+</div>
+</div>
+
+
+<article style="position: relative; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border: 1px solid #8A909C">
+<span class="lb n" aria-hidden="true" style="position: absolute; top: -11px; right: 16px">B</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #E2E5EA">
+<span class="rel" style="min-width: 0"><h4 style="margin: 0; font-size: 16px; font-weight: 700">[사용자 질문]</h4><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: auto; right: -12px">5</span></span>
+<div style="flex: none; display: flex; align-items: center; gap: 14px">
+<span class="rel" style="font-size: 12px; color: #3F4450">[YYYY-MM-DD ~ YYYY-MM-DD]<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -26px">6</span></span>
+<span class="rel" style="font-size: 12px; color: #5B616E; white-space: nowrap; padding-right: 14px">응답 [n]초 · 재시도 [n]회<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -26px; top: -2px">7</span></span>
+<span class="rel"><span style="height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; background: #E8F3EC; color: #1E6B3A">답변 완료</span><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: auto; right: -10px">8</span></span>
+</div>
+</div>
+<div style="position: relative; background: #F7F8FA; border: 1px solid #C3C8D0; border-radius: 8px; padding: 14px 18px; font-size: 14px; line-height: 1.7"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; ">9</span><span style="display: block; font-size: 11px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px; margin-bottom: 4px">요약 (3문장 이내)</span>[answer_summary 그대로]</div>
+<div style="display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 14px 12px; font-size: 13px; line-height: 1.6">
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">수치</span>
+<div style="position: relative"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: -12px; left: -12px">10</span><div style="border: 1px solid #E2E5EA; border-radius: 6px; overflow: hidden"><div style="display: grid; grid-template-columns: 1.3fr 1fr 0.6fr 1.6fr 0.5fr; background: #F4F5F7; font-size: 12px; font-weight: 700; color: #3F4450"><span style="padding: 7px 10px">이름</span><span style="padding: 7px 10px">값</span><span style="padding: 7px 10px">단위</span><span style="padding: 7px 10px">산식</span><span style="padding: 7px 10px">근거</span></div><div style="display: grid; grid-template-columns: 1.3fr 1fr 0.6fr 1.6fr 0.5fr; border-top: 1px solid #E2E5EA; font-size: 12px; color: #3F4450"><span style="padding: 7px 10px">[이름]</span><span style="padding: 7px 10px; font-weight: 700; color: #1B1D22">[값]</span><span style="padding: 7px 10px">[단위]</span><span style="padding: 7px 10px; font-family: ui-monospace, monospace; font-size: 11px">[산식]</span><span style="padding: 7px 10px">[0]</span></div></div></div>
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">근거</span>
+<div style="position: relative; color: #3F4450"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: -12px; left: -12px">11</span><strong style="color: #1B1D22">[0] [파일]</strong> · 필터 [조건] · 열 [열] · 행 [n]</div>
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">데이터 한계</span>
+<div style="position: relative; display: flex; align-items: center; gap: 10px; color: #3F4450"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: -12px; left: -12px">12</span><span style="height: 22px; padding: 0 8px; border-radius: 4px; background: #FFF1DB; color: #8A4B00; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">[CAVEAT_CODE]</span><span>[설명]</span></div>
+<span style="font-weight: 700; color: #5B616E; font-size: 14px">해석</span>
+<div style="position: relative; color: #3F4450"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: -12px; left: -12px">13</span><span style="height: 20px; padding: 0 6px; border-radius: 4px; background: #E9EBEF; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; margin-right: 8px">추정</span>[interpretation · 없으면 줄 숨김]</div>
+</div>
+<div style="position: relative; height: 150px; border: 1.5px dashed #C3C8D0; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #5B616E"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; ">14</span>차트 영역 (답변의 chart 값이 있을 때만 · line/bar/scatter)</div>
+</article>
+<div class="rel" style="display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid #C3C8D0; font-size: 12px; color: #5B616E"><span>데이터 출처 00~04 제공 데이터 · 제공 종료 [YYYY-MM-DD]</span><span>스크랩 번호 [번호] · 검증 서명 [SHA-256 앞 8자리] · 모델 [이름] · 프롬프트 [버전] · query_id [ID]</span><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: 6px; left: -28px">15</span></div>
+</article>
+</article>
+</div>
+</div>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">참고자료 · 상세 답변(06 스키마 v0.1에 없는 필드) · 바탕 자료 바뀜 주의 줄 · 작성자 · 내보내기. 번호는 [DOCUS viewer]와 같게 씀</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":1580}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#3D35E0' };
+}
+}
+</script>
+</body>
+</html>
