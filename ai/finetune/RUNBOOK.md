@@ -473,6 +473,8 @@ e3는 plan_v0로 학습했으므로 학습 때 본 적 없는 프롬프트의 �
 - 검사(생성 직후): 누출 `True`, 기능 커버리지 `True`, eval_count 커버리지 `True`, `render.prompt_version` = `plan_v2`.
 - eval 버전 표기: `eval.jsonl` 평가 `8da3da99·551c8ffe`, `eval_count` 평가 `eval_count:ccdc5832·551c8ffe`.
 
+**[장소: 노트북 → RunPod GPU Pod]** 데이터 생성·학습·병합·FP8 양자화는 CUDA가 필요해 Pod에서 한다. RNGD 서버에서는 학습하지 않는다(서빙·평가만).
+
 ```bash
 # 노트북: 이 문서 변경이 들어간 커밋을 push하고 값을 확인한다
 git push -u origin feat/ai-p3-a01-model-profiles
@@ -510,10 +512,41 @@ python3 -c "import json; p=json.load(open('out/lora_e4/preflight.json')); print(
   --reference /workspace/models/Qwen3-8B-FP8 --out out/merged_e4_fp8 --device cuda
 ```
 
-**e4 평가.** e3 평가(3-E3)와 같은 세트를 `--data out/finetune_e4v2`로 돌린다(합성 홀드아웃·공개 20건·개수 표현). 라벨은 `lora-e4-fp8-rngd`, 출력은 `out/plan_accuracy/e4eval`.
-비교 열은 e3 모델에 plan_v2만 적용한 결과(`lora-e3-fp8-rngd-planv2`, `out/plan_accuracy/e4v2eval`)와 e3 원래 결과다. 읽을 때 확인할 것:
+**[장소: RunPod → RNGD 서버]** 양자화가 끝나면 FP8 폴더를 HF private에 올리고, RNGD 서버에서 받아 빌드·서빙·평가한다(4-C와 같은 절차, 라벨만 e4).
+
+```bash
+# RunPod: 올리기 (HF_REPO_ID, RUN_ID는 서버 ~/p3a01/env.sh와 같은 값)
+huggingface-cli upload "$HF_REPO_ID" out/merged_e4_fp8 "$RUN_ID/merged_e4_fp8" --private
+# RNGD 서버: 받기 → 해시 확인 → 빌드. 작업 폴더는 env.sh의 $T(예: /tmp/std1-p3a01), 빌드 산출물은 $T/art/<이름>.fxb
+source ~/p3a01/env.sh
+huggingface-cli download "$HF_REPO_ID" --include "$RUN_ID/merged_e4_fp8/*" --local-dir $T/models
+(cd $T/models/$RUN_ID/merged_e4_fp8 && python3 -c "import json,hashlib,pathlib; m=json.load(open('quantize_manifest.json'))['shards']; print(all(hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()==h for f,h in m.items()))")   # True
+BUILD_OPTS="-tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir $T/cache"
+fxb build $T/models/$RUN_ID/merged_e4_fp8 $T/art/merged_e4_fp8.fxb $BUILD_OPTS            # 출력 경로 형식은 e3 때(art/merged_e3_fp8.fxb)와 같다고 가정. 첫 e4 빌드 후 확정
+# 서빙: 별도 터미널(tmux). 다른 서빙이 NPU를 잡고 있으면 먼저 내린다(pgrep -af furiosa-llm)
+furiosa-llm serve $T/models/$RUN_ID/merged_e4_fp8 --fxb $T/art/merged_e4_fp8.fxb \
+  --devices "npu:4" --host 127.0.0.1 --port 18005 --served-model-name lora-e4-fp8-rngd --no-enable-prefix-caching \
+  --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 \
+  --default-chat-template-kwargs '{"enable_thinking": false}'
+# 평가 터미널: 서빙 모델 이름과 맞춘다(이전 라벨이 남아 있으면 요청이 전부 실패한다)
+source ~/p3a01/env.sh
+export EXT_LLM_BASE_URL=http://127.0.0.1:18005/v1 EXT_LLM_MODEL=lora-e4-fp8-rngd EXT_LLM_TEMPERATURE=0 REASONING_EFFORT=; unset EXT_LLM_EXTRA_BODY
+curl -s -m 10 "$EXT_LLM_BASE_URL/models" | head -c 300; echo                                # lora-e4-fp8-rngd가 보여야 한다
+# 데이터는 서버에서 같은 커밋으로 만든다(위 e4 데이터 블록의 생성·해시 확인과 같은 명령, 제공 데이터는 $WATT_DATA_DIR)
+E=out/plan_accuracy/e4eval; mkdir -p $E
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune_e4v2 --label smoke --limit 20 --out /tmp/smoke.json   # request_errors 0, parse_sources에 error 없음
+for set in synthetic public; do
+  uv run python -m watt_ai.eval.plan_accuracy run --dataset $set --data out/finetune_e4v2 --label lora-e4-fp8-rngd --out $E/lora-e4-fp8-rngd_$set.json
+done
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --split eval_count --data out/finetune_e4v2 --label lora-e4-fp8-rngd --out $E/lora-e4-fp8-rngd_count.json
+# 비교(plan_v0 e3 / e3+plan_v2 / e4): 문항 파일 해시가 달라 eval 버전 경고가 나오는 것이 정상이다
+uv run python -m watt_ai.eval.plan_accuracy compare out/plan_accuracy/e3eval/lora-e3-fp8-rngd_synthetic.json \
+  out/plan_accuracy/e4v2eval/lora-e3-fp8-rngd-planv2_synthetic.json $E/lora-e4-fp8-rngd_synthetic.json --out out/plan_accuracy/compare_e3_e3v2_e4_synthetic.md
+```
+
+읽을 때 확인할 것:
 ① `get_smp`·`get_daily_ranking` 도구 이름 일치가 plan_v0 수준(100%)으로 돌아왔는가, ② `get_monthly_series` 이중 호출이 없는가, ③ 공개 20건 스키마 유효 100%가 유지되는가(1문항 차이는 노이즈),
-④ 기존 800건은 낙관적이므로 다른 시드의 합성 평가셋(`--seed`로 새로 생성한 eval)에서도 같은 방향인가.
+④ 기존 800건은 plan_v2를 만들면서 본 셋이라 낙관적이다. 다른 시드의 합성 평가셋에서도 같은 방향인지 확인한다.
 
 ## 4. RNGD: 관문(공식 FP8 대 우리 base_fp8) → 기준선·파인튜닝 빌드·평가
 
