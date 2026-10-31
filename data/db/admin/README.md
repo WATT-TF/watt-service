@@ -81,7 +81,7 @@
 | 4 | `watt_loader` | `psql "$DATABASE_URL" -X -f <폴더>/precheck.sql` | 읽기 전용. `precheck OK`. 스키마 누락, 소유자 불일치, 다른 소유자 객체, TEMP 없음이면 종료코드 3 |
 | 5 | `watt_loader` | `psql "$DATABASE_URL" -X -f <폴더>/load.sql` | 한 트랜잭션. 위와 같은 확인을 먼저 하고, 어긋나면 아무것도 만들지 않고 종료코드 3. 같은 `load_id`로 다시 적재해도 행이 바뀌지 않는다 |
 | 6 | `watt_readonly`(또는 `watt_app`) | `psql "$DATABASE_URL" -X -v load_id='<load_id>' -f data/db/verify.sql` | 첫 행 `VALIDATED`·`UNREVIEWED`, "0행이어야 함" 쿼리 4개 빈 결과 |
-| 7 | `watt_app`(권장) | `DATABASE_URL=… LOAD_ID=… WATT_POC_INPUT='<원본>' EVIDENCE_RESULTS=data/evidence/results <psycopg Python> -m unittest discover -s DB -p 'test_db_contract.py'` | 파일 기반 조회와 같음 |
+| 7 | `watt_app`(권장) | `DATABASE_URL=… LOAD_ID=… WATT_POC_INPUT='<원본>' EVIDENCE_RESULTS=data/evidence/results PYTHONPATH=data/src <psycopg Python> -m unittest discover -s data/db -p 'test_db_contract.py' -v` | 파일 기반 조회와 같음. psycopg가 없거나 `DATABASE_URL`·`LOAD_ID`가 비면 동등성 7개가 건너뛰고도 `OK`가 나오므로 `skipped` 수를 확인한다 |
 | 8 | 검토 담당(적재 계정 연결) | `UPDATE pipeline.loads SET upstream_quality='REVIEWED' WHERE load_id='<load_id>' AND status='VALIDATED';` | 사람이 근거 기록을 검토한 뒤에만 실행 |
 | 9 | `watt_loader` | `psql "$DATABASE_URL" -X -v load_id='<load_id>' -f data/db/activate.sql` | 검토 전이면 거부(종료코드 3). TEMP가 필요하다 |
 
