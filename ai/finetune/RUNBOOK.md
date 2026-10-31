@@ -523,7 +523,7 @@ uv run python -m watt_ai.eval.plan_accuracy run --dataset public    --data out/f
 ```
 
 **4-C. e3 파인튜닝 모델(3-E3 이후).** `merged_e3_fp8`을 HF에 올려 받고 위와 같이 빌드(warm 약 9초)·서빙한다. 서버에서 `out/finetune_e3`를 같은 커밋으로
-만들어 해시를 확인한 뒤 세 세트를 돈다(라벨 `lora-e3-fp8-rngd`, 출력 `out/plan_accuracy/e3eval`). 비교 열인 `base-fp8-rngd`는 개수 세트만 새로 돈다.
+만들어 해시를 확인한 뒤 세 세트를 돈다(라벨 `lora-e3-fp8-rngd`, 출력 `out/plan_accuracy/e3eval`). 비교 열인 `base-fp8-rngd`·`lora-e2-fp8-rngd`는 개수 세트만 새로 돈다(e3 개선은 같은 `eval_count`에서 e2 대비로 판정한다).
 
 ```bash
 E3=out/plan_accuracy/e3eval; mkdir -p $E3
@@ -533,6 +533,8 @@ done
 uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --split eval_count --data out/finetune_e3 --label lora-e3-fp8-rngd --out $E3/lora-e3-fp8-rngd_count.json
 # base_fp8을 띄운 뒤
 uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --split eval_count --data out/finetune_e3 --label base-fp8-rngd --out $E3/base-fp8-rngd_count.json
+# merged_e2_fp8을 띄운 뒤
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --split eval_count --data out/finetune_e3 --label lora-e2-fp8-rngd --out $E3/lora-e2-fp8-rngd_count.json
 ```
 
 **RNGD 최종 결과(2026-10-30, e2 eval, prefix cache 끔).**
@@ -566,7 +568,7 @@ done
 # 개수 표현 세트(eval_count): 비교 열은 e3eval에서 새로 돈 결과
 uv run python -m watt_ai.eval.plan_accuracy compare \
   $E3/base-bf16-gpu_count.json $E3/lora-e2-bf16-gpu_count.json $E3/lora-e3-bf16-gpu_count.json $E3/lora-e3-fp8-gpu_count.json \
-  $E3/base-fp8-rngd_count.json $E3/lora-e3-fp8-rngd_count.json --out out/plan_accuracy/compare_final_count.md
+  $E3/base-fp8-rngd_count.json $E3/lora-e2-fp8-rngd_count.json $E3/lora-e3-fp8-rngd_count.json --out out/plan_accuracy/compare_final_count.md
 ```
 
 | 열 | 모델(학습 데이터) | 정밀도·장치 | eval 버전 | 읽는 법 |
@@ -592,9 +594,10 @@ uv run python -m watt_ai.eval.plan_accuracy compare \
 | `lora-e3-bf16-gpu` | | | | |
 | `lora-e3-fp8-gpu` | | | | |
 | `base-fp8-rngd` | | | | |
+| `lora-e2-fp8-rngd` | | | | |
 | `lora-e3-fp8-rngd` | | | | |
 
-(칸 값 = strict 인자 완전 일치율. 평가 후 채운다.)
+(칸 값 = strict 인자 완전 일치율. 평가 후 채운다. e3 개선 판정은 같은 장치의 e2 열 대비: `lora-e3-bf16-gpu` 대 `lora-e2-bf16-gpu`, `lora-e3-fp8-rngd` 대 `lora-e2-fp8-rngd`.)
 
 - e2 데이터 수정은 e1 홀드아웃 결과를 보고 정했다. `lora-e2-*`의 홀드아웃 점수는 낙관적으로 읽고 공개 질문 결과와 함께 본다(경위 노트).
 - e1 eval(`0afae06e·1726dd3e`)로 잰 e1 결과(`lora-bf16-gpu`·`lora-fp8-gpu`)는 경위 노트에만 남긴다.
