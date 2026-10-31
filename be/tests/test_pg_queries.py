@@ -1,0 +1,58 @@
+"""실제 DB 왕복(질의 조회·데이터 카탈로그). make db-app-schema·user-add 와 서비스 적재 지정을 마친 DB 에
+watt_app 비밀번호와 등록된 사용자를 줄 때만 돈다. 시험 행은 지우지 못하므로(추가만) query_id 를 합성 값으로 남긴다."""
+
+import os
+import uuid
+
+import pytest
+
+from watt_be.basis import PUBLIC_UNTIL
+from watt_be.catalog import PgDataCatalog
+from watt_be.history import PgHistoryStore, QaRecord
+from watt_be.settings import DBSettings
+from watt_be.users import PgUserStore
+
+pytestmark = pytest.mark.skipif(
+    not (os.environ.get("WATT_TEST_APP_DB_PASSWORD") and os.environ.get("WATT_TEST_USER_LOGIN")),
+    reason="WATT_TEST_APP_DB_PASSWORD·WATT_TEST_USER_LOGIN 없음",
+)
+
+
+@pytest.fixture
+def db():
+    env = os.environ
+    return DBSettings(
+        host=env.get("WATT_TEST_DB_HOST", "localhost"),
+        port=int(env.get("WATT_TEST_DB_PORT", "5432")),
+        name=env.get("WATT_TEST_DB_NAME", "watt_local"),
+        user="watt_app",
+        password=env["WATT_TEST_APP_DB_PASSWORD"],
+    )
+
+
+def test_query_round_trip_keeps_conditions(db):
+    user = PgUserStore(db).find_active(os.environ["WATT_TEST_USER_LOGIN"])
+    assert user is not None
+    store = PgHistoryStore(db)
+    query_id = f"syn-{uuid.uuid4()}"
+    answer = {"status": "answered", "answer_summary": "합성 요약", "meta": {"model": "none"}}
+    scope = {"facility_ids": ["XA-PV01"], "period": None}
+    refs = [{"type": "alarm", "id": "SYN-ALARM"}]
+    store.save(QaRecord(query_id=query_id, question="합성 질의", user=user, auth_method="dev", answer_schema="v",
+                        elapsed_ms=1, ext_llm_model="m", answer=answer, scope=scope, ref_docs=refs,
+                        run_log={"syn": True}))  # fmt: skip
+    row = store.find_query(query_id)
+    assert row is not None and row.answer == answer and row.scope == scope and row.ref_docs == refs
+    assert row.document_ids == ()
+    recent = store.recent_queries(user.login_id, 5)
+    assert recent[0].query_id == query_id and recent[0].answer_summary == "합성 요약"
+    assert store.find_query(f"syn-missing-{uuid.uuid4()}") is None
+
+
+def test_catalog_reads_service_load(db):
+    catalog = PgDataCatalog(db)
+    facilities = catalog.facilities(PUBLIC_UNTIL)
+    assert facilities and all(f.data_end is None or f.data_end <= PUBLIC_UNTIL for f in facilities)
+    assert all(f.name and f.region for f in facilities)
+    latest = catalog.latest_dates(PUBLIC_UNTIL)
+    assert latest.load_id and latest.generation is not None and latest.generation <= PUBLIC_UNTIL

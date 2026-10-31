@@ -17,21 +17,35 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from watt_contracts import SCHEMA_VERSION
 
-from . import auth
+from . import auth, routes_catalog, routes_queries
+from .api_common import (  # get_agent·get_current_user 는 테스트가 여기서 가져다 바꿔 끼운다
+    ErrorBody,
+    auth_http,
+    get_agent,
+    get_current_user,
+    get_settings,
+    get_store,
+    get_user_store,
+)
 from .auth import AuthError
+from .catalog import PgDataCatalog
 from .deps import check_db, check_ext_llm
 from .history import HistoryStore, PgHistoryStore, QaRecord, StoredRecord
 from .login_limit import LoginLimiter
-from .ports import AgentFailure, AgentPort, InProcessAgent
+from .ports import AgentFailure, AgentPort
 from .sessions import COOKIE_NAME
 from .settings import Settings, check_startup, load_settings
 from .users import PgUserStore, User, UserStore
+
+__all__ = ["app", "create_app", "get_agent", "get_current_user"]
 
 log = logging.getLogger("watt_be")
 
@@ -43,12 +57,6 @@ HISTORY_HEADER = "X-Watt-History-Id"
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4096, description="자연어 질의")
     query_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", description="없으면 UUID")
-
-
-class ErrorBody(BaseModel):
-    error_code: str
-    message: str
-    retry_after_s: int | None = None  # 429(로그인 잠김)일 때 풀릴 때까지 남은 초. Retry-After 헤더와 같다
 
 
 class HistoryItem(BaseModel):
@@ -86,44 +94,18 @@ def _me(user: User) -> dict[str, Any]:
     return {"login_id": user.login_id, "name": user.name, "team": user.team}
 
 
-def _http(exc: AuthError) -> HTTPException:
-    detail: dict[str, Any] = {"error_code": exc.code, "message": exc.message}
-    if exc.retry_after_s is None:
-        return HTTPException(status_code=exc.status, detail=detail)
-    detail["retry_after_s"] = exc.retry_after_s
-    return HTTPException(exc.status, detail=detail, headers={"Retry-After": str(exc.retry_after_s)})
-
-
 def _item(row: StoredRecord) -> dict[str, Any]:
     out = {k: getattr(row, k) for k in HistoryItem.model_fields}
     return out | {"created_at": row.created_at.isoformat()}
 
 
-def get_agent() -> AgentPort:
-    return InProcessAgent()
-
-
-def get_settings(request: Request) -> Settings:
-    return request.app.state.settings
-
-
-def get_store(request: Request) -> HistoryStore | None:
-    return request.app.state.store
-
-
-def get_user_store(request: Request) -> UserStore | None:
-    return request.app.state.users
-
-
-def get_current_user(
-    settings: Annotated[Settings, Depends(get_settings)],
-    users: Annotated[UserStore | None, Depends(get_user_store)],
-    session: Annotated[str | None, Cookie(alias=COOKIE_NAME, include_in_schema=False)] = None,
-) -> User:
-    try:
-        return auth.current_user(session, settings.auth, users)
-    except AuthError as exc:
-        raise _http(exc) from exc
+async def _bad_request(_request: Request, exc: Exception) -> JSONResponse:
+    """입력 형식 오류도 명세의 오류 모양({detail: {error_code, message}})으로 준다."""
+    errors = exc.errors() if isinstance(exc, RequestValidationError) else []
+    first = errors[0] if errors else {}
+    where = ".".join(str(part) for part in first.get("loc", ()) if part != "body")
+    message = f"{where}: {first.get('msg', '')}" if where else str(first.get("msg", "입력이 맞지 않습니다"))
+    return JSONResponse(status_code=422, content={"detail": {"error_code": "bad_request", "message": message}})
 
 
 def _save(store: HistoryStore | None, record: QaRecord) -> int | None:
@@ -155,6 +137,7 @@ def create_app() -> FastAPI:
     app.state.settings = settings
     app.state.store = PgHistoryStore(settings.db) if settings.db.enabled else None
     app.state.users = PgUserStore(settings.db) if settings.db.enabled else None
+    app.state.catalog = PgDataCatalog(settings.db) if settings.db.enabled else None
     app.state.limiter = LoginLimiter()
     app.add_middleware(
         CORSMiddleware,
@@ -163,6 +146,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
         expose_headers=[HISTORY_HEADER],
     )
+    app.add_exception_handler(RequestValidationError, _bad_request)
+    app.include_router(routes_queries.router)
+    app.include_router(routes_catalog.router)
 
     @app.get("/api/health", tags=["system"])
     def health() -> dict[str, str]:
@@ -195,7 +181,7 @@ def create_app() -> FastAPI:
         try:
             user, token = auth.login(body.login_id, body.password, settings.auth, users, request.app.state.limiter)
         except AuthError as exc:
-            raise _http(exc) from exc
+            raise auth_http(exc) from exc
         response.set_cookie(
             COOKIE_NAME,
             token,

@@ -30,6 +30,126 @@
         "title": "AskRequest",
         "type": "object"
       },
+      "Blocked": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "retry_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Count"
+          },
+          "rule_errors": {
+            "items": {},
+            "title": "Rule Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "retry_count",
+          "reason",
+          "rule_errors"
+        ],
+        "title": "Blocked",
+        "type": "object"
+      },
+      "DataBasis": {
+        "properties": {
+          "as_of_date": {
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "latest_data_dates": {
+            "$ref": "#/components/schemas/LatestDataDates"
+          },
+          "mode": {
+            "description": "normal | replay",
+            "title": "Mode",
+            "type": "string"
+          },
+          "public_until": {
+            "description": "볼 수 있는 마지막 날(기준일 − 1)",
+            "title": "Public Until",
+            "type": "string"
+          },
+          "replay_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Generation"
+          }
+        },
+        "required": [
+          "mode",
+          "as_of_date",
+          "public_until",
+          "replay_generation",
+          "latest_data_dates"
+        ],
+        "title": "DataBasis",
+        "type": "object"
+      },
+      "DataScope": {
+        "properties": {
+          "cap_applied": {
+            "title": "Cap Applied",
+            "type": "boolean"
+          },
+          "data_until": {
+            "title": "Data Until",
+            "type": "string"
+          },
+          "load_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Id"
+          },
+          "replay_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Generation"
+          },
+          "source": {
+            "description": "db | replay | files(질문 답은 제공 CSV 전체)",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "cap_applied",
+          "data_until",
+          "load_id",
+          "replay_generation"
+        ],
+        "title": "DataScope",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error_code": {
@@ -57,6 +177,85 @@
           "message"
         ],
         "title": "ErrorBody",
+        "type": "object"
+      },
+      "FacilityItem": {
+        "properties": {
+          "capacity_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "공개 상한 날까지 마지막으로 기록된 설비용량(01)",
+            "title": "Capacity Kw"
+          },
+          "data_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data End"
+          },
+          "data_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "공개 상한까지 발전량 행이 있는 첫날",
+            "title": "Data Start"
+          },
+          "facility_id": {
+            "title": "Facility Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "표시명(예: 보령 #1 태양광)",
+            "title": "Name",
+            "type": "string"
+          },
+          "region": {
+            "description": "발전본부(원본 값)",
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "facility_id",
+          "name",
+          "region",
+          "capacity_kw",
+          "data_start",
+          "data_end"
+        ],
+        "title": "FacilityItem",
+        "type": "object"
+      },
+      "FacilityList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FacilityItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FacilityList",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -316,6 +515,50 @@
         "title": "HistoryItem",
         "type": "object"
       },
+      "LatestDataDates": {
+        "properties": {
+          "generation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "smp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smp"
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather"
+          }
+        },
+        "required": [
+          "generation",
+          "smp",
+          "weather"
+        ],
+        "title": "LatestDataDates",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "login_id": {
@@ -366,6 +609,450 @@
           "team"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "Period": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Period",
+        "type": "object"
+      },
+      "QueryError": {
+        "properties": {
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error_code",
+          "message"
+        ],
+        "title": "QueryError",
+        "type": "object"
+      },
+      "QueryRef": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ok | deleted (보관함 API 뒤 채움)",
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "원본 제목(보관함 API 뒤 채움)",
+            "title": "Title"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "QueryRef",
+        "type": "object"
+      },
+      "QueryRequest": {
+        "properties": {
+          "question": {
+            "description": "자연어 질의",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "references": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Reference"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "선택 문서(최대 3건). scope 와 함께 못 씀",
+            "title": "References"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "상세 검색(d_search)의 설비·기간"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "QueryRequest",
+        "type": "object"
+      },
+      "QueryResult": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "06 답 원본(state=done)",
+            "title": "Answer"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Blocked"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_scope": {
+            "$ref": "#/components/schemas/DataScope"
+          },
+          "document_ids": {
+            "description": "이 질의로 만든 스크랩·보고서",
+            "items": {
+              "type": "string"
+            },
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "elapsed_ms": {
+            "title": "Elapsed Ms",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history_id": {
+            "title": "History Id",
+            "type": "integer"
+          },
+          "query_id": {
+            "title": "Query Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/QueryRef"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "done",
+              "blocked",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query_id",
+          "history_id",
+          "state",
+          "elapsed_ms",
+          "question",
+          "scope",
+          "references",
+          "answer",
+          "blocked",
+          "error",
+          "document_ids",
+          "data_scope"
+        ],
+        "title": "QueryResult",
+        "type": "object"
+      },
+      "QueryScope": {
+        "properties": {
+          "facility_ids": {
+            "description": "비우면 전체 설비",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Facility Ids",
+            "type": "array"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Period"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "QueryScope",
+        "type": "object"
+      },
+      "RecentQueries": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecentQuery"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RecentQueries",
+        "type": "object"
+      },
+      "RecentQuery": {
+        "properties": {
+          "answer_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Summary"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "query_id": {
+            "title": "Query Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "blocked",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "06 status(answered·partial·refused). 답이 없으면 null",
+            "title": "Status"
+          }
+        },
+        "required": [
+          "query_id",
+          "question",
+          "answer_summary",
+          "state",
+          "status",
+          "created_at"
+        ],
+        "title": "RecentQuery",
+        "type": "object"
+      },
+      "Reference": {
+        "description": "선택 문서. report·scrap 은 id(doc_…), alarm 은 id(알림 ID), smp 는 smp_kind·start·end, efos 는 start·end.",
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "facility_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facility Ids"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "smp_kind": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Smp Kind"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "type": {
+            "enum": [
+              "report",
+              "scrap",
+              "alarm",
+              "smp",
+              "efos"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Reference",
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "data_basis": {
+            "$ref": "#/components/schemas/DataBasis"
+          },
+          "replay": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "리플레이 상태. 일반 모드면 null",
+            "title": "Replay"
+          }
+        },
+        "required": [
+          "data_basis",
+          "replay"
+        ],
+        "title": "Status",
         "type": "object"
       },
       "ValidationError": {
@@ -605,6 +1292,57 @@
         ]
       }
     },
+    "/api/facilities": {
+      "get": {
+        "operationId": "facilities_api_facilities_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "설비 목록(설비 체크박스·칩)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -782,6 +1520,263 @@
         "summary": "지금 로그인한 사용자(상단바 이름·소속). 401이면 로그인 화면으로",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/queries": {
+      "get": {
+        "operationId": "recent_queries_api_queries_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentQueries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "최근 조회 내용(기본: 내 질문만)",
+        "tags": [
+          "queries"
+        ]
+      },
+      "post": {
+        "operationId": "ask_query_api_queries_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "질문 1건(동기). 답·차단·실패 모두 200 과 state 로 돌려주고 이력에 남긴다",
+        "tags": [
+          "queries"
+        ]
+      }
+    },
+    "/api/queries/{query_id}": {
+      "get": {
+        "operationId": "get_query_api_queries__query_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "query_id",
+            "required": true,
+            "schema": {
+              "title": "Query Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "저장된 질의 결과 다시 읽기(새로고침·LOGS에서 이동)",
+        "tags": [
+          "queries"
+        ]
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "status_api_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "지금 시계(일반·리플레이, 공개 상한). 1분마다 불러 상태 점을 그린다",
+        "tags": [
+          "catalog"
         ]
       }
     }

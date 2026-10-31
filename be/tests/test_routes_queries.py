@@ -1,0 +1,125 @@
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from watt_be.api_common import get_store  # noqa: E402
+from watt_be.app import create_app, get_agent, get_current_user  # noqa: E402
+from watt_be.history import QaRecord, StoredRecord  # noqa: E402
+from watt_be.ports import AgentFailure  # noqa: E402
+from watt_be.users import User  # noqa: E402
+
+ME = User(7, "syn-me", "합성 사용자", "합성팀")
+OTHER = User(8, "syn-other", "다른 사용자", "합성팀")
+ANSWER = {"status": "answered", "answer_summary": "합성 요약", "meta": {"model": "none"}}
+
+
+class FakeAgent:
+    def __init__(self, result=None, failure=None):
+        self.result, self.failure, self.questions = result, failure, []
+
+    def ask(self, query_id, question):
+        self.questions.append(question)
+        if self.failure:
+            raise self.failure
+        return self.result
+
+
+class FakeStore:
+    def __init__(self):
+        self.records: list[QaRecord] = []
+
+    def save(self, record):
+        self.records.append(record)
+        return len(self.records)
+
+    def _row(self, i):
+        r = self.records[i - 1]
+        return StoredRecord(
+            i, datetime(2026, 1, 1, tzinfo=UTC), r.query_id, r.question, r.status, r.error_code, None,
+            r.ext_llm_model, r.elapsed_ms, r.user.login_id, r.user.name, r.user.team, r.auth_method, r.answer,
+            r.error_message, r.scope, r.ref_docs,
+        )  # fmt: skip
+
+    def find_query(self, query_id):
+        found = [i for i, r in enumerate(self.records, 1) if r.query_id == query_id]
+        return self._row(found[-1]) if found else None
+
+    def recent_queries(self, user_login, limit):
+        rows = [self._row(i) for i in range(len(self.records), 0, -1)]
+        rows = [r for r in rows if user_login is None or r.user_login == user_login]
+        return [replace(r, answer_summary=(r.answer or {}).get("answer_summary")) for r in rows[:limit]]
+
+
+def client(agent, store, user=ME):
+    app = create_app()
+    app.dependency_overrides[get_agent] = lambda: agent
+    app.dependency_overrides[get_store] = lambda: store
+    app.dependency_overrides[get_current_user] = lambda: user
+    return TestClient(app)
+
+
+def test_ask_done_saves_conditions_and_returns_saved_row():
+    store, agent = FakeStore(), FakeAgent(result=ANSWER)
+    body = {"question": "합성 질의", "scope": {"facility_ids": ["XA-PV01"], "period": {"start": "2025-01-01", "end": "2025-01-31"}}}  # fmt: skip
+    response = client(agent, store).post("/api/queries", json=body)
+    assert response.status_code == 200
+    out = response.json()
+    assert out["state"] == "done" and out["answer"] == ANSWER and out["history_id"] == 1 and len(out["query_id"]) == 36
+    assert out["scope"]["facility_ids"] == ["XA-PV01"] and out["document_ids"] == []
+    (record,) = store.records
+    assert record.question == "합성 질의" and record.scope["period"] == {"start": "2025-01-01", "end": "2025-01-31"}
+    assert agent.questions[0].startswith("[조건] 설비 XA-PV01")  # ai 에는 조건을 붙인 문장
+
+
+@pytest.mark.parametrize(("code", "state"), [("schema_invalid", "blocked"), ("other_error", "failed")])
+def test_agent_failure_is_200_with_state_and_saved(code, state):
+    store = FakeStore()
+    response = client(FakeAgent(failure=AgentFailure(code, "합성 오류")), store).post(
+        "/api/queries", json={"question": "q"}
+    )
+    assert response.status_code == 200 and response.json()["state"] == state
+    assert store.records[0].error_code == code
+
+
+def test_input_errors_use_error_shape_and_are_not_saved():
+    store = FakeStore()
+    c = client(FakeAgent(result=ANSWER), store)
+    refs = [{"type": "alarm", "id": f"A-{n}"} for n in range(4)]
+    too_many = c.post("/api/queries", json={"question": "q", "references": refs})
+    assert too_many.status_code == 422 and too_many.json()["detail"]["error_code"] == "too_many_references"
+    empty = c.post("/api/queries", json={"question": ""})  # pydantic 검증도 같은 모양
+    assert empty.status_code == 422 and empty.json()["detail"]["error_code"] == "bad_request"
+    assert store.records == []
+
+
+def test_ask_without_db_is_503():
+    response = client(FakeAgent(result=ANSWER), None).post("/api/queries", json={"question": "q"})
+    assert response.status_code == 503 and response.json()["detail"]["error_code"] == "history_disabled"
+
+
+def test_get_query_and_not_found():
+    store = FakeStore()
+    c = client(FakeAgent(result=ANSWER), store)
+    query_id = c.post("/api/queries", json={"question": "q", "references": [{"type": "alarm", "id": "A"}]}).json()[
+        "query_id"
+    ]
+    again = c.get(f"/api/queries/{query_id}").json()
+    assert again["query_id"] == query_id and again["references"][0]["id"] == "A"
+    assert c.get("/api/queries/missing").status_code == 404
+
+
+def test_recent_queries_mine_by_default():
+    store = FakeStore()
+    client(FakeAgent(result=ANSWER), store, OTHER).post("/api/queries", json={"question": "남의 질문"})
+    mine = client(FakeAgent(result=ANSWER), store)
+    mine.post("/api/queries", json={"question": "내 질문"})
+    items = mine.get("/api/queries").json()["items"]
+    assert [i["question"] for i in items] == ["내 질문"] and items[0]["answer_summary"] == "합성 요약"
+    everyone = mine.get("/api/queries", params={"mine": "false", "limit": 4}).json()["items"]
+    assert [i["question"] for i in everyone] == ["내 질문", "남의 질문"]
