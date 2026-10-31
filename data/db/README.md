@@ -65,7 +65,7 @@
 | `schema.sql` | 테이블 정의(참고용. `load.sql`에 포함됨) |
 | `verify.sql` | 적재 후 행 수·합계·0·NULL, 근거-01 대조, 해당일자 연결 확인 |
 | `activate.sql` | 검토를 마친 적재만 서비스 포인터로 지정 |
-| `repository.py` | 서버용 조회 어댑터(psycopg 3). 목록·상세·전후 기간·설비 비교 |
+| `repository.py` | 진입점: 서버용 조회 어댑터 `watt_data.db.repository`(목록·상세·전후 기간·설비 비교)를 그대로 내보냄 |
 | `test_etl.py` | 값 변환 9개 |
 | `test_dataset.py` | 실제 입력 검증 3개 + 적재 중단 조건 8개 |
 | `test_db_contract.py` | 비교기 자체 1개 + 파일↔DB 동등성 7개(DB 필요) |
@@ -157,11 +157,11 @@
 
 5~6과 서버 API의 DB 전환은 이번 작업 범위가 아님. 전환 전까지 서버는 파일 기반 함수(`watt_data.evidence.alert_query`·`alert_compare`)를 써도 응답이 같음.
 
-## 서버 연결 (`repository.py`)
+## 서버 연결 (`watt_data.db.repository`)
 
 ```python
 import psycopg
-from repository import (
+from watt_data.db.repository import (
     get_active_load,
     get_alert_list,
     get_alert_detail,
@@ -177,9 +177,10 @@ with psycopg.connect(DATABASE_URL) as conn:
     facilities = get_alert_facility_comparison(conn, load_id, "MISSING_ROW-SB-PV01-2024-12-12")
 ```
 
-- 반환 형식·자료형·null 의미는 `data/evidence/ALERT_API.md`와 같음. 응답 조립은 `watt_data.evidence`의 같은 함수를 쓰므로 `watt_data` 패키지가 import 되어야 함. `repository.py`는 import 경로를 추가하지 않는다. uv 작업공간 환경에서 실행하거나 `PYTHONPATH=data/src`를 준다.
+- 반환 형식·자료형·null 의미는 `data/evidence/ALERT_API.md`와 같음. 응답 조립은 `watt_data.evidence`의 같은 함수를 쓴다. 본문은 `data/src/watt_data/db/repository.py`이고, 이 폴더의 `repository.py`는 같은 이름을 내보내는 진입점이다(계약 테스트·`scripts/`가 `import repository`로 씀). 진입점은 import 경로를 추가하지 않으므로 uv 작업공간 환경에서 실행하거나 `PYTHONPATH=data/src`를 준다.
 - 기본으로 `REVIEWED`·`VALIDATED` 적재만 조회. 검증용으로만 `require_reviewed=False`.
-- 의존성: psycopg 3(`psycopg[binary]`). 연결 생성·인증·HTTP 응답은 서버 담당 영역.
+- 의존성: psycopg 3(`watt-data[db]` = `psycopg[binary]>=3.2,<3.3`). `watt_data.db`는 psycopg를 import 하지 않는다. 연결 생성·인증·HTTP 응답은 서버 담당 영역.
+- 계정: `watt_app`(데이터 스키마 읽기는 `admin/grant_data_read.sql`). 2026-10-31 임시 PG16에서 db-init → 스키마 준비·읽기 권한 → `watt_loader` 적재 → 검토·서비스 지정 순서로 올리고, `watt_app`·백엔드 환경(`watt-be` + psycopg)으로 알림 39건 목록·상세·기간(7일)·설비 비교와 오류 3종이 파일 기반 결과와 같음을 확인했다.
 - 같은 `load_id`의 내용은 바뀌지 않으므로 어댑터가 알림·대응표·제공 00·01을 `load_id`별로 메모리에 캐시함.
 
 | 예외 | 서버 응답 제안 |
