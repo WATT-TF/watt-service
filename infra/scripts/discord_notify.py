@@ -1,7 +1,7 @@
 """GitHub Actions(notify 워크플로): PR·main 변경을 Discord 웹훅으로 알린다.
 
 알림 대상
-  PR 열림(draft 제외)·리뷰 요청(draft → ready_for_review)·병합(인프라 파일 변경 표시). 병합 없이 닫힘은 알리지 않는다
+  PR 열림(draft 제외)·리뷰 요청(draft → ready_for_review)·병합(변경 영역·인프라 파일 표시). 병합 없이 닫힘은 알리지 않는다
   main 직접 push(연결된 PR이 없는 커밋) 경고. 병합으로 생긴 push는 병합 알림과 겹치므로 알리지 않는다
 알림은 Discord embed 1개(색 막대·제목 링크·작성자 아바타·필드 표)로 보낸다.
 입력은 Actions 환경변수(GITHUB_EVENT_NAME·GITHUB_EVENT_PATH·GITHUB_REPOSITORY·GITHUB_API_URL·GITHUB_TOKEN)와
@@ -35,12 +35,15 @@ INFRA_PATHS = (
     ".gitattributes",
     "docs/guides/DB_접속_안내.md",
 )
+# 병합 알림의 "변경 영역": 맨 앞 폴더가 아래 영역이면 그 이름, 나머지(루트 파일·.github 등)는 ROOT_AREA
+AREAS = ("contracts", "data", "ai", "be", "fe", "infra", "docs")
+ROOT_AREA = "루트 설정"
 TASK_ID = re.compile(r"\[(P\d-[A-Z]\d{2})\]")
 # Discord embed 한도: 제목 256자, 설명 4096자, 필드 값 1024자
 MAX_TITLE = 256
 MAX_DESCRIPTION = 4096
 MAX_FIELD = 1024
-MAX_FILES_SHOWN = 10
+MAX_FILES_SHOWN = 3
 # 색은 GitHub 색과 맞춘다(열림 초록, 리뷰 대기 노랑, 병합 보라, 경고 빨강)
 COLOR_OPENED = 0x1F883D
 COLOR_REVIEW = 0xBF8700
@@ -65,6 +68,14 @@ def infra_files(files: list[str]) -> list[str]:
     return [f for f in files if f.startswith(INFRA_PATHS)]
 
 
+def changed_areas(files: list[str]) -> list[str]:
+    tops = {f.split("/", 1)[0] if "/" in f else "" for f in files}
+    areas = [a for a in AREAS if a in tops]
+    if tops - set(AREAS):
+        areas.append(ROOT_AREA)
+    return areas
+
+
 def _is_bot(event: dict) -> bool:
     return (event.get("sender") or {}).get("login", "").endswith("[bot]")
 
@@ -87,9 +98,13 @@ def _author(user: dict | None) -> dict:
     return author
 
 
+def _areas_field(files: list[str]) -> dict:
+    return _field("변경 영역", " · ".join([*changed_areas(files), f"파일 {len(files)}개"]), inline=False)
+
+
 def _infra_field(files: list[str]) -> dict:
-    shown = "\n".join(f"`{f}`" for f in files[:MAX_FILES_SHOWN])
-    more = f"\n외 {len(files) - MAX_FILES_SHOWN}개" if len(files) > MAX_FILES_SHOWN else ""
+    shown = ", ".join(f"`{f}`" for f in files[:MAX_FILES_SHOWN])
+    more = f" 외 {len(files) - MAX_FILES_SHOWN}개" if len(files) > MAX_FILES_SHOWN else ""
     return _field(f"🛠 인프라 파일 {len(files)}개", shown + more, inline=False)
 
 
@@ -136,6 +151,8 @@ def pr_message(action: str, pr: dict, files: list[str], requested: dict | None =
 
 def _merged_message(pr: dict, files: list[str]) -> dict:
     fields = _branch_fields(pr) + [_field("병합한 사람", (pr.get("merged_by") or {}).get("login", "?"))]
+    if files:
+        fields.append(_areas_field(files))
     if infra_files(files):
         fields.append(_infra_field(infra_files(files)))
     embed = {

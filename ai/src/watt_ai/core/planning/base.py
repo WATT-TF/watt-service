@@ -1,0 +1,49 @@
+"""계획 타입과 `Planner` 경계.
+
+계획기는 질문을 받아 도구 이름·인자 목록만 낸다. 숫자를 계산하지 않고, 실행·판정·조립은 뒤 단계가 한다.
+재계획 때는 앞 시도의 도구 오류(`ToolFeedback`)를 받는다(DEC-20261027-03, 재계획 최대 2회 중 1회).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Any, Literal, Protocol
+
+from watt_data.query.judgement import Purpose
+
+PlanSource = Literal["llm", "rules"]
+
+
+@dataclass(frozen=True)
+class PlannedCall:
+    """도구 호출 하나. `args`는 계획기가 낸 원래 인자(기본값 채우기 전) — 판정기가 요청 기간을 여기서 읽는다."""
+
+    tool: str
+    args: Mapping[str, Any]
+    purpose: Purpose | None = None  # 월별 조회의 요청 목적. None = series
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "args", MappingProxyType(dict(self.args)))
+
+
+@dataclass(frozen=True)
+class Plan:
+    calls: tuple[PlannedCall, ...]
+    source: PlanSource
+    model: str = "none"
+    prompt_version: str = "none"
+
+
+@dataclass(frozen=True)
+class ToolFeedback:
+    """재계획에 넘기는 앞 시도의 도구 오류. `index`는 그 계획 안의 호출 위치."""
+
+    index: int
+    tool: str
+    error: Mapping[str, Any] = field(default_factory=dict)  # ToolError.to_dict()
+
+
+class Planner(Protocol):
+    def plan(self, question: str, feedback: Sequence[ToolFeedback] = ()) -> Plan: ...
