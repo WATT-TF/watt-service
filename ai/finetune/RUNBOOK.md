@@ -443,6 +443,25 @@ uv run python -m watt_ai.eval.plan_accuracy compare "$E3/base-bf16-gpu_count.jso
 
 - RNGD(4-C)도 `merged_e3_fp8`로 같은 세트를 돈다.
 
+## 3-E4. plan_v1 프롬프트 + e4 데이터 (데이터 생성만, 학습은 별도 결정)
+
+e3 평가에서 나온 보강 후보(RUNBOOK 5절)를 반영한다: 계획 프롬프트 `plan_v1`, N기 샘플을 다른 도구 샘플 **대체가 아닌 추가**로, 개수 표현 없는 본부·설치유형 이름 유지 샘플, 없는 설비 거부 샘플.
+`plan_v1` 규칙은 도구 선언의 인자 정의에서 도출한 일반 규칙이며 공개 질문의 오류를 근거로 하지 않는다. `CURRENT_PLAN`은 `plan_v0`로 두고 `--prompt-version plan_v1`로 고른다(e3 재현 유지).
+
+```bash
+rm -f out/finetune_e4/.hash_ok
+uv run python -m watt_ai.ext.finetune --out out/finetune_e4 --prompt-version plan_v1 --count-mode add --keep-name-size 200 --ghost-size 200 > gen_e4.json
+```
+
+| 데이터 | train.jsonl (건수) | eval.jsonl (800) | eval_count.jsonl (180) | tools.json |
+|---|---|---|---|---|
+| e4 | `8fe6e94a612ca63d987c0e60c509d6f11af2a17faef0ea07241925f77eff0e10` (4739) | `2794c3018114d4a4a83429602020ce8a2a6053e88b89bd1e0cf23feef34dd042` | `3900d3e20525cea772bbdbd42d7a3e4d591d25e9d4ad861d4c2176373be4150d` | `551c8ffeda9a5e211059cb3d3135ac5491639c11d682779a56ec251902578d25` (e3와 동일) |
+
+- 학습 구성(`summary.json` `train_composition`): 본체 4000(= e2 학습) + N기 339 + 이름 유지 200 + 없는 설비 거부 200 = 4739. 추가 200건씩은 제안값이다.
+- eval·eval_count의 질문·정답은 e3와 같다(`messages[1:]`·`meta` 비교 `True`). 해시가 다른 것은 system 프롬프트가 plan_v1이기 때문이다.
+  e3 모델에 plan_v1만 적용해 평가하려면 `--data out/finetune_e4`로 `plan_accuracy run`을 돌린다(프롬프트는 데이터 폴더 `summary.json`·jsonl에서 온다). 결과는 e3 열과 eval 버전이 달라 표에 따로 표시한다.
+- 검사: 누출 `True`, 기능 커버리지 `True`, eval_count 커버리지 `True`(2026-10-31, WSL).
+
 ## 4. RNGD: 관문(공식 FP8 대 우리 base_fp8) → 기준선·파인튜닝 빌드·평가
 
 `ai/serving/rngd/README.md` 4절 순서대로 한다. 2026-10-30 실측으로 고친 내용이다.
