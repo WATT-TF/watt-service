@@ -100,6 +100,13 @@ class Granite:
             raise ValueError(str(error)) from error
 
 
+class Mistral(Granite):
+    """Mistral(Nemo 등): `[TOOL_CALLS]` 뒤에 `[{"name": …, "arguments": …}, …]` JSON 목록. 호출 id는 쓰지 않는다
+    (vLLM mistral 파서는 name·arguments만 읽고 id를 직접 만든다)."""
+
+    _TAG = "[TOOL_CALLS]"
+
+
 class Gemma4:
     """Gemma 4: `<|tool_call>call:이름{키:값,…}<tool_call|>`. 문자열은 `<|"|>`로 감싸고 숫자·불리언은 그대로."""
 
@@ -179,5 +186,6 @@ CALL_FORMATS: dict[str, CallFormat] = {
     "hermes": Hermes(),
     "llama3_json": Llama3Json(),
     "granite": Granite(),
+    "mistral": Mistral(),
     "gemma4": Gemma4(),
 }

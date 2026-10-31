@@ -2,7 +2,7 @@
 
 import pytest
 
-from watt_ai.ext.finetune.callformat import CALL_FORMATS, Gemma4, Granite, Hermes, Llama3Json
+from watt_ai.ext.finetune.callformat import CALL_FORMATS, Gemma4, Granite, Hermes, Llama3Json, Mistral
 from watt_ai.ext.finetune.templates import Call
 
 GEN = Call("get_generation", {"start_date": "2024-03", "end_date": "2024-05", "facility_ids": ["가람 #1", "AA-X02"]})
@@ -27,6 +27,7 @@ def test_exact_strings():
     assert Granite().render([SMP]) == (
         '<|tool_call|>[{"name": "get_smp", "arguments": {"kind": "최대", "limit": 3, "include_hourly": false}}]'
     )
+    assert Mistral().render([SMP, GEN]).startswith('[TOOL_CALLS][{"name": "get_smp", "arguments": {"kind": "최대"')
     assert (
         Gemma4().render([SMP])
         == '<|tool_call>call:get_smp{kind:<|"|>최대<|"|>,limit:3,include_hourly:false}<tool_call|>'
