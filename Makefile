@@ -12,7 +12,7 @@ STAMP := $(shell date +%Y%m%dT%H%M%S)
 SCORE_OUT ?= out/score-$(STAMP)
 
 .PHONY: help sync sync-all check lint format test public score verify-data agent-build compose-one \
-	config up up-all down db-up db-init db-psql db-prepare db-grants db-load db-verify smoke \
+	config up up-all down db-up db-init db-psql db-prepare db-grants db-replay-init db-load db-verify smoke \
 	storage-init storage-check embed-build embed-up embed-check llm-check
 
 help:
@@ -34,6 +34,7 @@ help:
 	@echo "make db-psql      관리자(watt)로 대상 DB 접속"
 	@echo "make db-prepare   데이터 스키마 4개를 watt_loader 소유로 준비"
 	@echo "make db-grants    권한 점검 → watt_app·watt_readonly 에 데이터 읽기 권한 → 권한 점검"
+	@echo "make db-replay-init 리플레이 계정 watt_replay·빈 replay 스키마 (WATT_REPLAY_MODE=on 일 때만, db-init 과 따로)"
 	@echo "make db-load      제공 원본(WATT_DATA_DIR)으로 ETL → 적재 → 판정. 기록은 out/db-load/<시각>/"
 	@echo "make db-verify    적재 판정만 (LOAD_ID=…, 없으면 최근 적재)"
 	@echo "make smoke        권한 점검 + 판정 + 읽기 가능·쓰기 차단 확인"
@@ -137,6 +138,9 @@ db-grants: db-up | $(LOAD_ROOT)
 	$(PSQL_ADMIN) -f /work/infra/db/db_privilege_check.sql
 	$(PSQL_ADMIN) -v loader_role=watt_loader -v app_role=watt_app -v readonly_role=watt_readonly -f /work/data/db/admin/grant_data_read.sql
 	$(PSQL_ADMIN) -f /work/infra/db/db_privilege_check.sql
+
+db-replay-init: db-up | $(LOAD_ROOT)
+	$(PSQL_ADMIN) -f /work/infra/db/replay_init.sql
 
 db-load: db-up | $(LOAD_ROOT)
 	COMPOSE="$(COMPOSE)" bash infra/scripts/db_load.sh "$(WATT_DATA_DIR)" "$(LOAD_DIR)"

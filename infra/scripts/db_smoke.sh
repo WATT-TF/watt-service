@@ -8,6 +8,7 @@
 # 3. watt_app·watt_readonly가 데이터 영역을 읽을 수 있음
 # 4. watt_app·watt_readonly가 데이터 영역에 쓰기·구조 변경을 못 함(permission denied여야 통과).
 #    시도는 조건이 거짓인 문장과 ROLLBACK이라 권한이 있어도 행은 바뀌지 않는다.
+# 5. (replay 스키마가 있을 때만) watt_loader·watt_app·watt_readonly 가 replay 를 바꾸지 못하고, watt_replay 가 데이터 영역을 읽지 못함.
 # DB 계약 테스트(data/db/test_db_contract.py)는 여기서 돌리지 않는다(미실행으로 표시). 이 스크립트는 psql 전용 컨테이너만 쓰고,
 # 계약 테스트는 호스트의 uv 환경(psycopg, DEC-20261026-11)에서 watt_app으로 따로 돌린다(data/db/admin/README.md 3절 7단계).
 set -euo pipefail
@@ -22,6 +23,20 @@ psql_as() {
   local user=$1 pw=$2; shift 2
   $compose run --rm --no-deps -T db-tool sh -c \
     "PGPASSWORD=\$(printenv $pw) exec psql -X -q -At -v ON_ERROR_STOP=1 -U $user \"\$@\"" psql "$@"
+}
+
+# 권한으로 막혀야 통과. BEGIN READ WRITE: watt_readonly의 읽기 전용 기본값이 아니라 권한으로 막히는지 본다.
+# ROLLBACK 이라 권한이 있어도 행은 바뀌지 않는다
+failed=0
+expect_denied() {
+  local user=${1%%:*} pw=${1#*:} stmt=$2 err
+  if err=$(psql_as "$user" "$pw" -c "BEGIN READ WRITE; $stmt; ROLLBACK;" 2>&1); then
+    echo "SMOKE_FAILED: $user 가 실행함: $stmt"; failed=1
+  elif grep -q 'permission denied' <<<"$err"; then
+    echo "$user: 차단됨(permission denied): $stmt"
+  else
+    echo "SMOKE_FAILED: $user 가 권한이 아닌 다른 이유로 실패: $stmt :: $err"; failed=1
+  fi
 }
 
 echo "== 1. 권한 점검(관리자)"
@@ -42,7 +57,6 @@ for spec in watt_app:WATT_APP_DB_PASSWORD watt_readonly:WATT_READONLY_DB_PASSWOR
 done
 
 echo "== 4. 데이터 영역 쓰기 차단"
-failed=0
 attempts=(
   "DELETE FROM provided.generation_daily WHERE false"
   "UPDATE pipeline.loads SET status = status WHERE false"
@@ -51,19 +65,34 @@ attempts=(
   "CREATE TABLE metadata.smoke_should_fail (i int)"
 )
 for spec in watt_app:WATT_APP_DB_PASSWORD watt_readonly:WATT_READONLY_DB_PASSWORD; do
-  user=${spec%%:*} pw=${spec#*:}
-  for stmt in "${attempts[@]}"; do
-    # BEGIN READ WRITE: watt_readonly의 읽기 전용 기본값이 아니라 권한으로 막히는지 본다
-    if err=$(psql_as "$user" "$pw" -c "BEGIN READ WRITE; $stmt; ROLLBACK;" 2>&1); then
-      echo "SMOKE_FAILED: $user 가 실행함: $stmt"; failed=1
-    elif grep -q 'permission denied' <<<"$err"; then
-      echo "$user: 차단됨(permission denied): $stmt"
-    else
-      echo "SMOKE_FAILED: $user 가 권한이 아닌 다른 이유로 실패: $stmt :: $err"; failed=1
-    fi
-  done
+  for stmt in "${attempts[@]}"; do expect_denied "$spec" "$stmt"; done
 done
 (( failed == 0 )) || exit 1
+
+# 5. 리플레이 영역(P3-I03). 1번 점검이 통과했으므로 replay 스키마가 있으면 WATT_REPLAY_MODE=on 이다
+if [[ $(psql_as watt POSTGRES_PASSWORD -c "SELECT to_regnamespace('replay') IS NOT NULL") == t ]]; then
+  echo "== 5. 리플레이 영역 차단(on)"
+  for spec in watt_loader:WATT_LOADER_DB_PASSWORD watt_app:WATT_APP_DB_PASSWORD watt_readonly:WATT_READONLY_DB_PASSWORD; do
+    expect_denied "$spec" "CREATE TABLE replay.smoke_should_fail (i int)"
+  done
+  # watt_app·watt_readonly 는 replay 표에 직접 쓰지 못한다(요청은 replay.request_step 함수로만)
+  mapfile -t replay_tables < <(psql_as watt POSTGRES_PASSWORD -c \
+    "SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = 'replay' ORDER BY 1")
+  for spec in watt_app:WATT_APP_DB_PASSWORD watt_readonly:WATT_READONLY_DB_PASSWORD; do
+    for t in "${replay_tables[@]}"; do
+      expect_denied "$spec" "DELETE FROM $t WHERE false"
+      expect_denied "$spec" "TRUNCATE $t"
+    done
+  done
+  # watt_replay 는 데이터 영역을 읽지 못한다
+  for stmt in "SELECT 1 FROM provided.generation_daily LIMIT 1" "SELECT 1 FROM pipeline.loads LIMIT 1" \
+              "SELECT 1 FROM monitoring.alerts LIMIT 1" "SELECT 1 FROM metadata.gen_evidence_daily LIMIT 1"; do
+    expect_denied watt_replay:WATT_REPLAY_DB_PASSWORD "$stmt"
+  done
+  (( failed == 0 )) || exit 1
+else
+  echo "== 5. 리플레이 영역: 이 DB에 replay 없음(WATT_REPLAY_MODE=off), 건너뜀"
+fi
 
 echo "DB 계약 테스트(data/db/test_db_contract.py): 미실행(smoke 범위 밖. watt_app으로 uv run python -m unittest discover -s data/db -p test_db_contract.py, data/db/admin/README.md 3절 7단계)"
 echo "SMOKE_OK"

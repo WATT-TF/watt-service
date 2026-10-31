@@ -181,9 +181,11 @@ make smoke
 | `make db-load` | 권한 점검 → ETL(`--schema-mode precreated`) → `precheck.sql` → `load.sql` → 판정. 기록은 `out/db-load/<UTC시각>/db-load.log` | 관리자(점검), `watt_loader`(적재), `watt_readonly`(판정) |
 | `make db-verify` | 적재 판정만. `LOAD_ID=…`를 주거나 빼면 최근 적재 | `watt_readonly` |
 | `make smoke` | 권한 점검 + 판정 + `watt_app`·`watt_readonly`가 데이터를 읽을 수 있고 쓰기·구조 변경은 막히는지 | 각 계정 |
+| `make db-replay-init` | 리플레이(P3-D01)용 `watt_replay` 계정과 빈 `replay` 스키마. `.env`에 `WATT_REPLAY_MODE=on`·`WATT_REPLAY_DB_PASSWORD`가 있을 때만 실행된다. db-init과 따로라 다른 계정 비밀번호·권한은 바꾸지 않는다(`infra/db/replay_init.sql`) | 관리자 |
 
 - 모두 여러 번 실행해도 결과가 같다. 같은 원본으로 `make db-load`를 다시 하면 같은 `load_id`라 행이 바뀌지 않는다.
 - 권한 점검(`infra/db/db_privilege_check.sql`)은 적재 계정에 DB CREATE·관리 속성이 생기거나, 조회 계정에 데이터 쓰기·구조 권한이 있으면(직접·PUBLIC·상속 모두) `DB_PRIVILEGE_CHECK_FAILED`로 멈춘다. 관리자가 원인을 확인할 때까지 넘어가지 않는다.
+- 같은 점검이 리플레이 영역도 본다(`infra/db/replay_privilege_check.sql`). `WATT_REPLAY_MODE=off`(기본)이면 이 DB에 `replay` 스키마가 없어야 하고, `on`이면 계정·스키마가 모두 있어야 하며 `watt_app`은 `replay` 표에 직접 쓰지 못하고 요청 함수 `replay.request_step` 하나만 실행할 수 있다. 어긋나면 `REPLAY_PRIVILEGE_CHECK_FAILED`. 리플레이 잠금 키는 `87001402`(적재·활성화 `87001401`과 다름)
 - 판정(`infra/scripts/db_verify_gate.py`)은 `data/db/verify.sql`을 실행해 남기고, 적재 행 1건·`VALIDATED`·"0행이어야 함" 쿼리 4개가 모두 0행이 아니면 `DB_VERIFY_FAILED`로 멈춘다.
 - 검토 표시(`REVIEWED`)와 서비스 지정(`data/db/activate.sql`)은 사람이 검토한 뒤에 따로 한다([`data/db/admin/README.md`](../../data/db/admin/README.md) 3절 8·9단계). 공용 DB(`watt_poc`)에는 인프라가 공용 적재 절차로만 실행한다.
 
