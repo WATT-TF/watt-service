@@ -139,7 +139,12 @@ def main(argv: list[str] | None = None) -> int:
     (args.out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
         json.dumps(
-            {"profile": profile.name, "render": summary["render"], **summary["rerendered_from"]}, ensure_ascii=False
+            {
+                "profile": profile.name,
+                "render": summary["render"],
+                **{k: v for k, v in summary["rerendered_from"].items() if k != "render"},
+            },
+            ensure_ascii=False,
         )
     )
     return 0
