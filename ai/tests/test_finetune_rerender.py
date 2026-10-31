@@ -18,6 +18,7 @@ class _Sample:
     def __init__(self, question, calls):
         self.question, self.calls = question, calls
         self.template_id, self.group, self.split, self.holdout, self.alternatives = "t1", "g", "train", ("alias",), ()
+        self.tags = ()
 
 
 def _record(question, calls):

@@ -1,8 +1,9 @@
 """Qwen3 본 경로 회귀: 모델 프로필 분리 전후로 학습 데이터 바이트가 같아야 한다.
 
-기준 해시는 합성 데이터 e2(프로필 분리 직전 커밋, `feat/ai-p3-a01-e2-data` 749181d)에서 같은 명령
-(`python -m watt_ai.ext.finetune`, 기본 시드)으로 만든 train.jsonl·eval.jsonl 값이다(RUNBOOK 3-E2 표).
-GPU Pod 학습 데이터와 같은 값이어야 RNGD·재학습 비교가 같은 데이터를 쓴다. 이전 기준은 e1(b77dfce, train 24ef0233…).
+기준 해시는 합성 데이터 e3(`feat/ai-p3-a01-e3-count` ee73494, N기 개수 표현 추가)에서 같은 명령
+(`python -m watt_ai.ext.finetune`, 기본 시드)으로 만든 train.jsonl·eval.jsonl 값이다(RUNBOOK 3-E3 표).
+GPU Pod 학습 데이터와 같은 값이어야 RNGD·재학습 비교가 같은 데이터를 쓴다.
+이전 기준은 e2(749181d, train 314a08ed…, eval 같음)와 e1(b77dfce, train 24ef0233…).
 생성기 규칙(템플릿·정답·분할)을 일부러 바꿨거나 제공 데이터(00 설비마스터, 05 공개 질문 — 오염 제거에 쓴다)가
 바뀌었다면 이 값을 새 해시로 바꾸고 PR 본문에 이유를 적는다.
 렌더링 문자열 자체(데이터 없이)는 test_finetune_render.py의 고정 문자열이 확인한다.
@@ -17,7 +18,7 @@ from watt_ai.ext.finetune.__main__ import main
 from watt_data.paths import find_data_dir
 
 BASELINE_SHA256 = {
-    "train.jsonl": "314a08ed758c9aae38c752c73860f6a5be993ff9578860e893a3b902894baedc",
+    "train.jsonl": "1839070cda781b59f702fa8dd01f661b0ca37bb25f9748d2d7c2938cf6dc91cd",
     "eval.jsonl": "f31c37404168695537b49e646acf3e979b1fd41c5f5667d1b108ed359e6f8f81",
 }
 
