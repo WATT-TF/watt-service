@@ -4,7 +4,8 @@
 명시적 입력 오류는 연결 의존 검사를 건너뛰기 전에 실패한다.
 실행: DATABASE_URL=... LOAD_ID=... data/db/.venv/bin/python -m unittest data/db/test_db_contract.py -v
 비교: 값·자료형(int/float/str/bool/null 구분)·목록 순서·해당일자·출처·한계, 그리고 JSON 직렬화 텍스트 전체.
-검토 전(UNREVIEWED) 적재를 대상으로 하므로 require_reviewed=False로 호출하고, 검토 요구 동작은 따로 확인한다.
+동등성은 검토 상태와 상관없이 require_reviewed=False로 호출한다. 검토 요구 동작은 test_load_gate가 LOAD_ID의
+검토 상태(UNREVIEWED면 서비스 조회 거부, REVIEWED면 서비스 조회도 같은 결과)에 따라 확인한다.
 """
 
 import json
@@ -177,13 +178,18 @@ class Contract(unittest.TestCase):
                 d_call()
 
     def test_load_gate(self):
-        with self.assertRaises(db.LoadNotAvailableError):  # 검토 전 적재는 서비스 조회 거부
-            db.get_alert_list(self.conn, LOAD_ID)
-        with self.assertRaises(db.LoadNotAvailableError):
-            db.get_alert_list(self.conn, "no-such-load", None, False)
         with self.conn.cursor() as cur:
+            cur.execute("SELECT upstream_quality FROM pipeline.loads WHERE load_id=%s", (LOAD_ID,))
+            row = cur.fetchone()
             cur.execute("SELECT count(*) FROM pipeline.active_load")
             active = cur.fetchone()[0]
+        if row is not None and row[0] == "REVIEWED":  # 검토 뒤에는 서비스 조회(require_reviewed=True)도 같은 결과
+            self.same(fq.get_alert_list(None, RESULTS), db.get_alert_list(self.conn, LOAD_ID), "list reviewed")
+        else:
+            with self.assertRaises(db.LoadNotAvailableError):  # 검토 전 적재는 서비스 조회 거부
+                db.get_alert_list(self.conn, LOAD_ID)
+        with self.assertRaises(db.LoadNotAvailableError):
+            db.get_alert_list(self.conn, "no-such-load", None, False)
         if active == 0:
             with self.assertRaises(db.LoadNotAvailableError):
                 db.get_active_load(self.conn)
