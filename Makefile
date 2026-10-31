@@ -31,7 +31,7 @@ help:
 	@echo "make up / down    확장 경로 서비스(api·web·postgres·minio) 기동·중지 (+ 버킷 준비)"
 	@echo "make up-all       통합 서버용: 위 + embed (KURE-v1 모델 폴더 EMBED_MODEL_DIR 필요)"
 	@echo "make db-init      서비스 스키마(app·rag·lg)·계정 3개·권한 생성 (반복 실행 안전)"
-	@echo "make db-app-schema 사용자·질의 이력 표(app.users·app.qa_history) 생성 (db-init 뒤, 반복 실행 안전)"
+	@echo "make db-app-schema 사용자·질의 이력·문서 표(app.users·app.qa_history·app.documents) 생성 (db-init 뒤, 반복 실행 안전)"
 	@echo "make user-add LOGIN=… NAME=… [TEAM=…]  로그인 사용자 추가·비밀번호 변경(비밀번호 입력, app.users)"
 	@echo "make user-disable LOGIN=…  사용자 막기(active=false, 기존 로그인 끊김)"
 	@echo "make db-psql      관리자(watt)로 대상 DB 접속"

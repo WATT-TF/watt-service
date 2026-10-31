@@ -76,7 +76,7 @@ services:
       WATT_SESSION_HOURS: ${WATT_SESSION_HOURS:-8}
       WATT_COOKIE_SECURE: ${WATT_COOKIE_SECURE:-false}
       WATT_DEV_USER: ${WATT_DEV_USER:-}
-      # 사용자·질의 이력(app.users·app.qa_history, make db-app-schema). 비밀번호가 비면 api 가 이력 저장을 끈다
+      # 사용자·질의 이력·문서(app.users·app.qa_history·app.documents, make db-app-schema). 비밀번호가 비면 api 가 이력 저장을 끈다
       WATT_DB_HOST: postgres
       WATT_DB_PORT: "5432"
       WATT_DB_NAME: ${WATT_DB_NAME:-watt_local}
