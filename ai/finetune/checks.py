@@ -143,6 +143,17 @@ def measure_lengths(
     )
 
 
+def trainer_prompt(tokenizer: Any, prompt: str) -> str:
+    """학습기에 넣을 프롬프트. 템플릿이 BOS 문자열을 이미 넣었는데 토크나이저도 BOS를 붙이면 BOS가 둘이 된다
+    (서빙은 템플릿 결과를 특수 토큰 없이 토큰화해 하나다). 그런 경우만 문자열 쪽 BOS를 뺀다. BOS가 없는 모델(Qwen)은 그대로."""
+    bos = getattr(tokenizer, "bos_token", None)
+    bos_id = getattr(tokenizer, "bos_token_id", None)
+    if not bos or bos_id is None or not prompt.startswith(bos):
+        return prompt
+    added = tokenizer("a")["input_ids"]
+    return prompt[len(bos) :] if added and added[0] == bos_id else prompt
+
+
 # ── 3. 프롬프트 마스킹 ────────────────────────────────────────────────
 def check_label_mask(
     labels: Sequence[Sequence[int]],

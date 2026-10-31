@@ -33,6 +33,7 @@ from checks import (  # noqa: E402
     check_training_imports,
     estimate_training_hours,
     measure_lengths,
+    trainer_prompt,
 )
 
 LORA_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
@@ -104,7 +105,8 @@ def verify_masking(trainer, tokenizer, records: list[dict]) -> None:
         batch["labels"].tolist(),
         batch["input_ids"].tolist(),
         [count(r["completion"]) for r in records[: len(rows)]],
-        [count(r["prompt"]) for r in records[: len(rows)]],
+        # 학습기가 만드는 토큰 수: 프롬프트는 특수 토큰(BOS)을 붙여 센다
+        [len(tokenizer(trainer_prompt(tokenizer, r["prompt"]))["input_ids"]) for r in records[: len(rows)]],
     )
 
 
@@ -193,7 +195,9 @@ def main(argv: list[str] | None = None) -> int:
         report_to="none",
         seed=args.seed,
     )
-    pick = lambda rs: Dataset.from_list([{"prompt": r["prompt"], "completion": r["completion"]} for r in rs])
+    pick = lambda rs: Dataset.from_list(
+        [{"prompt": trainer_prompt(tokenizer, r["prompt"]), "completion": r["completion"]} for r in rs]
+    )
     trainer = SFTTrainer(
         model=model,
         args=config,

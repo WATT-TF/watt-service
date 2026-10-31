@@ -169,3 +169,22 @@ def test_training_imports_fail_on_build_mismatch_or_missing_attribute():
         modules = _modules()
         del modules["torch"]
         checks.check_training_imports(_Importer(**modules))
+
+
+class _Tok:
+    """BOS를 붙이는 토크나이저(Mistral 계열)와 안 붙이는 토크나이저(Qwen 계열)의 최소 모사."""
+
+    def __init__(self, bos, adds_bos):
+        self.bos_token, self.bos_token_id, self._adds = bos, (1 if bos else None), adds_bos
+
+    def __call__(self, text):
+        return {"input_ids": ([1] if self._adds else []) + [7]}
+
+
+def test_trainer_prompt_drops_template_bos_only_when_the_tokenizer_adds_its_own():
+    from checks import trainer_prompt
+
+    assert trainer_prompt(_Tok("<s>", True), "<s>[AVAILABLE_TOOLS]") == "[AVAILABLE_TOOLS]"  # BOS 둘 방지
+    assert trainer_prompt(_Tok("<s>", True), "[AVAILABLE_TOOLS]") == "[AVAILABLE_TOOLS]"  # 문자열에 BOS가 없으면 그대로
+    assert trainer_prompt(_Tok("<s>", False), "<s>x") == "<s>x"  # 토크나이저가 BOS를 안 붙이면 문자열을 그대로 둔다
+    assert trainer_prompt(_Tok(None, False), "<|im_start|>x") == "<|im_start|>x"  # BOS가 없는 모델(Qwen)
