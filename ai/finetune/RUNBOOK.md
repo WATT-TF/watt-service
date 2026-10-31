@@ -443,24 +443,77 @@ uv run python -m watt_ai.eval.plan_accuracy compare "$E3/base-bf16-gpu_count.jso
 
 - RNGD(4-C)도 `merged_e3_fp8`로 같은 세트를 돈다.
 
-## 3-E4. plan_v1 프롬프트 + e4 데이터 (데이터 생성만, 학습은 별도 결정)
+## 3-E4. plan_v2 프롬프트 + e4 데이터로 학습 → e4 평가
 
-e3 평가에서 나온 보강 후보(RUNBOOK 5절)를 반영한다: 계획 프롬프트 `plan_v1`, N기 샘플을 다른 도구 샘플 **대체가 아닌 추가**로, 개수 표현 없는 본부·설치유형 이름 유지 샘플, 없는 설비 거부 샘플.
-`plan_v1` 규칙은 도구 선언의 인자 정의에서 도출한 일반 규칙이며 공개 질문의 오류를 근거로 하지 않는다. `CURRENT_PLAN`은 `plan_v0`로 두고 `--prompt-version plan_v1`로 고른다(e3 재현 유지).
+e3 평가의 보강 후보(5절)를 반영한 e4: 계획 프롬프트 `plan_v2`, N기 샘플을 다른 도구 샘플 **대체가 아닌 추가**, 개수 표현 없는 본부·설치유형 이름 유지 샘플, 없는 설비 거부 샘플.
+`CURRENT_PLAN`은 `plan_v0`로 두고 `--prompt-version plan_v2`로 고른다(e3 재현 유지). 프롬프트 규칙은 도구 선언의 인자 정의에서 도출한 일반 규칙이며 공개 질문 오류를 근거로 하지 않는다.
 
-```bash
-rm -f out/finetune_e4/.hash_ok
-uv run python -m watt_ai.ext.finetune --out out/finetune_e4 --prompt-version plan_v1 --count-mode add --keep-name-size 200 --ghost-size 200 > gen_e4.json
-```
+**프롬프트 시도 경과(같은 e3 모델 `lora-e3-fp8-rngd`, RNGD, 프롬프트만 바꿔 합성 홀드아웃 800건 strict).** 학습 없이 프롬프트 효과만 본 실험이다.
+e3는 plan_v0로 학습했으므로 학습 때 본 적 없는 프롬프트의 효과로 읽는다(제출 구성이 아니다).
+
+| 프롬프트 | 도구 이름 일치 | 인자 완전 일치 | `get_monthly_series` 인자 / 이름 | `get_smp` 이름 | `get_daily_ranking` 이름 | 공개 20 스키마 유효 |
+|---|---|---|---|---|---|---|
+| plan_v0 | 98.8% | 95.0% | 77.4% / 100% | 100% | 100% | 95% |
+| plan_v1 | 97.6% | 93.5% | 41.9% / 79.0% | 98.5% | 98.6% | 95% |
+| plan_v2 | 97.6% | 96.0% | 91.9% / 100% | 83.8% | 92.8% | 100% |
+
+- plan_v1은 "집계 방식(합계·평균·최댓값·최솟값)을 말했을 때만 aggregation"이라 적어 "최고 달과 최저 달" 질의를 `max`·`min` 두 번 호출로 읽게 했다(이중 호출 13건). plan_v2가 월별 값 도구는 최고·최저 달을 한 번에 돌려준다고 고쳤다.
+- plan_v2의 새 회귀: SMP 최고·최저일 질의를 `get_daily_ranking`으로(11건), "조건인 날 중 상위 N일"을 `get_conditional_summary`로(5건) 부른다. 프롬프트 문구로 더 조이지 않고 e4 학습으로 푼다.
+- 이 800건은 plan_v2를 만들면서 한 번 본 셋이라 개선은 낙관적으로 읽는다. e4 평가는 다른 시드의 합성 평가셋을 더해 확인한다.
+- plan_v1 데이터(`out/finetune_e4`, train `8fe6e94a…`, eval `2794c301…`, eval_count `3900d3e2…`)는 학습에 쓰지 않는다.
+
+**e4 데이터(plan_v2, 2026-10-31 RNGD 서버 생성·검증).**
 
 | 데이터 | train.jsonl (건수) | eval.jsonl (800) | eval_count.jsonl (180) | tools.json |
 |---|---|---|---|---|
-| e4 | `8fe6e94a612ca63d987c0e60c509d6f11af2a17faef0ea07241925f77eff0e10` (4739) | `2794c3018114d4a4a83429602020ce8a2a6053e88b89bd1e0cf23feef34dd042` | `3900d3e20525cea772bbdbd42d7a3e4d591d25e9d4ad861d4c2176373be4150d` | `551c8ffeda9a5e211059cb3d3135ac5491639c11d682779a56ec251902578d25` (e3와 동일) |
+| e4 | `bdef3830b72e78fb6c5fcd882233a684610aa362c8ebe7c52cf4173b8cccd351` (4739) | `8da3da9946343e5bb2ab8d6be615a63006ed5cf20ba0a2eec1965fc8d9de20b9` | `ccdc58321ed541faa4287eb268bb1e0268a5a2ca4e282d3b4ac07013712e1cff` | `551c8ffeda9a5e211059cb3d3135ac5491639c11d682779a56ec251902578d25` (e3와 동일) |
 
 - 학습 구성(`summary.json` `train_composition`): 본체 4000(= e2 학습) + N기 339 + 이름 유지 200 + 없는 설비 거부 200 = 4739. 추가 200건씩은 제안값이다.
-- eval·eval_count의 질문·정답은 e3와 같다(`messages[1:]`·`meta` 비교 `True`). 해시가 다른 것은 system 프롬프트가 plan_v1이기 때문이다.
-  e3 모델에 plan_v1만 적용해 평가하려면 `--data out/finetune_e4`로 `plan_accuracy run`을 돌린다(프롬프트는 데이터 폴더 `summary.json`·jsonl에서 온다). 결과는 e3 열과 eval 버전이 달라 표에 따로 표시한다.
-- 검사: 누출 `True`, 기능 커버리지 `True`, eval_count 커버리지 `True`(2026-10-31, WSL).
+- eval·eval_count의 질문·정답은 e3·e4(plan_v1)와 같다(`messages[1:]`·`meta` 비교 `True`). 해시가 다른 것은 system 프롬프트 때문이다.
+- 검사(생성 직후): 누출 `True`, 기능 커버리지 `True`, eval_count 커버리지 `True`, `render.prompt_version` = `plan_v2`.
+- eval 버전 표기: `eval.jsonl` 평가 `8da3da99·551c8ffe`, `eval_count` 평가 `eval_count:ccdc5832·551c8ffe`.
+
+```bash
+# 노트북: 이 문서 변경이 들어간 커밋을 push하고 값을 확인한다
+git push -u origin feat/ai-p3-a01-model-profiles
+git rev-parse HEAD                                                                       # <e4 커밋>, Pod에 고정할 값
+
+# Pod: e4 커밋으로 옮기고 데이터를 다시 만든다(e2·e3 데이터는 그대로 둔다)
+cd /workspace/watt-service && git fetch origin && git checkout --detach <e4 커밋>
+export WATT_DATA_DIR=/workspace/watt-data UV_CACHE_DIR=/workspace/uv-cache
+uv sync --all-packages
+rm -f out/finetune_e4v2/.hash_ok                                                        # 이전 검증 표시를 먼저 지운다
+uv run python -m watt_ai.ext.finetune --out out/finetune_e4v2 --prompt-version plan_v2 --count-mode add --keep-name-size 200 --ghost-size 200 > /workspace/logs/gen_e4v2.json
+# 네 해시가 모두 맞고 summary 점검이 True여야 학습할 수 있다. 하나라도 다르면 .hash_ok가 생기지 않아 아래 학습 단계가 막힌다
+sha256sum -c - <<'SUMS' && python3 -c "import json; s=json.load(open('out/finetune_e4v2/summary.json')); c=s['count_expression']; ok=[s['leakage']['passed'], s['feature_coverage']['passed'], c['eval_count']['coverage']['passed']]; print(ok, s['render']['prompt_version'], s['train_composition']['train_total']); raise SystemExit(0 if all(ok) and s['render']['prompt_version']=='plan_v2' else 1)" && touch out/finetune_e4v2/.hash_ok && echo "e4 데이터 검증 통과: 학습 진행" || echo "e4 데이터 검증 실패: 여기서 멈춘다(학습 금지)"
+bdef3830b72e78fb6c5fcd882233a684610aa362c8ebe7c52cf4173b8cccd351  out/finetune_e4v2/train.jsonl
+8da3da9946343e5bb2ab8d6be615a63006ed5cf20ba0a2eec1965fc8d9de20b9  out/finetune_e4v2/eval.jsonl
+ccdc58321ed541faa4287eb268bb1e0268a5a2ca4e282d3b4ac07013712e1cff  out/finetune_e4v2/eval_count.jsonl
+551c8ffeda9a5e211059cb3d3135ac5491639c11d682779a56ec251902578d25  out/finetune_e4v2/tools.json
+SUMS
+#   기대 출력: 파일 4개 OK, [True, True, True] plan_v2 4739, "e4 데이터 검증 통과"
+export RUN_ID=p3a01-20261029-8affd65                                                    # e1~e3와 공유(HF 폴더는 _e4로 구분)
+
+# 학습 전 점검 → 학습(e3보다 샘플이 약 18% 많아 약 2시간 안팎, 추정) → 병합 → FP8
+# 아래 학습 명령은 모두 .hash_ok가 있을 때만 실행된다(검증 실패 시 아무것도 실행되지 않는다)
+pkill -f "vllm serve"; sleep 15
+mkdir -p out/lora_e4
+[ -f out/finetune_e4v2/.hash_ok ] && /workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e4v2 \
+  --base /workspace/models/Qwen3-8B --base-id Qwen/Qwen3-8B --out out/lora_e4 --epochs 1 --check-only
+python3 -c "import json; p=json.load(open('out/lora_e4/preflight.json')); print(p['lengths'])"   # 잘리는 샘플 0
+[ -f out/finetune_e4v2/.hash_ok ] && { PYTHONUNBUFFERED=1 nohup /workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e4v2 \
+  --base /workspace/models/Qwen3-8B --base-id Qwen/Qwen3-8B --out out/lora_e4 --epochs 1 > out/lora_e4/train.log 2>&1 &
+  echo $! > out/lora_e4/train.pid; }
+# 끝나면(out/lora_e4/manifest.json 생김)
+/workspace/venv-train/bin/python ai/finetune/merge.py --base /workspace/models/Qwen3-8B --adapter out/lora_e4/adapter --out out/merged_e4
+/workspace/venv-train/bin/python ai/finetune/quantize_fp8.py quantize --source out/merged_e4 \
+  --reference /workspace/models/Qwen3-8B-FP8 --out out/merged_e4_fp8 --device cuda
+```
+
+**e4 평가.** e3 평가(3-E3)와 같은 세트를 `--data out/finetune_e4v2`로 돌린다(합성 홀드아웃·공개 20건·개수 표현). 라벨은 `lora-e4-fp8-rngd`, 출력은 `out/plan_accuracy/e4eval`.
+비교 열은 e3 모델에 plan_v2만 적용한 결과(`lora-e3-fp8-rngd-planv2`, `out/plan_accuracy/e4v2eval`)와 e3 원래 결과다. 읽을 때 확인할 것:
+① `get_smp`·`get_daily_ranking` 도구 이름 일치가 plan_v0 수준(100%)으로 돌아왔는가, ② `get_monthly_series` 이중 호출이 없는가, ③ 공개 20건 스키마 유효 100%가 유지되는가(1문항 차이는 노이즈),
+④ 기존 800건은 낙관적이므로 다른 시드의 합성 평가셋(`--seed`로 새로 생성한 eval)에서도 같은 방향인가.
 
 ## 4. RNGD: 관문(공식 FP8 대 우리 base_fp8) → 기준선·파인튜닝 빌드·평가
 
