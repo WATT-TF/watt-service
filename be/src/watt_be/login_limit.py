@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 import threading
 from collections import defaultdict, deque
 
@@ -20,9 +21,15 @@ class LoginLimiter:
         self._lock = threading.Lock()
 
     def blocked(self, login_id: str, now: float) -> bool:
+        return self.retry_after(login_id, now) > 0
+
+    def retry_after(self, login_id: str, now: float) -> int:
+        """막혀 있으면 풀릴 때까지 남은 초(올림, 최소 1), 아니면 0. 429 응답의 Retry-After 로 쓴다."""
         with self._lock:
             recent = self._trim(login_id, now)
-            return len(recent) >= self._max
+            if len(recent) < self._max:
+                return 0
+            return max(1, math.ceil(recent[-self._max] + self._window - now))
 
     def record_failure(self, login_id: str, now: float) -> None:
         with self._lock:

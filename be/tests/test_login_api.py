@@ -36,6 +36,15 @@ def test_wrong_password_is_401_without_cookie(client):
     assert response.json()["detail"]["error_code"] == "invalid_credentials"
 
 
+def test_locked_login_is_429_with_retry_after(client):
+    for _ in range(5):
+        client.post("/api/auth/login", json={"login_id": "syn-user", "password": "nope-nope"})
+    response = client.post("/api/auth/login", json={"login_id": "syn-user", "password": "syn-password"})
+    detail = response.json()["detail"]
+    assert response.status_code == 429 and detail["error_code"] == "too_many_attempts"
+    assert 0 < detail["retry_after_s"] <= 60 and response.headers["retry-after"] == str(detail["retry_after_s"])
+
+
 def test_logout_clears_cookie(client):
     client.post("/api/auth/login", json={"login_id": "syn-user", "password": "syn-password"})
     assert client.post("/api/auth/logout").status_code == 204

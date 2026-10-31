@@ -70,7 +70,9 @@ def test_too_many_failures_are_blocked():
     limiter, users = LoginLimiter(max_failures=3), FakeUsers()
     for _ in range(3):
         _status(login, "syn-user", "nope-nope", SESSION, users, limiter)
-    assert _status(login, "syn-user", "syn-password", SESSION, users, limiter) == 429
+    with pytest.raises(AuthError) as err:
+        login("syn-user", "syn-password", SESSION, users, limiter)
+    assert err.value.status == 429 and 0 < err.value.retry_after_s <= 60
 
 
 def test_missing_tampered_or_foreign_cookie_is_401():

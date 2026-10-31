@@ -48,6 +48,7 @@ class AskRequest(BaseModel):
 class ErrorBody(BaseModel):
     error_code: str
     message: str
+    retry_after_s: int | None = None  # 429(로그인 잠김)일 때 풀릴 때까지 남은 초. Retry-After 헤더와 같다
 
 
 class HistoryItem(BaseModel):
@@ -86,7 +87,11 @@ def _me(user: User) -> dict[str, Any]:
 
 
 def _http(exc: AuthError) -> HTTPException:
-    return HTTPException(status_code=exc.status, detail={"error_code": exc.code, "message": exc.message})
+    detail: dict[str, Any] = {"error_code": exc.code, "message": exc.message}
+    if exc.retry_after_s is None:
+        return HTTPException(status_code=exc.status, detail=detail)
+    detail["retry_after_s"] = exc.retry_after_s
+    return HTTPException(exc.status, detail=detail, headers={"Retry-After": str(exc.retry_after_s)})
 
 
 def _item(row: StoredRecord) -> dict[str, Any]:

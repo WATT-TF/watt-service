@@ -8,7 +8,7 @@ dev:     WATT_DEV_USER 하나로 본다(로그인 없이 화면을 개발할 때
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import sessions
 from .login_limit import LoginLimiter
@@ -22,6 +22,7 @@ class AuthError(Exception):
     status: int
     code: str
     message: str
+    retry_after_s: int | None = None  # 429 때만. 화면이 남은 시간을 보여 준다
 
 
 UNAUTHENTICATED = AuthError(401, "unauthenticated", "로그인이 필요합니다")
@@ -35,8 +36,8 @@ def login(
 ) -> tuple[User, str]:
     """맞으면 (사용자, 세션 쿠키 값). 없는 아이디와 틀린 비밀번호는 같은 오류·같은 시간으로 답한다."""
     now = time.time()
-    if limiter.blocked(login_id, now):
-        raise TOO_MANY
+    if wait := limiter.retry_after(login_id, now):
+        raise replace(TOO_MANY, retry_after_s=wait)
     if store is None:
         raise STORE_DOWN
     try:

@@ -39,6 +39,17 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "retry_after_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After S"
           }
         },
         "required": [
