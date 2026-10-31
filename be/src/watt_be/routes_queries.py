@@ -13,8 +13,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from watt_contracts import SCHEMA_VERSION
 
 from . import queries
-from .api_common import ErrorBody, get_agent, get_current_user, get_settings, get_store, http_error, require_store
-from .history import HistoryStore, QaRecord
+from .api_common import (
+    ErrorBody,
+    get_agent,
+    get_current_user,
+    get_documents,
+    get_settings,
+    get_store,
+    http_error,
+    require_store,
+)
+from .doc_builders import ref_doc_numbers
+from .documents import DocumentStore
+from .history import HistoryStore, QaRecord, StoredRecord
 from .ports import AgentFailure, AgentPort
 from .queries import QueryInputError, QueryRequest, QueryScope
 from .settings import Settings
@@ -28,8 +39,8 @@ class QueryRef(BaseModel):
     model_config = ConfigDict(extra="allow")
     type: str
     id: str | None = None
-    title: str | None = Field(default=None, description="원본 제목(보관함 API 뒤 채움)")
-    status: str | None = Field(default=None, description="ok | deleted (보관함 API 뒤 채움)")
+    title: str | None = Field(default=None, description="보고서·스크랩의 원본 제목(알림 등은 null)")
+    status: str | None = Field(default=None, description="ok | deleted(원본이 지워짐). 보고서·스크랩만")
 
 
 class Blocked(BaseModel):
@@ -79,6 +90,11 @@ class RecentQueries(BaseModel):
     items: list[RecentQuery]
 
 
+def _result(row: StoredRecord, docs: DocumentStore | None) -> dict[str, Any]:
+    numbers = ref_doc_numbers(row.ref_docs)
+    return queries.result(row, docs.titles(numbers) if docs is not None and numbers else None)
+
+
 def _save(store: HistoryStore, record: QaRecord) -> None:
     try:
         store.save(record)
@@ -98,6 +114,7 @@ def ask_query(
     agent: Annotated[AgentPort, Depends(get_agent)],
     settings: Annotated[Settings, Depends(get_settings)],
     store: Annotated[HistoryStore | None, Depends(get_store)],
+    docs: Annotated[DocumentStore | None, Depends(get_documents)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     try:
@@ -127,7 +144,7 @@ def ask_query(
     row = store.find_query(query_id)
     if row is None:  # 방금 넣은 행이 안 보이면 저장소 문제다
         raise http_error(503, "history_unavailable", "저장한 이력을 다시 읽지 못함")
-    return queries.result(row)
+    return _result(row, docs)
 
 
 @router.get(
@@ -155,9 +172,10 @@ def recent_queries(
 def get_query(
     query_id: str,
     store: Annotated[HistoryStore | None, Depends(get_store)],
+    docs: Annotated[DocumentStore | None, Depends(get_documents)],
     _user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     row = require_store(store).find_query(query_id)
     if row is None:
         raise http_error(404, "not_found", "질의 기록 없음")
-    return queries.result(row)
+    return _result(row, docs)

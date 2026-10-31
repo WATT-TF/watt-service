@@ -1,7 +1,7 @@
-"""데이터 영역 조회(설비 목록·지표별 마지막 자료일). 데이터 스키마는 읽기만 한다(watt_app).
+"""데이터 영역 조회(설비 목록·지표별 마지막 자료일·알림 상세). 데이터 스키마는 읽기만 한다(watt_app).
 
-서비스가 읽는 적재는 pipeline.active_load 가 정하고, 검증(VALIDATED)·검토(REVIEWED)를 통과한 것만 쓴다.
-조건은 watt_data.db.repository.get_active_load(main #60)와 같다. 이 브랜치가 main 위로 올라가면 그 함수로 바꾼다.
+서비스가 읽는 적재는 데이터 쪽 watt_data.db.repository.get_active_load 가 정한다(active_load, 검증·검토 통과분).
+알림 상세는 같은 모듈의 get_alert_detail 결과(data/evidence/ALERT_API.md) 그대로다.
 열 이름은 원본 그대로 한글이다(data/db/schema.sql).
 """
 
@@ -10,14 +10,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol
+
+from watt_data.db import repository
 
 from .db import connect
 from .settings import DBSettings
 
-
-class LoadNotAvailable(RuntimeError):
-    """서비스 적재가 없거나 검증·검토 전."""
+LoadNotAvailable = repository.LoadNotAvailableError  # 서비스 적재가 없거나 검증·검토 전
+AlertNotFound = repository.AlertNotFoundError
 
 
 @dataclass(frozen=True)
@@ -45,11 +46,10 @@ class DataCatalog(Protocol):
 
     def latest_dates(self, until: date) -> LatestDates: ...
 
+    def alert_detail(self, alert_id: str) -> tuple[str, dict[str, Any]]:
+        """(load_id, 알림 상세). 없으면 AlertNotFound."""
+        ...
 
-_ACTIVE = """
-SELECT a.load_id FROM pipeline.active_load a JOIN pipeline.loads l USING (load_id)
- WHERE a.slot = 'service' AND l.status = 'VALIDATED' AND l.upstream_quality = 'REVIEWED'
-"""
 
 _FACILITIES = """
 SELECT f."설비ID", coalesce(c."표시명", f."발전설비명_원본"), f."발전본부", cap."설비용량_kW", span.first_day, span.last_day
@@ -82,10 +82,7 @@ class PgDataCatalog:
         self._db = db
 
     def _active(self, conn) -> str:  # noqa: ANN001 — psycopg.Connection(지연 import)
-        row = conn.execute(_ACTIVE).fetchone()
-        if row is None:
-            raise LoadNotAvailable("서비스 적재가 지정되지 않았거나 검증·검토 전입니다")
-        return str(row[0])
+        return str(repository.get_active_load(conn))
 
     def facilities(self, until: date) -> list[Facility]:
         with connect(self._db) as conn:
@@ -98,3 +95,8 @@ class PgDataCatalog:
             load_id = self._active(conn)
             row = conn.execute(_LATEST, {"load_id": load_id, "until": until}).fetchone()
         return LatestDates(load_id, *row)
+
+    def alert_detail(self, alert_id: str) -> tuple[str, dict[str, Any]]:
+        with connect(self._db) as conn:
+            load_id = self._active(conn)
+            return load_id, repository.get_alert_detail(conn, load_id, alert_id)

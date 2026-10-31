@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
@@ -13,6 +14,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from .basis import PUBLIC_UNTIL, question_scope
+from .doc_builders import ref_status
 from .history import StoredRecord
 
 MAX_REFERENCES = 3
@@ -128,8 +130,8 @@ def state_of(row: StoredRecord) -> str:
     return STATE_BY_ERROR.get(row.error_code, "failed")
 
 
-def result(row: StoredRecord) -> dict[str, Any]:
-    """Q1·Q2 응답. 선택 문서의 제목·삭제 여부(title·status)는 보관함 API 와 함께 채운다(지금은 null)."""
+def result(row: StoredRecord, titles: Mapping[int, tuple[str, bool]] | None = None) -> dict[str, Any]:
+    """Q1·Q2 응답. titles(문서 id → 제목, 지워졌나)로 선택 문서의 title·status 를 채운다. 알림 등은 null."""
     state = state_of(row)
     message = row.error_message or ""
     return {
@@ -139,7 +141,7 @@ def result(row: StoredRecord) -> dict[str, Any]:
         "elapsed_ms": row.elapsed_ms,
         "question": row.question,
         "scope": row.scope,
-        "references": [ref | {"title": None, "status": None} for ref in row.ref_docs or []],
+        "references": [ref_status(ref, titles or {}) for ref in row.ref_docs or []],
         "answer": row.answer if state == "done" else None,
         "blocked": {"retry_count": None, "reason": message, "rule_errors": []} if state == "blocked" else None,
         "error": {"error_code": row.error_code, "message": message} if state == "failed" else None,

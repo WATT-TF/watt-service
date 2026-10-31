@@ -56,3 +56,34 @@ def test_catalog_reads_service_load(db):
     assert all(f.name and f.region for f in facilities)
     latest = catalog.latest_dates(PUBLIC_UNTIL)
     assert latest.load_id and latest.generation is not None and latest.generation <= PUBLIC_UNTIL
+
+
+def test_documents_round_trip_and_delete_rules(db):
+    from watt_be.documents import DeleteForbidden, DocumentFilter, NewDocument, PgDocumentStore
+
+    user = PgUserStore(db).find_active(os.environ["WATT_TEST_USER_LOGIN"])
+    assert user is not None and user.id is not None
+    docs = PgDocumentStore(db)
+    query_id = f"syn-{uuid.uuid4()}"
+    mine = NewDocument(category="question", format="scrap", title=f"합성 스크랩 {query_id}", author_user_id=user.id,
+                       author_name=user.name, author_team=user.team, data_basis={}, source={"type": "queries",
+                       "query_ids": [query_id]}, body={"syn": True})  # fmt: skip
+    auto = NewDocument(category="alarm", format="report", report_kind="incident", title=f"합성 자동 {query_id}",
+                       author_user_id=None, author_name="WATT AGENT", author_team=None, data_basis={}, source={},
+                       body={}, is_auto=True)  # fmt: skip
+    mine_id, auto_id = docs.add(mine), docs.add(auto)
+    page = docs.list(DocumentFilter(user.id, user.team, q=query_id))
+    assert {d.id for d in page.items} == {mine_id, auto_id}  # 자동 보고서는 늘 보인다
+    history = PgHistoryStore(db)
+    history.save(QaRecord(query_id=query_id, question="합성", user=user, auth_method="dev", answer_schema="v",
+                          elapsed_ms=1, ext_llm_model="m", answer={"status": "answered"}))  # fmt: skip
+    assert history.find_query(query_id).document_ids == (f"doc_{mine_id}",)  # 역조회
+    with pytest.raises(DeleteForbidden):
+        docs.delete([mine_id, auto_id], user.id)  # 자동 보고서가 섞이면 아무것도 안 지움
+    assert docs.get(mine_id) is not None
+    with pytest.raises(DeleteForbidden):
+        docs.delete([mine_id], user.id + 100000)  # 남의 문서
+    assert docs.delete([mine_id], user.id) == 1
+    assert docs.delete([mine_id], user.id) == 0  # 이미 지운 문서
+    assert docs.get(mine_id) is None and docs.titles([mine_id]) == {mine_id: (mine.title, True)}
+    assert history.find_query(query_id).document_ids == ()

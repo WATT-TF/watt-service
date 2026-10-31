@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from . import auth
 from .auth import AuthError
 from .catalog import DataCatalog
+from .documents import DocumentStore
 from .history import HistoryStore
 from .ports import AgentPort, InProcessAgent
 from .sessions import COOKIE_NAME
@@ -53,6 +54,10 @@ def get_user_store(request: Request) -> UserStore | None:
 
 def get_catalog(request: Request) -> DataCatalog | None:
     return request.app.state.catalog
+
+
+def get_documents(request: Request) -> DocumentStore | None:
+    return request.app.state.documents
 
 
 def get_current_user(
