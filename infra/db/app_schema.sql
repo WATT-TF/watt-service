@@ -1,5 +1,5 @@
 -- make db-app-schema: 확장 경로 사용자·질의 이력 표. 관리자(watt)가 실행한다. 반복 실행 안전.
--- 주인 watt. app 표 권한은 이 파일이 표마다 정한다(db_init.sql 은 이미 있는 app 표 권한을 건드리지 않는다):
+-- 주인 watt. app 표 권한은 이 파일이 표마다 정한다(db_init.sql 은 app 표 권한·기본 권한을 주지 않는다):
 -- 이력은 추가·조회만, 사용자 목록은 조회만(관리는 관리자 make user-add·user-disable), 읽기 계정에 비밀번호 해시 숨김.
 -- 끝에 app_privilege_check.sql 로 확인한다(make smoke 도 같은 확인을 한다).
 -- 로그인은 api 가 password_hash 로 확인하고 서명된 세션 쿠키를 준다(be/src/watt_be/auth.py·passwords.py).
@@ -53,7 +53,13 @@ CREATE INDEX IF NOT EXISTS qa_history_user_id_idx ON app.qa_history (user_id);
 
 -- 책임 소재: 서비스 계정은 이력을 고치거나 지울 수 없고, 사용자 목록을 바꿀 수 없다.
 -- 먼저 모두 거두고 필요한 것만 다시 준다(반복 실행해도 결과가 같다)
+-- 예전 db-init 이 app 에 남긴 기본 권한도 거둔다. db-init 을 다시 돌리지 않는 DB(공용 watt_poc)도 여기서 정리된다.
+-- 남아 있으면 이 파일을 거치지 않은 새 app 표가 처음부터 watt_app 수정·삭제 가능해진다
+ALTER DEFAULT PRIVILEGES FOR ROLE watt IN SCHEMA app REVOKE ALL ON TABLES FROM watt_app, watt_readonly;
+ALTER DEFAULT PRIVILEGES FOR ROLE watt IN SCHEMA app REVOKE ALL ON SEQUENCES FROM watt_app, watt_readonly;
 REVOKE ALL ON app.qa_history, app.users FROM watt_app, watt_readonly;
+-- id 는 GENERATED ALWAYS AS IDENTITY 라 추가할 때 시퀀스 권한이 필요 없다. 기본 권한으로 받은 시퀀스 권한도 거둔다
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA app FROM watt_app, watt_readonly;
 GRANT SELECT, INSERT ON app.qa_history TO watt_app;
 GRANT SELECT ON app.users TO watt_app;
 GRANT SELECT ON app.qa_history TO watt_readonly;
