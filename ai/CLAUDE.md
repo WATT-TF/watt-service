@@ -31,6 +31,8 @@ watt_ai/core/
 ├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가)
 ├─ execution.py      ToolCall → watt_data.query 레지스트리 실행
 ├─ assembly.py       ToolResult 병합 → 06 답(figures·evidence·status)
+├─ derived.py        파생 차·비율 figure(같은 종류 호출 정확히 2개, 계산은 data 순수 함수)
+├─ figures.py        figure 한 줄 타입
 ├─ summary.py        템플릿 요약·거부 대안 문장
 ├─ answers.py        06 검증(스키마·수치 추적·caveat)
 ├─ runlog.py         logs/ JSONL
