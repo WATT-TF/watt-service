@@ -84,6 +84,7 @@ def detail(rec: LogRecord, titles: Mapping[int, tuple[str, bool]]) -> dict[str, 
             "prompt_version": rec.prompt_version,
             "latency_ms": rec.elapsed_ms,
             "retry_count": retry_count(rec.answer) if rec.answer is not None else None,
+            "agent_question": _from_run_log(rec.run_log, "agent_question"),  # ai 에 넘긴 문장 그대로
         },
         "data_scope": question_scope(),
         "validation": rec.validation,

@@ -971,7 +971,7 @@
           },
           "env": {
             "additionalProperties": true,
-            "description": "model·ext_llm_model·prompt_version·latency_ms·retry_count",
+            "description": "model·ext_llm_model·prompt_version·latency_ms·retry_count·agent_question(ai 에 넘긴 문장)",
             "title": "Env",
             "type": "object"
           },

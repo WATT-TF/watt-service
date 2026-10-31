@@ -123,3 +123,49 @@ def test_recent_queries_mine_by_default():
     assert [i["question"] for i in items] == ["내 질문"] and items[0]["answer_summary"] == "합성 요약"
     everyone = mine.get("/api/queries", params={"mine": "false", "limit": 4}).json()["items"]
     assert [i["question"] for i in everyone] == ["내 질문", "남의 질문"]
+
+
+class ContextCatalog:
+    def alert_detail(self, alert_id):
+        if alert_id != "A-1":
+            from watt_be.catalog import AlertNotFound
+
+            raise AlertNotFound(alert_id)
+        return "load-x", {"type_label": "합성 유형", "facility": {"id": "XA-PV01"},
+                          "period": {"start": "2025-01-05", "end": "2025-01-07"}}  # fmt: skip
+
+
+class ContextDocs:
+    def get(self, number):
+        from watt_be.documents import StoredDocument
+
+        if number != 3:
+            return None
+        return StoredDocument(3, "question", "scrap", None, "t", 7, "가", None, False, datetime(2026, 1, 1, tzinfo=UTC),
+                              body={"figures": [{"facility_id": "XB-PV02", "period_start": "2025-02-01",
+                                                 "period_end": "2025-02-28"}]})  # fmt: skip
+
+    def titles(self, ids):
+        return {}
+
+
+def test_references_are_sent_as_conditions_and_recorded():
+    from watt_be.api_common import get_catalog, get_documents
+
+    store, agent = FakeStore(), FakeAgent(result=ANSWER)
+    app = create_app()
+    overrides = {get_agent: agent, get_store: store, get_current_user: ME, get_catalog: ContextCatalog(),
+                 get_documents: ContextDocs()}  # fmt: skip
+    for dep, value in overrides.items():
+        app.dependency_overrides[dep] = (lambda v: lambda: v)(value)
+    refs = [{"type": "alarm", "id": "A-1"}, {"type": "scrap", "id": "doc_3"}, {"type": "alarm", "id": "missing"}]
+    response = TestClient(app).post("/api/queries", json={"question": "합성 질의", "references": refs})
+    assert response.status_code == 200
+    assert agent.questions[0].splitlines() == [
+        "[참고] 알림 합성 유형 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
+        "[참고] 스크랩 · 설비 XB-PV02 · 기간 2025-02-01~2025-02-28",
+        "[참고] 알림 missing",
+        "합성 질의",
+    ]
+    assert store.records[0].run_log == {"agent_question": agent.questions[0]}
+    assert store.records[0].question == "합성 질의"  # 이력의 질문은 원문

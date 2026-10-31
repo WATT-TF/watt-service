@@ -84,7 +84,9 @@ class LogDetail(BaseModel):
     result: Result
     scope: dict[str, Any] | None
     references: list[dict[str, Any]]
-    env: dict[str, Any] = Field(description="model·ext_llm_model·prompt_version·latency_ms·retry_count")
+    env: dict[str, Any] = Field(
+        description="model·ext_llm_model·prompt_version·latency_ms·retry_count·agent_question(ai 에 넘긴 문장)"
+    )
     data_scope: dict[str, Any]
     validation: dict[str, Any] | None
     attempts: list[dict[str, Any]] | None = Field(description="ai 로그(X06) 뒤 채움. null 이면 표를 숨김")

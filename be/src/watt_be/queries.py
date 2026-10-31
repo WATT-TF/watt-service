@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from .basis import PUBLIC_UNTIL, question_scope
 from .doc_builders import ref_status
 from .history import StoredRecord
+from .ref_context import RefContext, line
 
 MAX_REFERENCES = 3
 # AgentFailure 코드 → 결과 상태. 검증을 통과하지 못한 답은 '답변 차단', 나머지는 '시스템 오류'.
@@ -95,22 +96,26 @@ def _describe(ref: Reference) -> str:
         case "alarm":
             return f"알림 {ref.id}"
         case "smp":
-            return f"SMP({ref.smp_kind}) {_span(ref.start, ref.end)}"
+            return f"SMP({ref.smp_kind}) · 기간 {_span(ref.start, ref.end)}"
         case "efos":
-            return f"발전 현황 {facilities}{_span(ref.start, ref.end)}"
+            return f"발전 현황 · {facilities}기간 {_span(ref.start, ref.end)}"
         case _:
             return f"{'보고서' if ref.type == 'report' else '스크랩'} {ref.id}"
 
 
-def agent_question(body: QueryRequest) -> str:
-    """ai 에 넘길 문장: 조건·선택 문서를 한 줄씩 질문 앞에 붙인다."""
+def agent_question(body: QueryRequest, contexts: Mapping[int, RefContext] | None = None) -> str:
+    """ai 에 넘길 문장: 조건·선택 문서를 한 줄씩 질문 앞에 붙인다.
+
+    contexts(references 순번 → 원본에서 꺼낸 설비·기간)가 있으면 그 줄로 쓴다(ref_context.py). 없으면 ID 만 쓴다."""
     lines = []
     if body.scope is not None:
         parts = [f"설비 {', '.join(body.scope.facility_ids)}" if body.scope.facility_ids else "설비 전체"]
         if body.scope.period is not None:
             parts.append(f"기간 {_span(body.scope.period.start, body.scope.period.end)}")
         lines.append(f"[조건] {' · '.join(parts)}")
-    lines += [f"[참고] {_describe(ref)}" for ref in body.references or []]
+    contexts = contexts or {}
+    for n, ref in enumerate(body.references or []):
+        lines.append(f"[참고] {line(contexts[n]) if n in contexts else _describe(ref)}")
     return "\n".join([*lines, body.question])
 
 

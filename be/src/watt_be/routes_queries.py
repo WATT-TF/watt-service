@@ -12,10 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from watt_contracts import SCHEMA_VERSION
 
-from . import queries
+from . import queries, ref_context
 from .api_common import (
     ErrorBody,
     get_agent,
+    get_catalog,
     get_current_user,
     get_documents,
     get_settings,
@@ -23,11 +24,13 @@ from .api_common import (
     http_error,
     require_store,
 )
-from .doc_builders import ref_doc_numbers
+from .catalog import AlertNotFound, DataCatalog
+from .doc_builders import parse_doc_id, ref_doc_numbers
 from .documents import DocumentStore
 from .history import HistoryStore, QaRecord, StoredRecord
 from .ports import AgentFailure, AgentPort
 from .queries import QueryInputError, QueryRequest, QueryScope
+from .ref_context import RefContext
 from .settings import Settings
 from .users import User
 
@@ -95,6 +98,25 @@ def _result(row: StoredRecord, docs: DocumentStore | None) -> dict[str, Any]:
     return queries.result(row, docs.titles(numbers) if docs is not None and numbers else None)
 
 
+def _contexts(body: QueryRequest, catalog: DataCatalog | None, docs: DocumentStore | None) -> dict[int, RefContext]:
+    """선택 문서마다 원본에서 설비·기간을 꺼낸다. 원본이 없거나 읽기에 실패하면 그 문서는 ID 만 넘긴다."""
+    out: dict[int, RefContext] = {}
+    for n, ref in enumerate(body.references or []):
+        try:
+            if ref.type == "alarm" and catalog is not None and ref.id:
+                out[n] = ref_context.from_alert(catalog.alert_detail(ref.id)[1])
+            elif ref.type in ("report", "scrap") and docs is not None:
+                number = parse_doc_id(ref.id or "")
+                doc = docs.get(number) if number is not None else None
+                if doc is not None:
+                    out[n] = ref_context.from_document(doc)
+        except AlertNotFound:
+            continue
+        except Exception:
+            log.warning("선택 문서 조건 읽기 실패 type=%s id=%s", ref.type, ref.id, exc_info=True)
+    return out
+
+
 def _save(store: HistoryStore, record: QaRecord) -> None:
     try:
         store.save(record)
@@ -115,6 +137,7 @@ def ask_query(
     settings: Annotated[Settings, Depends(get_settings)],
     store: Annotated[HistoryStore | None, Depends(get_store)],
     docs: Annotated[DocumentStore | None, Depends(get_documents)],
+    catalog: Annotated[DataCatalog | None, Depends(get_catalog)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     try:
@@ -123,6 +146,7 @@ def ask_query(
         raise http_error(exc.status, exc.code, exc.message) from exc
     store = require_store(store)
     query_id = str(uuid.uuid4())
+    question = queries.agent_question(body, _contexts(body, catalog, docs))
     base = {
         "query_id": query_id,
         "question": body.question,
@@ -132,10 +156,11 @@ def ask_query(
         "ext_llm_model": settings.ext_llm.model,
         "scope": queries.scope_json(body),
         "ref_docs": queries.refs_json(body),
+        "run_log": {"agent_question": question},  # ai 에 넘긴 문장 그대로(조건·참고 줄 포함). L3 env 에 보인다
     }
     started = time.perf_counter()
     try:
-        answer = agent.ask(query_id, queries.agent_question(body))
+        answer = agent.ask(query_id, question)
         outcome: dict[str, Any] = {"answer": answer}
     except AgentFailure as exc:
         outcome = {"error_code": exc.code, "error_message": exc.message}
