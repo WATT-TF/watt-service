@@ -20,9 +20,10 @@ from pathlib import Path
 from watt_ai.eval.leakage_synthetic import audit_synthetic_questions, too_close_filter
 from watt_data.paths import find_data_dir, public_questions_path
 
-from .count_eval import count_summary, generate_count_eval
+from .compose import build_datasets
+from .count_eval import count_summary
 from .dataset import summarize, to_record
-from .generate import GenerationConfig, generate
+from .generate import GenerationConfig
 from .lexicon import check_lexicon
 from .profile import DEFAULT_PROFILE, load_profile
 from .prompt import system_prompt
@@ -78,11 +79,9 @@ def main(argv: list[str] | None = None) -> int:
 
     records = _public_records()
     close = too_close_filter(records) if records else None
-    result = generate(vocab, config, reject=close)
+    datasets = build_datasets(vocab, config, TEMPLATES, reject=close)
+    result, eval_count, rejected_count = datasets.generated, datasets.eval_count, datasets.rejected_count
     train, eval_samples = result.train, result.eval
-    eval_count, rejected_count = generate_count_eval(
-        vocab, config, TEMPLATES, {s.question for s in [*train, *eval_samples]}, reject=close
-    )
     prompt = system_prompt(vocab, args.prompt_version)
     system = prompt.text
     args.out.mkdir(parents=True, exist_ok=True)
@@ -106,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         templates=TEMPLATES,
         profile=profile,
     )
+    summary["train_composition"] = datasets.composition
     summary["count_expression"] = count_summary(vocab, config, train, eval_count, TEMPLATES, rejected_count)
     if records:
         summary["leakage"] = audit_synthetic_questions(

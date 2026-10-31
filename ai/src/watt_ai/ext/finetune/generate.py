@@ -26,6 +26,7 @@ from watt_data.query.selection import expand_facilities
 from .slots import SlotSampler
 from .templates import TEMPLATES, Call, Template
 from .templates.counted import COUNT_GROUP
+from .templates.extras import EXTRA_GROUPS
 from .vocab import Vocabulary
 
 REFUSE_GROUP = "refuse"
@@ -45,6 +46,10 @@ class GenerationConfig:
     # 학습 샘플 중 개수 표현("N기") 질의 비율. 근거는 summary.json `count_expression`
     count_ratio: float = 0.08
     eval_count_size: int = 180  # 개수 표현 평가 세트(eval_count.jsonl) 건수. 0이면 만들지 않는다
+    # replace: 개수 표현이 train_size 안에서 다른 샘플을 대체(e3). add: train_size는 개수 표현 없이 채우고 개수 표현을 더한다(e4)
+    count_mode: str = "replace"
+    keep_name_size: int = 0  # add 전용: 개수 표현 없는 본부·설치유형 질의(이름 유지) 추가 건수
+    ghost_size: int = 0  # add 전용: 없는 설비 거부 추가 건수
 
 
 @dataclass(frozen=True)
@@ -260,7 +265,10 @@ def generate(
     train_pool = [
         t
         for t in templates.values()
-        if t.template_id not in plan.eval_templates and not t.eval_only and t.group != COUNT_GROUP
+        if t.template_id not in plan.eval_templates
+        and not t.eval_only
+        and t.group != COUNT_GROUP
+        and t.group not in EXTRA_GROUPS
     ]
     rng = _seeded(config.seed, "train")
     train = _draw(

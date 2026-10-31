@@ -8,6 +8,7 @@ import pytest
 from watt_ai.ext.finetune.generate import CallChecker, GenerationConfig, generate, plan_holdout
 from watt_ai.ext.finetune.lexicon import check_lexicon
 from watt_ai.ext.finetune.templates import TEMPLATES, Call
+from watt_ai.ext.finetune.templates.extras import EXTRA_GROUPS
 from watt_ai.ext.finetune.vocab import build_vocabulary, load_vocabulary
 from watt_data.paths import find_data_dir
 from watt_data.query import registry
@@ -200,4 +201,8 @@ def test_train_only_templates_change_neither_holdout_nor_eval(vocab, result):
     train_only = {tid for tid, t in TEMPLATES.items() if t.train_only}
     assert not train_only & result.plan.eval_templates
     assert not any(s.template_id in train_only for s in result.eval)
-    assert train_only <= {s.template_id for s in result.train}
+    drawn = {
+        tid for tid in train_only if TEMPLATES[tid].group not in EXTRA_GROUPS
+    }  # 추가 템플릿은 compose가 따로 뽑는다
+    assert drawn <= {s.template_id for s in result.train}
+    assert not {s.template_id for s in result.train} & (train_only - drawn)
