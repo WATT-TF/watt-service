@@ -85,7 +85,7 @@
 | 8 | 검토 담당(적재 계정 연결) | `UPDATE pipeline.loads SET upstream_quality='REVIEWED' WHERE load_id='<load_id>' AND status='VALIDATED';` | 사람이 근거 기록을 검토한 뒤에만 실행 |
 | 9 | `watt_loader` | `psql "$DATABASE_URL" -X -v load_id='<load_id>' -f data/db/activate.sql` | 검토 전이면 거부(종료코드 3). TEMP가 필요하다 |
 
-적재·활성화·스키마 전환은 같은 advisory lock(87001401)을 쓴다. 로컬 임시 DB 초기화는 기존 create 모드(`data/db/scripts/pg16_check.sh`) 그대로다.
+적재·활성화·스키마 전환은 같은 advisory lock(87001401)을 쓴다(리플레이는 따로 87001402, 아래 8절). 로컬 임시 DB 초기화는 기존 create 모드(`data/db/scripts/pg16_check.sh`) 그대로다.
 
 ## 4. 이미 데이터가 있는 DB
 
@@ -134,3 +134,12 @@
 - **기존 쓰기 권한:** `grant_data_read.sql`은 권한을 더하기만 한다. 조회 계정에 이미 있던 쓰기·DDL 권한은 남는다.
   - 기존 DB에 적용하기 전에 데이터 스키마 4개의 유효 권한(직접·PUBLIC·상속)을 점검한다.
   - 예상 밖 권한이 있으면 관리자가 확인할 때까지 멈춘다.
+
+## 8. 리플레이 표(`replay_schema.sql`, 2026-10-31 추가)
+
+- `replay_schema.sql`은 `uv run python -m watt_data.replay.schema`의 출력이다. 직접 고치지 않고 생성기를 고친 뒤 다시 만든다(`data/tests/test_replay_schema.py`가 같은지 확인).
+- 순서: 인프라 `make db-replay-init`(`WATT_REPLAY_MODE=on`, `watt_replay` 계정·빈 `replay` 스키마) → `watt_replay`로 `psql "$WATT_REPLAY_DATABASE_URL" -X -f data/db/admin/replay_schema.sql`(관리자로 돌릴 때는 맨 앞에 `SET ROLE watt_replay;`, 아니면 거부) → `make smoke`(권한 점검 on) → CLI `reset`·`advance`.
+- 표 주인은 `watt_replay`. `watt_app`·`watt_readonly`에는 스키마 USAGE와 `replay.v_*` 뷰 SELECT만 준다. 뷰는 현재 세대·공개 상한 이하만 보여 준다. 원본 표·함수 권한은 없고, 함수(`request_step`)는 만들지 않는다.
+- 진행·초기화는 advisory lock 87001402를 기다리지 않고 잡는다(사용 중이면 종료코드 3). 적재·활성화(87001401)와 서로 막지 않는다.
+- 자료 행은 `replay.published_days`를 외래 키로 가진다. 공개하지 않은 날짜의 행은 넣을 수 없다.
+- 로컬 검증: `data/db/scripts/replay_pg16_check.sh [제공 폴더]`(임시 PostgreSQL 16 컨테이너, `test_replay_db.py` 9개 + 권한 점검 on + 잘못 준 권한 감지).

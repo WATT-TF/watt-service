@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 import pytest
 
@@ -89,5 +91,31 @@ def smp_row() -> Callable[..., str]:
         unknown = set(values) - set(SMP_COLUMNS)
         assert not unknown, unknown
         return ",".join([day, *(values.get(column, "") for column in SMP_COLUMNS)])
+
+    return build
+
+
+@pytest.fixture
+def replay_files(tmp_path) -> Callable[..., Path]:
+    """리플레이 입력용 제공 폴더(00~04, 실제 파일과 같은 열). 행은 {열: 값}, 주지 않은 열은 빈 값."""
+    from watt_data.replay.tables import GENERATION, INTEGRATED, SMP, WEATHER
+
+    master = ("설비ID", "발전설비명_원본", "사업현황_사업명", "발전본부", "설치유형_추정", "기간시작", "기간종료")
+    headers = {
+        "00": master,
+        "01": GENERATION.column_names,
+        "02": WEATHER.column_names,
+        "03": (*SMP.column_names, *(f"{h:02}시" for h in range(1, 25))),
+        "04": INTEGRATED.column_names,
+    }
+
+    def build(facilities: Sequence[dict], generation=(), weather=(), smp=(), integrated=()) -> Path:
+        rows = {"00": facilities, "01": generation, "02": weather, "03": smp, "04": integrated}
+        for prefix, name in FILES.items():
+            with (tmp_path / name).open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=headers[prefix], restval="")
+                writer.writeheader()
+                writer.writerows(rows[prefix])
+        return tmp_path
 
     return build
