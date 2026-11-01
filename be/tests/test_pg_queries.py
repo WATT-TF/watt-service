@@ -69,7 +69,8 @@ def test_documents_round_trip_and_delete_rules(db):
                        author_name=user.name, author_team=user.team, data_basis={}, source={"type": "queries",
                        "query_ids": [query_id]}, body={"syn": True})  # fmt: skip
     auto = NewDocument(category="alarm", format="report", report_kind="incident", title=f"합성 자동 {query_id}",
-                       author_user_id=None, author_name="WATT AGENT", author_team=None, data_basis={}, source={},
+                       author_user_id=None, author_name="WATT AGENT", author_team=None, data_basis={},
+                       source={"report_key": uuid.uuid4().hex * 2},  # 자동 보고서는 고유 키 필수(#93 제약·유일 인덱스)
                        body={}, is_auto=True)  # fmt: skip
     mine_id, auto_id = docs.add(mine), docs.add(auto)
     page = docs.list(DocumentFilter(user.id, user.team, q=query_id))

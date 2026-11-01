@@ -65,6 +65,9 @@ class Settings:
     plan_prompt_version: str  # EXT_PLAN_PROMPT_VERSION(비우면 devcore 기본 plan_v2). 모델의 학습 판과 같아야 한다
     db: DBSettings
     auth: AuthSettings
+    replay_mode: str = (
+        "off"  # WATT_REPLAY_MODE. on: 리플레이 시계(replay.v_clock) / off: 비상 경로(일반 모드, 기준일 고정)
+    )
 
 
 def _planner_llm(env: Mapping[str, str]) -> PlannerLLMSettings:
@@ -104,6 +107,7 @@ def load_settings() -> Settings:
             cookie_secure=env.get("WATT_COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes"),
             dev_user=env.get("WATT_DEV_USER", "").strip(),
         ),
+        replay_mode=env.get("WATT_REPLAY_MODE", "off").strip().lower() or "off",
     )
 
 
@@ -113,6 +117,8 @@ def check_startup(settings: Settings) -> None:
         raise SettingsError("EXT_LLM_MODEL이 비어 있습니다. 시연 앱은 확장 모델(EXT_LLM_*)로만 답합니다")
     if not settings.ext_llm.base_url:
         raise SettingsError("EXT_LLM_BASE_URL이 비어 있습니다")
+    if settings.replay_mode not in ("on", "off"):
+        raise SettingsError(f"WATT_REPLAY_MODE는 on 또는 off입니다: {settings.replay_mode}")
     if settings.planner not in PLANNERS:
         raise SettingsError(f"WATT_AGENT_PLANNER는 rule 또는 llm입니다: {settings.planner}")
     if settings.planner == "llm":

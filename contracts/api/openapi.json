@@ -1009,6 +1009,18 @@
             "description": "공개 상한 날까지 마지막으로 기록된 설비용량(01)",
             "title": "Capacity Kw"
           },
+          "capacity_record_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "용량을 기록한 날(공개 상한 이하 마지막 기록, 없으면 첫 기록일)",
+            "title": "Capacity Record Date"
+          },
           "data_end": {
             "anyOf": [
               {
@@ -1052,6 +1064,7 @@
           "name",
           "region",
           "capacity_kw",
+          "capacity_record_date",
           "data_start",
           "data_end"
         ],
@@ -2310,6 +2323,50 @@
         "title": "Reference",
         "type": "object"
       },
+      "ReplayState": {
+        "properties": {
+          "as_of_date": {
+            "description": "가상 기준일",
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
+          "public_until": {
+            "description": "공개 상한(기준일 − 1)",
+            "title": "Public Until",
+            "type": "string"
+          },
+          "reset_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이 세대를 만든 reset 의 기준일",
+            "title": "Reset As Of"
+          },
+          "updated_at": {
+            "description": "시계가 마지막으로 움직인 시각",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "generation",
+          "as_of_date",
+          "public_until",
+          "updated_at",
+          "reset_as_of"
+        ],
+        "title": "ReplayState",
+        "type": "object"
+      },
       "ReportCreatedBody": {
         "properties": {
           "attempt_id": {
@@ -2621,15 +2678,13 @@
           "replay": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ReplayState"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "리플레이 상태. 일반 모드면 null",
-            "title": "Replay"
+            "description": "리플레이 상태. 일반 모드(WATT_REPLAY_MODE=off)면 null"
           }
         },
         "required": [
@@ -3679,6 +3734,16 @@
             },
             "description": "Forbidden"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4182,7 +4247,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "설비 목록(설비 체크박스·칩)",
+        "summary": "설비 목록(설비 체크박스·칩). 공개 상한까지 첫 기록이 있는 설비만, 용량은 그날까지 마지막 기록",
         "tags": [
           "catalog"
         ]

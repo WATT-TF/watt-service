@@ -6,7 +6,8 @@
 - 본문 숫자는 data 함수만 만든다. be는 고치지 않고 duplicate_key 검사 결과만 채운다(수동은 중복 제약 없음 → not_applicable).
 - 요청 검증(기간·설비)도 data 함수 안에서 일어나 시작 기록 뒤에야 알 수 있다 → 실패 기록 stage=request 로 닫는다.
   절(sections)은 be가 먼저 걸러 기록 없이 422로 돌려준다.
-- 지금은 비상 경로(off)만: 자료는 제공 파일, 알림은 서비스 적재. 리플레이 모드는 basis 시계와 함께 붙인다.
+- 기준일·알림 출처는 지금 시계(basis.Clock)를 따른다. 리플레이면 mode="replay"·as_of=가상 기준일(공개 상한 = 기준일 − 1),
+  알림은 리플레이 뷰. 비상 경로(off)면 mode="normal", 알림은 서비스 적재.
 
 출력(export)은 저장된 본문을 그대로 그린다(report_export). 출력마다 새 attempt_id 로 exported | failed(export_html·export_pdf).
 저장된 본문은 출력이 실패해도 그대로 둔다.
@@ -25,6 +26,7 @@ from watt_contracts import report_body_errors
 from watt_data.report import ReportCheckFailed, ReportRequestError, build_report_body
 
 from . import report_export
+from .basis import Clock
 from .doc_builders import report_document
 from .documents import StoredDocument
 from .report_alerts import ReportAlertSource
@@ -112,13 +114,13 @@ class ReportService:
                                           "bytes": len(content)}))  # fmt: skip
         return ExportFile(content, media, report_export.filename(body, fmt))
 
-    def create(self, req: ReportRequest, user: User, data_basis: dict[str, Any]) -> ReportCreated:
+    def create(self, req: ReportRequest, user: User, data_basis: dict[str, Any], clock: Clock) -> ReportCreated:
         if req.kind != "weekly":
             raise ReportFailure(501, "not_implemented", "월간 보고서는 본문 함수(P3-D04)가 생긴 뒤 붙입니다")
         bad = sorted(set(req.sections) - set(OPTIONAL_SECTIONS))
         if bad:
             raise ReportFailure(422, "section_invalid", f"끌 수 있는 절은 daily·facility 뿐입니다: {bad}")
-        alerts = self._alerts.snapshot()  # 서비스 적재가 없으면 LoadNotAvailable(라우터가 503)
+        alerts = self._alerts.snapshot(clock)  # 비상 경로에서 서비스 적재가 없으면 LoadNotAvailable(라우터가 503)
         attempt = uuid4()
         base = ReportEvent(attempt, "started", "manual", req.kind, req.period_start, user_id=user.id)
         try:
@@ -126,7 +128,7 @@ class ReportService:
         except Exception as exc:
             log.exception("보고서 시작 기록 실패")
             raise ReportFailure(503, "storage_unavailable", "실행 기록을 남길 수 없습니다") from exc
-        body = self._body(req, alerts, base)
+        body = self._body(req, alerts, base, clock)
         key = body["basis"]["report_key"]
         self._event(ReportEvent(attempt, "validated", "manual", req.kind, req.period_start, key, user_id=user.id,
                                 detail={"verification": body["verification"]}))  # fmt: skip
@@ -139,10 +141,11 @@ class ReportService:
             self._fail(base, "save", "storage_unavailable", "저장 실패")
             raise ReportFailure(503, "storage_unavailable", "보고서를 저장하지 못했습니다") from exc
 
-    def _body(self, req: ReportRequest, alerts, base: ReportEvent) -> dict[str, Any]:  # noqa: ANN001
+    def _body(self, req: ReportRequest, alerts, base: ReportEvent, clock: Clock) -> dict[str, Any]:  # noqa: ANN001
         ids: Sequence[str] | None = list(req.facility_ids) if req.facility_ids is not None else None
+        mode = {"mode": "replay", "as_of": clock.as_of_date} if clock.replay else {"mode": "normal"}
         try:
-            body = self._build(req.kind, req.period_start, ids, list(req.sections), mode="normal", alerts=alerts)
+            body = self._build(req.kind, req.period_start, ids, list(req.sections), alerts=alerts, **mode)
         except ReportRequestError as exc:
             self._fail(base, "request", exc.code, exc.message)
             raise ReportFailure(422, exc.code, exc.message) from exc

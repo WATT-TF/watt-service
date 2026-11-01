@@ -18,6 +18,7 @@ from .api_common import (
     AnswerScope,
     ErrorBody,
     get_catalog,
+    get_clock,
     get_current_user,
     get_documents,
     get_store,
@@ -182,11 +183,12 @@ def create_scraps(
     store: Annotated[DocumentStore | None, Depends(get_documents)],
     history: Annotated[HistoryStore | None, Depends(get_store)],
     catalog: Annotated[DataCatalog | None, Depends(get_catalog)],
+    clock: Annotated[basis.Clock, Depends(get_clock)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     docs, source = _docs(store), body.source
     _registered(user)
-    data_basis = basis.current_basis(catalog)
+    data_basis = basis.current_basis(catalog, clock)
     if source.type == "queries":
         if not source.query_ids:
             raise http_error(422, "bad_request", "query_ids 가 필요합니다")

@@ -40,7 +40,7 @@ class FakeService:
             b"%PDF-" if fmt == "pdf" else "<p>합성</p>".encode(), media, f"운영보고서_주간_2025-04-14.{fmt}"
         )
 
-    def create(self, req, user, data_basis):
+    def create(self, req, user, data_basis, clock):
         self.calls.append((req, user, data_basis))
         if self.error is not None:
             raise self.error

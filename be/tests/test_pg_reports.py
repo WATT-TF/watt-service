@@ -7,6 +7,7 @@ from datetime import date
 
 import pytest
 
+from watt_be.basis import NORMAL
 from watt_be.catalog import PgDataCatalog
 from watt_be.documents import DocumentFilter, NewDocument, PgDocumentStore
 from watt_be.report_alerts import EXTERNAL_TYPES, PgReportAlerts
@@ -58,8 +59,39 @@ def test_save_with_event_is_one_transaction(db):
 
 
 def test_alert_snapshot_reads_service_load_without_external_alerts(db):
-    snapshot = PgReportAlerts(db).snapshot()
+    snapshot = PgReportAlerts(db).snapshot(NORMAL)
     assert snapshot.source == "monitoring" and snapshot.replay_generation is None
     assert snapshot.load_id == PgDataCatalog(db).latest_dates(date(2026, 8, 31)).load_id
     assert snapshot.days and not {d.type for d in snapshot.days} & set(EXTERNAL_TYPES)
     assert snapshot.rule_version != "unknown"
+
+
+def test_replay_clock_and_alert_snapshot_share_generation(db):
+    from watt_be.basis import replay_clock
+    from watt_be.replay_clock import PgReplayClock, ReplayUnavailable
+
+    try:
+        clock = replay_clock(PgReplayClock(db).clock())
+    except ReplayUnavailable:
+        pytest.skip("이 DB 에 replay 가 없음(make db-replay-init → replay_schema.sql → reset)")
+    assert clock.public_until < clock.as_of_date
+    snapshot = PgReportAlerts(db).snapshot(clock)
+    assert (snapshot.source, snapshot.replay_generation, snapshot.load_id) == ("replay", clock.replay_generation, None)
+    assert snapshot.days and all(d.day <= clock.public_until for d in snapshot.days)
+    assert not {d.type for d in snapshot.days} & set(EXTERNAL_TYPES)
+
+
+@pytest.mark.parametrize("until", [date(2025, 2, 28), date(2026, 5, 31)])
+def test_facility_list_matches_report_rule(db, until):
+    """같은 날짜에서 설비 목록(DB, be)과 보고서 대상 설비(제공 CSV, data)가 같은지(BE 전달 자료 9-2절)."""
+    from watt_data.paths import find_data_dir
+    from watt_data.report.facilities import report_facilities
+    from watt_data.report.inputs import load_report_data
+
+    if find_data_dir() is None:
+        pytest.skip("제공 원본 없음")
+    api = [(f.facility_id, f.capacity_kw, f.capacity_date) for f in PgDataCatalog(db).facilities(until)]
+    states = report_facilities(load_report_data().cut(until))
+    report = [(s.facility_id, float(s.capacity_kw) if s.capacity_kw is not None else None, s.capacity_day)
+              for s in states]  # fmt: skip
+    assert sorted(api) == sorted(report)

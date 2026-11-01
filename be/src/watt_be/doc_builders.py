@@ -159,8 +159,10 @@ def report_document(body: Mapping[str, Any], alerts: AlertSnapshot, user: User, 
                     attempt_id: str) -> NewDocument:  # fmt: skip
     """운영보고서 본문(계약 v1.0, data build_report_body) → 문서. 설비·기간은 source 에도 둔다(상세의 answer_scope)."""
     basis, period = body["basis"], body["period"]
-    data_scope = {"source": "files", "cap_applied": True, "data_until": basis["data_until"],
-                  "load_id": alerts.load_id, "replay_generation": alerts.replay_generation}  # fmt: skip
+    # 숫자는 제공 파일을 종료일로 잘라 계산(data), 알림은 리플레이 뷰 또는 서비스 적재
+    data_scope = {"source": "replay" if alerts.source == "replay" else "files", "cap_applied": True,
+                  "data_until": basis["data_until"], "load_id": alerts.load_id,
+                  "replay_generation": alerts.replay_generation}  # fmt: skip
     return NewDocument(
         category="report",
         format="report",

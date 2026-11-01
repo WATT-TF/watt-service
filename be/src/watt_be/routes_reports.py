@@ -17,6 +17,7 @@ from . import doc_builders as build
 from .api_common import (
     ErrorBody,
     get_catalog,
+    get_clock,
     get_current_user,
     get_documents,
     get_report_service,
@@ -25,6 +26,7 @@ from .api_common import (
 )
 from .catalog import DataCatalog, LoadNotAvailable
 from .documents import DocumentStore, StoredDocument
+from .report_alerts import ReplayGenerationChanged
 from .report_store import ReportStore
 from .reports import ReportFailure, ReportRequest, ReportService
 from .users import User
@@ -81,12 +83,13 @@ def _failure(exc: ReportFailure) -> HTTPException:
 
 
 @router.post("/reports", status_code=201, response_model=ReportCreatedBody,
-             responses={code: {"model": ReportErrorBody} for code in (401, 403, 422, 500, 501, 503)},
+             responses={code: {"model": ReportErrorBody} for code in (401, 403, 409, 422, 500, 501, 503)},
              summary="운영보고서 수동 생성(주간). 같은 기간을 다시 만들면 새 문서")  # fmt: skip
 def create_report(
     body: CreateReport,
     service: Annotated[ReportService | None, Depends(get_report_service)],
     catalog: Annotated[DataCatalog | None, Depends(get_catalog)],
+    clock: Annotated[basis.Clock, Depends(get_clock)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     if service is None:
@@ -96,9 +99,13 @@ def create_report(
     req = ReportRequest(body.report_kind, body.period_start,
                         tuple(body.facility_ids) if body.facility_ids is not None else None, tuple(body.sections))  # fmt: skip
     try:
-        created = service.create(req, user, basis.current_basis(catalog))
+        created = service.create(req, user, basis.current_basis(catalog, clock), clock)
     except LoadNotAvailable as exc:
         raise http_error(503, "load_unavailable", str(exc)) from exc
+    except ReplayGenerationChanged as exc:
+        raise http_error(
+            409, "replay_generation_changed", f"리플레이 세대가 바뀌었습니다. 다시 요청하세요({exc})"
+        ) from exc
     except ReportFailure as exc:
         raise _failure(exc) from exc
     return {"document_id": build.doc_id(created.document_id), "attempt_id": str(created.attempt_id)}

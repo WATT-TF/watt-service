@@ -43,6 +43,7 @@ from .history import HistoryStore, PgHistoryStore, QaRecord, StoredRecord
 from .login_limit import LoginLimiter
 from .logs import PgLogStore
 from .ports import AgentFailure, AgentPort
+from .replay_clock import PgReplayClock
 from .report_alerts import PgReportAlerts
 from .report_store import PgReportStore
 from .reports import ReportService
@@ -146,6 +147,7 @@ def create_app() -> FastAPI:
     app.state.documents = PgDocumentStore(settings.db) if settings.db.enabled else None
     app.state.logs = PgLogStore(settings.db) if settings.db.enabled else None
     app.state.report_store = PgReportStore(settings.db) if settings.db.enabled else None
+    app.state.replay_clock = PgReplayClock(settings.db) if settings.db.enabled else None
     app.state.reports = (ReportService(app.state.report_store, PgReportAlerts(settings.db))
                          if app.state.report_store is not None else None)  # fmt: skip
     app.state.limiter = LoginLimiter()
