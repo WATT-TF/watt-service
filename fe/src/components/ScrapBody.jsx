@@ -5,7 +5,7 @@ import { formatPeriod, metaText } from "../lib/labels.js";
 
 export default function ScrapBody({ doc }) {
   const answer = doc.body;
-  const period = doc.scope?.period;
+  const period = doc.answer_scope?.period;
   const { footer = {} } = doc;
   return (
     <article className="poc-card">

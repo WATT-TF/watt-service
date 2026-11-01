@@ -1,4 +1,4 @@
-// 목업 응답. 모양은 06 답변 스키마와 02_명세수정_V0.md 를 그대로 따른다. 숫자는 가짜 값이다.
+// 목업 응답. 모양은 06 답변 스키마와 03_BE_공유사항.md의 V0 명세 수정안을 그대로 따른다. 숫자는 가짜 값이다.
 // 개발 확인용으로 질문에 "차단"·"오류"·"고장"·"기상"·"만료"가 들어 있으면 해당 상태로 답한다(queries.js 참고).
 import { ApiError } from "./client.js";
 
@@ -138,7 +138,7 @@ function scrapDoc(answer, scope) {
     report_kind: null,
     title: answer.question,
     source: { type: "queries", query_ids: [answer.query_id] },
-    scope: scope ? { facility_ids: scope.facilityIds, period: { start: scope.start, end: scope.end } } : null,
+    answer_scope: scope ? { facility_ids: scope.facilityIds, period: { start: scope.start, end: scope.end } } : null,
     footer: { report_no: null, signature: "9f8e7d6c", model: answer.meta?.model ?? null, prompt_version: answer.meta?.prompt_version ?? null, query_ids: [answer.query_id] },
     data_basis: DATA_BASIS,
     data_scope: { source: "files", cap_applied: false, data_until: "2026-08-31" },

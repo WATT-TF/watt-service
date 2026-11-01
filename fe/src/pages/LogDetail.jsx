@@ -226,7 +226,7 @@ export default function LogDetail() {
             {failed && (
               <div className="final final--blocked">
                 <p style={{ margin: 0 }}>답 없음 · 오류 코드 <span className="poc-mono">[{d.error?.error_code ?? "–"}]</span></p>
-                <p className="poc-caption poc-muted" style={{ margin: 0 }}>{ERROR_TEXT[d.error?.error_code] ?? ""}</p>
+                <p className="poc-caption poc-muted" style={{ margin: 0 }}>{ERROR_TEXT[d.error?.error_code] ?? ERROR_TEXT.other_error}</p>
               </div>
             )}
           </Section>

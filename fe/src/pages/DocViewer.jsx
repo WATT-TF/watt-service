@@ -61,8 +61,8 @@ export default function DocViewer() {
             <h1 className="poc-title" style={{ margin: 0 }}>{d.title}</h1>
             <p className="poc-caption poc-muted" style={{ margin: 0 }}>{docStamp(d)}</p>
             <p className="poc-body-sm" style={{ margin: 0 }}>
-              대상 기간 {scrap ? (d.scope?.period ? formatPeriod(d.scope.period.start, d.scope.period.end) : "–") : monthPeriod(d.body.month)}
-              {scrap && <> · 대상 설비 {d.scope?.facility_ids ? `${d.scope.facility_ids.length}기` : "–"} · 만든 곳 QUESTIONS answer 카드</>}
+              대상 기간 {scrap ? (d.answer_scope?.period ? formatPeriod(d.answer_scope.period.start, d.answer_scope.period.end) : "–") : monthPeriod(d.body.month)}
+              {scrap && <> · 대상 설비 {d.answer_scope?.facility_ids ? `${d.answer_scope.facility_ids.length}기` : "–"} · 만든 곳 QUESTIONS answer 카드</>}
             </p>
           </section>
 

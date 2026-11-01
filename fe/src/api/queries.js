@@ -153,12 +153,13 @@ export async function downloadPdf(id, title) {
 }
 
 // 보관함 목록(D1). V0 는 보관형식·생성 일시·제목 검색·페이지만 쓴다.
+// 보관함은 공용(팀 구분 없음)이라 scope=all 을 보내 전체 문서를 받는다(handoff B-6).
 export async function listDocuments({ format, start, end, q, page }) {
   if (USE_MOCK) {
     await sleep(300);
     return mockDocs.list({ format, start, end, q, page });
   }
-  return request("GET", "/documents", { query: { format, start, end, q, page, size: 10 } });
+  return request("GET", "/documents", { query: { format, start, end, q, page, size: 10, scope: "all" } });
 }
 
 // 검증 로그 상단 지표(L1). 조회 기간을 같이 보낸다.
