@@ -2,8 +2,11 @@
 
 core 는 문서 ID 로 내용을 읽지 못한다. `[참고] 스크랩 doc_3`만 넘기면 설비·기간이 없어 답하지 못하므로
 (11/01 실측: not_implemented), 원본에서 설비·기간을 꺼내 `[참고] … · 설비 … · 기간 …` 한 줄로 넘긴다.
-원본 제목(이전 질문)과 알림 유형 이름("발전량 0 기록" 등)은 넘기지 않는다: 그 안의 지표 이름이 새 질문의 지표를
-덮어쓸 수 있다(11/01 실측: 유형 이름이 있으면 확장 계획기가 "왜 떨어졌는지"를 데이터 밖 항목으로 보고 거부했다).
+원본 제목(이전 질문)과 알림 유형 이름("발전량 0 기록" 등)은 넘기지 않는다: 그 안의 단어가 새 질문의 지표를
+덮어쓸 수 있다. 알림은 대신 지표 이름 "발전량"만 붙인다(`알림 발전량`). 알림은 모두 발전량 기록을 점검한 결과이고,
+"왜 떨어졌는지"처럼 지표 없이 물어도 두 계획기가 발전량으로 읽는다. 11/01 실측(질문 5개, 알림 유형 5종):
+유형 이름을 넣으면 확장 계획기(Mistral)가 데이터 밖 항목으로 보고 거부했고, 아무것도 안 붙이면 규칙 해석기가 지표를
+못 찾아 not_implemented 였다. `알림 발전량`은 두 계획기 모두 전부 답했다.
 
 설비는 질문할 때 고른 조건(qa_history.scope)을 먼저 쓴다. 조건에서 설비를 고르지 않았으면(빈 목록) figures 로 정한다:
 빈 목록은 "고르지 않음"이지 "전체로 계산함"이 아니다(규칙 해석기는 글에 쓴 설비로 계산한다). figures 의 `ALL`은 "설비 2기 이상"과
@@ -24,7 +27,7 @@ ALL = "ALL"
 
 @dataclass(frozen=True)
 class RefContext:
-    label: str  # 예: "알림 발전량 0 기록", "스크랩", "보고서"
+    label: str  # 예: "알림 발전량", "스크랩", "보고서"
     facility_ids: tuple[str, ...] | None = ()  # () = 전체 설비, None = 다룬 설비를 모름
     start: str | None = None  # YYYY-MM-DD
     end: str | None = None
@@ -43,12 +46,15 @@ def line(ctx: RefContext) -> str:
     return " · ".join(parts)
 
 
+ALERT_METRIC = "발전량"  # 알림 참고 줄에 붙이는 지표 이름(유형 이름 대신, 모듈 설명)
+
+
 def from_alert(detail: Mapping[str, Any], label: str = "알림") -> RefContext:
-    """알림 상세(데이터 쪽 get_alert_detail 결과): facility.id 와 period. 유형 이름은 넘기지 않는다(모듈 설명)."""
+    """알림 상세(데이터 쪽 get_alert_detail 결과): facility.id 와 period. 유형 이름 대신 지표 이름을 붙인다(모듈 설명)."""
     facility = detail.get("facility") or {}
     period = detail.get("period") or {}
     ids = (facility["id"],) if facility.get("id") else ()
-    return RefContext(label, ids, period.get("start"), period.get("end"))
+    return RefContext(f"{label} {ALERT_METRIC}", ids, period.get("start"), period.get("end"))
 
 
 def _from_figures(figures: Sequence[Mapping[str, Any]], label: str) -> RefContext:
