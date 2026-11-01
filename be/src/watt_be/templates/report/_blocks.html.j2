@@ -1,0 +1,130 @@
+{#- 운영보고서 공통 조각. 계산하지 않고 본문(계약 v1.0)의 display 를 그대로 찍는다(시안 render_sample.py 와 같은 배치). -#}
+
+{%- macro icon(name) -%}
+{%- if name == "warn" -%}<svg class="ic" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10v5M12 18v.5" stroke="currentColor" stroke-width="2"/></svg>
+{%- elif name == "info" -%}<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2"/></svg>
+{%- elif name == "ok" -%}<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+{%- else -%}<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" stroke="currentColor" stroke-width="2"/></svg>
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro chip(kind, word, icon_name=none) -%}
+<span class="chip {{ kind }}">{{ icon(icon_name or ("warn" if kind == "warn" else "info" if kind == "info" else "dash")) }}{{ word }}</span>
+{%- endmacro %}
+
+{#- 증감: ▲▼ + 부호, 색 없음 -#}
+{%- macro delta(n) -%}
+{%- if n.value is none -%}{{ n.display }}
+{%- else -%}{{ "▲" if n.value > 0 else "▼" if n.value < 0 else "–" }} {{ n.display }}{{ n.get("display_unit") or "" }}
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro val(n, unit=true) -%}
+{%- if n is none -%}—
+{%- else -%}{{ n.display }}{% if unit and n.value is not none and n.get("display_unit") %} <small>{{ n.display_unit }}</small>{% endif %}
+{%- endif -%}
+{%- endmacro %}
+
+{%- macro cell(n) -%}<td class="n">{{ n.display if n is not none else "—" }}</td>{%- endmacro %}
+
+{%- macro page_header(b, kind_label, page, pages) -%}
+<div class="rk">{{ kind_label }} · {{ b.period.start }}~{{ b.period.end }} · {{ page }}/{{ pages }}쪽</div>
+{%- endmacro %}
+
+{%- macro head_block(b, view) -%}
+{%- if view.title_tag %}<div class="badge-ex">{{ view.title_tag }}</div>{% endif -%}
+<h1>{{ view.title_main }}</h1>
+<div class="meta"><span>대상 기간 <b>{{ b.period.start }} ~ {{ b.period.end }}</b> ({{ b.period.days }}일)</span>
+<span>자료 기준 <b>~{{ b.basis.data_until }} · {{ "일반" if b.basis.mode == "normal" else "모의 수집" }}</b></span>
+<span>대상 설비 <b>{{ b.facilities.label }}</b></span>
+<span>생성 일시 <b>{{ b.basis.generated_at[:16] | replace("T", " ") }}</b></span></div>
+<ol class="summary">{% for s in b.summary_sentences %}<li>{{ s }}</li>{% endfor %}</ol>
+{%- endmacro %}
+
+{%- macro kpi_cards(b) -%}
+{%- set to_label = {"prev_week": "전주", "prev_month": "전월", "prev_year_ytd": "전년 동일 누계"} -%}
+<div class="kpis">
+{%- for k in b.kpis %}
+<div class="kpi"><div class="lbl">{% if k.key == "alerts" and k.value.value %}{{ icon("warn") }}{% endif %}{{ k.label }}</div>
+{%- if k.label_note %}<div class="note">{{ k.label_note }}</div>{% endif -%}
+<div class="val">{{ val(k.value) }}</div>
+{%- if k.key == "alerts" -%}
+<div class="cmp">{{ chip("info", "정보 " ~ k.secondary.value.display ~ "건 별도") }}</div>
+{%- elif k.compare -%}
+{%- set c = k.compare[0] -%}
+{%- set lbl = to_label.get(c.to, c.to) -%}
+{%- if c.change.value is none -%}<div class="cmp">{{ lbl }} 비교 불가</div>
+{%- else -%}<div class="cmp">{{ lbl }} {{ val(c.value, false) }} · {{ delta(c.change) }}{{ " · 공통 설비" if c.facility_basis == "common" else "" }}</div>
+{%- endif -%}
+{%- endif -%}
+</div>
+{%- endfor %}
+</div>
+{%- endmacro %}
+
+{%- macro checks_block(b, view) -%}
+{%- set c = b.checks -%}
+<table><tr><th>구분</th><th class="n">결과</th><th>표시 단위</th></tr>
+<tr><td>{{ chip("warn", "확인 요청") }}</td><td class="n">{{ c.alerts.by_level["확인 요청"] }}</td><td>알림 건</td></tr>
+<tr><td>{{ chip("info", "정보") }}</td><td class="n">{{ c.alerts.by_level["정보"] }}</td><td>알림 건</td></tr>
+<tr><td>행 누락</td><td class="n">{{ c.missing_rows.facility_days }}</td><td>설비·일(보간하지 않음)</td></tr>
+<tr><td>발전량 0 기록</td><td class="n">{{ c.zero_records.facility_days }}</td><td>설비·일</td></tr>
+<tr><td>효율 저하일 탐지(원인 미확인)</td><td class="n">{% if c.low_efficiency.status == "not_applied" %}{{ chip("neutral", "미적용 · 기능 적용 전") }}{% else %}{{ c.low_efficiency.facility_days }}{% endif %}</td><td>설비·일</td></tr>
+<tr><td>용량 변경</td><td class="n">{{ c.capacity_changes.count }}</td><td>건(등록 기록값 변경)</td></tr></table>
+<div class="tnote">{{ c.note }}</div>
+{%- if view.alert_rows %}
+<table style="margin-top:2mm"><tr><th>등급</th><th>알림</th><th>설비</th><th>기간</th><th class="n">기간 안 일수</th></tr>
+{%- for r in view.alert_rows %}
+<tr><td>{{ chip("warn" if r.level == "확인 요청" else "info", r.level) }}</td><td>{{ r.label }}</td><td>{{ r.facilities }}</td><td>{{ r.span }}</td><td class="n">{{ r.days }}</td></tr>
+{%- endfor %}
+</table>
+{%- else %}
+<p class="fine">대상 기간과 겹치는 알림이 없습니다.</p>
+{%- endif %}
+{%- endmacro %}
+
+{%- macro facility_table(b, monthly=false) -%}
+<table><tr><th>설비</th><th class="n">기록 용량 kW</th><th class="n">기록일</th><th class="n">발전량 MWh</th>
+<th class="n">평균 이용률 %<div class="fine">설비-일 단순평균</div></th><th class="n">기록일수</th><th class="n">{{ "전월" if monthly else "전주" }} 대비</th></tr>
+{%- for r in b.facility_table %}
+<tr><td>{{ r.facility_id }} <span class="fine">{{ r.name }}</span></td>{{ cell(r.capacity) }}
+<td class="n">{{ r.capacity_record_date[5:] | replace("-", ".") if r.capacity_record_date else "—" }}</td>{{ cell(r.generation) }}{{ cell(r.capacity_factor) }}
+<td class="n">{{ r.days_recorded }} / {{ r.days_expected }}</td><td class="n">{{ delta(r.change) if r.change else "—" }}</td></tr>
+{%- endfor %}
+</table>
+<div class="tnote">용량은 보고서 종료일 이하 마지막 기록값입니다. 첫 기록일 이전 날짜는 기록일수에 넣지 않습니다. 표시값 반올림으로 합계와 다를 수 있습니다.</div>
+{%- endmacro %}
+
+{%- macro chart_svg(ch) -%}
+{%- if ch.legend %}<div class="legend">{% for color, name in ch.legend %}<span><i style="background:{{ color }}"></i>{{ name }}</span>{% endfor %}</div>{% endif -%}
+<svg class="chart" viewBox="0 0 {{ ch.width }} {{ ch.height }}" role="img">
+{%- for y, ty, label in ch.grid %}<line x1="60" x2="{{ ch.width - 4 }}" y1="{{ y }}" y2="{{ y }}" stroke="#e2e8f0"/><text x="54" y="{{ ty }}" text-anchor="end">{{ label }}</text>{% endfor -%}
+{%- for r in ch.bars %}<rect x="{{ r.x }}" y="{{ r.y }}" width="{{ r.w }}" height="{{ r.h }}" fill="{{ r.color }}" rx="1.5"/>{% endfor -%}
+{%- for t in ch.texts %}<text{% if t.current %} class="v-cur"{% endif %} x="{{ t.x }}" y="{{ t.y }}" text-anchor="{{ t.anchor }}">{{ t.text }}</text>{% endfor -%}
+</svg>
+{%- endmacro %}
+
+{%- macro limits_block(b) -%}
+<h2>한계·유의사항</h2><ul class="plain">
+{%- for c in b.limits.caveats %}<li>{{ c.text }} <span class="fine">({{ c.code }})</span></li>{% endfor -%}
+{%- for t in b.limits.fixed %}<li>{{ t }}</li>{% endfor -%}
+</ul>
+{%- for t in b.footnotes %}<p class="fine">{{ t }}</p>{% endfor -%}
+{%- endmacro %}
+
+{%- macro basis_block(b) -%}
+{%- set status = {"pass": ["ok", "info", "통과"], "fail": ["warn", "warn", "실패"], "not_applicable": ["dash", "neutral", "해당 없음"], "not_run": ["dash", "neutral", "미실행"]} -%}
+<div class="grid2"><div><h2>계산·검증 근거</h2><table><tr><th>검사</th><th>결과</th></tr>
+{%- for x in b.verification %}{% set s = status[x.result] %}<tr><td>{{ x.label }}</td><td>{{ chip(s[1], s[2], s[0]) }}</td></tr>{% endfor -%}
+</table></div>
+<div><h2>자료 출처</h2><ul class="plain">{% for f in b.sources.files %}<li>{{ f.file }} — {{ f.use }}</li>{% endfor %}</ul>
+<p class="fine">{{ b.sources.attribution }}</p>
+<p class="fine">고유 키 {{ b.basis.report_key[:12] }}… · 계산 {{ b.basis.versions.calc }} · 템플릿 {{ b.basis.versions.template }}</p></div></div>
+{%- endmacro %}
+
+{%- macro review_block(b) -%}
+<h2>{{ b.review_box.title }}</h2>
+<table class="review"><tr><th style="width:40%">내용</th><th>담당</th><th>예정일</th><th>결과</th></tr>
+{%- for _ in range(3) %}<tr><td></td><td></td><td></td><td></td></tr>{% endfor -%}
+</table>
+{%- endmacro %}

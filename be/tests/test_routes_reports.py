@@ -19,7 +19,7 @@ from watt_be.app import create_app  # noqa: E402
 from watt_be.catalog import LoadNotAvailable  # noqa: E402
 from watt_be.documents import StoredDocument  # noqa: E402
 from watt_be.report_store import StoredEvent  # noqa: E402
-from watt_be.reports import ReportCreated, ReportFailure  # noqa: E402
+from watt_be.reports import ExportFile, ReportCreated, ReportFailure  # noqa: E402
 from watt_be.users import User  # noqa: E402
 
 ME = User(7, "syn-me", "합성 사용자", "합성팀")
@@ -29,7 +29,16 @@ ATTEMPT = uuid4()
 
 class FakeService:
     def __init__(self, error=None):
-        self.error, self.calls = error, []
+        self.error, self.calls, self.exports = error, [], []
+
+    def export(self, doc, fmt, user):
+        self.exports.append((doc.id, fmt, user))
+        if self.error is not None:
+            raise self.error
+        media = "application/pdf" if fmt == "pdf" else "text/html; charset=utf-8"
+        return ExportFile(
+            b"%PDF-" if fmt == "pdf" else "<p>합성</p>".encode(), media, f"운영보고서_주간_2025-04-14.{fmt}"
+        )
 
     def create(self, req, user, data_basis):
         self.calls.append((req, user, data_basis))
@@ -127,3 +136,29 @@ def test_events_of_report_and_not_found_for_scrap():
     assert c.get("/api/documents/doc_4/events").status_code == 404
     assert c.get("/api/documents/doc_9/events").status_code == 404
     assert c.get("/api/documents/bad/events").status_code == 404
+
+
+def test_export_pdf_is_attachment_with_korean_filename():
+    service = FakeService()
+    response = client(service).get("/api/documents/doc_3/export", params={"format": "pdf"})
+    assert response.status_code == 200 and response.headers["content-type"] == "application/pdf"
+    disposition = response.headers["content-disposition"]
+    assert disposition.startswith("attachment;") and "filename*=UTF-8''%EC%9A%B4" in disposition
+    assert service.exports == [(3, "pdf", ME)]
+
+
+def test_export_html_is_inline_and_default_is_pdf():
+    c = client(FakeService())
+    html = c.get("/api/documents/doc_3/export", params={"format": "html"})
+    assert html.headers["content-type"].startswith("text/html") and html.headers["content-disposition"].startswith(
+        "inline"
+    )
+    assert c.get("/api/documents/doc_3/export").headers["content-type"] == "application/pdf"
+
+
+def test_export_errors():
+    c = client(FakeService())
+    assert c.get("/api/documents/doc_3/export", params={"format": "hwpx"}).status_code == 422
+    assert c.get("/api/documents/doc_4/export").status_code == 404  # 스크랩
+    failed = client(FakeService(ReportFailure(500, "export_failed", "출력 실패"))).get("/api/documents/doc_3/export")
+    assert (failed.status_code, failed.json()["detail"]["error_code"]) == (500, "export_failed")

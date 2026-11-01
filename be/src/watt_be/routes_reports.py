@@ -1,14 +1,15 @@
-"""운영보고서 API(BE 전달 자료 2-1절). 생성은 reports.ReportService, 저장된 보고서 조회는 보관함 API(routes_documents)가 한다.
+"""운영보고서 API(BE 전달 자료 2-1절). 생성·출력은 reports.ReportService, 저장된 보고서 조회는 보관함 API(routes_documents)가 한다.
 
-출력(HTML·PDF, export)은 다음 PR에서 붙인다.
+출력은 저장된 본문으로 그린다(HTML 은 화면에서 열고, PDF 는 내려받기). FE 는 PDF 실패를 브라우저 인쇄로 숨기지 않는다(2-3절).
 """
 
 from __future__ import annotations
 
 from datetime import date
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from . import basis
@@ -23,7 +24,7 @@ from .api_common import (
     http_error,
 )
 from .catalog import DataCatalog, LoadNotAvailable
-from .documents import DocumentStore
+from .documents import DocumentStore, StoredDocument
 from .report_store import ReportStore
 from .reports import ReportFailure, ReportRequest, ReportService
 from .users import User
@@ -103,6 +104,41 @@ def create_report(
     return {"document_id": build.doc_id(created.document_id), "attempt_id": str(created.attempt_id)}
 
 
+def _report(docs: DocumentStore | None, document_id: str) -> StoredDocument:
+    if docs is None:
+        raise http_error(503, "history_disabled", "DB 설정 없음")
+    number = build.parse_doc_id(document_id)
+    doc = docs.get(number) if number is not None else None
+    if doc is None or doc.format != "report":
+        raise http_error(404, "not_found", "보고서 없음")
+    return doc
+
+
+@router.get("/{document_id}/export", response_class=Response,
+            responses={200: {"content": {"text/html": {}, "application/pdf": {}}, "description": "HTML 또는 PDF"},
+                       **{code: {"model": ErrorBody} for code in (401, 404, 500, 501, 503)}},
+            summary="보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf 는 내려받는다")  # fmt: skip
+def export_report(
+    document_id: str,
+    docs: Annotated[DocumentStore | None, Depends(get_documents)],
+    service: Annotated[ReportService | None, Depends(get_report_service)],
+    user: Annotated[User, Depends(get_current_user)],
+    fmt: Annotated[Literal["html", "pdf"], Query(alias="format")] = "pdf",
+) -> Response:
+    doc = _report(docs, document_id)
+    if service is None:
+        raise http_error(503, "history_disabled", "DB 설정 없음")
+    try:
+        file = service.export(doc, fmt, user)
+    except ReportFailure as exc:
+        raise _failure(exc) from exc
+    disposition = "attachment" if fmt == "pdf" else "inline"
+    headers = {
+        "Content-Disposition": f"{disposition}; filename=\"report.{fmt}\"; filename*=UTF-8''{quote(file.filename)}"
+    }
+    return Response(file.content, media_type=file.media_type, headers=headers)
+
+
 @router.get("/{document_id}/events", response_model=ReportEvents,
             responses={code: {"model": ErrorBody} for code in (401, 404, 503)},
             summary="보고서 실행 기록(생성 시도·출력). 화면 계산·검증 근거 탭")  # fmt: skip
@@ -112,12 +148,9 @@ def report_events(
     store: Annotated[ReportStore | None, Depends(get_report_store)],
     _user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
-    if docs is None or store is None:
+    if store is None:
         raise http_error(503, "history_disabled", "DB 설정 없음")
-    number = build.parse_doc_id(document_id)
-    doc = docs.get(number) if number is not None else None
-    if doc is None or doc.format != "report":
-        raise http_error(404, "not_found", "보고서 없음")
+    doc = _report(docs, document_id)
     items = [
         {"attempt_id": str(e.attempt_id), "event": e.event, "trigger": e.trigger, "report_kind": e.report_kind,
          "period_start": e.period_start.isoformat() if e.period_start else None, "stage": e.stage,

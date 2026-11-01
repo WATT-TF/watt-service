@@ -157,3 +157,54 @@ def test_real_body_function_passes_contract():
     service_.create(ReportRequest("weekly", date(2025, 4, 14), None), ME, BASIS)
     assert store.kinds() == [("started", None), ("validated", None), ("saved", None)]
     assert store.docs[0].body["period"]["start"] == "2025-04-14"
+
+
+def stored(body, number=5):
+    from datetime import UTC, datetime
+
+    from watt_be.documents import StoredDocument
+
+    return StoredDocument(number, "report", "report", "weekly", body["title"], 7, ME.name, ME.team, False,
+                          datetime(2026, 1, 1, tzinfo=UTC), {}, {"report_key": "c" * 64}, None, body, {})  # fmt: skip
+
+
+def exporter(store, html=None, pdf=None):
+    def render_html(body):
+        if isinstance(html, Exception):
+            raise html
+        return "<p>합성</p>"
+
+    def render_pdf(text):
+        if isinstance(pdf, Exception):
+            raise pdf
+        return b"%PDF-1.7 synthetic"
+
+    return ReportService(store, FakeAlerts(), Builder(), render_html, render_pdf)
+
+
+def test_export_records_exported_with_format():
+    store = FakeStore()
+    file = exporter(store).export(stored(fake_body()), "pdf", ME)
+    assert (file.media_type, file.filename) == ("application/pdf", "운영보고서_주간_2025-04-14.pdf")
+    (event,) = store.events
+    assert (event.event, event.trigger, event.document_id, event.report_key) == ("exported", "export", 5, "c" * 64)
+    assert event.detail["format"] == "pdf" and event.period_start == date(2025, 4, 14)
+    html = exporter(FakeStore()).export(stored(fake_body()), "html", ME)
+    assert html.media_type.startswith("text/html") and html.content == "<p>합성</p>".encode()
+
+
+def test_export_failure_keeps_document_and_records_stage():
+    store = FakeStore()
+    with pytest.raises(ReportFailure) as err:
+        exporter(store, pdf=OSError("pango")).export(stored(fake_body()), "pdf", ME)
+    assert (err.value.status, err.value.code) == (500, "export_failed")
+    assert [(e.event, e.stage, e.error_code) for e in store.events] == [("failed", "export_pdf", "export_failed")]
+
+
+def test_export_of_unsupported_kind_is_501_without_event():
+    from watt_be.report_export import UnsupportedReport
+
+    store = FakeStore()
+    with pytest.raises(ReportFailure) as err:
+        exporter(store, html=UnsupportedReport("monthly")).export(stored(fake_body()), "html", ME)
+    assert err.value.status == 501 and store.events == []

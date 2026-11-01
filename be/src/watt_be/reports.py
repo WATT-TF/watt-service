@@ -7,13 +7,16 @@
 - 요청 검증(기간·설비)도 data 함수 안에서 일어나 시작 기록 뒤에야 알 수 있다 → 실패 기록 stage=request 로 닫는다.
   절(sections)은 be가 먼저 걸러 기록 없이 422로 돌려준다.
 - 지금은 비상 경로(off)만: 자료는 제공 파일, 알림은 서비스 적재. 리플레이 모드는 basis 시계와 함께 붙인다.
+
+출력(export)은 저장된 본문을 그대로 그린다(report_export). 출력마다 새 attempt_id 로 exported | failed(export_html·export_pdf).
+저장된 본문은 출력이 실패해도 그대로 둔다.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 from uuid import UUID, uuid4
@@ -21,7 +24,9 @@ from uuid import UUID, uuid4
 from watt_contracts import report_body_errors
 from watt_data.report import ReportCheckFailed, ReportRequestError, build_report_body
 
+from . import report_export
 from .doc_builders import report_document
+from .documents import StoredDocument
 from .report_alerts import ReportAlertSource
 from .report_store import ReportEvent, ReportStore
 from .users import User
@@ -55,7 +60,15 @@ class ReportFailure(Exception):
         self.status, self.code, self.message, self.check = status, code, message, check
 
 
+@dataclass(frozen=True)
+class ExportFile:
+    content: bytes
+    media_type: str
+    filename: str
+
+
 BuildBody = Callable[..., dict]
+EXPORT_FORMATS = ("html", "pdf")
 
 
 def _with_manual_duplicate(body: Mapping[str, Any]) -> dict[str, Any]:
@@ -64,8 +77,40 @@ def _with_manual_duplicate(body: Mapping[str, Any]) -> dict[str, Any]:
 
 
 class ReportService:
-    def __init__(self, store: ReportStore, alerts: ReportAlertSource, build: BuildBody = build_report_body) -> None:
+    def __init__(
+        self,
+        store: ReportStore,
+        alerts: ReportAlertSource,
+        build: BuildBody = build_report_body,
+        render_html: Callable[[Mapping[str, Any]], str] = report_export.render_html,
+        render_pdf: Callable[[str], bytes] = report_export.render_pdf,
+    ) -> None:
         self._store, self._alerts, self._build = store, alerts, build
+        self._render_html, self._render_pdf = render_html, render_pdf
+
+    def export(self, doc: StoredDocument, fmt: str, user: User) -> ExportFile:
+        """저장된 보고서 1건 → HTML 또는 PDF. 형식은 라우터가 html·pdf 로 거른다."""
+        body = doc.body or {}
+        period = (body.get("period") or {}).get("start")
+        base = ReportEvent(uuid4(), "exported", "export", doc.report_kind, date.fromisoformat(period) if period else None,
+                           (doc.source or {}).get("report_key"), doc.id, user.id)  # fmt: skip
+        stage = "export_html"
+        try:
+            html = self._render_html(body)
+            content, media = html.encode("utf-8"), "text/html; charset=utf-8"
+            if fmt == "pdf":
+                stage = "export_pdf"
+                content, media = self._render_pdf(html), "application/pdf"
+        except report_export.UnsupportedReport as exc:
+            raise ReportFailure(501, "not_implemented", f"{exc} 보고서 출력은 아직 없습니다") from exc
+        except Exception as exc:
+            log.exception("보고서 출력 실패 document=%s format=%s", doc.id, fmt)
+            self._event(replace(base, event="failed", stage=stage, error_code="export_failed", message=type(exc).__name__,
+                                detail={"format": fmt}))  # fmt: skip
+            raise ReportFailure(500, "export_failed", "보고서를 출력하지 못했습니다") from exc
+        self._event(replace(base, detail={"format": fmt, "template_version": report_export.TEMPLATE_VERSION,
+                                          "bytes": len(content)}))  # fmt: skip
+        return ExportFile(content, media, report_export.filename(body, fmt))
 
     def create(self, req: ReportRequest, user: User, data_basis: dict[str, Any]) -> ReportCreated:
         if req.kind != "weekly":
