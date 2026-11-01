@@ -1,0 +1,132 @@
+"""LLM 계획 인자 검증: 결정론적 힌트(`core.hints`)와 계획 인자가 어긋나는 호출을 실행 전에 찾는다.
+
+registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·알 수 없는 설비)은 다시 보지 않는다. 여기서는 스키마로는 맞지만
+질문과 어긋난 계획만 본다. 규칙 하나 = 함수 하나이고 `RULES`에 등록한다(분기문으로 규칙을 늘리지 않는다).
+
+    facility_not_covered  질문에 나온 설비가 어느 설비 호출(펼친 뒤)에도 들어 있지 않다
+    period_not_overlapping 질문에 날짜가 있는데 기간 호출이 하나도 그 기간과 겹치지 않는다
+
+지적은 `ToolError("bad_arguments")`로 내고, 흐름이 그 호출을 실행하지 않고 도구 오류처럼 재계획 재료로 넘긴다.
+**지적만으로 차단하지 않는다**: 힌트는 질문 일부만 읽으므로(상대 기간·별칭 누락) 틀릴 수 있다. 그래서 흐름은 재계획
+기회가 남은 LLM 계획에만 검증을 적용한다(`pipeline`). 공개 질문 문구에 맞춘 예외는 두지 않는다.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from watt_data.query import registry
+from watt_data.query.common import ToolError
+from watt_data.query.frames import Frames
+from watt_data.query.selection import FacilityInfo, Period, expand_facilities, parse_period
+
+from ..hints import FacilityAliases, PeriodHint, build_aliases, resolve_facilities
+from ..hints import parse_period as parse_question_period
+from .base import Plan, PlannedCall
+
+REFUSE = "refuse"
+# 도구 이름 → 선언된 인자 이름(선언은 registry 한 곳)
+_PARAMETERS = {
+    d["function"]["name"]: frozenset(d["function"]["parameters"].get("properties", {})) for d in registry.declarations()
+}
+
+
+@dataclass(frozen=True)
+class QuestionHints:
+    """질문에서 결정론적으로 읽은 설비 ID 후보와 기간."""
+
+    facility_ids: tuple[str, ...]
+    period: PeriodHint
+
+
+Issues = dict[int, ToolError]
+Rule = Callable[[QuestionHints, Sequence[PlannedCall], Sequence[FacilityInfo]], Issues]
+
+
+def read_hints(question: str, aliases: FacilityAliases) -> QuestionHints:
+    return QuestionHints(resolve_facilities(question, aliases), parse_question_period(question))
+
+
+def _selection(call: PlannedCall, master: Sequence[FacilityInfo]) -> tuple[str, ...] | None:
+    """설비 인자를 받는 호출이면 펼친 설비 ID(생략 = 전체), 아니면·펼칠 수 없으면 None."""
+    if call.tool == REFUSE or not _accepts(call, "facility_ids"):
+        return None
+    selected = expand_facilities(call.args.get("facility_ids"), master)
+    return None if isinstance(selected, ToolError) else selected.facility_ids
+
+
+def _accepts(call: PlannedCall, name: str) -> bool:
+    return name in _PARAMETERS.get(call.tool, frozenset())
+
+
+def facility_not_covered(hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]) -> Issues:
+    scoped = [(i, s) for i, c in enumerate(calls) if (s := _selection(c, master)) is not None]
+    if not hints.facility_ids or not scoped:
+        return {}
+    covered = set().union(*(set(s) for _, s in scoped))
+    missing = [f for f in hints.facility_ids if f not in covered]
+    if not missing:
+        return {}
+    names = {f.facility_id: f.name for f in master}
+    shown = ", ".join(f"{f}({names.get(f, f)})" for f in missing)
+    message = f"질문에 나온 설비 {shown}가 어느 호출의 facility_ids에도 없다. 설비 목록의 설비ID로 다시 고른다"
+    return {scoped[0][0]: ToolError("bad_arguments", message, "facility_ids", tuple(missing))}
+
+
+def _call_period(call: PlannedCall) -> Period | None:
+    start, end = call.args.get("start_date"), call.args.get("end_date")
+    if call.tool == REFUSE or not isinstance(start, str) or not isinstance(end, str):
+        return None
+    period = parse_period(start, end)
+    return None if isinstance(period, ToolError) else period
+
+
+def period_not_overlapping(
+    hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]
+) -> Issues:
+    asked = hints.period
+    if asked.start is None or asked.end is None:
+        return {}
+    dated = [(i, p) for i, c in enumerate(calls) if (p := _call_period(c)) is not None]
+    if not dated or any(_overlaps(p, asked.start, asked.end) for _, p in dated):
+        return {}
+    span = f"{asked.start.isoformat()}~{asked.end.isoformat()}"
+    message = f"질문의 기간({span})과 겹치는 호출이 없다. start_date·end_date를 질문의 기간으로 다시 정한다"
+    return {dated[0][0]: ToolError("bad_arguments", message, "start_date")}
+
+
+def _overlaps(period: Period, start: date, end: date) -> bool:
+    return not (period.end < start or period.start > end)
+
+
+RULES: tuple[Rule, ...] = (facility_not_covered, period_not_overlapping)
+
+
+def check_calls(
+    hints: QuestionHints,
+    calls: Sequence[PlannedCall],
+    master: Sequence[FacilityInfo],
+    rules: Sequence[Rule] = RULES,
+) -> Issues:
+    """호출 위치 → 지적. `refuse`가 들어 있으면 보지 않는다(거부도 유효한 계획, DEC-20261027-03). 앞 규칙의 지적이 남는다."""
+    if any(c.tool == REFUSE for c in calls):
+        return {}
+    issues: Issues = {}
+    for rule in rules:
+        for index, error in rule(hints, calls, master).items():
+            issues.setdefault(index, error)
+    return issues
+
+
+class HintCheck:
+    """흐름에 넣는 인자 검증(`PlanCheck`). 별칭표는 처음 부를 때 그 `Frames`의 00 마스터로 만든다."""
+
+    def __init__(self, aliases: FacilityAliases | None = None, rules: Sequence[Rule] = RULES) -> None:
+        self._aliases, self._rules = aliases, tuple(rules)
+
+    def __call__(self, question: str, plan: Plan, frames: Frames) -> Mapping[int, ToolError]:
+        if self._aliases is None:
+            self._aliases = build_aliases(frames.master)
+        return check_calls(read_hints(question, self._aliases), plan.calls, frames.facilities, self._rules)

@@ -1,0 +1,102 @@
+"""LLM 계획 인자 검증(`core.planning.arg_check`) — 합성 설비 마스터·합성 질문만 쓴다."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from watt_ai.core.hints import PeriodHint, build_aliases
+from watt_ai.core.planning import PlannedCall
+from watt_ai.core.planning.arg_check import (
+    QuestionHints,
+    check_calls,
+    facility_not_covered,
+    period_not_overlapping,
+    read_hints,
+)
+from watt_data.query.selection import FacilityInfo
+
+ROWS = [
+    {"설비ID": "XA-PV01", "발전설비명_원본": "가람태양광#1", "사업현황_사업명": "가람 #1 태양광"},
+    {"설비ID": "XA-PV02", "발전설비명_원본": "가람태양광#2", "사업현황_사업명": "가람 #2 태양광"},
+    {"설비ID": "XB-PV01", "발전설비명_원본": "나래태양광", "사업현황_사업명": "나래 태양광"},
+]
+MASTER = (
+    FacilityInfo("XA-PV01", "가람태양광#1", "가람 #1 태양광", "가람본부", "지상형"),
+    FacilityInfo("XA-PV02", "가람태양광#2", "가람 #2 태양광", "가람본부", "수상형"),
+    FacilityInfo("XB-PV01", "나래태양광", "나래 태양광", "나래본부", "지상형"),
+)
+ALIASES = build_aliases(ROWS)
+MARCH = PeriodHint(date(2024, 3, 1), date(2024, 3, 31))
+
+
+def gen(start="2024-03", end="2024-03", facilities=("XA-PV01",)) -> PlannedCall:
+    args = {"start_date": start, "end_date": end}
+    if facilities is not None:
+        args["facility_ids"] = list(facilities)
+    return PlannedCall("get_generation", args)
+
+
+def smp(start="2024-03", end="2024-03") -> PlannedCall:
+    return PlannedCall("get_smp", {"start_date": start, "end_date": end, "kind": "SMP_최대"})
+
+
+def test_read_hints_uses_master_aliases_and_period_parser():
+    hints = read_hints("가람 #2 태양광의 2024년 3월 발전량은?", ALIASES)
+    assert hints.facility_ids == ("XA-PV02",)
+    assert (hints.period.start, hints.period.end) == (MARCH.start, MARCH.end)
+
+
+def test_wrong_facility_id_is_flagged_on_first_facility_call():
+    hints = QuestionHints(("XA-PV02",), MARCH)
+    issues = facility_not_covered(hints, [smp(), gen()], MASTER)
+    assert list(issues) == [1]
+    assert issues[1].code == "bad_arguments" and issues[1].field == "facility_ids"
+    assert issues[1].valid == ("XA-PV02",) and "XA-PV02" in issues[1].message
+
+
+def test_group_or_omitted_facilities_cover_named_facility():
+    hints = QuestionHints(("XA-PV02",), MARCH)
+    assert facility_not_covered(hints, [gen(facilities=["가람본부"])], MASTER) == {}
+    assert facility_not_covered(hints, [gen(facilities=None)], MASTER) == {}
+    assert facility_not_covered(hints, [gen(facilities=["XA-PV01"]), gen(facilities=["XA-PV02"])], MASTER) == {}
+
+
+def test_facility_rule_skips_plans_without_facility_calls_or_hints():
+    assert facility_not_covered(QuestionHints(("XA-PV02",), MARCH), [smp()], MASTER) == {}
+    assert facility_not_covered(QuestionHints((), MARCH), [gen()], MASTER) == {}
+
+
+def test_unknown_facility_name_is_left_to_registry():
+    hints = QuestionHints(("XA-PV02",), MARCH)
+    assert facility_not_covered(hints, [gen(facilities=["없는설비"])], MASTER) == {}
+
+
+def test_period_far_from_question_is_flagged():
+    hints = QuestionHints((), MARCH)
+    issues = period_not_overlapping(hints, [gen("2023-03", "2023-03"), smp("2023-03", "2023-03")], MASTER)
+    assert list(issues) == [0] and issues[0].field == "start_date" and "2024-03-01~2024-03-31" in issues[0].message
+
+
+def test_one_overlapping_call_is_enough_for_relative_comparisons():
+    hints = QuestionHints((), MARCH)  # "3월과 그 전달 비교" 같은 상대 기간: 2월 호출은 힌트 밖이어도 괜찮다
+    assert period_not_overlapping(hints, [gen("2024-03", "2024-03"), gen("2024-02", "2024-02")], MASTER) == {}
+
+
+def test_period_rule_skips_without_question_dates_or_dated_calls():
+    assert period_not_overlapping(QuestionHints((), PeriodHint()), [gen("2023-03", "2023-03")], MASTER) == {}
+    facilities = PlannedCall("list_facilities", {})
+    assert period_not_overlapping(QuestionHints((), MARCH), [facilities], MASTER) == {}
+    assert period_not_overlapping(QuestionHints((), MARCH), [gen("2024-13", "2024-13")], MASTER) == {}
+
+
+def test_refuse_plan_is_never_flagged():
+    hints = QuestionHints(("XA-PV02",), MARCH)
+    refuse = PlannedCall("refuse", {"reason": "item_not_in_data"})
+    assert check_calls(hints, [gen("2023-01", "2023-01"), refuse], MASTER) == {}
+
+
+def test_check_calls_combines_rules_and_keeps_first_issue_per_call():
+    hints = QuestionHints(("XA-PV02",), MARCH)
+    issues = check_calls(hints, [gen("2023-03", "2023-03")], MASTER)
+    assert list(issues) == [0] and issues[0].field == "facility_ids"
+    assert check_calls(hints, [gen(facilities=["XA-PV02"])], MASTER) == {}

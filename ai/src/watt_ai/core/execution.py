@@ -33,9 +33,21 @@ class ExecutedCall:
         return CallRecord(self.call.tool, self.call.args, self.result, purpose=self.call.purpose)
 
 
-def execute(plan: Plan, frames: Frames, runner: Runner = registry.call) -> tuple[ExecutedCall, ...]:
-    """호출 순서를 그대로 지킨다(조립의 evidence·source_ref 순서가 계획 순서를 따른다)."""
-    return tuple(ExecutedCall(call, runner(call.tool, dict(call.args), frames)) for call in plan.calls)
+def execute(
+    plan: Plan,
+    frames: Frames,
+    runner: Runner = registry.call,
+    rejected: Mapping[int, ToolError] | None = None,
+) -> tuple[ExecutedCall, ...]:
+    """호출 순서를 그대로 지킨다(조립의 evidence·source_ref 순서가 계획 순서를 따른다).
+
+    `rejected`(호출 위치 → 인자 검증 지적)에 든 호출은 실행하지 않고 그 지적을 결과로 둔다 — 재계획 재료가 된다.
+    """
+    rejected = rejected or {}
+    return tuple(
+        ExecutedCall(call, rejected[i] if i in rejected else runner(call.tool, dict(call.args), frames))
+        for i, call in enumerate(plan.calls)
+    )
 
 
 def feedback(executed: Sequence[ExecutedCall]) -> tuple[ToolFeedback, ...]:

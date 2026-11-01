@@ -27,7 +27,8 @@ watt_ai/core/
 ├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
-│  ├─ llm.py         LLM 도구 계획(주 경로)
+│  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan
+│  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
 │  ├─ tool_defs.py   LLM 도구 정의 = registry.declarations() 복사본(구현된 도구만)
 │  └─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
 ├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가). 실패는 LLMError.reason = connection·timeout·bad_response
