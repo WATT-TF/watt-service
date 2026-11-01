@@ -65,6 +65,19 @@ class Detail(unittest.TestCase):
         self.assertEqual({s["source"] for s in d["sources"]}, {"filedata_gen", "solargen"})
         json.dumps(d, ensure_ascii=False)
         self.assertTrue(numbers_ok(d))
+        self.assertEqual(d["detail"], {})  # 추가 값은 효율 저하일만
+
+    def test_low_efficiency_detail(self):
+        d = get_alert_detail("LOW_EFFICIENCY-BR-PV05-2025-08-23")
+        self.assertEqual((d["type"], d["type_label"], d["level"]), ("LOW_EFFICIENCY", "효율 저하일", "확인 요청"))
+        self.assertEqual(d["affected_dates"], ["2025-08-23", "2025-08-24"])
+        x = d["detail"]
+        self.assertEqual((x["representative_ratio"], x["representative_date"]), (0.5218, "2025-08-24"))
+        self.assertEqual([y["date"] for y in x["daily"]], d["affected_dates"])
+        self.assertEqual(x["comparison_text"], d["comparison_text"])
+        self.assertEqual(d["summary"]["cause_status"], "원인 미확인")
+        self.assertEqual(d["sources"], [])  # API 수집본을 쓰지 않음(제공 01·02만)
+        self.assertTrue(numbers_ok(d))
 
     def test_every_alert(self):
         alerts = json.loads((DEFAULT_RESULTS / "alerts.json").read_text(encoding="utf-8"))

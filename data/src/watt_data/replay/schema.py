@@ -4,6 +4,7 @@
 
 - watt_replay 로 실행한다(관리자는 `SET ROLE watt_replay;`). 표·뷰 주인이 watt_replay 여야 권한 점검을 통과한다.
 - 반복 실행해도 결과가 같다(IF NOT EXISTS · OR REPLACE · GRANT). 표 열을 바꾸려면 따로 마이그레이션한다.
+- 알림 유형 제약(`alerts_type_check`)만은 매번 지우고 다시 만든다. 이미 설치한 DB에도 유형 추가가 반영된다.
 - 자료 행은 `published_days`(공개한 날)를 외래 키로 가진다. 공개하지 않은 날의 행은 넣을 수 없다.
 - watt_app·watt_readonly 에는 스키마 USAGE와 뷰 SELECT만 준다. 뷰는 현재 세대·공개 상한 이하만 보여 준다.
   원본 표·함수 권한은 주지 않는다(함수는 만들지 않는다).
@@ -96,7 +97,7 @@ def _alerts() -> str:
 CREATE TABLE IF NOT EXISTS replay.alerts (
   generation integer NOT NULL REFERENCES replay.generations,
   alert_id text NOT NULL,
-  type text NOT NULL CHECK (type IN ({types})),
+  type text NOT NULL CONSTRAINT alerts_type_check CHECK (type IN ({types})),
   type_label text NOT NULL,
   level text NOT NULL CHECK (level IN ({levels})),
   facility_id text NOT NULL,
@@ -117,6 +118,9 @@ CREATE TABLE IF NOT EXISTS replay.alerts (
   FOREIGN KEY (generation, period_start) REFERENCES replay.published_days,
   FOREIGN KEY (generation, period_end) REFERENCES replay.published_days
 );
+-- 유형 목록이 바뀌어도 이미 설치한 DB에 반영한다(IF NOT EXISTS 는 있는 표의 제약을 바꾸지 않는다). 이름 고정, 반복 실행 안전
+ALTER TABLE replay.alerts DROP CONSTRAINT IF EXISTS alerts_type_check;
+ALTER TABLE replay.alerts ADD CONSTRAINT alerts_type_check CHECK (type IN ({types}));
 -- 알림에 들어간 날짜와 그날 근거(기간 안 모든 날이라는 보장 없음)
 CREATE TABLE IF NOT EXISTS replay.alert_days (
   generation integer NOT NULL,

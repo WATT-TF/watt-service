@@ -53,10 +53,10 @@ def reset(conn, provided: Provided, start: date, on_day: DayHook | None = None) 
                 store.publish(conn, generation, run_id, provided, days)
                 state, changes = State(), []
                 for day in days:
-                    rows = provided.gen_rows(day)
-                    found = detect(day, provided.facilities, rows, state)
+                    rows, weather = provided.gen_rows(day), provided.weather(day)
+                    found = detect(day, provided.facilities, rows, state, weather)
                     changes += found
-                    state = next_state(state, day, rows, found)
+                    state = next_state(state, day, rows, found, weather)
                     if on_day:
                         on_day(day)
                 store.apply_alerts(conn, generation, run_id, provided.facilities, changes)
@@ -104,10 +104,10 @@ def advance(conn, provided: Provided, target: date, on_day: DayHook | None = Non
         done, new, extended, day = 0, 0, 0, None
         try:
             for day in _days(clock.as_of_date, target):
-                rows = provided.gen_rows(day)
+                rows, weather = provided.gen_rows(day), provided.weather(day)
                 with conn.transaction():
                     store.publish(conn, clock.generation, run_id, provided, [day])
-                    found = detect(day, provided.facilities, rows, state)
+                    found = detect(day, provided.facilities, rows, state, weather)
                     store.apply_alerts(conn, clock.generation, run_id, provided.facilities, found)
                     store.set_clock(conn, clock.generation, day, run_id, done + 1)
                     if on_day:
@@ -115,7 +115,7 @@ def advance(conn, provided: Provided, target: date, on_day: DayHook | None = Non
                 done += 1
                 new += sum(c.kind == "new" for c in found)
                 extended += sum(c.kind == "extend" for c in found)
-                state = next_state(state, day, rows, found)
+                state = next_state(state, day, rows, found, weather)
             store.finish_run(conn, run_id, "done")
         except BaseException as exc:
             store.finish_run(conn, run_id, "failed", f"{day}: {type(exc).__name__}: {exc}")

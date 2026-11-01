@@ -8,8 +8,9 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
+from ..evidence import low_efficiency as le
 from .alerts import TYPES, Change, LastRow, Span, State
 from .schema import LOCK_KEY
 from .source import Facility, Provided
@@ -85,7 +86,33 @@ def finish_run(conn, run_id: int, status: str, error: str | None = None) -> None
     )
 
 
+def _q(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _efficiency(conn, generation: int, last_day: date) -> dict[str, dict[date, object]]:
+    """공개한 01·02로 설비별 직전 60일 효율 값을 다시 만든다(하루씩 진행할 때와 같은 `remember`)."""
+    cols = ", ".join(f"w.{_q(c)}" for c in le.WEATHER_COLUMNS)
+    history: dict[str, dict] = {}
+    for fid, day, kwh, cap, *weather in conn.execute(
+        f'SELECT g."설비ID", g."일자", g."발전량_kWh", g."설비용량_kW", {cols} FROM replay.generation_daily g '
+        'LEFT JOIN replay.weather_daily w ON w.generation = g.generation AND w."일자" = g."일자" '
+        'WHERE g.generation = %s AND g."일자" > %s ORDER BY g."일자", g."설비ID"',
+        (generation, last_day - timedelta(days=le.WINDOW_DAYS)),
+    ):
+        w = (
+            None
+            if all(v is None for v in weather)
+            else le.weather_from_row(dict(zip(le.WEATHER_COLUMNS, weather, strict=True)))
+        )
+        le.remember(history.setdefault(fid, {}), day, le.GenDay(kwh, cap), w)
+    return history
+
+
 def load_state(conn, generation: int) -> State:
+    (last_day,) = conn.execute(
+        'SELECT max("일자") FROM replay.published_days WHERE generation = %s', (generation,)
+    ).fetchone()
     latest = {
         (t, fid): Span(alert_id, t, fid, start, end, days)
         for alert_id, t, fid, start, end, days in conn.execute(
@@ -102,7 +129,24 @@ def load_state(conn, generation: int) -> State:
             (generation,),
         )
     }
-    return State(latest, last_row)
+    if last_day is None:
+        return State(latest, last_row)
+    recent = {
+        alert_id: Span(alert_id, t, fid, start, end, days)
+        for alert_id, t, fid, start, end, days in conn.execute(
+            "SELECT alert_id, type, facility_id, period_start, period_end, affected_days FROM replay.alerts "
+            "WHERE generation = %s AND type = ANY(%s) AND period_end >= %s",
+            (generation, list(le.PRIOR_TYPES), last_day - timedelta(days=le.PRIOR_ALERT_DAYS - 1)),
+        )
+    }
+    low_eff = dict(
+        conn.execute(
+            "SELECT DISTINCT ON (facility_id) facility_id, detail FROM replay.alerts "
+            "WHERE generation = %s AND type = %s ORDER BY facility_id, period_start DESC",
+            (generation, le.TYPE_CODE),
+        )
+    )
+    return State(latest, last_row, _efficiency(conn, generation, last_day), recent, low_eff)
 
 
 def _insert(conn, table: str, columns: Sequence[str], rows: list[tuple]) -> None:
@@ -145,9 +189,11 @@ def apply_alerts(conn, generation: int, run_id: int, facilities: Iterable[Facili
         else:
             cur = conn.execute(
                 "UPDATE replay.alerts SET period_end = %s, affected_days = %s, observed_fact = %s, next_action = %s, "
-                "updated_at = now(), updated_run_id = %s WHERE generation = %s AND alert_id = %s AND period_end < %s",
-                (s.end, s.days, c.observed_fact, c.next_action, run_id, generation, alert_id, s.end),
-            )
+                "detail = %s::jsonb, updated_at = now(), updated_run_id = %s "
+                "WHERE generation = %s AND alert_id = %s AND period_end < %s",
+                (s.end, s.days, c.observed_fact, c.next_action, json.dumps(c.detail, ensure_ascii=False), run_id,
+                 generation, alert_id, s.end),
+            )  # fmt: skip
             if cur.rowcount != 1:
                 raise ReplayStateError(f"늘릴 알림이 없거나 이미 늘어남: {alert_id} → {s.end}")
     _insert(
