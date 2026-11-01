@@ -1,9 +1,11 @@
 // 보령 태양광 PoC 화면 UI 키트 — 표시 라벨과 숫자·날짜 형식 (v1.0)
 // 06 답변 스키마의 값을 화면 문구로 옮길 때 이 표를 그대로 씁니다.
+import { formatDateTime } from "./dates.js";
 
+// 칩 글자는 V0 와이어프레임(Answer NOTE F)을 따른다.
 export const STATUS_LABEL = {
-  answered: { label: "답변", chip: "poc-chip--answered", icon: "CircleCheck" },
-  partial: { label: "일부 답변", chip: "poc-chip--partial", icon: "CircleAlert" },
+  answered: { label: "답변 완료", chip: "poc-chip--answered", icon: "CircleCheck" },
+  partial: { label: "부분 답변", chip: "poc-chip--partial", icon: "CircleAlert" },
   refused: { label: "답변 불가", chip: "poc-chip--refused", icon: "Ban" },
 };
 // 검증 실패(validation.* 가 false)는 답변 화면에 내보내지 않고, 이력·로그 화면에서만 씁니다.
@@ -58,6 +60,12 @@ export function formatValue(value, unit) {
   return ATTACHED.has(unit) ? `${n}${unit}` : `${n} ${unit}`;
 }
 
+// figures.value 는 반올림하지 않는다(Answer NOTE K). 천 단위 쉼표만 넣고 자릿수는 그대로 둔다.
+export function formatRaw(value) {
+  if (value == null) return "–";
+  return Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 20 });
+}
+
 // "2025-02-01" → "2025.02.01"
 export function formatDate(iso) {
   return iso ? String(iso).slice(0, 10).replaceAll("-", ".") : "";
@@ -73,3 +81,39 @@ export function isVerified(answer) {
   const v = answer?.validation ?? {};
   return v.schema_ok === true && v.figures_traceable === true && v.caveats_applied === true;
 }
+
+// 응답 [n]초 · 재시도 [n]회 (meta.latency_ms · retry_count, 없으면 "–")
+export function metaText(meta = {}) {
+  const sec = meta.latency_ms != null ? `${(meta.latency_ms / 1000).toFixed(1)}초` : "–";
+  return `응답 ${sec} · 재시도 ${meta.retry_count ?? "–"}회`;
+}
+
+// 보관함 문서 구분(DOCUS): 질문 스크랩 · 월간 보고서
+export function docKindLabel(doc) {
+  if (doc.format === "scrap") return "질문 스크랩";
+  if (doc.report_kind === "monthly") return "월간 보고서";
+  return "보고서";
+}
+
+// 문서 머리: "생성 일시 [YYYY.MM.DD HH:mm] · 자료 기준 ~[public_until] [· 모의 수집]" (02 6절)
+export function docStamp(doc) {
+  const basis = doc.data_basis ?? {};
+  const until = basis.public_until ?? doc.data_scope?.data_until;
+  return `생성 일시 ${formatDateTime(doc.created_at)} · 자료 기준 ~${until}${basis.mode === "replay" ? " · 모의 수집" : ""}`;
+}
+
+// 검증 로그 결과(LOGS): L2·L3 result 코드 → 필터·칩 글자
+export const RESULT_LABEL = {
+  pass: { label: "통과", chip: "poc-chip--answered" },
+  retry_pass: { label: "재시도 후 통과", chip: "poc-chip--partial" },
+  blocked: { label: "차단", chip: "poc-chip--failed" },
+  refused: { label: "범위 밖 거절", chip: "poc-chip--refused" },
+  failed: { label: "시스템 오류", chip: "poc-chip--failed" },
+};
+
+// 시스템 오류 구분(02 4-2): 시간 초과 / 그 밖의 오류
+export const ERROR_TEXT = {
+  timeout: "시간 초과(timeout)",
+  llm_unavailable: "모델 연결 실패(llm_unavailable)",
+  other_error: "그 밖의 오류(other_error)",
+};

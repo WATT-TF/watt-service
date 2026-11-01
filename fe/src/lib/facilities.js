@@ -1,0 +1,47 @@
+// 설비 8기(00_설비마스터), 조회 가능 기간, 자주 확인하는 내용(FE 고정 목록, API 없음)
+
+export const FACILITIES = [
+  { id: "BR-PV01", name: "보령화력태양광#1" },
+  { id: "BR-PV03", name: "보령 #3태양광" },
+  { id: "BR-PV04", name: "보령화력태양광#4" },
+  { id: "BR-PV05", name: "보령화력수상태양광" },
+  { id: "BR-PV06", name: "보령에너지월드태양광" },
+  { id: "BR-PV07", name: "보령순수드림센터태양광" },
+  { id: "SB-PV01", name: "신보령화력태양광" },
+  { id: "SB-PV02", name: "신보령화력 태양광 #2 발전소" },
+];
+export const ALL_FACILITY_IDS = FACILITIES.map((f) => f.id);
+
+// 하한·상한 밖은 서버가 422 out_of_range. 상한은 /api/status 가 생기면 그 값으로 바꾼다.
+export const DATA_MIN = "2023-11-01";
+export const DATA_MAX = "2026-08-31";
+export const DEFAULT_PERIOD = { start: "2026-08-01", end: "2026-08-31" };
+export const MONTH_MIN = "2023-11";
+export const MONTH_MAX = "2026-08";
+
+export const DEFAULT_SCOPE = { facilityIds: ALL_FACILITY_IDS, ...DEFAULT_PERIOD };
+
+export const PRESETS = [
+  "[설비]의 [기간] 발전량 합계와 설비별 순위는?",
+  "[기간] 동안 이용률이 가장 높은 설비와 가장 낮은 설비는?",
+  "[기간] 일사량과 발전량을 비교해서 효율이 제일 낮았던 날을 찾아줘",
+  "[설비]의 [기간] 추정 정산액 합계는?",
+  "[기간] 동안 발전량이 0이거나 비어 있던 날이 있었어?",
+];
+
+export function facilityText(ids) {
+  if (ids.length === ALL_FACILITY_IDS.length) return "보령·신보령 태양광 8기";
+  if (ids.length === 0) return "선택한 설비";
+  return ids.join(", ");
+}
+
+export function fillPreset(template, scope) {
+  return template.replaceAll("[설비]", facilityText(scope.facilityIds)).replaceAll("[기간]", `${scope.start} ~ ${scope.end}`);
+}
+
+export function periodError(scope) {
+  if (!scope.start || !scope.end) return "조회 기간을 선택해 주세요.";
+  if (scope.start > scope.end) return "시작일이 종료일보다 늦어요.";
+  if (scope.start < DATA_MIN || scope.end > DATA_MAX) return `조회 가능 기간은 ${DATA_MIN} ~ ${DATA_MAX} 이에요.`;
+  return null;
+}

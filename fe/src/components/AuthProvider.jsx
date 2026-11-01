@@ -1,0 +1,48 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+
+import { setUnauthorizedHandler } from "../api/client.js";
+import { fetchMe, login as apiLogin, logout as apiLogout } from "../api/queries.js";
+import { AuthContext, useAuth } from "../lib/auth.js";
+
+export default function AuthProvider({ children }) {
+  const [state, setState] = useState({ status: "checking", expired: false });
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setState((s) => (s.status === "in" ? { status: "out", expired: true } : s)));
+    // /api/me 가 401 이 아닌 오류(서버 꺼짐 등)면 로그인 화면으로 보내고, 거기서 다시 시도하게 한다.
+    fetchMe()
+      .then((me) => setState({ status: me ? "in" : "out", expired: false }))
+      .catch(() => setState({ status: "out", expired: false }));
+    return () => setUnauthorizedHandler(() => {});
+  }, []);
+
+  const login = useCallback(async (loginId, password) => {
+    await apiLogin(loginId, password);
+    setState({ status: "in", expired: false });
+  }, []);
+
+  // 로그아웃 요청이 실패해도 화면은 LOGIN 으로 보낸다(확인 팝업 없음).
+  const logout = useCallback(async () => {
+    try {
+      await apiLogout();
+    } finally {
+      setState({ status: "out", expired: false, loggedOut: true });
+    }
+  }, []);
+
+  const value = useMemo(() => ({ ...state, login, logout }), [state, login, logout]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+// 로그인이 필요한 화면. 로그인 전·만료면 /login?next=<지금 경로> 로 보낸다(로그아웃은 next 없이).
+export function RequireAuth({ children }) {
+  const { status, loggedOut } = useAuth();
+  const location = useLocation();
+  if (status === "checking") return null;
+  if (status === "out") {
+    const next = `${location.pathname}${location.search}`;
+    return <Navigate to={loggedOut || next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
+  }
+  return children;
+}
