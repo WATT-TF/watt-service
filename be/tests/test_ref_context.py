@@ -1,0 +1,76 @@
+from datetime import UTC, datetime
+
+from watt_be.documents import StoredDocument
+from watt_be.queries import QueryRequest, agent_question
+from watt_be.ref_context import RefContext, answer_scope, from_alert, from_document, line, scope_of
+
+ALERT = {"alert_id": "ZERO_GEN-XA-PV01-2025-01-05", "type_label": "발전량 0 기록", "facility": {"id": "XA-PV01"},
+         "period": {"start": "2025-01-05", "end": "2025-01-07"}}  # fmt: skip
+
+
+def doc(**kw):
+    base = dict(id=3, category="question", format="scrap", report_kind=None, title="이전 질문 발전량 합계",
+                author_user_id=1, author_name="가", author_team=None, is_auto=False,
+                created_at=datetime(2026, 1, 1, tzinfo=UTC), source={}, body={})  # fmt: skip
+    return StoredDocument(**(base | kw))
+
+
+def test_line_format():
+    assert line(RefContext("스크랩", ("XA-PV01", "XB-PV02"), "2025-01-01", "2025-01-31")) == (
+        "스크랩 · 설비 XA-PV01, XB-PV02 · 기간 2025-01-01~2025-01-31"
+    )
+    assert line(RefContext("보고서")) == "보고서"
+
+
+def test_from_alert():
+    assert from_alert(ALERT) == RefContext("알림 발전량 0 기록", ("XA-PV01",), "2025-01-05", "2025-01-07")
+
+
+def test_question_scrap_uses_figures_not_title():
+    figures = [
+        {"facility_id": "XB-PV02", "period_start": "2025-02-01", "period_end": "2025-02-28"},
+        {"facility_id": "XA-PV01", "period_start": "2025-01-01", "period_end": "2025-01-31"},
+        {"facility_id": "ALL", "period_start": None, "period_end": None},
+        {"facility_id": "XB-PV02", "period_start": "2025-01-15", "period_end": "2025-02-10"},
+    ]
+    ctx = from_document(doc(body={"figures": figures}))
+    assert ctx == RefContext("스크랩", ("XB-PV02", "XA-PV01"), "2025-01-01", "2025-02-28")
+    assert "발전량" not in line(ctx)  # 이전 질문의 지표 이름은 넘기지 않는다
+
+
+def test_alarm_scrap_and_other_documents():
+    assert from_document(doc(category="alarm", body=ALERT)) == RefContext(
+        "스크랩(알림) 발전량 0 기록", ("XA-PV01",), "2025-01-05", "2025-01-07"
+    )
+    smp = doc(category="smp", format="report", source={"start": "2025-03-01", "end": "2025-03-31"})
+    assert from_document(smp) == RefContext("보고서", (), "2025-03-01", "2025-03-31")
+    assert from_document(doc(body={})) == RefContext("스크랩")
+
+
+def test_answer_scope_from_figures():
+    figures = [
+        {"facility_id": "XB-PV02", "period_start": "2025-02-01", "period_end": "2025-02-28"},
+        {"facility_id": "ALL", "period_start": "2025-01-01", "period_end": "2025-01-31"},
+    ]
+    assert answer_scope({"figures": figures}) == {
+        "facility_ids": ["XB-PV02"],
+        "period": {"start": "2025-01-01", "end": "2025-02-28"},
+    }
+    assert answer_scope({"status": "refused", "figures": []}) == {"facility_ids": [], "period": None}
+    assert answer_scope(None) is None
+
+
+def test_scope_of_needs_both_dates():
+    assert scope_of(RefContext("x", ("XA-PV01",), "2025-01-01", None)) == {"facility_ids": ["XA-PV01"], "period": None}
+
+
+def test_agent_question_uses_contexts_by_position():
+    body = QueryRequest.model_validate(
+        {"question": "합성 질의", "references": [{"type": "alarm", "id": "A"}, {"type": "scrap", "id": "doc_9"}]}
+    )
+    text = agent_question(body, {0: from_alert(ALERT)})
+    assert text.splitlines() == [
+        "[참고] 알림 발전량 0 기록 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
+        "[참고] 스크랩 doc_9",  # 원본을 못 읽은 문서는 ID 만
+        "합성 질의",
+    ]
