@@ -5,7 +5,10 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -96,3 +99,16 @@ def test_snapshot_feeds_report_and_clips_ongoing_alert(report_dir):
     assert doc["basis"]["alerts"]["rule_version"] == ALERT_RULE_VERSION
     item = next(a for a in doc["checks"]["alerts"]["items"] if a["alert_id"] == alert_id)
     assert (item["end"], item["days_in_period"], item["days_total"]) == ("2024-05-12", 2, 2)
+
+
+def test_repository_import_stays_light():
+    """repository import는 data/src만으로 된다(pg16_check.sh 9단계: psycopg만 있는 venv). 보고서 패키지는 함수 안에서 불러온다."""
+    src = Path(__file__).resolve().parents[1] / "src"
+    probe = (
+        f"import sys; sys.path.insert(0, {str(src)!r}); import watt_data.db.repository; "
+        "print(sorted(m for m in ('watt_contracts', 'jsonschema', 'watt_data.report') if m in sys.modules))"
+    )
+    out = subprocess.run(
+        [sys.executable, "-S", "-c", probe], capture_output=True, text=True, check=True
+    )  # -S: 설치 패키지 없이
+    assert out.stdout.strip() == "[]"

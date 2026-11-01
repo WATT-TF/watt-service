@@ -14,9 +14,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING
 
 from watt_data.evidence.alert_query import EvidenceIntegrityError
-from watt_data.report import ALERT_RULE_VERSION, AlertDay, AlertSnapshot
+
+if TYPE_CHECKING:  # 실행 때는 함수 안에서 불러온다(아래 get_replay_report_alerts)
+    from watt_data.report import AlertSnapshot
 
 SQL = (
     'SELECT c.replay_generation, c.as_of_date, c.public_until, d.alert_id, a.type, a.facility_id, d."일자"\n'
@@ -41,6 +44,10 @@ class ReplayReportAlerts:
 
 
 def get_replay_report_alerts(conn) -> ReplayReportAlerts:
+    # watt_data.report는 watt_contracts·jsonschema까지 불러온다. repository를 import만 하는 곳
+    # (pg16_check.sh 9단계처럼 psycopg만 있는 환경)이 깨지지 않게 여기서 불러온다
+    from watt_data.report import ALERT_RULE_VERSION, AlertDay, AlertSnapshot
+
     with conn.cursor() as cur:
         cur.execute(SQL, ())
         rows = cur.fetchall()
