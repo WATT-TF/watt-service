@@ -1,0 +1,26 @@
+# Granite 3.3 8B Instruct — 비중국 모델 후보(Apache-2.0).
+# HF 템플릿은 assistant tool_calls를 렌더링하지 않는다 → 프롬프트만 템플릿과 대조하고 정답은 granite 형식으로 직접 쓴다.
+name = "granite33-8b"
+hf_id = "ibm-granite/granite-3.3-8b-instruct"
+fp8_reference = ""
+unverified = [
+  "render.call_format: 모델이 실제로 내는 JSON 목록의 공백·키 순서(템플릿 system 문구 기준 '<|tool_call|> + JSON 목록')",
+  "render.template_suffix",
+  "fp8_reference: RNGD fxb build 레지스트리 등록 여부·정밀도",
+]
+
+[render]
+mode = "chat_template"
+call_format = "granite"               # <|tool_call|>[{"name": …, "arguments": …}]
+end_of_turn = "<|end_of_text|>"
+template_suffix = "\n"
+parallel_calls = true                 # vLLM 문서: Parallel function calls are supported
+template_renders_tool_calls = false
+thinking_kwarg = ""                   # 템플릿 thinking은 도구가 없을 때만 쓰인다
+
+[render.template_kwargs]
+
+[serve]
+tool_call_parser = "granite"
+reasoning_parser = ""
+chat_template = ""                    # vLLM 문서: 3.1부터 HF 템플릿 그대로
