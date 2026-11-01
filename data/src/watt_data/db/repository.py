@@ -11,6 +11,7 @@
 EvidenceIntegrityError 500 / InputMismatchError 503 / ReplayNotInitializedError 503
 
 운영보고서: get_replay_report_alerts(conn) → 리플레이 기준일 + build_report_body(alerts=…)에 넘길 스냅샷.
+홈 요약: get_dashboard_summary(conn, mode=, day=, load_id=) → 전일 SMP·기상 카드(DashboardRequestError 422).
 
 백엔드: `from watt_data.db import repository`. 공개 이름은 __all__ 이다(오류 클래스 포함).
 """
@@ -31,11 +32,15 @@ from watt_data.evidence.alert_query import (
 )
 from watt_data.evidence.provided import index_daily, index_master  # noqa: E402
 
+# 홈 요약(전일 SMP·기상, P3-D06). 구현은 home_summary.py
+from .home_summary import DashboardRequestError, get_dashboard_summary  # noqa: E402
+
 # 운영보고서용 리플레이 알림 스냅샷(P3-D05). 구현은 report_alerts.py
 from .report_alerts import ReplayNotInitializedError, ReplayReportAlerts, get_replay_report_alerts  # noqa: E402
 
 __all__ = [
     "AlertNotFoundError",
+    "DashboardRequestError",
     "EvidenceIntegrityError",
     "InputMismatchError",
     "LoadNotAvailableError",
@@ -46,6 +51,7 @@ __all__ = [
     "get_alert_facility_comparison",
     "get_alert_list",
     "get_alert_period_comparison",
+    "get_dashboard_summary",
     "get_replay_report_alerts",
     "require_load",
 ]

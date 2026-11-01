@@ -296,6 +296,10 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 | 비상(off) | `provided.smp_hourly`·`provided.smp_daily`(active load) | `provided.weather_daily`(active load) |
 
 - 조회 함수는 data(어채은)가 `watt_data.db.repository`에 더한다(알림 조회와 같은 방식). be는 그 함수를 부른다.
+  - **들어감(P3-D06):** `repository.get_dashboard_summary(conn, mode="replay", day=None, load_id=None)` → 아래 응답 모양 그대로(dict).
+    비상 경로는 `mode="normal", load_id=<get_active_load() 결과>`(적재 확인 `require_load`는 알림 조회처럼 be가 먼저).
+    `day` 생략 = 공개 상한. 공개 상한 뒤 = `DashboardRequestError`(`.code == "out_of_range"`, 422),
+    리플레이 초기화 전 = `ReplayNotInitializedError`(503). 기준일·SMP·기상을 SQL 문 하나로 읽는다.
 - 공용 replay 설치는 11/02 저녁이다(회신). 그 전에는 로컬에서 `WATT_REPLAY_MODE=on`으로 붙인다.
 - 출처는 리플레이면 `replay_generation`, 비상 경로면 `load_id`를 한 요청 안에서 고정해 응답에 남긴다.
 
