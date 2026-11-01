@@ -3,23 +3,33 @@
 core 는 문서 ID 로 내용을 읽지 못한다. `[참고] 스크랩 doc_3`만 넘기면 설비·기간이 없어 답하지 못하므로
 (11/01 실측: not_implemented), 원본에서 설비·기간을 꺼내 `[참고] … · 설비 … · 기간 …` 한 줄로 넘긴다.
 원본 제목(이전 질문)은 넘기지 않는다: 그 안의 지표 이름이 새 질문의 지표를 덮어쓸 수 있다.
+
+설비는 질문할 때 고른 조건(qa_history.scope)을 먼저 쓴다. figures 의 `ALL`은 "설비 2기 이상"과
+"설비와 무관한 값(기상 등)"이 같은 표기라 목록을 되살릴 수 없다. 그때는 설비를 모름(None)으로 두고,
+전체 설비(빈 목록)와 구분한다.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .documents import StoredDocument
+
+ALL = "ALL"
 
 
 @dataclass(frozen=True)
 class RefContext:
     label: str  # 예: "알림 발전량 0 기록", "스크랩", "보고서"
-    facility_ids: tuple[str, ...] = ()
+    facility_ids: tuple[str, ...] | None = ()  # () = 전체 설비, None = 다룬 설비를 모름
     start: str | None = None  # YYYY-MM-DD
     end: str | None = None
+
+    @property
+    def facilities_known(self) -> bool:
+        return self.facility_ids is not None
 
 
 def line(ctx: RefContext) -> str:
@@ -40,33 +50,59 @@ def from_alert(detail: Mapping[str, Any], label: str = "알림") -> RefContext:
     return RefContext(f"{label} {type_label}" if type_label else label, ids, period.get("start"), period.get("end"))
 
 
-def _from_figures(figures: Iterable[Mapping[str, Any]], label: str) -> RefContext:
-    """06 답의 figures: 설비는 등장 순서대로(ALL·없음 제외), 기간은 가장 이른 시작~가장 늦은 끝."""
-    ids = dict.fromkeys(f["facility_id"] for f in figures if f.get("facility_id") not in (None, "ALL"))
+def _from_figures(figures: Sequence[Mapping[str, Any]], label: str) -> RefContext:
+    """06 답의 figures: 기간은 가장 이른 시작~가장 늦은 끝. 설비는 등장 순서대로 모으되,
+    `ALL`이 있거나 figures 가 없으면 모름(None). 설비 표기가 하나도 없으면 설비를 좁히지 않은 답(전체)."""
     starts = [f["period_start"] for f in figures if f.get("period_start")]
     ends = [f["period_end"] for f in figures if f.get("period_end")]
-    return RefContext(label, tuple(ids), min(starts) if starts else None, max(ends) if ends else None)
+    ids: tuple[str, ...] | None = tuple(dict.fromkeys(f["facility_id"] for f in figures if f.get("facility_id")))
+    if not figures or ALL in (ids or ()):
+        ids = None
+    return RefContext(label, ids, min(starts) if starts else None, max(ends) if ends else None)
+
+
+def _with_scopes(ctx: RefContext, scopes: Sequence[Mapping[str, Any] | None]) -> RefContext:
+    """질문할 때 고른 조건(qa_history.scope)으로 설비를 채운다. 조건 없이 물은 질의가 하나라도 있으면 그대로 둔다.
+    조건의 빈 설비 목록은 전체 설비다. 기간은 figures 에 없을 때만 조건의 기간을 쓴다."""
+    if not scopes or any(s is None for s in scopes):
+        return ctx
+    lists = [list(s.get("facility_ids") or []) for s in scopes if s is not None]
+    ids = () if any(not chosen for chosen in lists) else tuple(dict.fromkeys(f for chosen in lists for f in chosen))
+    periods = [s["period"] for s in scopes if s is not None and s.get("period")]
+    if (ctx.start and ctx.end) or not periods:
+        return replace(ctx, facility_ids=ids)
+    return replace(ctx, facility_ids=ids, start=min(p["start"] for p in periods), end=max(p["end"] for p in periods))
 
 
 def scope_of(ctx: RefContext) -> dict[str, Any]:
-    """화면에 보일 대상 범위 { facility_ids, period }. 기간을 모르면 period 는 null."""
+    """화면에 보일 대상 범위 { facility_ids, period }. 설비를 모르면 facility_ids, 기간을 모르면 period 가 null."""
     period = {"start": ctx.start, "end": ctx.end} if ctx.start and ctx.end else None
-    return {"facility_ids": list(ctx.facility_ids), "period": period}
+    ids = list(ctx.facility_ids) if ctx.facility_ids is not None else None
+    return {"facility_ids": ids, "period": period}
 
 
-def answer_scope(answer: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """06 답이 다룬 설비·기간(figures 기준). 화면이 숫자를 직접 뽑지 않게 be 가 내려 준다."""
+def answer_scope(answer: Mapping[str, Any] | None, scope: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """06 답이 다룬 설비·기간. 질문할 때 고른 조건(scope)이 있으면 설비는 그것을 쓰고, 없으면 figures 에서 뽑는다."""
     if answer is None:
         return None
-    return scope_of(_from_figures(answer.get("figures") or [], ""))
+    ctx = _from_figures(answer.get("figures") or [], "")
+    return scope_of(_with_scopes(ctx, [scope]) if scope is not None else ctx)
 
 
-def from_document(doc: StoredDocument) -> RefContext:
+def from_document(doc: StoredDocument, scopes: Iterable[Mapping[str, Any] | None] = ()) -> RefContext:
+    """원본 문서 → 조건. scopes = 질문 문서의 source.query_ids 마다 저장된 질의 조건(없으면 None)."""
     label = "보고서" if doc.format == "report" else "스크랩"
     body, source = doc.body or {}, doc.source or {}
     if doc.category == "alarm" and body.get("alert_id"):
         return from_alert(body, f"{label}(알림)")
     if doc.category == "question":
-        return _from_figures(body.get("figures") or [], label)
+        return _with_scopes(_from_figures(body.get("figures") or [], label), list(scopes))
     ids = tuple(source.get("facility_ids") or ())  # smp·efos 스크랩(그 화면 API 뒤): 조건이 source 에 있다
     return RefContext(label, ids, source.get("start"), source.get("end"))
+
+
+def query_ids(doc: StoredDocument) -> list[str]:
+    """질문 문서가 가리키는 질의 ID(source.query_ids). 질문 문서가 아니면 빈 목록."""
+    if doc.category != "question":
+        return []
+    return [str(q) for q in (doc.source or {}).get("query_ids") or []]
