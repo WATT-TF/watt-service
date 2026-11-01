@@ -154,3 +154,9 @@ def test_general_weather_queries_representative_items_and_named_facility_generat
     assert [c.tool for c in calls] == ["get_weather", "get_weather", "get_weather", "get_generation"]
     assert [c.args.get("metric") for c in calls[:3]] == ["일사량", "강수량", "평균기온"]
     assert [c.tool for c in to_calls(qp("weather", facilities=()))] == ["get_weather"] * 3
+
+
+def test_group_names_pass_through_as_facility_arguments():
+    plan = replace(qp("generation", "rank", facilities=()), groups=("보령발전본부",))
+    (call,) = to_calls(plan)
+    assert call.args["facility_ids"] == ["보령발전본부"]

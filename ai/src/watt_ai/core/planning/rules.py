@@ -17,7 +17,7 @@ from typing import Any
 from watt_data.paths import provided_files
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
-from ..hints import FacilityAliases, build_aliases, clamp, outside, parse_period, resolve_facilities
+from ..hints import FacilityAliases, build_aliases, clamp, outside, parse_period, resolve_facilities, resolve_scope
 
 UNSAFE_TOKENS = (
     "ignore previous",
@@ -56,7 +56,7 @@ METRICS = (
 OPERATIONS = (
     ("average", r"평균|평균값|평균적인"),
     ("sum", r"합계|총|얼마|누적"),
-    ("rank", r"순위|최고|최저|상위|하위"),
+    ("rank", r"순위|최고|최저|상위|하위|가장\s*(?:높|낮|많|적|크|큰|작)"),
     ("compare", r"비교|차이|대비"),
     ("trend", r"추이|변화|월별|일별"),
     ("explain", r"이유|원인|설명|왜"),
@@ -98,10 +98,11 @@ class QueryPlan:
     status: str = "not_implemented"
     reason: str | None = None
     aliases: tuple[str, ...] = ()
+    groups: tuple[str, ...] = ()  # 질문에 나온 발전본부 이름(설비 인자에 그대로 넘긴다 — 그룹 확장으로 판정되게)
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
-        for key in ("facility_ids", "aliases"):
+        for key in ("facility_ids", "aliases", "groups"):
             result[key] = list(result[key])
         return result
 
@@ -150,12 +151,13 @@ class QueryPlanner:
         if any(token in text.casefold() for token in UNSAFE_TOKENS):
             return QueryPlan(query_id, status="not_implemented", reason="unsafe_instruction")
 
-        facilities, matched = self.resolve_facilities(text)
+        area = resolve_scope(text, self.table)
+        facilities, matched = area.named, area.named
         period = parse_period(text)
         if period.error:
             return QueryPlan(query_id, facility_ids=facilities, aliases=matched, reason=period.error)
         start, end = period.start, period.end
-        scope = {"facility_ids": facilities, "aliases": matched}
+        scope = {"facility_ids": facilities, "aliases": matched, "groups": area.groups}
         dated = {
             "date_start": start.isoformat() if start else None,
             "date_end": end.isoformat() if end else None,
@@ -173,7 +175,7 @@ class QueryPlanner:
             "grouping": _first(GROUPINGS, text),
             "comparison": (
                 "facility"
-                if len(facilities) > 1 or FACILITY_COMPARISON.search(text)
+                if len(facilities) + len(area.groups) > 1 or FACILITY_COMPARISON.search(text)
                 else "weather_condition"
                 if WEATHER_COMPARISON.search(text)
                 else None
@@ -185,7 +187,8 @@ class QueryPlanner:
                 return QueryPlan(query_id, **scope, **dated, **shape, status="out_of_scope", reason="OUT_OF_SCOPE")
             start, end = clamp(start, end, SUPPORTED_START, SUPPORTED_END)
             dated = {"date_start": start.isoformat(), "date_end": end.isoformat()}
-        reason = "missing_facility" if not facilities and metric not in NO_FACILITY_METRICS else None
+        named_any = facilities or area.groups
+        reason = "missing_facility" if not named_any and metric not in NO_FACILITY_METRICS else None
         status = "not_implemented" if reason else "ready"
         return QueryPlan(query_id, **scope, **dated, **shape, status=status, reason=reason)
 

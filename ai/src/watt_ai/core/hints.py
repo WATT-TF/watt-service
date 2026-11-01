@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from types import MappingProxyType
 
@@ -18,6 +18,10 @@ _DATE = re.compile(r"(20\d{2})\s*(?:년|[-/.])\s*(\d{1,2})\s*(?:월|[-/.])?\s*(\
 _YEAR = re.compile(r"20\d{2}\s*년?")
 _DAY_MARK = re.compile(r"\d{1,2}\s*일")
 _UNIT_NUMBER = re.compile(r"#?\s*(\d+)")
+_HALF_FIRST = re.compile(r"상반기")
+_HALF_SECOND = re.compile(r"하반기")
+_QUARTER = re.compile(r"([1-4])\s*분기")
+GROUP_SUFFIX = "발전본부"  # 00 마스터 `발전본부` 값의 끝말. 떼면 줄임 이름(본부 나열 표현 인식용)
 
 
 def compact(value: str) -> str:
@@ -31,20 +35,38 @@ class FacilityAliases:
 
     aliases: Mapping[str, str]
     names: Mapping[str, str]
+    groups: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # 발전본부 이름 → 소속 설비 ID(마스터 순서)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "aliases", MappingProxyType(dict(self.aliases)))
         object.__setattr__(self, "names", MappingProxyType(dict(self.names)))
+        object.__setattr__(self, "groups", MappingProxyType({k: tuple(v) for k, v in self.groups.items()}))
+
+
+@dataclass(frozen=True)
+class FacilityScope:
+    """질문이 가리키는 설비 범위. `groups`는 본부 이름 그대로(설비 펼침은 registry가 한다), `named`는 직접 지명한 설비 ID.
+
+    `everything`: 모든 본부를 나란히 적었다(전체 설비 = 설비 인자 생략). 이때 다른 범위는 비운다.
+    """
+
+    named: tuple[str, ...] = ()
+    groups: tuple[str, ...] = ()
+    everything: bool = False
 
 
 def build_aliases(rows: Iterable[Mapping[str, str | None]]) -> FacilityAliases:
     """설비마스터 행(`설비ID`·`사업현황_사업명`·`발전설비명_원본`)에서 별칭표를 만든다."""
     aliases: dict[str, str] = {}
     names: dict[str, str] = {}
+    groups: dict[str, list[str]] = {}
     for row in rows:
         facility_id = (row.get("설비ID") or "").strip()
         if not facility_id:
             continue
+        headquarters = (row.get("발전본부") or "").strip()
+        if headquarters:
+            groups.setdefault(headquarters, []).append(facility_id)
         display = (row.get("사업현황_사업명") or row.get("발전설비명_원본") or facility_id).strip()
         names[facility_id] = display
         candidates = {
@@ -63,12 +85,47 @@ def build_aliases(rows: Iterable[Mapping[str, str | None]]) -> FacilityAliases:
             number = match.group(1)
             for candidate in (f"보령{number}", f"보령{number}호기", f"보령#{number}"):
                 aliases[compact(candidate)] = facility_id
-    return FacilityAliases(aliases, names)
+    return FacilityAliases(aliases, names, {k: tuple(v) for k, v in groups.items()})
+
+
+def resolve_scope(question: str, table: FacilityAliases) -> FacilityScope:
+    """질문의 설비 범위. 본부 이름은 본부로, 모든 본부의 줄임 이름(본부 이름에서 `GROUP_SUFFIX`를 뺀 것)을
+    나란히 적은 표현(예: 두 본부를 `·`·`,`·`와`로 이은 것)은 전체 설비로 읽는다. 남은 부분에서 설비 별칭을 찾는다.
+
+    본부·전체 표현을 먼저 지워야 줄임 이름과 같은 설비 별칭(본부 이름과 같은 사업명)이 한 설비로 잡히지 않는다.
+    """
+    text = compact(question)
+    everything = _all_groups(question, table)
+    if everything is not None:
+        return FacilityScope(everything=True)
+    groups = tuple(g for g in table.groups if compact(g) and compact(g) in text)
+    for group in groups:
+        text = text.replace(compact(group), " ")
+    return FacilityScope(_aliases_in(text, table), groups)
 
 
 def resolve_facilities(question: str, table: FacilityAliases) -> tuple[str, ...]:
-    """질문에 나온 설비 ID 후보를 처음 나온 순서로 낸다. 같은 위치면 긴 별칭이 먼저다."""
-    normalized = compact(question)
+    """질문에 나온 설비 ID 후보(본부는 소속 설비로 펼친다, 전체 설비 표현이면 빈 값). 인자 검증 힌트용."""
+    scope = resolve_scope(question, table)
+    found = [f for group in scope.groups for f in table.groups[group]] + list(scope.named)
+    return tuple(dict.fromkeys(found))
+
+
+def _all_groups(question: str, table: FacilityAliases) -> str | None:
+    shorts = [g[: -len(GROUP_SUFFIX)] for g in table.groups if g.endswith(GROUP_SUFFIX) and len(g) > len(GROUP_SUFFIX)]
+    if len(shorts) < 2 or len(shorts) != len(table.groups):
+        return None
+    name = "|".join(re.escape(x) for x in sorted(shorts, key=len, reverse=True))
+    pattern = re.compile(rf"(?:{name})(?:\s*(?:[·ㆍ,/]|와|과|및)\s*(?:{name}))+")
+    text = unicodedata.normalize("NFKC", question)
+    for match in pattern.finditer(text):
+        if set(re.findall(name, match.group(0))) == set(shorts):
+            return match.group(0)
+    return None
+
+
+def _aliases_in(normalized: str, table: FacilityAliases) -> tuple[str, ...]:
+    """정규화한 문장에 나온 설비 ID를 처음 나온 순서로 낸다. 같은 위치면 긴 별칭이 먼저다."""
 
     def order(alias: str) -> tuple[int, int]:
         position = normalized.find(alias)
@@ -98,13 +155,13 @@ def _month_end(day: date) -> date:
 
 
 def parse_period(question: str) -> PeriodHint:
-    """`2025년 8월`·`2025-08-15`·`2024년` 같은 표현을 기간으로 바꾼다.
+    """`2025년 8월`·`2025-08-15`·`2024년`·`2025년 상반기`·`2024년 3분기` 같은 표현을 기간으로 바꾼다.
 
     여러 날짜가 있으면 가장 이른 날 ~ 가장 늦은 날. 마지막 표현이 월까지만이고 질문에 `N일`이 없으면 끝을 그 달 말일로 둔다.
-    날짜 없이 연도가 하나만 있으면 그해 전체다.
+    날짜 없이 연도가 하나만 있으면 그해 전체(상반기·하반기·N분기가 있으면 그 부분)다.
     """
     text = unicodedata.normalize("NFKC", question)
-    matches = _DATE.findall(text)
+    matches = _DATE.findall(_QUARTER.sub(" ", text))  # "N분기"의 숫자를 월로 읽지 않게
     parsed: list[date] = []
     for year, month, day in matches:
         try:
@@ -115,12 +172,26 @@ def parse_period(question: str) -> PeriodHint:
         years = _YEAR.findall(text)
         if len(years) == 1:
             year = int(years[0][:4])
-            return PeriodHint(date(year, 1, 1), date(year, 12, 31))
+            first, last = _year_part(text)
+            return PeriodHint(date(year, first, 1), _month_end(date(year, last, 1)))
         return PeriodHint()
     start, end = min(parsed), max(parsed)
     if not matches[-1][2] and not _DAY_MARK.search(text):
         end = _month_end(end)
     return PeriodHint(start, end)
+
+
+def _year_part(text: str) -> tuple[int, int]:
+    """연도 안의 부분 기간(첫 달, 끝 달): 상반기·하반기·N분기. 없으면 1~12월."""
+    if _HALF_FIRST.search(text):
+        return 1, 6
+    if _HALF_SECOND.search(text):
+        return 7, 12
+    quarter = _QUARTER.search(text)
+    if quarter:
+        number = int(quarter.group(1))
+        return 3 * number - 2, 3 * number
+    return 1, 12
 
 
 def outside(start: date, end: date, lo: date, hi: date) -> bool:

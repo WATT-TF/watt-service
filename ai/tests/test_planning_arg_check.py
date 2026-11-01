@@ -100,3 +100,38 @@ def test_check_calls_combines_rules_and_keeps_first_issue_per_call():
     issues = check_calls(hints, [gen("2023-03", "2023-03")], MASTER)
     assert list(issues) == [0] and issues[0].field == "facility_ids"
     assert check_calls(hints, [gen(facilities=["XA-PV02"])], MASTER) == {}
+
+
+# --- 설비 범위(본부·전체) 안내 -------------------------------------------------------------------
+HQ_ROWS = [
+    {**row, "발전본부": hq} for row, hq in zip(ROWS, ("가람발전본부", "가람발전본부", "나래발전본부"), strict=True)
+]
+HQ_MASTER = tuple(
+    FacilityInfo(f.facility_id, f.name, f.project_name, hq, f.install_type)
+    for f, hq in zip(MASTER, ("가람발전본부", "가람발전본부", "나래발전본부"), strict=True)
+)
+HQ_ALIASES = build_aliases(HQ_ROWS)
+
+
+def test_unresolvable_facility_name_gets_the_question_group_scope():
+    hints = read_hints("가람발전본부 설비 2024년 3월 합계", HQ_ALIASES)
+    issues = check_calls(hints, [gen(facilities=("가람발전본부 설비 두 곳",))], HQ_MASTER)
+    assert issues[0].code == "bad_arguments" and "'가람발전본부'" in issues[0].message
+    assert issues[0].valid == ("가람발전본부",)
+
+
+def test_unresolvable_name_with_every_headquarters_says_omit():
+    hints = read_hints("가람·나래 태양광 2024년 3월 합계", HQ_ALIASES)
+    (error,) = check_calls(hints, [gen(facilities=("두 본부 전부",))], HQ_MASTER).values()
+    assert "생략" in error.message
+
+
+def test_group_name_argument_is_not_flagged():
+    hints = read_hints("가람발전본부 설비 2024년 3월 합계", HQ_ALIASES)
+    assert check_calls(hints, [gen(facilities=("가람발전본부",))], HQ_MASTER) == {}
+
+
+def test_subset_of_the_group_is_flagged_as_not_covered():
+    hints = read_hints("가람발전본부 설비 2024년 3월 합계", HQ_ALIASES)
+    issues = check_calls(hints, [gen(facilities=("XA-PV02",))], HQ_MASTER)
+    assert issues[0].valid == ("XA-PV01",)

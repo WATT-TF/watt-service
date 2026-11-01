@@ -52,10 +52,11 @@ def _period(plan: QueryPlan) -> Args:
 
 
 def _facilities(plan: QueryPlan) -> Args:
-    """설비를 못 읽었으면 생략(= 전체 설비). 설비 하나로 순위를 물으면 전체 설비 안의 순위다."""
-    if not plan.facility_ids or (plan.operation == "rank" and len(plan.facility_ids) == 1):
+    """본부 이름 + 지명 설비. 못 읽었으면 생략(= 전체 설비). 설비 하나로 순위를 물으면 전체 설비 안의 순위다."""
+    chosen = [*plan.groups, *plan.facility_ids]
+    if not chosen or (plan.operation == "rank" and not plan.groups and len(plan.facility_ids) == 1):
         return {}
-    return {"facility_ids": list(plan.facility_ids)}
+    return {"facility_ids": chosen}
 
 
 def _grouping(plan: QueryPlan) -> str | None:

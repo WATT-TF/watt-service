@@ -5,6 +5,7 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
 
     facility_not_covered  질문에 나온 설비가 어느 설비 호출(펼친 뒤)에도 들어 있지 않다
     period_not_overlapping 질문에 날짜가 있는데 기간 호출이 하나도 그 기간과 겹치지 않는다
+    facility_unresolved    설비 인자를 펼칠 수 없는데 질문에 본부·전체 범위가 있다(그 범위를 쓰라고 안내)
 
 지적은 `ToolError("bad_arguments")`로 내고, 흐름이 그 호출을 실행하지 않고 도구 오류처럼 재계획 재료로 넘긴다.
 **지적만으로 차단하지 않는다**: 힌트는 질문 일부만 읽으므로(상대 기간·별칭 누락) 틀릴 수 있다. 그래서 흐름은 재계획
@@ -22,7 +23,7 @@ from watt_data.query.common import ToolError
 from watt_data.query.frames import Frames
 from watt_data.query.selection import FacilityInfo, Period, expand_facilities, parse_period
 
-from ..hints import FacilityAliases, PeriodHint, build_aliases, resolve_facilities
+from ..hints import FacilityAliases, FacilityScope, PeriodHint, build_aliases, resolve_facilities, resolve_scope
 from ..hints import parse_period as parse_question_period
 from .base import Plan, PlannedCall
 
@@ -39,6 +40,7 @@ class QuestionHints:
 
     facility_ids: tuple[str, ...]
     period: PeriodHint
+    scope: FacilityScope = FacilityScope()  # 본부·전체 표현(재계획 안내에 쓴다)
 
 
 Issues = dict[int, ToolError]
@@ -46,7 +48,9 @@ Rule = Callable[[QuestionHints, Sequence[PlannedCall], Sequence[FacilityInfo]], 
 
 
 def read_hints(question: str, aliases: FacilityAliases) -> QuestionHints:
-    return QuestionHints(resolve_facilities(question, aliases), parse_question_period(question))
+    return QuestionHints(
+        resolve_facilities(question, aliases), parse_question_period(question), resolve_scope(question, aliases)
+    )
 
 
 def _selection(call: PlannedCall, master: Sequence[FacilityInfo]) -> tuple[str, ...] | None:
@@ -101,7 +105,29 @@ def _overlaps(period: Period, start: date, end: date) -> bool:
     return not (period.end < start or period.start > end)
 
 
-RULES: tuple[Rule, ...] = (facility_not_covered, period_not_overlapping)
+def facility_unresolved(hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]) -> Issues:
+    """설비 인자를 펼칠 수 없는데(없는 이름) 질문에서 본부·전체 범위를 읽었으면 그 범위를 쓰라고 지적한다."""
+    scope = hints.scope
+    if not (scope.groups or scope.everything):
+        return {}
+    for index, call in enumerate(calls):
+        given = call.args.get("facility_ids")
+        if call.tool == REFUSE or not _accepts(call, "facility_ids") or not given:
+            continue
+        if isinstance(expand_facilities(given, master), ToolError):
+            return {index: ToolError("bad_arguments", _scope_message(scope, master), "facility_ids", scope.groups)}
+    return {}
+
+
+def _scope_message(scope: FacilityScope, master: Sequence[FacilityInfo]) -> str:
+    if scope.everything:
+        return "facility_ids에 없는 이름이 있다. 질문은 모든 본부의 전체 설비를 가리키므로 facility_ids를 생략한다"
+    shown = ", ".join(f"{g}({', '.join(f.facility_id for f in master if f.headquarters == g)})" for g in scope.groups)
+    names = ", ".join(f"'{g}'" for g in scope.groups)
+    return f"facility_ids에 없는 이름이 있다. 질문의 설비 범위는 {shown}이므로 facility_ids에 {names}를 그대로 쓴다"
+
+
+RULES: tuple[Rule, ...] = (facility_unresolved, facility_not_covered, period_not_overlapping)
 
 
 def check_calls(
