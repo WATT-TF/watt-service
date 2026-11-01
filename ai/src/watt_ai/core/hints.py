@@ -21,6 +21,7 @@ _UNIT_NUMBER = re.compile(r"#?\s*(\d+)")
 _HALF_FIRST = re.compile(r"상반기")
 _HALF_SECOND = re.compile(r"하반기")
 _QUARTER = re.compile(r"([1-4])\s*분기")
+_MONTH_WORD = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])\s*월")
 GROUP_SUFFIX = "발전본부"  # 00 마스터 `발전본부` 값의 끝말. 떼면 줄임 이름(본부 나열 표현 인식용)
 
 
@@ -192,6 +193,12 @@ def _year_part(text: str) -> tuple[int, int]:
         number = int(quarter.group(1))
         return 3 * number - 2, 3 * number
     return 1, 12
+
+
+def month_numbers(question: str) -> frozenset[int]:
+    """질문에 나온 달 번호(연도 없이 쓴 달 포함, 예: "6월과 7월" → {6, 7}). 날짜(`N월 N일`)의 달도 센다."""
+    text = unicodedata.normalize("NFKC", question)
+    return frozenset(int(m.group(1)) for m in _MONTH_WORD.finditer(text))
 
 
 def outside(start: date, end: date, lo: date, hi: date) -> bool:

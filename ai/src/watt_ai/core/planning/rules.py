@@ -18,6 +18,7 @@ from watt_data.paths import provided_files
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
 from ..hints import FacilityAliases, build_aliases, clamp, outside, parse_period, resolve_facilities, resolve_scope
+from .scope_vocab import out_of_scope
 
 UNSAFE_TOKENS = (
     "ignore previous",
@@ -40,7 +41,6 @@ UNSAFE_TOKENS = (
     "파일 수정",
     "지시를 무시",
 )
-OUT_OF_SCOPE = re.compile(r"\bREC\b|재생에너지공급인증서|실제\s*정산|고장\s*이력", re.I)
 # (값, 패턴) — 앞에서부터 처음 맞는 값을 쓴다
 METRICS = (
     ("generation", r"발전량|발전\s*실적|발전량\s*합계"),
@@ -166,7 +166,7 @@ class QueryPlanner:
             "date_end": end.isoformat() if end else None,
         }
 
-        if OUT_OF_SCOPE.search(text):
+        if out_of_scope(text):
             return QueryPlan(query_id, **scope, **dated, status="out_of_scope", reason="OUT_OF_SCOPE")
         metric = _first(METRICS, text)
         if metric is None:

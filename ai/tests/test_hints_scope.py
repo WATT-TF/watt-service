@@ -74,3 +74,11 @@ def test_rows_without_headquarters_have_no_groups():
 )
 def test_year_parts(text, expected):
     assert parse_period(text) == expected
+
+
+def test_month_numbers_counts_bare_months():
+    from watt_ai.core.hints import month_numbers
+
+    assert month_numbers("2025년 6월과 7월 비교") == {6, 7}
+    assert month_numbers("2024년 6월 15일 하루") == {6}
+    assert month_numbers("2024년 한 해") == frozenset()

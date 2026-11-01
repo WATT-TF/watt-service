@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from watt_ai.core.hints import PeriodHint, build_aliases
 from watt_ai.core.planning import PlannedCall
 from watt_ai.core.planning.arg_check import (
@@ -89,7 +91,7 @@ def test_period_rule_skips_without_question_dates_or_dated_calls():
     assert period_not_overlapping(QuestionHints((), MARCH), [gen("2024-13", "2024-13")], MASTER) == {}
 
 
-def test_refuse_plan_is_never_flagged():
+def test_mixed_refuse_and_lookup_plan_is_not_flagged():
     hints = QuestionHints(("XA-PV02",), MARCH)
     refuse = PlannedCall("refuse", {"reason": "item_not_in_data"})
     assert check_calls(hints, [gen("2023-01", "2023-01"), refuse], MASTER) == {}
@@ -145,7 +147,8 @@ def test_refuse_only_plan_for_answerable_question_is_flagged():
     hints = read_hints("가람 #1 태양광 2024년 3월 발전량 합계는?", ALIASES)
     issues = check_calls(hints, [REFUSE_ITEM], MASTER)
     assert issues[0].code == "bad_arguments" and issues[0].field == "reason"
-    assert "2024-03-01~2024-03-31" in issues[0].message and "generation" in issues[0].message
+    assert "2024-03-01~2024-03-31" in issues[0].message and "발전량" in issues[0].message
+    assert "generation" not in issues[0].message
 
 
 def test_period_reason_refuse_inside_supported_range_is_flagged():
@@ -172,3 +175,63 @@ def test_refuse_is_kept_without_period_or_data_metric():
 def test_mixed_refuse_and_lookup_plan_is_not_checked():
     hints = read_hints("가람 #1 태양광 2024년 3월 발전량", ALIASES)
     assert check_calls(hints, [gen(facilities=("XB-PV01",)), REFUSE_ITEM], MASTER) == {}
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2025년 8월 가람 #1 태양광의 패널 표면 온도는?",
+        "2025년 8월 가람 #1 태양광의 풍력 발전량은?",
+        "2025년 8월 제주 SMP는 얼마야?",
+        "2025년 8월 가람 #1 태양광 발전량, 인버터 효율 같이 보여 줘",  # 혼합: 범위 밖 항목이 있으면 거부를 존중
+        "2025년 8월 REC가격과 발전량",
+    ],
+)
+def test_refuse_for_unsupported_item_vocabulary_is_respected(question):
+    assert check_calls(read_hints(question, ALIASES), [REFUSE_ITEM], MASTER) == {}
+
+
+def test_record_word_is_not_rec():
+    hints = read_hints("가람 #1 태양광 2024년 3월 발전량 RECORD 기준", ALIASES)
+    assert set(check_calls(hints, [REFUSE_ITEM], MASTER)) == {0}
+
+
+# --- 월별 어휘 없이 월별 도구 (DEC-20261101-03) -------------------------------------------------------
+def monthly(start="2024-01", end="2024-12") -> PlannedCall:
+    return PlannedCall(
+        "get_monthly_series", {"metric": "이용률", "start_date": start, "end_date": end, "aggregation": "mean"}
+    )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "가람 #1 태양광의 2024년 한 해 평균 이용률은?",
+        "2024년 상반기 가람 #1 태양광 이용률 평균",
+        "2024년 3월 가람 #1 태양광 이용률",
+    ],
+)
+def test_monthly_tool_without_monthly_words_is_flagged(question):
+    (error,) = check_calls(read_hints(question, ALIASES), [monthly()], MASTER).values()
+    assert error.code == "bad_arguments" and "get_capacity_factor" in error.message
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "가람 #1 태양광 2024년 월별 이용률 흐름",
+        "가람 #1 태양광 2024년 이용률 추이",
+        "가람 #1 태양광 2024년 최고 월과 최저 월",
+        "2024년 이용률이 가장 컸던 달은?",
+        "2024년 가을과 겨울의 가람 #1 태양광 이용률",
+        "2024년 3월과 4월 가람 #1 태양광 이용률 비교",  # 달을 둘 이상 말함
+    ],
+)
+def test_monthly_tool_with_monthly_intent_is_not_flagged(question):
+    assert check_calls(read_hints(question, ALIASES), [monthly()], MASTER) == {}
+
+
+def test_only_monthly_calls_are_flagged():
+    hints = read_hints("가람 #1 태양광 2024년 3월 발전량과 이용률", ALIASES)
+    calls = [gen("2024-03", "2024-03"), monthly("2024-03", "2024-03")]
+    assert set(check_calls(hints, calls, MASTER)) == {1}

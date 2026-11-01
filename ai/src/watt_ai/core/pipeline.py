@@ -9,6 +9,7 @@
   판정기 입력에 남긴다 → status None → `PipelineError("tool_error")`(종료 코드 6). 대체 관계는 `replacements`에 남긴다.
   답은 규칙 계획만으로 만든다(앞 LLM 계획의 성공 호출은 섞지 않는다 — 계획 출처 `rules` 하나).
 - 인자 검증 지적(`Attempt.rejected`)은 앞 단계 도구 오류로 세지 않는다(지적만으로 차단하지 않는다).
+  지적한 `refuse` 뒤 재계획이 계획을 못 내면 규칙 예비 경로를 먼저 쓰고, 그 계획도 비면 지적한 `refuse`를 그대로 실행한다.
 - 빈 규칙 계획: 앞 단계 도구 오류가 남아 있으면 `tool_error`(6), 실패한 호출이 없을 때만 `no_calls`(8).
 - 도구 오류가 남으면 status를 낼 수 없다(판정기 계약 v2.2). 오류를 지우고 일부만 답하지 않는다(L5).
 - 조립한 답이 검증(06 스키마·source_ref·요약 숫자 추적·caveat 일관성)을 못 넘으면 재계획 없이 차단한다.
@@ -33,71 +34,18 @@ from watt_data.query.judgement import CallRecord, Judgement, judge
 
 from .answers import validate_answer
 from .assembly import assemble
+from .attempts import Attempt, Trace
 from .execution import ExecutedCall, Runner, execute, feedback
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
-from .substitution import Replacement, substitute
+from .substitution import substitute
 from .summary import summarize
 from .validation_context import build_context
 
 MAX_PLANS = 2
 NOT_IMPLEMENTED = "not_implemented"
+REFUSE = "refuse"
 PlanCheck = Callable[[str, Plan, Frames], Mapping[int, ToolError]]
-
-
-@dataclass(frozen=True)
-class Attempt:
-    plan: Plan
-    executed: tuple[ExecutedCall, ...]
-    rejected: frozenset[int] = frozenset()  # 인자 검증이 지적해 실행하지 않은 호출 위치
-
-    @property
-    def errors(self) -> tuple[tuple[int, ExecutedCall], ...]:
-        return tuple((i, e) for i, e in enumerate(self.executed) if not e.ok)
-
-    @property
-    def tool_errors(self) -> tuple[tuple[int, ExecutedCall], ...]:
-        """실제 도구 오류만. 인자 검증 지적은 차단 사유가 아니다(지적만으로 차단하지 않는다)."""
-        return tuple((i, e) for i, e in self.errors if i not in self.rejected)
-
-
-@dataclass(frozen=True)
-class Trace:
-    """계획 시도 기록(추적 로그 재료). `fallback_reason`: 예비 경로로 간 이유, 안 갔으면 None."""
-
-    attempts: tuple[Attempt, ...] = ()
-    fallback_reason: str | None = None
-    replacements: tuple[Replacement, ...] = ()
-    fallback_planned: bool = False  # 예비 경로 계획이 `attempts` 끝에 들어 있는지
-
-    @property
-    def replans(self) -> int:
-        """주 계획기의 재계획 수(예비 경로 계획은 세지 않는다)."""
-        return max(0, len(self.attempts) - 1 - int(self.fallback_planned))
-
-    def to_dict(self) -> dict[str, Any]:
-        """추적 로그용(DEC-20261027-03 `logs/` 명세의 plans·replans·fallback_reason + 대체 관계)."""
-        return {
-            "plan_source": self.attempts[-1].plan.source if self.attempts else None,
-            "fallback_reason": self.fallback_reason,
-            "plans": [
-                {
-                    "source": a.plan.source,
-                    "calls": [
-                        {
-                            "tool": e.call.tool,
-                            "arguments": dict(e.call.args),
-                            "ok": e.ok,
-                            "error_code": None if e.ok else getattr(e.result, "code", None),
-                        }
-                        for e in a.executed
-                    ],
-                }
-                for a in self.attempts
-            ],
-            "replans": self.replans,
-            "replacements": [r.to_dict() for r in self.replacements],
-        }
 
 
 class PipelineError(Exception):
@@ -194,13 +142,18 @@ def _fall_back(
 ) -> tuple[Attempt, list[CallRecord], Trace]:
     """예비 경로 1회. 판정기 입력 = 규칙 계획 호출 + 대신하지 못한 앞 단계 오류 호출."""
     failed = attempts[-1].tool_errors if attempts else ()
+    restored = None if failed else _restore_refuse(frames, runner, attempts, reason)
     if fallback is None:
+        if restored:
+            return restored
         trace = Trace(tuple(attempts))
         if failed:
             raise PipelineError("tool_error", "재계획 뒤에도 도구 오류가 남았고 예비 경로가 없다", trace)
         code = "no_calls" if reason == "empty_plan" else "plan_unavailable"
         raise PipelineError(code, f"계획을 낼 수 없다({reason})", trace)
     plan = fallback.plan(question)
+    if not plan.calls and restored:
+        return restored
     if not plan.calls:
         trace = Trace(tuple(attempts), reason)
         code = "tool_error" if failed else "no_calls"
@@ -213,6 +166,27 @@ def _fall_back(
     left = {r.failed_index for r in replacements if not r.replaced}
     kept = [item.record() for i, item in failed if i in left]
     return attempts[-1], [item.record() for item in executed] + kept, trace
+
+
+def _restore_refuse(
+    frames: Frames, runner: Runner, attempts: list[Attempt], reason: str
+) -> tuple[Attempt, list[CallRecord], Trace] | None:
+    """인자 검증이 지적한 `refuse` 뒤 재계획이 계획을 못 냈을 때, 그 `refuse`를 그대로 실행한다(지적 전과 같은 refused).
+
+    재계획에 실패하면 `attempts[-1]`이 지적받은 첫 계획이다. 규칙 예비 경로가 답을 내면 그쪽을 쓰고, 이 함수는
+    규칙 계획이 비었거나 예비 경로가 없을 때만 쓴다 — 지적만으로 답 JSON 없이 끝나지 않게(DEC-20261101-02).
+    """
+    if not attempts:
+        return None
+    last = attempts[-1]
+    calls = tuple(c for i, c in enumerate(last.plan.calls) if i in last.rejected and c.tool == REFUSE)
+    if not calls:
+        return None
+    plan = Plan(calls, last.plan.source, last.plan.model, last.plan.prompt_version)
+    executed = execute(plan, frames, runner)
+    attempts.append(Attempt(plan, executed))
+    trace = Trace(tuple(attempts), reason, fallback_planned=True)
+    return attempts[-1], [item.record() for item in executed], trace
 
 
 def _stop_if_not_implemented(attempts: list[Attempt], trace: Trace | None = None) -> None:

@@ -26,14 +26,16 @@ watt_ai/core/
 ├─ cli.py            입출력만: 입력 JSONL 파싱 → service.answer → 답 JSON 쓰기·종료 코드
 ├─ service.py        조립: Frames·계획기(LLM 주 + 규칙 예비)·인자 검증 → pipeline, PipelineError → 종료 코드
 ├─ pipeline.py       흐름 제어: 계획 → 실행 → 재계획 1회 → 예비 경로 1회 → 판정 → 조립 → 검증, 시도 기록(Trace)
+├─ attempts.py       계획 시도 기록(Attempt·Trace, 추적 로그 재료)
 ├─ substitution.py   예비 경로 대체 판정: 규칙 호출이 오류 호출의 요청 부분(도구·지표·기간·설비)을 전부 대신하는지
 ├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
 │  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan
-│  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간·본부 범위, 힌트와 어긋난 refuse만 계획). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
+│  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간·본부 범위, 월별 어휘 없는 월별 도구, 힌트와 어긋난 refuse만 계획). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
 │  ├─ tool_defs.py   LLM 도구 정의 = registry.declarations() 복사본(구현된 도구만)
 │  ├─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
+│  ├─ scope_vocab.py 범위 밖 어휘 한 곳(규칙 해석기·인자 검증·학습 데이터 생성 공용)
 │  └─ rules_plan.py  규칙 해석 결과 → 도구 호출 계획(`RulesPlanner`, 지표 → 도구 표 `BUILDERS`)
 ├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가). 실패는 LLMError.reason = connection·timeout·bad_response
 ├─ llm/reply.py      응답 message → 도구 호출 목록(순수 함수)

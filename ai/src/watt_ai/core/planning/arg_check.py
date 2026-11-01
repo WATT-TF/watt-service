@@ -9,6 +9,9 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
 
 계획이 `refuse`만이면 위 규칙 대신 `REFUSE_RULES`만 본다(DEC-20261101-02). `refuse`와 조회가 섞인 계획은 보지 않는다.
 
+    monthly_without_monthly_words  월별·추이·최고/최저 달 어휘가 없고 달을 둘 이상 말하지 않았는데 월별 도구를 썼다
+                                   (기간 전체 값은 기간 도구로 다시 계획하라고 안내, DEC-20261101-03)
+
     refuse_against_hints  질문 기간이 공통 지원 기간과 겹치고, 데이터 지표 어휘가 있고, 범위 밖 어휘가 없는데 `refuse`만 냈다
 
 지적은 `ToolError("bad_arguments")`로 내고, 흐름이 그 호출을 실행하지 않고 도구 오류처럼 재계획 재료로 넘긴다.
@@ -36,12 +39,31 @@ from watt_data.query.selection import (
     parse_period,
 )
 
-from ..hints import FacilityAliases, FacilityScope, PeriodHint, build_aliases, resolve_facilities, resolve_scope
+from ..hints import (
+    FacilityAliases,
+    FacilityScope,
+    PeriodHint,
+    build_aliases,
+    month_numbers,
+    resolve_facilities,
+    resolve_scope,
+)
 from ..hints import parse_period as parse_question_period
 from .base import Plan, PlannedCall
-from .rules import METRICS, OUT_OF_SCOPE
+from .rules import GROUPINGS, METRICS, OPERATIONS
+from .rules_plan import METRIC_LABELS
+from .scope_vocab import out_of_scope
 
 REFUSE = "refuse"
+MONTHLY = "get_monthly_series"
+PERIOD_TOOLS = ("get_generation", "get_capacity_factor", "get_settlement", "get_weather", "get_smp")
+# 월별 값을 묻는 어휘: 규칙 해석기의 월·계절 묶음·추이 어휘 + 최고/최저 달을 묻는 표현
+MONTHLY_WORDS = re.compile(
+    "|".join(
+        [pattern for name, pattern in (*GROUPINGS, *OPERATIONS) if name in {"month", "season", "trend"}]
+        + [r"(?:최고|최저|가장)[^.?!]{0,12}(?:달|월)(?!\s*\d)", r"어느\s*달|몇\s*월|매월|매달|달마다"]
+    )
+)
 # 도구 이름 → 선언된 인자 이름(선언은 registry 한 곳)
 _PARAMETERS = {
     d["function"]["name"]: frozenset(d["function"]["parameters"].get("properties", {})) for d in registry.declarations()
@@ -55,8 +77,10 @@ class QuestionHints:
     facility_ids: tuple[str, ...]
     period: PeriodHint
     scope: FacilityScope = FacilityScope()  # 본부·전체 표현(재계획 안내에 쓴다)
+    monthly_words: bool = False  # 월별 묶음·추이·계절·최고/최저 달 어휘가 있다
+    months: frozenset[int] = frozenset()  # 질문에 나온 달 번호
     metrics: tuple[str, ...] = ()  # 규칙 해석기 지표 어휘표(`METRICS`)로 읽은 데이터 지표
-    out_of_scope: bool = False  # 규칙 해석기 범위 밖 어휘(`OUT_OF_SCOPE`, 데이터 사전이 제공하지 않는 항목)가 있다
+    out_of_scope: bool = False  # 범위 밖 어휘(`scope_vocab.out_of_scope`)가 있다
 
 
 Issues = dict[int, ToolError]
@@ -69,8 +93,10 @@ def read_hints(question: str, aliases: FacilityAliases) -> QuestionHints:
         resolve_facilities(question, aliases),
         parse_question_period(question),
         resolve_scope(question, aliases),
+        bool(MONTHLY_WORDS.search(text)),
+        month_numbers(text),
         tuple(name for name, pattern in METRICS if re.search(pattern, text, re.I)),
-        bool(OUT_OF_SCOPE.search(text)),
+        out_of_scope(text),
     )
 
 
@@ -148,7 +174,25 @@ def _scope_message(scope: FacilityScope, master: Sequence[FacilityInfo]) -> str:
     return f"facility_ids에 없는 이름이 있다. 질문의 설비 범위는 {shown}이므로 facility_ids에 {names}를 그대로 쓴다"
 
 
-RULES: tuple[Rule, ...] = (facility_unresolved, facility_not_covered, period_not_overlapping)
+def monthly_without_monthly_words(
+    hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]
+) -> Issues:
+    """월별 값을 묻지 않은 질문에 `get_monthly_series`를 쓰면 기간 도구로 다시 계획하라고 지적한다(재계획 1회, 차단 아님)."""
+    if hints.monthly_words or len(hints.months) >= 2:
+        return {}
+    message = (
+        "질문에 월별·추이·최고/최저 달을 묻는 어휘가 없다. 기간 전체 값(합계·평균)은 기간 도구"
+        f"({', '.join(PERIOD_TOOLS)})로 다시 계획한다. 질문이 월별 값을 묻는 것이면 {MONTHLY}를 그대로 낸다"
+    )
+    return {i: ToolError("bad_arguments", message, "metric") for i, c in enumerate(calls) if c.tool == MONTHLY}
+
+
+RULES: tuple[Rule, ...] = (
+    facility_unresolved,
+    facility_not_covered,
+    period_not_overlapping,
+    monthly_without_monthly_words,
+)
 
 
 def refuse_against_hints(hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]) -> Issues:
@@ -159,9 +203,11 @@ def refuse_against_hints(hints: QuestionHints, calls: Sequence[PlannedCall], mas
     if asked.end < SUPPORTED_START or asked.start > SUPPORTED_END:
         return {}
     span = f"{asked.start.isoformat()}~{asked.end.isoformat()}"
+    labels = ", ".join(dict.fromkeys(METRIC_LABELS.get(m, m) for m in hints.metrics))
     message = (
-        f"질문 기간({span})은 제공 데이터 기간 안이고 질문은 제공 지표({', '.join(hints.metrics)})를 묻는다. "
-        "거부하지 말고 조회 도구로 다시 계획한다. 제공 데이터에 정말 없는 항목만 refuse로 남긴다"
+        f"질문 기간({span})은 제공 데이터 기간과 겹치고 질문에 제공 지표 어휘({labels})가 있다. "
+        "그 지표를 묻는 부분은 조회 도구로, 제공 데이터에 없는 항목은 refuse로 함께 낸다. "
+        "질문 전체가 제공 데이터에 없는 항목이면 refuse를 다시 낸다"
     )
     return {i: ToolError("bad_arguments", message, "reason") for i, c in enumerate(calls) if c.tool == REFUSE}
 

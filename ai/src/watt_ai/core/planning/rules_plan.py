@@ -138,6 +138,15 @@ BUILDERS: dict[str, Builder] = {
     **{metric: _weather(name, default) for metric, (name, default) in WEATHER.items()},
 }
 BUILDERS["weather"] = _general_weather  # 다른 지표 builder를 쓰므로 표를 만든 뒤 등록
+# 규칙 해석기 지표 → 도구 enum 이름(재계획 안내 문구용. 내부 이름을 LLM에 보이지 않는다)
+METRIC_LABELS: dict[str, str] = {
+    "generation": GENERATION,
+    "utilization": UTILIZATION,
+    "settlement_estimate": SETTLEMENT,
+    "smp": SMP,
+    **{metric: name for metric, (name, _) in WEATHER.items()},
+    "weather": "·".join(WEATHER[m][0] for m in GENERAL_WEATHER),
+}
 # 설비를 못 읽어도 전체 설비로 답하는 지표(규칙 해석기의 missing_facility는 막지 않는다)
 _ALL_FACILITY_OK = frozenset({"generation", "utilization", "settlement_estimate"})
 
