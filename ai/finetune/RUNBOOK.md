@@ -858,6 +858,52 @@ uv run --with "transformers==4.53.2" python -m watt_ai.ext.finetune.rerender --d
   --revision <커밋> --out out/lora_llama31_e1 --epochs 1 --check-only     # 템플릿 대조는 summary.json render 값으로
 ```
 
+**6-4. Mistral-Nemo 12B LoRA (e4v2 데이터, GPU BF16 서빙).** 비중국 대체 모델로 파인튜닝까지 마친 열이다. RNGD 서빙은 하지 않는다
+(`furiosa-llm`의 `--tool-call-parser`에 `mistral`이 없고, 서버 FXB는 정적 활성값 FP8이라 우리 `quantize_fp8.py`와 형식이 다르다).
+
+후보 선정 경과(2026-11-01 기준 실측·확인):
+
+| 후보 | 결과 |
+|---|---|
+| Mistral-Nemo 12B | 베이스는 도구를 부르지 않고 직접 답한다(합성 800건 중 574건 도구 호출 없음, 인자 일치 12.8%). 파서는 HF 형식에서 정상(`tool_calls` 226건). LoRA로 해결 → 채택 |
+| Llama 3.1 8B | 계정 `2weeks0`가 meta-llama 접근 승인 없음(403). 템플릿이 호출 1개만 표현해 다중 호출 샘플(합성 800건 중 약 65건)이 학습에서 빠짐 → 보류 |
+| Gemma 4 | 서버 사전 빌드는 31B(FP8-block)뿐, NPU 4장. 학습이 이번 납기에 맞지 않음 → 베이스 비교용 후보로만 남김 |
+| EXAONE 4.x, gpt-oss, Solar | 크기·라이선스·프로필 부재로 제외 |
+
+학습·평가 조건:
+
+```bash
+# 모든 명령은 RunPod GPU Pod(H100 SXM 80GB). 데이터: out/finetune_e4v2(plan_v2, 해시는 3-E4)
+uv run --with transformers --with jinja2 python -m watt_ai.ext.finetune.rerender --data out/finetune_e4v2 \
+  --profile mistral-nemo-12b --tokenizer mistralai/Mistral-Nemo-Instruct-2407 --out out/finetune_e4v2_mistral
+/workspace/venv-train/bin/python ai/finetune/train_lora.py --data out/finetune_e4v2_mistral \
+  --base mistralai/Mistral-Nemo-Instruct-2407 --base-id mistralai/Mistral-Nemo-Instruct-2407 --out out/lora_mistral --epochs 1
+/workspace/venv-train/bin/python ai/finetune/merge.py --base mistralai/Mistral-Nemo-Instruct-2407 --adapter out/lora_mistral/adapter --out out/merged_mistral
+/workspace/venv-serve/bin/vllm serve out/merged_mistral --host 127.0.0.1 --port 8000 --served-model-name mistral-lora \
+  --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser mistral
+# 평가: --data out/finetune_e4v2 --profile mistral-nemo-12b (합성·eval_count·public), 독립셋은 --eval-seed로 만든 out/finetune_e4v2_evalB
+```
+
+- 학습: 1 epoch 297스텝(배치 4×누적 4, lr 1e-4, LoRA r16), **1시간 47분 58초**(H100 SXM). 학습 손실 평균 0.0088, 홀드아웃 평가 손실 0.0089(teacher forcing, 토큰 정확도 99.77%).
+- **BOS 두 개 문제(수정 완료, 9d29bf3):** Mistral 템플릿이 `<s>`를 이미 넣는데 TRL이 BOS를 한 번 더 붙여 `<s><s>…`가 되었다. 프롬프트 마스킹 점검이 한 토큰 어긋남으로 학습 전에 잡았다.
+  학습기에 넣기 직전에만 문자열 BOS를 빼도록 `checks.trainer_prompt`를 추가했다(BOS 없는 Qwen은 그대로).
+- 환경 주의: `/workspace` 디스크 한도(140G)에 걸려 첫 학습이 조용히 종료 코드 1로 끝났다(`Disk quota exceeded`). 병합본(약 25GB)을 만들기 전에 40GB 이상 확보한다.
+
+결과(strict, GPU BF16 vLLM, 평균 0.59초 / p95 1.01초):
+
+| 평가셋 | 도구 이름 일치 | 인자 완전 일치 | 스키마 유효 |
+|---|---|---|---|
+| 합성 홀드아웃 800(기존) | 98.9% | 98.1% | 99.9% |
+| 독립셋 evalB 800(`--eval-seed 20261101`) | 99.0% | 97.9% | 100% |
+| 개수 표현 180 | 100% | 100% | 100% |
+| 공개 20 | — | — | 100%(거부 비율 5%) |
+
+도구별(기존 800, 인자 / 이름): `get_daily_ranking` 94.2 / 95.7(오류 3건이 `get_conditional_summary`로 감), `get_smp` 100, `get_monthly_series` 100, `refuse` 98.0 / 98.7
+(`period_out_of_range` 2건 미거부: 2026년 4분기, 2023년 상반기). 홀드아웃 요소별: template 97.9%, alias 99.0%, template+alias 97.1%.
+
+읽는 법: Qwen e4(RNGD FP8, 합성 96.9%·evalB 96.5%)보다 1%p 안팎 높지만 정밀도·서빙 환경이 달라 모델 우열로 단정하지 않는다.
+비중국 모델로 파인튜닝까지 가능하다는 근거로 쓴다. 한계: 조건부 순위 일부 오인, 기간 부분 겹침 질의의 거부 판단.
+
 ## 산출물 저장
 
 **기본(제안안): MinIO + HF private.** MinIO 키는 기존 규칙(`raw/<원천>/<run_id>/…`)에 맞춘 제안이며 인프라 확인 후 확정한다.
