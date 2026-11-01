@@ -45,3 +45,14 @@ def question_scope() -> dict[str, Any]:
         "load_id": None,
         "replay_generation": None,
     }
+
+
+def db_scope(load_id: str) -> dict[str, Any]:
+    """일반 모드 DB 조회의 data_scope. 서비스 적재를 공개 상한까지 읽었다."""
+    return {
+        "source": "db",
+        "cap_applied": True,
+        "data_until": PUBLIC_UNTIL.isoformat(),
+        "load_id": load_id,
+        "replay_generation": None,
+    }

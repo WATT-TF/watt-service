@@ -1,12 +1,13 @@
-"""데이터 영역 조회(설비 목록·지표별 마지막 자료일·알림 상세). 데이터 스키마는 읽기만 한다(watt_app).
+"""데이터 영역 조회(설비 목록·지표별 마지막 자료일·알림). 데이터 스키마는 읽기만 한다(watt_app).
 
 서비스가 읽는 적재는 데이터 쪽 watt_data.db.repository.get_active_load 가 정한다(active_load, 검증·검토 통과분).
-알림 상세는 같은 모듈의 get_alert_detail 결과(data/evidence/ALERT_API.md) 그대로다.
+알림 목록·상세·비교는 같은 모듈의 get_alert_* 결과(data/evidence/ALERT_API.md) 그대로다. 한 요청은 한 적재만 읽는다.
 열 이름은 원본 그대로 한글이다(data/db/schema.sql).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -19,6 +20,9 @@ from .settings import DBSettings
 
 LoadNotAvailable = repository.LoadNotAvailableError  # 서비스 적재가 없거나 검증·검토 전
 AlertNotFound = repository.AlertNotFoundError
+AlertFilterError = ValueError  # 데이터 쪽이 모르는 필터 키·값
+BEFORE_AFTER_DAYS = 7  # 전후 비교 구간 일수(ALERT_API.md 기본값)
+MAX_COMPARE_DAYS = 31  # 데이터 쪽 비교 함수가 받는 최대 일수
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,18 @@ class LatestDates:
     weather: date | None
 
 
+@dataclass(frozen=True)
+class AlertBundle:
+    """알림 상세 화면(A3) 한 번에 필요한 것. 모두 같은 적재에서 읽었다."""
+
+    load_id: str
+    generated_at: str  # 근거 생성 시각(목록·상세 공통 generated_at)
+    detail: dict[str, Any]
+    before_after: dict[str, Any]  # 전후 BEFORE_AFTER_DAYS일 비교
+    same_length: dict[str, Any]  # 사건과 같은 길이로 잡은 전후 비교(직전 구간을 쓴다)
+    peers: dict[str, Any]  # 같은 날 다른 설비
+
+
 class DataCatalog(Protocol):
     def facilities(self, until: date) -> list[Facility]: ...
 
@@ -48,6 +64,14 @@ class DataCatalog(Protocol):
 
     def alert_detail(self, alert_id: str) -> tuple[str, dict[str, Any]]:
         """(load_id, 알림 상세). 없으면 AlertNotFound."""
+        ...
+
+    def alerts(self, filters: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+        """(load_id, 알림 목록). filters 는 get_alert_list 키(type·level·facility_id·start·end). 모르는 키는 AlertFilterError."""
+        ...
+
+    def alert_bundle(self, alert_id: str) -> AlertBundle:
+        """상세 + 비교 3종. 없으면 AlertNotFound."""
         ...
 
 
@@ -100,3 +124,24 @@ class PgDataCatalog:
         with connect(self._db) as conn:
             load_id = self._active(conn)
             return load_id, repository.get_alert_detail(conn, load_id, alert_id)
+
+    def alerts(self, filters: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+        with connect(self._db) as conn:
+            load_id = self._active(conn)
+            return load_id, repository.get_alert_list(conn, load_id, dict(filters))
+
+    def alert_bundle(self, alert_id: str) -> AlertBundle:
+        with connect(self._db) as conn:
+            load_id = self._active(conn)
+            detail = repository.get_alert_detail(conn, load_id, alert_id)
+            period = detail["period"]
+            days = (date.fromisoformat(period["end"]) - date.fromisoformat(period["start"])).days + 1
+            span = min(max(days, 1), MAX_COMPARE_DAYS)  # 사건 달력 일수(31일 넘으면 31일)
+            return AlertBundle(
+                load_id,
+                str(detail.get("generated_at")),
+                detail,
+                repository.get_alert_period_comparison(conn, load_id, alert_id, BEFORE_AFTER_DAYS),
+                repository.get_alert_period_comparison(conn, load_id, alert_id, span),
+                repository.get_alert_facility_comparison(conn, load_id, alert_id),
+            )
