@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 
 from watt_data.evidence import low_efficiency as le
+from watt_data.evidence import low_efficiency_alert as lea
 from watt_data.paths import find_data_dir, provided_files
 from watt_data.replay.tables import MAPPING
 
@@ -130,7 +131,7 @@ def test_judge_all_matches_step_by_step():
     assert le.judge_all(g, w) == [le.step("XA-PV01", d, g[("XA-PV01", d)], CLEAR, h) for d in days]
 
 
-# ---------- 단위 보정 caveat (실제로 쓴 비교일 기준) ----------
+# ---------- 단위 보정 caveat (실제 사용한 비교일 기준) ----------
 
 
 def test_unit_caveat_when_target_in_first_half_2025():
@@ -163,9 +164,9 @@ def cand(day, ratio, unit=False, n=10):
 
 
 def test_fold_keeps_lowest_ratio_and_earliest_on_tie():
-    detail = le.fold(None, cand(D0, "0.5"), ["XB-PV01"], [{"alert_id": "ZERO_GEN-XA-PV01-2024-08-30"}])
-    detail = le.fold(detail, cand(D0 + timedelta(days=1), "0.4", unit=True), ["XC-PV01"], [{"alert_id": "ignored"}])
-    detail = le.fold(detail, cand(D0 + timedelta(days=2), "0.4"), [])
+    detail = lea.fold(None, cand(D0, "0.5"), ["XB-PV01"], [{"alert_id": "ZERO_GEN-XA-PV01-2024-08-30"}])
+    detail = lea.fold(detail, cand(D0 + timedelta(days=1), "0.4", unit=True), ["XC-PV01"], [{"alert_id": "ignored"}])
+    detail = lea.fold(detail, cand(D0 + timedelta(days=2), "0.4"), [])
     assert (detail["representative_ratio"], detail["representative_date"]) == (0.4, "2024-09-02")
     assert detail["same_day_facilities"] == ["XB-PV01", "XC-PV01"]
     assert detail["prior_alerts"] == [{"alert_id": "ZERO_GEN-XA-PV01-2024-08-30"}]
@@ -176,28 +177,33 @@ def test_fold_keeps_lowest_ratio_and_earliest_on_tie():
 
 def test_prior_alerts_are_same_facility_missing_or_zero_ending_within_three_days():
     a = [
-        le.PriorAlert("MISSING_ROW-XA-PV01-2024-08-28", "MISSING_ROW", "XA-PV01", date(2024, 8, 28), date(2024, 8, 29)),
-        le.PriorAlert("ZERO_GEN-XA-PV01-2024-08-31", "ZERO_GEN", "XA-PV01", date(2024, 8, 31), date(2024, 8, 31)),
-        le.PriorAlert("ZERO_GEN-XA-PV01-2024-08-27", "ZERO_GEN", "XA-PV01", date(2024, 8, 27), date(2024, 8, 28)),  # D-4에 끝남
-        le.PriorAlert("ZERO_GEN-XB-PV01-2024-08-31", "ZERO_GEN", "XB-PV01", date(2024, 8, 31), date(2024, 8, 31)),
-        le.PriorAlert("UNIT_CORRECTED-XA-PV01-2024-08-31", "UNIT_CORRECTED", "XA-PV01", date(2024, 8, 31), date(2024, 8, 31)),
+        lea.PriorAlert("MISSING_ROW-XA-PV01-2024-08-28", "MISSING_ROW", "XA-PV01", date(2024, 8, 28), date(2024, 8, 29)),
+        lea.PriorAlert("ZERO_GEN-XA-PV01-2024-08-31", "ZERO_GEN", "XA-PV01", date(2024, 8, 31), date(2024, 8, 31)),
+        lea.PriorAlert("ZERO_GEN-XA-PV01-2024-08-27", "ZERO_GEN", "XA-PV01", date(2024, 8, 27), date(2024, 8, 28)),  # D-4에 끝남
+        lea.PriorAlert("ZERO_GEN-XB-PV01-2024-08-31", "ZERO_GEN", "XB-PV01", date(2024, 8, 31), date(2024, 8, 31)),
+        lea.PriorAlert("UNIT_CORRECTED-XA-PV01-2024-08-31", "UNIT_CORRECTED", "XA-PV01", date(2024, 8, 31), date(2024, 8, 31)),
     ]  # fmt: skip
-    assert [x["alert_id"] for x in le.prior_alerts("XA-PV01", D0, a)] == [
+    assert [x["alert_id"] for x in lea.prior_alerts("XA-PV01", D0, a)] == [
         "MISSING_ROW-XA-PV01-2024-08-28",  # D-3에 끝남(포함)
         "ZERO_GEN-XA-PV01-2024-08-31",
     ]
 
 
 def test_sentences_follow_decision_and_avoid_cause_words():
-    one = le.fold(None, cand(D0, "0.522"), ["XB-PV01"], [{"alert_id": "Z-1", "start": "2024-08-31", "end": "2024-08-31"}])
-    fact = le.observed_fact("가나 태양광(XA-PV01)", one)
-    assert fact == "가나 태양광(XA-PV01)의 2024-09-01 일사량 대비 효율이 직전 60일 맑은 날 10일 중앙값의 52.2%였습니다."
-    text = le.comparison_text(one, {"XB-PV01": "마바 태양광(XB-PV01)"})
+    one = lea.fold(
+        None, cand(D0, "0.522"), ["XB-PV01"], [{"alert_id": "Z-1", "start": "2024-08-31", "end": "2024-08-31"}]
+    )
+    fact = lea.observed_fact("가나 태양광(XA-PV01)", one)
+    assert (
+        fact
+        == "가나 태양광(XA-PV01)의 2024-09-01 일사량 대비 효율(kWh/kW/MJ)이 직전 60일 맑은 날 10일 중앙값의 52.2%였습니다."
+    )
+    text = lea.comparison_text(one, {"XB-PV01": "마바 태양광(XB-PV01)"})
     assert "같은 날 마바 태양광(XB-PV01)도 이 기준에 해당했습니다. 모두 원인은 확인하지 않았습니다." in text
     assert "직전에 기록된 알림: Z-1(2024-08-31)." in text
-    two = le.fold(one, cand(D0 + timedelta(days=1), "0.5"), [])
-    assert le.observed_fact("가나 태양광(XA-PV01)", two).endswith("가장 낮은 날은 2024-09-02(50.0%)입니다.")
-    for sentence in (fact, text, le.NEXT_ACTION, *le.LIMITATIONS):
+    two = lea.fold(one, cand(D0 + timedelta(days=1), "0.5"), [])
+    assert lea.observed_fact("가나 태양광(XA-PV01)", two).endswith("가장 낮은 날은 2024-09-02(50.0%)입니다.")
+    for sentence in (fact, text, lea.NEXT_ACTION, *lea.LIMITATIONS):
         assert not any(word in sentence for word in ("때문", "뒤라서", "고장 탐지", "이상 원인"))
 
 
@@ -224,7 +230,7 @@ def test_real_data_matches_decision_experiment():
         le.ZERO_GENERATION: 2, le.GENERATION_MISSING: 0, le.FEW_COMPARISON_DAYS: 102, le.BASELINE_NONPOSITIVE: 0,
     }  # fmt: skip
     assert sum(j.status == le.NOT_CANDIDATE for j in js) == 749
-    got = {(j.facility_id, j.day.isoformat()): (le.percent(j.ratio), j.comparison_days) for j in js if j.is_candidate}
+    got = {(j.facility_id, j.day.isoformat()): (lea.percent(j.ratio), j.comparison_days) for j in js if j.is_candidate}
     assert got == {
         ("BR-PV05", "2024-08-09"): ("53.7", 7), ("BR-PV05", "2024-10-12"): ("54.1", 12),
         ("SB-PV01", "2024-11-11"): ("1.6", 12), ("SB-PV02", "2024-11-11"): ("2.6", 12),

@@ -120,21 +120,84 @@ def test_jnum():
 @pytest.mark.needs_data
 @pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
 def test_full_replay_matches_evidence_alerts():
-    """끝까지 하루씩 진행한 알림 = 근거표 알림(SOURCE_MISMATCH 제외)의 ID·기간·일수·해당일자."""
+    """끝까지 하루씩 진행한 알림 = 근거표 알림(SOURCE_MISMATCH 제외)의 ID·기간·일수·해당일자.
+
+    효율 저하일은 detail(대표 비율·caveat·직전 알림·같은 날 설비·날짜별 근거)과 판정 상태 파일까지 같다.
+    """
+    from watt_data.evidence import low_efficiency as le
+    from watt_data.evidence import low_efficiency_alert as lea
+
     provided = source.load()
-    state, spans, days = alerts.State(), {}, {}
+    state, spans, days, details, judged = alerts.State(), {}, {}, {}, []
     day = provided.first_day
     while day <= provided.last_day:
-        rows = provided.gen_rows(day)
-        found = alerts.detect(day, provided.facilities, rows, state)
+        rows, weather = provided.gen_rows(day), provided.weather(day)
+        judged += alerts.judge_low_efficiency(day, provided.facilities, rows, state, weather)
+        found = alerts.detect(day, provided.facilities, rows, state, weather)
         for c in found:
             spans[c.span.alert_id] = c.span
             days.setdefault(c.span.alert_id, []).append(day.isoformat())
-        state = alerts.next_state(state, day, rows, found)
+            if c.span.type == le.TYPE_CODE:
+                details[c.span.alert_id] = c.detail
+        state = alerts.next_state(state, day, rows, found, weather)
         day += timedelta(days=1)
+    items = json.loads(ALERTS_JSON.read_text(encoding="utf-8"))
     static = {
         a["알림ID"]: (a["시작"], a["종료"], a["일수"], a["해당일자"])
-        for a in json.loads(ALERTS_JSON.read_text(encoding="utf-8"))
+        for a in items
         if a["유형코드"] != "SOURCE_MISMATCH"
     }
     assert {k: (str(s.start), str(s.end), s.days, days[k]) for k, s in spans.items()} == static
+    assert details == {a["알림ID"]: a["detail"] for a in items if a["유형코드"] == le.TYPE_CODE}
+    assert len(details) == 10
+    status_file = ALERTS_JSON.parent / "low_efficiency_status.jsonl"
+    want = sorted(
+        (
+            {k: v for k, v in json.loads(line).items() if k != "build_id"}
+            for line in status_file.read_text().splitlines()
+        ),
+        key=lambda r: (r["facility_id"], r["date"]),
+    )
+    assert sorted((lea.status_record(j) for j in judged), key=lambda r: (r["facility_id"], r["date"])) == want
+
+
+# ---------- 효율 저하일 (DEC-20261031-02, 판정 함수는 evidence/low_efficiency) ----------
+
+
+def test_low_efficiency_new_extend_prior_and_same_day():
+    from watt_data.evidence import low_efficiency as le
+
+    clear = le.Weather(Decimal(1), Decimal(0), Decimal(20))
+    state = alerts.State()
+    seen = {}
+    for n in range(1, 21):  # 1~20일: 평소 효율 0.5(1000 kWh)
+        day = d(n)
+        rows = {f.facility_id: row(f.facility_id, n, kwh="1000") for f in (A, B) if f.in_period(day)}
+        if n == 17:
+            rows.pop("XA-PV01")  # 17일 XA 행 누락 → MISSING_ROW
+        if n in (19, 20):  # 19·20일 XA·XB 모두 효율 저하
+            rows = {fid: row(fid, n, kwh="200") for fid in rows}
+        found = alerts.detect(day, (A, B), rows, state, clear)
+        seen.update({c.span.alert_id: c for c in found})
+        state = alerts.next_state(state, day, rows, found, clear)
+    a = seen["LOW_EFFICIENCY-XA-PV01-2024-01-19"]
+    assert (a.kind, a.span.days, a.span.end) == ("extend", 2, d(20))
+    assert a.detail["prior_alerts"] == [
+        {"alert_id": "MISSING_ROW-XA-PV01-2024-01-17", "start": "2024-01-17", "end": "2024-01-17"}
+    ]
+    assert a.detail["same_day_facilities"] == ["XB-PV01"]
+    assert [x["date"] for x in a.detail["daily"]] == ["2024-01-19", "2024-01-20"]
+    assert a.observed_fact.startswith("가나 태양광(XA-PV01)의 2024-01-19~2024-01-20(2일)")
+    assert "같은 날 마바 태양광(XB-PV01)도 이 기준에 해당했습니다." in a.detail["comparison_text"]
+    assert a.evidence == a.detail["daily"][-1]
+    assert alerts.TYPES["LOW_EFFICIENCY"].level == "확인 요청"
+
+
+def test_low_efficiency_without_weather_is_not_judged():
+    state = alerts.State()
+    for n in range(1, 21):
+        rows = {"XA-PV01": row("XA-PV01", n, kwh="1000" if n < 20 else "100")}
+        found = alerts.detect(d(n), (A,), rows, state)  # 기상 없음 → 판정하지 않음
+        assert not [c for c in found if c.span.type == "LOW_EFFICIENCY"]
+        state = alerts.next_state(state, d(n), rows, found)
+    assert state.efficiency == {"XA-PV01": {}}

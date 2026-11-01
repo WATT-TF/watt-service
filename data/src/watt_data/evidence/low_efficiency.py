@@ -4,17 +4,17 @@
 입력은 제공 01(발전량·설비용량)과 02(기상)의 값이고, 파일·DB는 읽지 않는다.
 
 - 효율 = 발전량_kWh ÷ (설비용량_kW × 일사합), 기존 kwh_per_kw_mj(`query/efficiency.py`)와 같은 정의.
-- 비교일 = 같은 설비의 대상일 전 60일(D-60~D-1) 중 효율을 계산할 수 있는 맑은 날. 대상일과 그 뒤 날은 넣지 않는다.
-- 기준값 = 비교일 효율의 중앙값. 비교일 발전량이 0이거나 비어 있으면 0으로 넣는다(기존 효율 규칙).
+- 비교일 = 같은 설비의 대상일 전 60일(D-60~D-1) 중 효율 값을 계산할 수 있는 맑은 날. 대상일과 그 뒤 날은 넣지 않는다.
+- 기준값 = 비교일 효율 값의 중앙값. 비교일 발전량이 0이거나 비어 있으면 0으로 넣는다(기존 효율 규칙).
 - 후보 = 대상일 효율 ÷ 기준값 ≤ 0.6. 원인은 판정하지 않는다.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from statistics import median
 from typing import Any
 
@@ -94,9 +94,9 @@ class DayJudgement:
     ratio: Decimal | None = None
     comparison_days: int | None = None
     comparison_zero_days: int | None = None
-    comparison_start: date | None = None  # 실제로 쓴 비교일의 처음·끝
+    comparison_start: date | None = None  # 실제 사용한 비교일의 처음·끝
     comparison_end: date | None = None
-    unit_corrected: bool = False  # 대상일이나 실제로 쓴 비교일이 2025-01-01~06-30
+    unit_corrected: bool = False  # 대상일이나 실제 사용한 비교일이 2025-01-01~06-30
     weather: Weather | None = None
 
     @property
@@ -127,7 +127,7 @@ def in_unit_period(day: date) -> bool:
 
 
 def day_efficiency(gen: GenDay, weather: Weather | None) -> tuple[str | None, Decimal | None]:
-    """(판정하지 않는 사유, 효율). 사유가 None이면 효율을 계산했다(발전량이 비면 0, 기존 효율 규칙)."""
+    """(판정하지 않는 사유, 효율). 사유가 None이면 효율 값을 계산했다(발전량이 비면 0, 기존 효율 규칙)."""
     if weather is None or weather.cloud is None or weather.rain is None:
         return NO_WEATHER, None
     if not (weather.cloud <= CLOUD_LIMIT and weather.rain == 0):
@@ -175,148 +175,25 @@ def judge_day(
 def step(
     facility_id: str, day: date, gen: GenDay, weather: Weather | None, history: dict[date, Decimal]
 ) -> DayJudgement:
-    """판정한 뒤 그날 효율을 `history`에 더하고 비교 기간 밖 값을 지운다(다음 날 판정용, 날짜 오름차순으로 부른다)."""
+    """판정한 뒤 그날 효율 값을 `history`에 기억한다(날짜 오름차순으로 부른다)."""
     judgement = judge_day(facility_id, day, gen, weather, history)
+    remember(history, day, gen, weather)
+    return judgement
+
+
+def remember(history: dict[date, Decimal], day: date, gen: GenDay, weather: Weather | None) -> None:
+    """그날 효율(계산할 수 있을 때)을 더하고, 다음 날의 비교 기간 밖 값을 지운다."""
     _, efficiency = day_efficiency(gen, weather)
     if efficiency is not None:
         history[day] = efficiency
     for old in [d for d in history if d <= day - timedelta(days=WINDOW_DAYS)]:
         del history[old]
-    return judgement
 
 
 def judge_all(gen: Mapping[tuple[str, date], GenDay], weather: Mapping[date, Weather]) -> list[DayJudgement]:
-    """01 행마다 판정(설비·날짜 순). 고정 결과용. 리플레이는 날마다 `step`을 부른다."""
+    """01 행마다 판정(설비·날짜 순). 고정 결과용. 리플레이는 같은 `judge_day`·`remember`를 날마다 부른다."""
     histories: dict[str, dict[date, Decimal]] = {}
     out = []
     for (fid, day), row in sorted(gen.items()):
         out.append(step(fid, day, row, weather.get(day), histories.setdefault(fid, {})))
     return out
-
-
-# ---------- 알림 묶음 ----------
-
-
-def _q(value: Decimal | None, places: int) -> float | None:
-    if value is None:
-        return None
-    return float(value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
-
-
-def percent(ratio: Decimal) -> str:
-    return format((ratio * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP), "f")
-
-
-def status_record(j: DayJudgement) -> dict:
-    """판정 상태 1행(결과 파일·리플레이 공통 키)."""
-    return {
-        "facility_id": j.facility_id,
-        "date": j.day.isoformat(),
-        "status": j.status,
-        "reason": j.reason,
-        "efficiency": _q(j.efficiency, 6),
-        "baseline": _q(j.baseline, 6),
-        "ratio": _q(j.ratio, 4),
-        "comparison_days": j.comparison_days,
-        "comparison_zero_days": j.comparison_zero_days,
-        "rule_version": RULE_VERSION,
-    }
-
-
-def day_evidence(j: DayJudgement) -> dict:
-    """후보일 하나의 근거(알림 detail.daily와 리플레이 alert_days.evidence가 같은 키)."""
-    w = j.weather
-    return {
-        "date": j.day.isoformat(),
-        "efficiency": _q(j.efficiency, 6),
-        "baseline": _q(j.baseline, 6),
-        "ratio": _q(j.ratio, 4),
-        "comparison_days": j.comparison_days,
-        "comparison_zero_days": j.comparison_zero_days,
-        "comparison_start": j.comparison_start.isoformat() if j.comparison_start else None,
-        "comparison_end": j.comparison_end.isoformat() if j.comparison_end else None,
-        "cloud": _q(w.cloud, 1) if w else None,
-        "rain_mm": _q(w.rain, 1) if w else None,
-        "irradiance_mj": _q(w.irradiance, 2) if w else None,
-    }
-
-
-@dataclass(frozen=True)
-class PriorAlert:
-    alert_id: str
-    type: str
-    facility_id: str
-    start: date
-    end: date
-
-
-def prior_alerts(facility_id: str, start: date, alerts: Iterable[PriorAlert]) -> list[dict]:
-    """알림 시작일 직전 3일(D-3~D-1) 안에 끝난 같은 설비의 행 누락·0 기록 알림."""
-    low, high = start - timedelta(days=PRIOR_ALERT_DAYS), start - timedelta(days=1)
-    found = sorted(
-        (a for a in alerts if a.facility_id == facility_id and a.type in PRIOR_TYPES and low <= a.end <= high),
-        key=lambda a: (a.start, a.alert_id),
-    )
-    return [{"alert_id": a.alert_id, "start": a.start.isoformat(), "end": a.end.isoformat()} for a in found]
-
-
-def fold(detail: Mapping | None, j: DayJudgement, same_day: Iterable[str], prior: Sequence[dict] = ()) -> dict:
-    """후보일 하나를 알림 detail에 더한다(첫날이면 detail=None, `prior`는 첫날에만 쓴다)."""
-    old = dict(detail) if detail else {}
-    daily = [*old.get("daily", []), day_evidence(j)]
-    lowest = min(daily, key=lambda d: (d["ratio"], d["date"]))
-    caveats = set(old.get("data_caveats", [])) | ({UNIT_CAVEAT} if j.unit_corrected else set())
-    return {
-        "rule_version": RULE_VERSION,
-        "representative_ratio": lowest["ratio"],
-        "representative_date": lowest["date"],
-        "data_caveats": sorted(caveats),
-        "prior_alerts": list(old.get("prior_alerts", prior)),
-        "same_day_facilities": sorted(set(old.get("same_day_facilities", [])) | set(same_day)),
-        "daily": daily,
-    }
-
-
-def _span(start: str, end: str) -> str:
-    return start if start == end else f"{start}~{end}"
-
-
-def observed_fact(label: str, detail: Mapping) -> str:
-    daily = detail["daily"]
-    start, end = daily[0]["date"], daily[-1]["date"]
-    if len(daily) == 1:
-        d = daily[0]
-        return (
-            f"{label}의 {start} 일사량 대비 효율이 직전 {WINDOW_DAYS}일 맑은 날 {d['comparison_days']}일 "
-            f"중앙값의 {percent(Decimal(str(d['ratio'])))}%였습니다."
-        )
-    return (
-        f"{label}의 {start}~{end}({len(daily)}일) 일사량 대비 효율이 직전 {WINDOW_DAYS}일 맑은 날 중앙값보다 낮았습니다. "
-        f"가장 낮은 날은 {detail['representative_date']}({percent(Decimal(str(detail['representative_ratio'])))}%)입니다."
-    )
-
-
-def comparison_text(detail: Mapping, labels: Mapping[str, str]) -> str:
-    """같이 보여 주는 사실(원인 설명이 아님)."""
-    low = next(d for d in detail["daily"] if d["date"] == detail["representative_date"])
-    parts = [
-        f"{low['date']}의 비교일은 {_span(low['comparison_start'], low['comparison_end'])} 중 "
-        f"맑은 날 {low['comparison_days']}일이고, 그중 발전량 0 기록은 {low['comparison_zero_days']}일입니다."
-    ]
-    if detail["same_day_facilities"]:
-        names = ", ".join(labels.get(f, f) for f in detail["same_day_facilities"])
-        parts.append(f"같은 날 {names}도 이 기준에 해당했습니다. 모두 원인은 확인하지 않았습니다.")
-    for a in detail["prior_alerts"]:
-        parts.append(f"직전에 기록된 알림: {a['alert_id']}({_span(a['start'], a['end'])}).")
-    if UNIT_CAVEAT in detail["data_caveats"]:
-        parts.append(f"계산에 2025-01-01~06-30 단위 보정값(01)이 들어갔습니다(data_caveats: {UNIT_CAVEAT}).")
-    return " ".join(parts)
-
-
-NEXT_ACTION = "원인은 확인하지 않았습니다. 담당자 확인이 필요한 날로 표시합니다."
-LIMITATIONS = [
-    "원인은 판정하지 않음(효율 저하일 탐지, 원인 미확인)",
-    "발전량이 일사량에 비례한다고 보는 근사이며, 고장 이력 같은 정답이 없어 정확도를 말하지 않음",
-    "앞선 후보일도 다음 날의 비교일에 들어감(규칙 v1)",
-    "일사 자료가 없는 날과 기상 자료가 없는 2026년은 판정하지 않음(판정 상태 not_judged)",
-]

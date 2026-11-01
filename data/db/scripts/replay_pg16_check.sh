@@ -2,6 +2,7 @@
 # 리플레이(P3-D01)를 PostgreSQL 16 임시 컨테이너에서 검증한다. 운영·공용 DB에는 연결하지 않는다.
 # 사용: data/db/scripts/replay_pg16_check.sh [제공 데이터 폴더(00~04), 기본 WATT_DATA_DIR 또는 data/provided]
 # 순서: 인프라 db_init.sql(watt_local) → replay_init.sql(WATT_REPLAY_MODE=on) → replay_schema.sql(watt_replay)
+#       → 옛 유형 제약에서 replay_schema.sql 다시 실행(이미 설치한 DB 갱신)
 #       → test_replay_db.py(진행·재실행·실패 복구·잠금·초기화·권한·미래 노출·알림 ID) → 권한 점검 SQL(on)
 # 필요: docker(postgres:16), psycopg가 있는 Python(DB_PY, scripts/db_python.sh 규칙), 3.12 이상
 set -euo pipefail
@@ -52,6 +53,14 @@ if docker exec -i "$C" psql -U watt -d watt_local -X -q -v ON_ERROR_STOP=1 -f /s
   fail "관리자(SET ROLE 없이)로 실행했는데 통과함"
 fi
 echo "관리자 직접 실행 거부 확인"
+echo "== 3-1. 이미 설치한 DB 갱신: 유형 제약을 옛 목록(LOW_EFFICIENCY 없음)으로 되돌린 뒤 스키마를 다시 실행"
+rq() { docker exec -i -e PGPASSWORD="$RPW" "$C" psql -h 127.0.0.1 -U watt_replay -d watt_local -X -q -v ON_ERROR_STOP=1 "$@"; }
+rq -c "ALTER TABLE replay.alerts DROP CONSTRAINT alerts_type_check" \
+  -c "ALTER TABLE replay.alerts ADD CONSTRAINT alerts_type_check CHECK (type IN ('MISSING_ROW', 'ZERO_GEN', 'CAPACITY_CHANGE', 'UNIT_CORRECTED'))"
+rq -f /sql/replay_schema.sql
+DEF="$(rq -At -c "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'alerts_type_check' AND conrelid = 'replay.alerts'::regclass")"
+echo "$DEF" | grep -q "LOW_EFFICIENCY" || fail "다시 실행한 뒤에도 유형 제약에 LOW_EFFICIENCY 없음: $DEF"
+echo "옛 유형 제약 → 다시 실행 후 LOW_EFFICIENCY 포함(새 유형 알림 저장은 4단계 시험에서 확인)"
 
 echo "== 4. 진행·권한 시험 (test_replay_db.py)"
 export REPLAY_TEST_REPLAY_URL="postgresql://watt_replay:$WATT_REPLAY_DB_PASSWORD@127.0.0.1:$PORT/watt_local"
