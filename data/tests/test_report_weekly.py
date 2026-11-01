@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from datetime import date
 from decimal import Decimal
@@ -27,9 +28,19 @@ def body(report_dir, alerts=EMPTY, **kw):
     return build_report_body("weekly", kw.pop("start", WEEK), alerts=alerts, data_dir=report_dir, **kw)
 
 
+def _contract_checker():
+    """계약 검증기(`contract/validate_examples.py`): 금지 표현·'추정' 표기·평균 종류·집계 연결·고유 키."""
+    spec = importlib.util.spec_from_file_location("validate_examples", SCHEMA.parent / "validate_examples.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.check
+
+
 def schema_errors(doc) -> list[str]:
+    """계약 스키마 오류 + 계약 검증기 오류(P3-D03 완료 조건: validate_examples.py 기준)."""
     validator = jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
-    return [f"{list(e.path)}: {e.message}" for e in validator.iter_errors(doc)]
+    errors = [f"{list(e.path)}: {e.message}" for e in validator.iter_errors(doc)]
+    return errors or _contract_checker()(doc)
 
 
 def csv_rows(report_dir, name):
@@ -223,7 +234,7 @@ def test_alerts_recounted_at_end_date(report_dir):
     assert "MISSING_ROW-SB-PV01-2024-05-13" not in items
     assert doc["checks"]["alerts"]["by_level"] == {"확인 요청": 2, "정보": 1}
     assert doc["checks"]["low_efficiency"]["facility_days"] == 1
-    assert "원인은 제공 데이터로 확인할 수 없습니다" in doc["summary_sentences"][2]
+    assert "원인은 제공 데이터에서 확인할 수 없습니다" in doc["summary_sentences"][2]
 
 
 def test_external_alert_rejected():

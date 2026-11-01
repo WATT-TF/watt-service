@@ -22,7 +22,9 @@ from .facilities import first_days, gen_index, report_facilities
 from .inputs import ReportData, load_report_data
 from .limits import Usage, calc_files, footnotes, limits, sources
 from .period import DATA_END, Window, check_reportable, prev_week, weekly_window
+from .reconcile import aggregate_check
 from .summary import weekly_sentences
+from .verify import Scope, csv_hash, future_data_block, input_check, row_check_04
 from .weather import irradiance_status, partial_weather_days, weather_index
 from .weekly import daily_rows, facility_rows, kpis, low_days, smp_section, week_compare
 from .wording import ATTRIBUTION, LOW_DAYS_NOTE, REVIEW_BOX_TITLE
@@ -124,42 +126,12 @@ def _irradiance_note(weather, window: Window) -> str | None:
     return notes[0] if notes else None
 
 
-def _verification(window: Window, data: ReportData) -> list[dict]:
-    """검증 3단계는 checks 단계(오후 작업)에서 채운다. 돌리지 않은 검사는 not_run으로 둔다."""
-    pending = {"reason": "검증 단계 연결 전"}
-    return [
-        {
-            "check": "input_check",
-            "label": "입력 검사(중복·SMP 값·결합키·행 수)",
-            "result": "not_run",
-            "detail": pending,
-        },
-        {
-            "check": "row_check_04",
-            "label": "04 행별 대조(짝수 반올림 정확 일치)",
-            "result": "not_run",
-            "detail": pending,
-        },
-        {
-            "check": "aggregate_check",
-            "label": "집계 연결 검사(행·설비·본문 합계, 차이 0.01원 미만)",
-            "result": "not_run",
-            "detail": pending,
-        },
-        {"check": "csv_hash", "label": "제공 CSV 해시 대조", "result": "not_run", "detail": pending},
-        {
-            "check": "future_data_block",
-            "label": "미래 자료 차단",
-            "result": "pass" if data.until == window.end else "fail",
-            "detail": {"cut_at": data.until.isoformat() if data.until else None},
-        },
-        {
-            "check": "duplicate_key",
-            "label": "동시 생성 중복(고유 키)",
-            "result": "not_run",
-            "detail": {"reason": "be 저장 단계에서 판정"},
-        },
-    ]
+DUPLICATE_KEY = {
+    "check": "duplicate_key",
+    "label": "동시 생성 중복(고유 키)",
+    "result": "not_run",
+    "detail": {"reason": "be 저장 단계에서 판정"},
+}
 
 
 def weekly_body(
@@ -178,9 +150,14 @@ def weekly_body(
         raise ValueError("주간 본문은 종료일로 자른 자료만 받는다")
     states = report_facilities(data, facility_ids)
     ids = [s.facility_id for s in states]
+    first = {s.facility_id: s.first_day for s in states}
+    comparison = prev_week(window)
+    used = (window, comparison.window) if comparison.available else (window,)
+    scope = Scope(tuple(ids), first, used, window.end)
+    checked = [input_check(data, scope), row_check_04(data, scope)]  # 걸리면 여기서 멈춘다
     index, smp, weather = gen_index(data), smp_index(data), weather_index(data.weather)
     cur = totals(index, smp, states, window)
-    wc = week_compare(index, smp, states, prev_week(window))
+    wc = week_compare(index, smp, states, comparison)
     lows = low_days(cur)
     check_section, items = checks(index, states, cur, lows, alerts, weather)
     weather_shown = "daily" in chosen
@@ -190,7 +167,7 @@ def weekly_body(
         window=window,
         used_rows=cur.rows + (previous.rows if previous else ()),
         zero_or_missing=bool(cur.missing or cur.zero or (previous and (previous.missing or previous.zero))),
-        first_days={s.facility_id: s.first_day for s in states},
+        first_days=first,
         data_start=min(first_days(data).values()),
         weather_shown=weather_shown,
         irradiance_shown=weather_shown,
@@ -205,7 +182,7 @@ def weekly_body(
     }
     start = window.start.isoformat()
     note = _irradiance_note(weather, window) if weather_shown else None
-    return {
+    body = {
         "schema_version": SCHEMA_VERSION,
         "kind": "weekly",
         "title": _title(window, {s.hq for s in states}),
@@ -243,6 +220,16 @@ def weekly_body(
         "limits": limits(usage, partial),
         "footnotes": footnotes([LOW_DAYS_NOTE], bool(partial)),
         "sources": sources(data, weather_shown, ATTRIBUTION),
-        "verification": _verification(window, data),
+        "verification": [],
         "review_box": {"print_only": True, "title": REVIEW_BOX_TITLE},
     }
+    compare = (wc.comparison.window, wc.current.facility_ids) if wc.available and wc.current else None
+    current_missing = Scope(tuple(ids), first, (window,), window.end).missing(data)
+    body["verification"] = [
+        *checked,
+        aggregate_check(body, data, window, compare, current_missing),
+        csv_hash(data, list(files)),
+        future_data_block(data, window.end, data_until),
+        dict(DUPLICATE_KEY),
+    ]
+    return body

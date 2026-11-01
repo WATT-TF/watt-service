@@ -41,6 +41,7 @@ class GenRecord:
     capacity_kw: Decimal | None
     utilization: Decimal | None
     unit_corrected: bool
+    kwh_text: str = ""  # 원문. 빈 칸(0으로 합산, README 66행)과 숫자가 아닌 값(입력 검사 실패)을 나누려고 둔다
 
 
 @dataclass(frozen=True)
@@ -137,6 +138,7 @@ def _gen(row: dict[str, str]) -> GenRecord:
         capacity_kw=_dec(row.get("설비용량_kW")),
         utilization=_dec(row.get("이용률")),
         unit_corrected=row.get("단위보정", "").strip().startswith("Y"),
+        kwh_text=row.get("발전량_kWh", "").strip(),
     )
 
 
@@ -166,7 +168,7 @@ def _integrated(row: dict[str, str]) -> IntegratedRecord:
 
 
 @lru_cache(maxsize=2)
-def _load(directory: Path) -> ReportData:
+def _load(directory: Path, stamp: tuple) -> ReportData:  # stamp: 파일이 바뀌면 다시 읽게 하는 캐시 키
     files = paths.provided_files(directory)
     return ReportData(
         facilities=tuple(_facility(r) for r in _read(files["00"])),
@@ -180,5 +182,12 @@ def _load(directory: Path) -> ReportData:
 
 
 def load_report_data(directory: Path | None = None) -> ReportData:
-    """제공 폴더(None = `watt_data.paths` 규칙)의 00~04 전체. 쓰기 전에 반드시 `cut(종료일)`한다."""
-    return _load((directory if directory is not None else paths.data_dir()).resolve())
+    """제공 폴더(None = `watt_data.paths` 규칙)의 00~04 전체. 쓰기 전에 반드시 `cut(종료일)`한다.
+
+    같은 폴더는 한 번만 읽는다. 파일 크기·수정 시각이 바뀌면 다시 읽는다.
+    """
+    root = (directory if directory is not None else paths.data_dir()).resolve()
+    stamp = tuple(
+        (path.name, path.stat().st_size, path.stat().st_mtime_ns) for path in paths.provided_files(root).values()
+    )
+    return _load(root, stamp)
