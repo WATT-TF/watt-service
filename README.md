@@ -17,7 +17,7 @@ uv sync
 ```
 
 1. **제공 데이터 배치** — 「교육생 PoC용 자료」의 파일을 `data/provided/`에 그대로 복사한다(또는 `WATT_DATA_DIR`에 그 폴더 경로 지정). 확인: `uv run python -m watt_data.paths --verify`
-2. **환경변수** — `cp .env.example .env` 후 값을 채운다(LLM 접속정보 등).
+2. **환경변수** — `cp .env.example .env` 후 값을 채운다(LLM 접속정보 등). 기준 모델은 Ollama `gemma4:e4b`다(`ollama pull gemma4:e4b`, `LLM_MODEL=gemma4:e4b`, 근거 [DEC-20261027-03 #2](docs/decisions/DEC-20261027-03-P1-질의해석-LLM-도구호출.md)).
 3. **1문항 실행**
 
 ```bash

@@ -5,12 +5,14 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import re
-from collections.abc import Mapping
-from datetime import UTC, date, datetime
+from collections.abc import Collection, Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 from watt_contracts import SOURCE_FILES, schema_errors
+
+from .caveat_check import caveat_errors
+from .trace import TraceContext, source_refs_valid, untraced_numbers
 
 
 def _files() -> dict[str, str]:
@@ -28,17 +30,6 @@ def _thaw(value: Any) -> Any:
     return value
 
 
-def _numbers(text: str) -> list[float]:
-    return [float(x.replace(",", "")) for x in re.findall(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?", text)]
-
-
-def _same_number(left: float, right: Any) -> bool:
-    try:
-        return left == float(right)
-    except (TypeError, ValueError):
-        return False
-
-
 def _grounded_digest(answer: Mapping[str, Any]) -> str:
     payload = {
         key: _thaw(answer.get(key)) for key in ("status", "figures", "evidence", "data_caveats", "answer_summary")
@@ -53,98 +44,30 @@ class GroundedAnswer(dict[str, Any]):
     _grounded_digest: str
 
 
-def _traceable(answer: Mapping[str, Any]) -> bool:
-    figures, evidence, summary = answer.get("figures"), answer.get("evidence"), answer.get("answer_summary")
-    if not isinstance(figures, list) or not isinstance(evidence, list) or not isinstance(summary, str):
-        return False
-    values = [f.get("value") for f in figures if isinstance(f, Mapping)]
-    if len(values) != len(figures) or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in values):
-        return False
-    for figure in figures:
-        ref = figure.get("source_ref")
-        if isinstance(ref, bool) or not isinstance(ref, int) or not 0 <= ref < len(evidence):
-            return False
-    return all(any(_same_number(number, value) for value in values) for number in _numbers(summary))
+def validate_answer(
+    answer: Mapping[str, Any],
+    context: TraceContext | None = None,
+    expected_caveats: Collection[str] | None = None,
+) -> dict[str, Any]:
+    """06 스키마 + 숫자 추적 + caveat 일관성. `context`·`expected_caveats`는 흐름(`pipeline`)이 요청 인자와 판정기 결과로 넘긴다.
 
-
-def _date_range(answer: Mapping[str, Any]) -> tuple[date | None, date | None]:
-    starts, ends = [], []
-    try:
-        for figure in answer.get("figures", []):
-            if figure.get("period_start"):
-                starts.append(date.fromisoformat(figure["period_start"]))
-            if figure.get("period_end"):
-                ends.append(date.fromisoformat(figure["period_end"]))
-    except (AttributeError, TypeError, ValueError):
-        return None, None
-    return (min(starts) if starts else None, max(ends) if ends else None)
-
-
-def caveats_are_applicable(answer: Mapping[str, Any]) -> bool:
-    caveats = answer.get("data_caveats")
-    if not isinstance(caveats, list) or len(caveats) != len(set(caveats)):
-        return False
-    if answer.get("status") == "refused":
-        return caveats == ["OUT_OF_SCOPE"] and not answer.get("figures") and not answer.get("evidence")
-    if answer.get("status") == "partial" and not answer.get("figures"):
-        return bool(answer.get("evidence")) and set(caveats) <= {
-            "NO_WEATHER_2026",
-            "SHORT_HISTORY_FACILITY",
-            "NO_IRRADIANCE_BEFORE_2024_03",
-            "ZERO_OR_MISSING_DAYS",
-        }
-    if "OUT_OF_SCOPE" in caveats:
-        return False
-    text = " ".join(
-        str(f.get("name", "")) + " " + str(f.get("formula", "")) for f in answer.get("figures", [])
-    ).casefold()
-    start, end = _date_range(answer)
-    facilities = {f.get("facility_id") for f in answer.get("figures", [])}
-    weather = any(
-        x in text
-        for x in (
-            "weather",
-            "irradiance",
-            "sunshine",
-            "precipitation",
-            "temperature",
-            "기상",
-            "일사",
-            "일조",
-            "강수",
-            "기온",
-        )
-    )
-    generation = any(x in text for x in ("generation", "발전", "kwh"))
-    rules = {
-        "ESTIMATED_SETTLEMENT": any(x in text for x in ("settlement", "정산")),
-        "CAPACITY_FACTOR_SIMPLE": any(x in text for x in ("utilization", "이용률")),
-        "NO_IRRADIANCE_BEFORE_2024_03": weather and start is not None and start < date(2024, 3, 7),
-        "NO_WEATHER_2026": weather
-        and start is not None
-        and end is not None
-        and start <= date(2026, 8, 31)
-        and end >= date(2026, 1, 1),
-        "UNIT_CORRECTED_2025H1": generation
-        and start is not None
-        and end is not None
-        and start <= date(2025, 6, 30)
-        and end >= date(2025, 1, 1),
-        "SHORT_HISTORY_FACILITY": any(str(f).endswith(("06", "07")) for f in facilities if f),
-    }
-    expected = {key for key, applies in rules.items() if applies}
-    return set(caveats) <= set(rules) | {"ZERO_OR_MISSING_DAYS"} and expected <= set(caveats)
-
-
-def validate_answer(answer: Mapping[str, Any]) -> dict[str, Any]:
+    context가 없으면 날짜·설비 번호는 이 답의 figures·evidence에서만 추적한다.
+    """
     candidate = _thaw(answer)
     errors = schema_errors(candidate)
-    traceable, caveats = _traceable(candidate), caveats_are_applicable(candidate)
-    if not traceable:
+    untraced = untraced_numbers(candidate, context)
+    traceable = source_refs_valid(candidate) and not untraced
+    if not source_refs_valid(candidate):
         errors.append("figures_not_traceable")
-    if not caveats:
-        errors.append("caveats_not_applicable")
-    return {"schema_ok": not errors, "figures_traceable": traceable, "caveats_applied": caveats, "rule_errors": errors}
+    errors += [f"summary_number_untraced:{text}" for text in untraced]
+    caveat_problems = caveat_errors(candidate, expected_caveats)
+    errors += caveat_problems
+    return {
+        "schema_ok": not errors,
+        "figures_traceable": traceable,
+        "caveats_applied": not caveat_problems,
+        "rule_errors": errors,
+    }
 
 
 def _normalise_evidence(evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:

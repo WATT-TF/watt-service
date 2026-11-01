@@ -26,7 +26,7 @@
 | 역할 | 계정 | 할 수 있는 것 |
 |---|---|---|
 | 조회만 (UI, 데이터 확인, LLM) | `watt_readonly` | 모든 스키마 읽기. 쓰기는 막혀 있다 |
-| 백엔드 API·worker 개발 | `watt_app` | 데이터 영역 읽기, 서비스 영역(`app`·`rag`) 읽기·쓰기, `lg` 사용. 테이블 생성·구조 변경은 불가(Alembic은 리뷰 후 인프라가 실행) |
+| 백엔드 API·worker 개발 | `watt_app` | 데이터 영역 읽기, `app`은 표마다 다르다(질의 이력 `app.qa_history`는 추가·조회만, 문서 `app.documents`는 추가·조회와 삭제 표시 `deleted_at` 수정만, 사용자 `app.users`는 조회만), `rag` 읽기·쓰기, `lg` 사용. 테이블 생성·구조 변경은 불가(인프라가 실행: `app`은 `make db-app-schema`, `rag`는 리뷰한 Alembic) |
 | 데이터 적재 | `watt_loader` | 공용 적재 절차에서만 사용. 데이터 스키마의 주인이라 그 안에서 구조 변경도 할 수 있으므로 평소 조회에 쓰지 않는다. 새 스키마는 만들 수 없다 |
 
 관리자 계정(`watt`)은 인프라만 쓴다.
@@ -119,11 +119,11 @@ DATABASE_URL=postgresql://watt_app:<비밀번호>@127.0.0.1:15432/watt_poc
 | 스키마 | 내용 | 만드는 쪽 |
 |---|---|---|
 | `provided`·`metadata`·`monitoring`·`pipeline` | 데이터 영역(제공 데이터, 근거, 알림, 적재 이력) | 스키마는 관리자가 미리 만들고([`data/db/admin/`](../../data/db/admin/README.md)), 표는 데이터 파트 적재 SQL(`--schema-mode precreated`)이 만든다 |
-| `app` | 서비스 데이터(작업, 보고서 기록 등) | 백엔드 Alembic(인프라가 실행) |
+| `app` | 서비스 데이터(사용자 `app.users`·질의 이력 `app.qa_history`·스크랩·보고서 `app.documents`) | 인프라가 `make db-app-schema`([`infra/db/app_schema.sql`](../../infra/db/app_schema.sql))로 만든다(`make db-init` 뒤) |
 | `rag` | 문서 조각·임베딩(`vector(1024)`) | 백엔드 Alembic |
 | `lg` | LangGraph 대화 상태 | 체크포인터 `setup()` |
 
-데이터 영역 스키마 이름(`evidence` → `metadata`)은 [DEC-20261026-05](../decisions/legacy/DEC-20261026-05-DB스키마-metadata-이름변경.md)(제안)에 따른다. 적재 전에는 데이터 영역이 비어 있다.
+데이터 영역 스키마 이름(`evidence` → `metadata`)은 [DEC-20261026-05](../decisions/legacy/DEC-20261026-05-DB스키마-metadata-이름변경.md)(제안)에 따른다. 로컬 DB(`watt_local`)는 적재 전에는 데이터 영역이 비어 있다. 공용 DB(`watt_poc`)에 무엇이 적재됐는지는 `pipeline.loads`로, 서비스에 쓰는 적재는 `pipeline.active_load`로 확인한다.
 
 ## 3. 내 PC에 로컬 DB 띄우기
 
@@ -186,6 +186,7 @@ make smoke
 - 모두 여러 번 실행해도 결과가 같다. 같은 원본으로 `make db-load`를 다시 하면 같은 `load_id`라 행이 바뀌지 않는다.
 - 권한 점검(`infra/db/db_privilege_check.sql`)은 적재 계정에 DB CREATE·관리 속성이 생기거나, 조회 계정에 데이터 쓰기·구조 권한이 있으면(직접·PUBLIC·상속 모두) `DB_PRIVILEGE_CHECK_FAILED`로 멈춘다. 관리자가 원인을 확인할 때까지 넘어가지 않는다.
 - 같은 점검이 리플레이 영역도 본다(`infra/db/replay_privilege_check.sql`). `WATT_REPLAY_MODE=off`(기본)이면 이 DB에 `replay` 스키마가 없어야 하고, `on`이면 계정·스키마가 모두 있어야 하며 `watt_app`은 `replay` 표에 직접 쓰지 못하고 요청 함수 `replay.request_step` 하나만 실행할 수 있다. `replay` 안의 표·함수는 모두 `watt_replay` 소유여야 하므로 관리자로 SQL을 돌릴 때는 맨 앞에 `SET ROLE watt_replay;`를 둔다(SECURITY DEFINER 함수는 주인 권한으로 실행된다). SECURITY DEFINER 함수의 `search_path`는 끝이 `pg_temp`여야 한다. 어긋나면 `REPLAY_PRIVILEGE_CHECK_FAILED`. 리플레이 잠금 키는 `87001402`(적재·활성화 `87001401`과 다름)
+- app 표 점검(`infra/db/app_privilege_check.sql`, `make db-app-schema` 끝과 smoke)은 표마다 정한 권한만 있는지 본다. `watt_app`은 이력 추가·조회, 문서 추가·조회와 `deleted_at` 열 수정, 사용자 조회만, `watt_readonly`는 조회만(비밀번호 해시 제외), 그 밖의 `app` 표는 두 계정 모두 조회까지만이다. 열 단위 쓰기 부여와 `app` 기본 권한(새 표에 자동 부여)도 잡는다. 쓰기가 필요한 새 표는 `app_schema.sql`과 점검 파일에 표마다 적는다. 어긋나면 `APP_PRIVILEGE_CHECK_FAILED`. smoke 6단계는 같은 제한을 실제 문장으로 한 번 더 확인하고, 문서 삭제 표시는 실제로 되는지도 본다. 문서 삭제는 DB가 행을 가리지 않으므로(열 권한) 본인 문서만·자동 보고서 제외는 be 쿼리 조건으로 막는다
 - 판정(`infra/scripts/db_verify_gate.py`)은 `data/db/verify.sql`을 실행해 남기고, 적재 행 1건·`VALIDATED`·"0행이어야 함" 쿼리 4개가 모두 0행이 아니면 `DB_VERIFY_FAILED`로 멈춘다.
 - 검토 표시(`REVIEWED`)와 서비스 지정(`data/db/activate.sql`)은 사람이 검토한 뒤에 따로 한다([`data/db/admin/README.md`](../../data/db/admin/README.md) 3절 8·9단계). 공용 DB(`watt_poc`)에는 인프라가 공용 적재 절차로만 실행한다.
 

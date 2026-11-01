@@ -9,7 +9,8 @@
 | 위치 | 채점 경로 | 내용 |
 |---|---|---|
 | `src/watt_ai/core/cli.py` | O | `run_batch.py` 본체(입력 1줄 JSONL → 답 JSON 1개, 종료 코드·stderr JSON 계약)와 `answer(query_id, question)`(백엔드가 같은 프로세스에서 부르는 진입점) |
-| `src/watt_ai/core/planner.py` | O | 규칙 기반 해석기. **P1부터 예비 경로**(LLM이 유효한 도구 계획을 못 낼 때만). 설비 별칭·기간 파싱은 도우미로 분리해 LLM 힌트·인자 검증에 쓴다 (DEC-20261027-03) |
+| `src/watt_ai/core/planning/rules.py` | O | 규칙 기반 해석기(이전 `planner.py`). **P1부터 예비 경로**(LLM이 유효한 도구 계획을 못 낼 때만). 지원 기간은 `watt_data.query.selection`의 `SUPPORTED_START/END`를 쓴다 (DEC-20261027-03) |
+| `src/watt_ai/core/hints.py` | O | 결정론적 헬퍼: 설비 별칭 → 설비 ID, 질문 속 기간 표현 → 시작·끝 날짜. 규칙 해석기와 LLM 힌트·인자 검증이 같이 쓴다 |
 | `src/watt_ai/core/answers.py` | O | 계산 결과 → 06 스키마 답. 스키마·수치 추적·caveat 적용 검증 |
 | `src/watt_ai/core/config.py` | O | 환경변수(LLM_*)를 읽는 유일한 곳 |
 | `src/watt_ai/ext/` | X | 확장 경로(RAG·임베딩·추적). core에서 import 금지 |
@@ -26,15 +27,21 @@ watt_ai/core/
 ├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
-│  ├─ llm.py         LLM 도구 계획(주 경로)
+│  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan
+│  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
+│  ├─ tool_defs.py   LLM 도구 정의 = registry.declarations() 복사본(구현된 도구만)
 │  └─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
-├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가)
+├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가). 실패는 LLMError.reason = connection·timeout·bad_response
+├─ llm/reply.py      응답 message → 도구 호출 목록(순수 함수)
 ├─ execution.py      ToolCall → watt_data.query 레지스트리 실행
 ├─ assembly.py       ToolResult 병합 → 06 답(figures·evidence·status)
 ├─ derived.py        파생 차·비율 figure(같은 종류 호출 정확히 2개, 계산은 data 순수 함수)
 ├─ figures.py        figure 한 줄 타입
 ├─ summary.py        템플릿 요약·거부 대안 문장
-├─ answers.py        06 검증(스키마·수치 추적·caveat)
+├─ answers.py        06 검증 진입점(스키마·수치 추적·caveat 일관성 묶음)
+├─ trace.py          요약 숫자 추적(계산 수치 반올림 일치·기간/설비는 요청 인자·evidence·데이터 기간)
+├─ caveat_check.py   caveat 일관성(status·figures와 모순, 판정기 caveat와 일치)
+├─ validation_context.py  요청 인자·Frames에서 추적 재료(TraceContext) 조립
 ├─ runlog.py         logs/ JSONL
 ├─ config.py         환경변수
 └─ prompts/          plan_v1.md 등(버전 관리)

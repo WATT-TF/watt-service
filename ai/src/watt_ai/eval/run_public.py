@@ -17,7 +17,7 @@ from watt_contracts import load_schema, schema_path
 from watt_data.paths import provided_files, public_questions_path
 
 from ..core.config import ROLES, llm_settings
-from ..core.planner import QueryPlanner
+from ..core.planning.rules import QueryPlanner
 from .leakage import audit_generation_sources
 from .run_item import ERROR_KEYS, ROOT, TERMINAL_STATUSES, TIME_LIMIT_S, error_item, run_child
 

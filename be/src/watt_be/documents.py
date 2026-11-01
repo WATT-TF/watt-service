@@ -1,0 +1,211 @@
+"""문서(스크랩·보고서) 저장소(DB app.documents). 표 정의는 infra/db/app_schema.sql.
+
+문서는 완성한 뒤 한 번에 넣고 고치지 않는다. 지우기는 deleted_at 표시만 한다.
+DB 권한은 deleted_at 열 수정만 허용하고 행은 가리지 않으므로, "본인 문서만·자동 보고서 제외"는 여기 delete 가 막는다.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any, Literal, Protocol
+
+from .db import connect
+from .settings import DBSettings
+
+Scope = Literal["mine", "team", "all"]
+
+
+@dataclass(frozen=True)
+class NewDocument:
+    category: str  # question | efos | alarm | smp
+    format: str  # scrap | report
+    title: str
+    author_user_id: int | None  # None = 자동 보고서
+    author_name: str
+    author_team: str | None
+    data_basis: dict[str, Any]  # {data_basis, data_scope}
+    source: dict[str, Any]
+    body: dict[str, Any]
+    footer: dict[str, Any] | None = None
+    ref_docs: list[dict[str, Any]] | None = None
+    report_kind: str | None = None
+    is_auto: bool = False
+
+
+@dataclass(frozen=True)
+class StoredDocument:
+    id: int
+    category: str
+    format: str
+    report_kind: str | None
+    title: str
+    author_user_id: int | None
+    author_name: str
+    author_team: str | None
+    is_auto: bool
+    created_at: datetime
+    data_basis: dict[str, Any] | None = None
+    source: dict[str, Any] | None = None
+    ref_docs: list[dict[str, Any]] | None = None
+    body: dict[str, Any] | None = None
+    footer: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class DocumentFilter:
+    user_id: int | None
+    team: str | None
+    scope: Scope = "mine"
+    categories: tuple[str, ...] = ()
+    formats: tuple[str, ...] = ()
+    start: date | None = None  # 생성일(KST) 범위
+    end: date | None = None
+    q: str | None = None  # 제목 검색
+    page: int = 1
+    size: int = 10
+
+
+@dataclass(frozen=True)
+class DocumentPage:
+    items: list[StoredDocument]
+    total: int  # 조건에 맞는 수
+    total_all: int  # 같은 범위(내 문서·팀 문서·전체 + 자동 보고서)에서 조건 없이 센 수
+
+
+class DeleteForbidden(Exception):
+    """남의 문서나 자동 보고서를 지우려 함."""
+
+    def __init__(self, ids: list[int]) -> None:
+        super().__init__(f"지울 수 없는 문서: {ids}")
+        self.ids = ids
+
+
+class DocumentStore(Protocol):
+    def add(self, doc: NewDocument) -> int: ...
+
+    def list(self, flt: DocumentFilter) -> DocumentPage: ...
+
+    def get(self, doc_id: int) -> StoredDocument | None:
+        """지우지 않은 문서 1건(본문 포함)."""
+        ...
+
+    def titles(self, doc_ids: list[int]) -> dict[int, tuple[str, bool]]:
+        """문서 id → (제목, 지워졌나). 참고자료 표시용. 없는 id 는 빠진다."""
+        ...
+
+    def delete(self, doc_ids: list[int], user_id: int) -> int:
+        """본인 문서만 삭제 표시. 하나라도 남의 문서·자동 보고서면 아무것도 바꾸지 않고 DeleteForbidden.
+        없거나 이미 지운 id 는 세지 않는다. 반환: 새로 지운 수."""
+        ...
+
+
+_LIST_COLUMNS = (
+    "id, category, format, report_kind, title, author_user_id, author_name, author_team, is_auto, created_at"
+)
+# 볼 수 있는 범위: 자동 보고서는 모두에게, 나머지는 [내 문서]·[팀 문서](작성 당시 소속이 내 소속과 같음)·전체(all, V0 공용 보관함)
+_VISIBLE = (
+    "deleted_at IS NULL AND (%(scope)s = 'all' OR is_auto OR author_user_id = %(me)s"
+    " OR (%(scope)s = 'team' AND author_team = %(team)s))"
+)
+
+
+def _filters(flt: DocumentFilter) -> tuple[str, dict[str, Any]]:
+    parts, params = [], {}
+    if flt.categories:
+        parts.append("category = ANY(%(categories)s)")
+        params["categories"] = list(flt.categories)
+    if flt.formats:
+        parts.append("format = ANY(%(formats)s)")
+        params["formats"] = list(flt.formats)
+    if flt.start:
+        parts.append("(created_at AT TIME ZONE 'Asia/Seoul')::date >= %(start)s")
+        params["start"] = flt.start
+    if flt.end:
+        parts.append("(created_at AT TIME ZONE 'Asia/Seoul')::date <= %(end)s")
+        params["end"] = flt.end
+    if flt.q:
+        parts.append("title ILIKE %(q)s ESCAPE '\\'")
+        escaped = flt.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        params["q"] = f"%{escaped}%"
+    return "".join(f" AND {p}" for p in parts), params
+
+
+def _json(value: Any):  # noqa: ANN202 — psycopg Jsonb(지연 import)
+    from psycopg.types.json import Jsonb
+
+    return Jsonb(value) if value is not None else None
+
+
+class PgDocumentStore:
+    """watt_app 계정. 추가·조회와 deleted_at 수정만 할 수 있다(app_schema.sql)."""
+
+    def __init__(self, db: DBSettings) -> None:
+        self._db = db
+
+    def add(self, doc: NewDocument) -> int:
+        with connect(self._db) as conn:
+            row = conn.execute(
+                """
+                INSERT INTO app.documents (category, format, report_kind, title, author_user_id, author_name,
+                  author_team, is_auto, data_basis, source, ref_docs, body, footer)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+                """,
+                (
+                    doc.category, doc.format, doc.report_kind, doc.title, doc.author_user_id, doc.author_name,
+                    doc.author_team, doc.is_auto, _json(doc.data_basis), _json(doc.source), _json(doc.ref_docs),
+                    _json(doc.body), _json(doc.footer),
+                ),
+            ).fetchone()  # fmt: skip
+        return int(row[0])
+
+    def list(self, flt: DocumentFilter) -> DocumentPage:
+        where, params = _filters(flt)
+        params |= {"me": flt.user_id, "team": flt.team, "scope": flt.scope}
+        params |= {"limit": flt.size, "offset": (flt.page - 1) * flt.size}
+        base = f"FROM app.documents WHERE {_VISIBLE}"
+        with connect(self._db) as conn:
+            rows = conn.execute(
+                f"SELECT {_LIST_COLUMNS} {base}{where} ORDER BY created_at DESC, id DESC"  # noqa: S608
+                " LIMIT %(limit)s OFFSET %(offset)s",
+                params,
+            ).fetchall()
+            total = conn.execute(f"SELECT count(*) {base}{where}", params).fetchone()[0]  # noqa: S608
+            total_all = conn.execute(f"SELECT count(*) {base}", params).fetchone()[0]  # noqa: S608
+        return DocumentPage([StoredDocument(*r) for r in rows], int(total), int(total_all))
+
+    def get(self, doc_id: int) -> StoredDocument | None:
+        with connect(self._db) as conn:
+            row = conn.execute(
+                f"SELECT {_LIST_COLUMNS}, data_basis, source, ref_docs, body, footer"  # noqa: S608
+                " FROM app.documents WHERE id = %s AND deleted_at IS NULL",
+                (doc_id,),
+            ).fetchone()
+        return StoredDocument(*row) if row else None
+
+    def titles(self, doc_ids: list[int]) -> dict[int, tuple[str, bool]]:
+        if not doc_ids:
+            return {}
+        with connect(self._db) as conn:
+            rows = conn.execute(
+                "SELECT id, title, deleted_at IS NOT NULL FROM app.documents WHERE id = ANY(%s)", (doc_ids,)
+            ).fetchall()
+        return {int(r[0]): (r[1], bool(r[2])) for r in rows}
+
+    def delete(self, doc_ids: list[int], user_id: int) -> int:
+        with connect(self._db) as conn, conn.transaction():
+            # FOR UPDATE: 확인과 표시 사이에 다른 요청이 끼지 않게(deleted_at 열 권한으로 잠글 수 있다)
+            rows = conn.execute(
+                "SELECT id, author_user_id, is_auto FROM app.documents"
+                " WHERE id = ANY(%s) AND deleted_at IS NULL FOR UPDATE",
+                (doc_ids,),
+            ).fetchall()
+            forbidden = sorted(int(r[0]) for r in rows if r[2] or r[1] != user_id)
+            if forbidden:
+                raise DeleteForbidden(forbidden)
+            done = conn.execute(
+                "UPDATE app.documents SET deleted_at = now()"
+                " WHERE id = ANY(%s) AND author_user_id = %s AND NOT is_auto AND deleted_at IS NULL RETURNING id",
+                (doc_ids, user_id),
+            ).fetchall()
+        return len(done)

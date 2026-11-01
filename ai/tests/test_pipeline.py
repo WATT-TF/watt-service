@@ -74,6 +74,14 @@ def test_tool_error_after_last_plan_fails_without_partial_answer(frames):
     assert caught.value.code == "tool_error"
 
 
+def test_tool_error_replans_only_once(frames):
+    bad = PlannedCall("없는_도구", {})
+    planner = Scripted([bad], [bad], [gen("2025-01", "2025-01")])
+    with pytest.raises(PipelineError):
+        run("Q12", "합성 질문", planner, frames)
+    assert len(planner.feedbacks) == MAX_PLANS == 2
+
+
 def test_empty_plan_is_an_error(frames):
     with pytest.raises(PipelineError) as caught:
         run("Q4", "합성 질문", Scripted([]), frames)
@@ -98,3 +106,42 @@ def test_answer_with_unknown_top_level_field_fails_schema(frames):
     answer = run("Q7", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames).answer
     answer["missing_facilities"] = ["BR-PV01"]
     assert schema_errors(answer)
+
+
+def test_validation_failure_blocks_without_replanning(frames, monkeypatch):
+    """검증 실패는 계획 문제가 아니다: 재계획 없이 차단하고 사유를 남긴다."""
+    from watt_ai.core import pipeline
+
+    monkeypatch.setattr(pipeline, "summarize", lambda status, caveats: "합계는 9,999,999 kWh입니다.")
+    planner = Scripted([gen("2025-01", "2025-01")])
+    with pytest.raises(PipelineError) as caught:
+        run("Q9", "합성 질문", planner, frames)
+    assert caught.value.code == "not_traceable"
+    assert "9,999,999" in str(caught.value)
+    assert len(planner.feedbacks) == 1
+
+
+def test_caveat_mismatch_with_judgement_blocks(frames, monkeypatch):
+    from watt_ai.core import pipeline
+
+    real = pipeline.assemble
+
+    def drop_caveats(executed, judgement, frames_):
+        got = real(executed, judgement, frames_)
+        return got.__class__(got.status, got.figures, got.evidence, ("NO_WEATHER_2026",))
+
+    monkeypatch.setattr(pipeline, "assemble", drop_caveats)
+    with pytest.raises(PipelineError) as caught:
+        run("Q10", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames)
+    assert caught.value.code == "caveats_invalid"
+
+
+def test_context_reads_master_ids_and_data_period_boundaries(frames):
+    from watt_ai.core.validation_context import build_context
+
+    call = gen("2025-01", "2025-01")
+    answer = run("Q11", "합성 질문", Scripted([call]), frames).answer
+    context = build_context(answer, (call,), frames)
+    assert "BR-PV01" in context.known_facilities and context.request_facilities == {"BR-PV01"}
+    assert {"2023-11-01", "2026-08-31"} <= context.boundary_dates
+    assert {"2025-01-01", "2025-01-31"} <= context.request_dates

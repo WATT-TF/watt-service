@@ -2,13 +2,13 @@
 #
 # profile
 #   (없음)  agent             채점 경로. DB·외부 서비스 없음. 실행 후 종료
-#   app     api, web, postgres, minio   확장 경로: 백엔드(FastAPI)·화면(nginx)·저장소
+#   app     api, web, postgres, minio   확장 경로: 백엔드(FastAPI)·화면(nginx)·저장소. LLM은 EXT_LLM_*
 #   work    embed             임베딩(KURE-v1, CPU). 메모리를 많이 써서 필요할 때만 켠다
 #   tools   db-init, db-tool, llm-check, embed-check, minio-mc   관리 작업(일회성). make 명령으로 실행
 #
 # 비밀번호에 `${…:?}`를 쓰지 않는다. profile이 꺼져 있어도 compose가 모든 서비스의 값을 해석한다.
 #
-# LLM은 도커 밖 Ollama 하나를 쓴다. 모델·주소는 환경변수로만 고른다(코드에 없음).
+# LLM은 도커 밖 서버(Ollama, 확장은 RNGD도 가능)를 쓴다. 모델·주소는 환경변수로만 고른다(코드에 없음).
 # 제공 데이터는 WATT_DATA_HOST_DIR(기본 ./data/provided)을 읽기 전용으로 마운트한다.
 
 x-llm-env: &llm-env
@@ -20,6 +20,15 @@ x-llm-env: &llm-env
   LLM_TOOL_MODEL: ${LLM_TOOL_MODEL:-}
   LLM_COMPOSER_MODEL: ${LLM_COMPOSER_MODEL:-}
   LLM_VERIFIER_MODEL: ${LLM_VERIFIER_MODEL:-}
+
+# 확장 경로 LLM(시연 앱·보고서·RAG). 채점 LLM_*와 키·모델을 나눈다 — DEC-20261028-02.
+# 모델 기본값은 잠정 고정(2026-10-30): 확장 모델 비교(Qwen3-8B·EXAONE 등, ai) 전이라 Qwen으로 연결만 먼저 연다.
+# 정해지면 .env 의 EXT_LLM_MODEL(RNGD면 EXT_LLM_BASE_URL·EXT_LLM_API_KEY도)만 바꾼다.
+x-ext-llm-env: &ext-llm-env
+  EXT_LLM_BASE_URL: ${EXT_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+  EXT_LLM_MODEL: ${EXT_LLM_MODEL:-qwen3.5:9b}
+  EXT_LLM_API_KEY: ${EXT_LLM_API_KEY:-}
+  EXT_LLM_REASONING_EFFORT: ${EXT_LLM_REASONING_EFFORT:-none}
 
 x-postgres-image: &postgres-image
   # 멀티 아키텍처 index digest (맥 arm64·WSL amd64 공용)
@@ -50,10 +59,33 @@ services:
     build: { context: ., dockerfile: be/Dockerfile }
     image: watt-api:local
     extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres: { condition: service_healthy }
     environment:
-      <<: *llm-env
+      <<: *ext-llm-env
+      # watt_ai.core 는 LLM_* 이름만 읽는다. 시연 앱은 확장 값을 그 이름으로 넘기고 채점 키·모델은 받지 않는다
+      LLM_BASE_URL: ${EXT_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_MODEL: ${EXT_LLM_MODEL:-qwen3.5:9b}
+      LLM_API_KEY: ${EXT_LLM_API_KEY:-ollama}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+      # 질의 계획기: rule(규칙 기반, 기본) | llm(확장 LLM 이 도구 계획 → 접속 실패면 rule). be/src/watt_be/ports.py ExtAgent
+      WATT_AGENT_PLANNER: ${WATT_AGENT_PLANNER:-rule}
+      EXT_LLM_EXTRA_BODY: ${EXT_LLM_EXTRA_BODY:-}
+      EXT_LLM_TIMEOUT_S: ${EXT_LLM_TIMEOUT_S:-}
+      EXT_PLAN_PROMPT_VERSION: ${EXT_PLAN_PROMPT_VERSION:-}
       WATT_DATA_DIR: /app/data/provided
       WATT_CORS_ORIGINS: ${WATT_CORS_ORIGINS:-http://localhost:5173}
+      # 누가 물었는지: 로그인(POST /api/auth/login) 뒤 서명된 세션 쿠키로 확인한다(be/src/watt_be/auth.py)
+      WATT_AUTH_MODE: ${WATT_AUTH_MODE:-session}
+      WATT_SESSION_SECRET: ${WATT_SESSION_SECRET:-}
+      WATT_SESSION_HOURS: ${WATT_SESSION_HOURS:-8}
+      WATT_COOKIE_SECURE: ${WATT_COOKIE_SECURE:-false}
+      WATT_DEV_USER: ${WATT_DEV_USER:-}
+      # 사용자·질의 이력·문서(app.users·app.qa_history·app.documents, make db-app-schema). 비밀번호가 비면 api 가 이력 저장을 끈다
+      WATT_DB_HOST: postgres
+      WATT_DB_PORT: "5432"
+      WATT_DB_NAME: ${WATT_DB_NAME:-watt_local}
+      WATT_APP_DB_PASSWORD: ${WATT_APP_DB_PASSWORD:-}
     volumes:
       - ${WATT_DATA_HOST_DIR:-./data/provided}:/app/data/provided:ro
     ports:
@@ -203,7 +235,7 @@ services:
       <<: *llm-env
       LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-none}
       EXT_LLM_BASE_URL: ${EXT_LLM_BASE_URL:-}
-      EXT_LLM_MODEL: ${EXT_LLM_MODEL:-}
+      EXT_LLM_MODEL: ${EXT_LLM_MODEL:-qwen3.5:9b}   # api 와 같은 잠정 기본값(x-ext-llm-env)
       EXT_LLM_REASONING_EFFORT: ${EXT_LLM_REASONING_EFFORT:-}
       EXT_LLM_API_KEY: ${EXT_LLM_API_KEY:-}    # 비우면 키 없이 접속. LLM_API_KEY를 다른 호스트로 보내지 않는다
     volumes:
