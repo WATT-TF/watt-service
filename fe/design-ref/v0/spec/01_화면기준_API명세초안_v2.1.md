@@ -200,7 +200,7 @@ demo1~7 = 유저 시나리오 인물(김서진·한정우·이하은·박도윤�
 ### C2 `GET /api/facilities`
 ```json
 { "items": [ { "facility_id": "BR-PV01", "name": "보령 화력태양광#1", "region": "BR", "capacity_kw": 0,
-               "data_start": "2024-01-01", "data_end": "2026-08-31" } ] }
+               "data_start": "2023-11-01", "data_end": "2026-08-31" } ] }
 ```
 `list_facilities` 도구 결과를 그대로 옮긴다.
 
