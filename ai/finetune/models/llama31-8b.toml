@@ -1,0 +1,27 @@
+# Llama-3.1-8B-Instruct — 비중국 모델 후보(gated: HF 접근 승인 필요).
+# 템플릿이 응답 하나에 호출 1개만 표현한다("This model only supports single tool-calls at once!") → 다중 호출 샘플은 학습에서 뺀다.
+name = "llama31-8b"
+hf_id = "meta-llama/Llama-3.1-8B-Instruct"
+fp8_reference = ""                    # RNGD 아티팩트는 furiosa-ai/Meta-Llama-3.1-8B-Instruct-FP8-dynamic(형식이 Qwen 블록 FP8과 다름)
+unverified = [
+  "render.template_kwargs.date_string: HF 내장 템플릿 기본값(vLLM 예시 템플릿은 strftime_now로 오늘 날짜) — 고정값을 학습·서빙에 같이 넘긴다",
+  "render.template_suffix: HF 내장 템플릿 끝 문자열(vLLM 예시 템플릿 기준 없음)",
+  "fp8_reference: quantize_fp8.py가 FP8-dynamic 형식을 재현하는지",
+]
+
+[render]
+mode = "chat_template"
+call_format = "llama3_json"           # {"name": …, "parameters": …}
+end_of_turn = "<|eot_id|>"
+template_suffix = ""
+parallel_calls = false
+template_renders_tool_calls = true
+thinking_kwarg = ""                   # 추론 모델 아님
+
+[render.template_kwargs]
+date_string = "26 Jul 2024"           # 날짜가 바뀌면 프롬프트가 바뀐다. 학습·평가 요청에 같은 값을 넘긴다
+
+[serve]
+tool_call_parser = "llama3_json"
+reasoning_parser = ""
+chat_template = "examples/tool_chat_template_llama3.1_json.jinja"   # vLLM 저장소(같은 버전 태그). 내장 템플릿으로 smoke 후 none이 많으면
