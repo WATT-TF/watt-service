@@ -32,7 +32,7 @@ watt_ai/core/
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
 │  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan
-│  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간·본부 범위, 월별 어휘 없는 월별 도구, 힌트와 어긋난 refuse만 계획). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
+│  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간·본부 범위, 힌트와 어긋난 refuse만 계획). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
 │  ├─ tool_defs.py   LLM 도구 정의 = registry.declarations() 복사본(구현된 도구만)
 │  ├─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
 │  ├─ scope_vocab.py 범위 밖 어휘 한 곳(규칙 해석기·인자 검증·학습 데이터 생성 공용)

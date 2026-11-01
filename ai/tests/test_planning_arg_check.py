@@ -9,9 +9,11 @@ import pytest
 from watt_ai.core.hints import PeriodHint, build_aliases
 from watt_ai.core.planning import PlannedCall
 from watt_ai.core.planning.arg_check import (
+    RULES,
     QuestionHints,
     check_calls,
     facility_not_covered,
+    monthly_without_monthly_words,
     period_not_overlapping,
     read_hints,
 )
@@ -196,7 +198,16 @@ def test_record_word_is_not_rec():
     assert set(check_calls(hints, [REFUSE_ITEM], MASTER)) == {0}
 
 
-# --- 월별 어휘 없이 월별 도구 (DEC-20261101-03) -------------------------------------------------------
+# --- 월별 어휘 없이 월별 도구 (DEC-20261101-03 기각: 등록 해제, 규칙 함수만 직접 넘겨 확인) ----------------
+MONTHLY_ONLY = (monthly_without_monthly_words,)
+
+
+def test_monthly_rule_is_not_registered():
+    assert monthly_without_monthly_words not in RULES
+    hints = read_hints("가람 #1 태양광의 2024년 한 해 평균 이용률은?", ALIASES)
+    assert check_calls(hints, [monthly()], MASTER) == {}
+
+
 def monthly(start="2024-01", end="2024-12") -> PlannedCall:
     return PlannedCall(
         "get_monthly_series", {"metric": "이용률", "start_date": start, "end_date": end, "aggregation": "mean"}
@@ -212,7 +223,7 @@ def monthly(start="2024-01", end="2024-12") -> PlannedCall:
     ],
 )
 def test_monthly_tool_without_monthly_words_is_flagged(question):
-    (error,) = check_calls(read_hints(question, ALIASES), [monthly()], MASTER).values()
+    (error,) = check_calls(read_hints(question, ALIASES), [monthly()], MASTER, MONTHLY_ONLY).values()
     assert error.code == "bad_arguments" and "get_capacity_factor" in error.message
 
 
@@ -228,10 +239,10 @@ def test_monthly_tool_without_monthly_words_is_flagged(question):
     ],
 )
 def test_monthly_tool_with_monthly_intent_is_not_flagged(question):
-    assert check_calls(read_hints(question, ALIASES), [monthly()], MASTER) == {}
+    assert check_calls(read_hints(question, ALIASES), [monthly()], MASTER, MONTHLY_ONLY) == {}
 
 
 def test_only_monthly_calls_are_flagged():
     hints = read_hints("가람 #1 태양광 2024년 3월 발전량과 이용률", ALIASES)
     calls = [gen("2024-03", "2024-03"), monthly("2024-03", "2024-03")]
-    assert set(check_calls(hints, calls, MASTER)) == {1}
+    assert set(check_calls(hints, calls, MASTER, MONTHLY_ONLY)) == {1}

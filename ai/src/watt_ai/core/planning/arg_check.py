@@ -9,8 +9,9 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
 
 계획이 `refuse`만이면 위 규칙 대신 `REFUSE_RULES`만 본다(DEC-20261101-02). `refuse`와 조회가 섞인 계획은 보지 않는다.
 
+등록하지 않은 규칙(DEC-20261101-03 기각 — 실측에서 재계획만 늘고 정확도가 떨어졌다. 비교 실험용으로 `rules=`에 넘길 때만 쓴다):
+
     monthly_without_monthly_words  월별·추이·최고/최저 달 어휘가 없고 달을 둘 이상 말하지 않았는데 월별 도구를 썼다
-                                   (기간 전체 값은 기간 도구로 다시 계획하라고 안내, DEC-20261101-03)
 
     refuse_against_hints  질문 기간이 공통 지원 기간과 겹치고, 데이터 지표 어휘가 있고, 범위 밖 어휘가 없는데 `refuse`만 냈다
 
@@ -191,7 +192,6 @@ RULES: tuple[Rule, ...] = (
     facility_unresolved,
     facility_not_covered,
     period_not_overlapping,
-    monthly_without_monthly_words,
 )
 
 
