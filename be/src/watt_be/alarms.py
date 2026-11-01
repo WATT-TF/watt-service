@@ -19,6 +19,7 @@ from .catalog import AlertBundle
 
 DETECTION_BASIS = "evidence_build"
 NOTES = {"SOURCE_MISMATCH": "저장 근거 기준 불일치 · 최신 재확인 미실시"}  # 화면에 붙일 근거 기준 안내
+LEVELS = ("확인 요청", "정보")  # 데이터 쪽 알림 등급(ALERT_API.md). 유형과 달리 늘지 않는다
 _COMPARE_META = ("schema_version", "build_id", "generated_at", "alert_id", "type", "type_label", "level", "input_check")
 
 
@@ -44,6 +45,8 @@ class AlarmFilter:
             raise AlarmInputError(422, "bad_request", "start 가 end 보다 뒤입니다")
         if (self.start and self.start > PUBLIC_UNTIL) or (self.end and self.end > PUBLIC_UNTIL):
             raise AlarmInputError(422, "out_of_range", f"공개 상한({PUBLIC_UNTIL.isoformat()}) 뒤 기간입니다")
+        if self.level and self.level not in LEVELS:
+            raise AlarmInputError(422, "bad_request", f"level 은 {' · '.join(LEVELS)} 중 하나입니다")
         out: dict[str, Any] = {}
         if self.types:
             out["type"] = list(self.types)
@@ -56,6 +59,18 @@ class AlarmFilter:
         if self.end:
             out["end"] = self.end.isoformat()
         return out
+
+
+def check_types(types: Iterable[str], rows: Iterable[Mapping[str, Any]]) -> None:
+    """현재 적재에 없는 유형으로 거르면 늘 0건이라 오타(예: ZERO_VALUE)를 알아챌 수 없다. 유형 목록은 적재에서 읽는다."""
+    known = {a["type"] for a in rows}
+    unknown = [t for t in types if t not in known]
+    if unknown:
+        raise AlarmInputError(
+            422,
+            "bad_request",
+            f"현재 적재에 없는 알림 유형: {', '.join(unknown)} (있는 유형: {', '.join(sorted(known))})",
+        )
 
 
 def utc_z(value: str | None) -> str | None:
@@ -159,6 +174,7 @@ def detail(bundle: AlertBundle) -> dict[str, Any]:
         "observed_fact": d.get("observed_fact"),
         "comparison_text": d.get("comparison_text"),
         "next_action": d.get("next_action"),
+        "detail": dict(d.get("detail") or {}),
         "daily": d.get("daily_evidence", []),
         "sources": d.get("sources", []),
         "limitations": d.get("limitations", []),

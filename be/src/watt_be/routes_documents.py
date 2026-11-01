@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
-from . import basis
+from . import basis, ref_context
 from . import doc_builders as build
 from .api_common import (
     AnswerScope,
@@ -26,7 +26,7 @@ from .api_common import (
 )
 from .catalog import AlertNotFound, DataCatalog, LoadNotAvailable
 from .documents import DeleteForbidden, DocumentFilter, DocumentStore, NewDocument
-from .history import HistoryStore
+from .history import HistoryStore, scopes_of
 from .users import User
 
 log = logging.getLogger("watt_be")
@@ -68,7 +68,7 @@ class DocumentDetail(DocumentItem):
     footer: dict[str, Any] | None = Field(description="보고서 번호·검증 서명·모델·프롬프트 버전·query_ids")
     body: dict[str, Any] | None
     answer_scope: AnswerScope = Field(
-        description="문서가 다룬 설비·기간. 질문 스크랩은 답의 figures, 알림은 알림 설비·기간"
+        description="문서가 다룬 설비·기간. 질문 스크랩은 원래 질의의 조건(없으면 답의 figures), 알림은 알림 설비·기간"
     )
 
 
@@ -146,11 +146,11 @@ def _alarm_scrap(catalog: DataCatalog | None, alarm_id: str, user: User, data_ba
 
 
 @router.get("", response_model=DocumentList, responses={401: {"model": ErrorBody}, 503: {"model": ErrorBody}},
-            summary="보관함 목록([내 문서]·[팀 문서], 자동 보고서는 늘 포함)")  # fmt: skip
+            summary="보관함 목록([내 문서]·[팀 문서]·전체(all), 자동 보고서는 늘 포함)")  # fmt: skip
 def list_documents(
     store: Annotated[DocumentStore | None, Depends(get_documents)],
     user: Annotated[User, Depends(get_current_user)],
-    scope: Literal["mine", "team"] = "mine",
+    scope: Literal["mine", "team", "all"] = "mine",
     category: Annotated[list[Literal["question", "efos", "alarm", "smp"]] | None, Query()] = None,
     format: Annotated[list[Literal["scrap", "report"]] | None, Query()] = None,  # noqa: A002 — 명세의 쿼리 이름
     start: date | None = None,
@@ -171,13 +171,16 @@ def list_documents(
 def get_document(
     document_id: str,
     store: Annotated[DocumentStore | None, Depends(get_documents)],
+    history: Annotated[HistoryStore | None, Depends(get_store)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     docs = _docs(store)
     doc = docs.get(_number(document_id))
     if doc is None:
         raise http_error(404, "not_found", "문서 없음")
-    return build.detail(doc, user, docs.titles(build.ref_doc_numbers(doc.ref_docs)))
+    ids = ref_context.query_ids(doc)
+    scopes = scopes_of(history, ids) if history is not None and ids else []
+    return build.detail(doc, user, docs.titles(build.ref_doc_numbers(doc.ref_docs)), scopes)
 
 
 @router.post("/scraps", status_code=201, response_model=ScrapResult,

@@ -38,7 +38,7 @@
           },
           "comparisons": {
             "additionalProperties": true,
-            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간)·peers_same_day(같은 날 다른 설비)",
+            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간, 최대 31일. 실제 길이는 window_days)·peers_same_day(같은 날 다른 설비)",
             "title": "Comparisons",
             "type": "object"
           },
@@ -56,6 +56,12 @@
           },
           "data_scope": {
             "$ref": "#/components/schemas/DataScope"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "description": "유형별 추가 값(데이터 ALERT_API.md 10절). 지금은 LOW_EFFICIENCY 만 채우고 나머지는 {}",
+            "title": "Detail",
+            "type": "object"
           },
           "facility": {
             "additionalProperties": true,
@@ -159,6 +165,7 @@
           "observed_fact",
           "comparison_text",
           "next_action",
+          "detail",
           "daily",
           "sources",
           "limitations",
@@ -387,11 +394,19 @@
         "description": "화면에 보일 대상 범위(답·문서가 다룬 설비·기간). 질문 답은 figures 에서 be 가 뽑는다.",
         "properties": {
           "facility_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Facility Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "[] = 전체 설비. null = 다룬 설비를 모름(설비 2기 이상을 질문 글에만 쓴 답 등)",
+            "title": "Facility Ids"
           },
           "period": {
             "anyOf": [
@@ -620,7 +635,7 @@
         "properties": {
           "answer_scope": {
             "$ref": "#/components/schemas/AnswerScope",
-            "description": "문서가 다룬 설비·기간. 질문 스크랩은 답의 figures, 알림은 알림 설비·기간"
+            "description": "문서가 다룬 설비·기간. 질문 스크랩은 원래 질의의 조건(없으면 답의 figures), 알림은 알림 설비·기간"
           },
           "author": {
             "$ref": "#/components/schemas/Author"
@@ -1896,7 +1911,7 @@
                 "type": "null"
               }
             ],
-            "description": "답이 다룬 설비·기간(figures 기준). state=done 일 때만"
+            "description": "답이 다룬 설비·기간(설비는 조건, 없으면 figures). state=done 일 때만"
           },
           "blocked": {
             "anyOf": [
@@ -3095,7 +3110,8 @@
               "default": "mine",
               "enum": [
                 "mine",
-                "team"
+                "team",
+                "all"
               ],
               "title": "Scope",
               "type": "string"
@@ -3266,7 +3282,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "보관함 목록([내 문서]·[팀 문서], 자동 보고서는 늘 포함)",
+        "summary": "보관함 목록([내 문서]·[팀 문서]·전체(all), 자동 보고서는 늘 포함)",
         "tags": [
           "documents"
         ]

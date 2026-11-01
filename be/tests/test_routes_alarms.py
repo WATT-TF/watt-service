@@ -1,5 +1,7 @@
 """알림 API(A1·A2·A3): 필터 전달·쪽 나눔·total_all·오류 모양. 데이터 조회는 가짜 카탈로그."""
 
+from datetime import date
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -9,7 +11,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from watt_be.api_common import get_catalog, get_current_user  # noqa: E402
 from watt_be.app import create_app  # noqa: E402
-from watt_be.catalog import AlertBundle, AlertNotFound, LoadNotAvailable  # noqa: E402
+from watt_be.catalog import AlertBundle, AlertNotFound, LatestDates, LoadNotAvailable  # noqa: E402
 from watt_be.users import User  # noqa: E402
 
 GEN = "2026-01-02T03:04:05+00:00"
@@ -34,6 +36,9 @@ class FakeCatalog:
             raise self.fail
         rows = [a for a in ALL if not filters.get("level") or a["level"] == filters["level"]]
         return "load-x", {"generated_at": GEN, "items": rows}
+
+    def latest_dates(self, until):
+        return LatestDates("load-x", date(2025, 1, 31), date(2025, 1, 31), None)
 
     def alert_bundle(self, alert_id):
         if self.fail:
@@ -62,13 +67,28 @@ def test_list_pages_sorted_with_basis_and_scope():
 
 def test_list_filters_go_to_data_and_q_is_applied_by_be():
     catalog = FakeCatalog()
-    params = [("type", "ZERO_GEN"), ("type", "NEW_KIND"), ("level", "정보"), ("facility_id", "XA-PV01"),
+    params = [("type", "ZERO_GEN"), ("level", "정보"), ("facility_id", "XA-PV01"),
               ("start", "2025-01-01"), ("end", "2025-01-31"), ("q", "xb-pv")]  # fmt: skip
     body = client(catalog).get("/api/alarms", params=params).json()
-    assert catalog.calls[0] == {"type": ["ZERO_GEN", "NEW_KIND"], "level": "정보", "facility_id": ["XA-PV01"],
+    assert catalog.calls[0] == {}  # 유형 확인용 전체 목록(total_all 도 이것으로 센다)
+    assert catalog.calls[1] == {"type": ["ZERO_GEN"], "level": "정보", "facility_id": ["XA-PV01"],
                                 "start": "2025-01-01", "end": "2025-01-31"}  # fmt: skip
-    assert catalog.calls[1] == {}  # total_all 은 필터 없이 센다
+    assert len(catalog.calls) == 2
     assert body["total"] == 1 and body["total_all"] == 12 and body["items"][0]["facility_id"] == "XB-PV02"
+
+
+def test_unknown_type_or_level_is_422():
+    catalog = FakeCatalog()
+    response = client(catalog).get("/api/alarms", params=[("type", "ZERO_GEN"), ("type", "ZERO_VALUE")])
+    assert response.status_code == 422 and response.json()["detail"]["error_code"] == "bad_request"
+    assert "ZERO_VALUE" in response.json()["detail"]["message"] and catalog.calls == [{}]  # 거른 조회는 하지 않음
+    level = client(FakeCatalog()).get("/api/alarms/summary", params={"level": "check"})
+    assert level.status_code == 422
+
+
+def test_basis_has_latest_data_dates():
+    body = client(FakeCatalog()).get("/api/alarms/summary").json()
+    assert body["data_basis"]["latest_data_dates"] == {"generation": "2025-01-31", "smp": "2025-01-31", "weather": None}
 
 
 def test_summary_uses_same_filters():

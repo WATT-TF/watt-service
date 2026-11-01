@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import Cookie, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import auth
 from .auth import AuthError
@@ -27,7 +27,9 @@ class ScopePeriod(BaseModel):
 class AnswerScope(BaseModel):
     """화면에 보일 대상 범위(답·문서가 다룬 설비·기간). 질문 답은 figures 에서 be 가 뽑는다."""
 
-    facility_ids: list[str]
+    facility_ids: list[str] | None = Field(
+        description="[] = 전체 설비. null = 다룬 설비를 모름(설비 2기 이상을 질문 글에만 쓴 답 등)"
+    )
     period: ScopePeriod | None
 
 
