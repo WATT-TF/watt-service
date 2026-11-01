@@ -28,8 +28,10 @@ watt_ai/core/
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
 │  ├─ llm.py         LLM 도구 계획(주 경로)
+│  ├─ tool_defs.py   LLM 도구 정의 = registry.declarations() 복사본(구현된 도구만)
 │  └─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
-├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가)
+├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가). 실패는 LLMError.reason = connection·timeout·bad_response
+├─ llm/reply.py      응답 message → 도구 호출 목록(순수 함수)
 ├─ execution.py      ToolCall → watt_data.query 레지스트리 실행
 ├─ assembly.py       ToolResult 병합 → 06 답(figures·evidence·status)
 ├─ derived.py        파생 차·비율 figure(같은 종류 호출 정확히 2개, 계산은 data 순수 함수)
