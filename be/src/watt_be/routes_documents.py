@@ -146,11 +146,11 @@ def _alarm_scrap(catalog: DataCatalog | None, alarm_id: str, user: User, data_ba
 
 
 @router.get("", response_model=DocumentList, responses={401: {"model": ErrorBody}, 503: {"model": ErrorBody}},
-            summary="보관함 목록([내 문서]·[팀 문서], 자동 보고서는 늘 포함)")  # fmt: skip
+            summary="보관함 목록([내 문서]·[팀 문서]·전체(all), 자동 보고서는 늘 포함)")  # fmt: skip
 def list_documents(
     store: Annotated[DocumentStore | None, Depends(get_documents)],
     user: Annotated[User, Depends(get_current_user)],
-    scope: Literal["mine", "team"] = "mine",
+    scope: Literal["mine", "team", "all"] = "mine",
     category: Annotated[list[Literal["question", "efos", "alarm", "smp"]] | None, Query()] = None,
     format: Annotated[list[Literal["scrap", "report"]] | None, Query()] = None,  # noqa: A002 — 명세의 쿼리 이름
     start: date | None = None,
