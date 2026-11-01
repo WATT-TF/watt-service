@@ -141,21 +141,27 @@ def jsonb(value: Any):  # noqa: ANN202 — psycopg Jsonb(지연 import). report_
     return Jsonb(value) if value is not None else None
 
 
-def insert_document(conn, doc: NewDocument) -> int:  # noqa: ANN001 — psycopg.Connection(지연 import)
-    """문서 1건 INSERT. 커밋은 호출 쪽이 정한다(보고서는 실행 기록과 한 트랜잭션, report_store.py)."""
+# 자동 보고서 고유 키 유일 인덱스(documents_auto_report_key_uq, app_schema.sql)와 같은 식·조건
+_AUTO_REPORT_CONFLICT = "ON CONFLICT ((source ->> 'report_key')) WHERE is_auto AND format = 'report' DO NOTHING"
+
+
+def insert_document(conn, doc: NewDocument, *, skip_duplicate_auto: bool = False) -> int | None:  # noqa: ANN001
+    """문서 1건 INSERT. 커밋은 호출 쪽이 정한다(보고서는 실행 기록과 한 트랜잭션, report_store.py).
+    skip_duplicate_auto: 같은 고유 키의 자동 보고서가 이미 있으면 넣지 않고 None(동시 실행에도 안전)."""
+    conflict = _AUTO_REPORT_CONFLICT if skip_duplicate_auto else ""
     row = conn.execute(
-        """
+        f"""
         INSERT INTO app.documents (category, format, report_kind, title, author_user_id, author_name,
           author_team, is_auto, data_basis, source, ref_docs, body, footer)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
-        """,
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) {conflict} RETURNING id
+        """,  # noqa: S608 — conflict 는 위 상수 하나뿐
         (
             doc.category, doc.format, doc.report_kind, doc.title, doc.author_user_id, doc.author_name,
             doc.author_team, doc.is_auto, jsonb(doc.data_basis), jsonb(doc.source), jsonb(doc.ref_docs),
             jsonb(doc.body), jsonb(doc.footer),
         ),
     ).fetchone()  # fmt: skip
-    return int(row[0])
+    return int(row[0]) if row else None
 
 
 class PgDocumentStore:
@@ -166,7 +172,7 @@ class PgDocumentStore:
 
     def add(self, doc: NewDocument) -> int:
         with connect(self._db) as conn:
-            return insert_document(conn, doc)
+            return int(insert_document(conn, doc))
 
     def list(self, flt: DocumentFilter) -> DocumentPage:
         where, params = _filters(flt)

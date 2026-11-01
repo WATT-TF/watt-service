@@ -21,6 +21,7 @@ from .history import StoredRecord
 from .users import User
 
 TITLE_MAX = 120
+AUTO_AUTHOR = "WATT AGENT"  # 자동 보고서 작성자 이름(app_schema.sql author_name 주석)
 _DOC_ID = re.compile(r"^doc_([1-9][0-9]{0,17})$")
 
 
@@ -155,9 +156,10 @@ def detail(
     }
 
 
-def report_document(body: Mapping[str, Any], alerts: AlertSnapshot, user: User, data_basis: dict[str, Any],
+def report_document(body: Mapping[str, Any], alerts: AlertSnapshot, user: User | None, data_basis: dict[str, Any],
                     attempt_id: str) -> NewDocument:  # fmt: skip
-    """운영보고서 본문(계약 v1.0, data build_report_body) → 문서. 설비·기간은 source 에도 둔다(상세의 answer_scope)."""
+    """운영보고서 본문(계약 v1.0, data build_report_body) → 문서. 설비·기간은 source 에도 둔다(상세의 answer_scope).
+    user 가 None 이면 자동 보고서(WATT AGENT, report-backfill): 모두에게 보이고 지울 수 없다."""
     basis, period = body["basis"], body["period"]
     # 숫자는 제공 파일을 종료일로 잘라 계산(data), 알림은 리플레이 뷰 또는 서비스 적재
     data_scope = {"source": "replay" if alerts.source == "replay" else "files", "cap_applied": True,
@@ -168,9 +170,10 @@ def report_document(body: Mapping[str, Any], alerts: AlertSnapshot, user: User, 
         format="report",
         report_kind=body["kind"],
         title=_title(body["title"]),
-        author_user_id=user.id,
-        author_name=user.name,
-        author_team=user.team,
+        author_user_id=user.id if user else None,
+        author_name=user.name if user else AUTO_AUTHOR,
+        author_team=user.team if user else None,
+        is_auto=user is None,
         data_basis={"data_basis": data_basis, "data_scope": data_scope},
         source={
             "type": "report",

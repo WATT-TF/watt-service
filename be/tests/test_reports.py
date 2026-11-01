@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -40,6 +41,13 @@ class FakeStore:
         self.docs.append(doc)
         self.events.append(event)
         return len(self.docs)
+
+    def save_auto(self, doc, event):  # PgReportStore 와 같이 고유 키가 겹치면 skipped_duplicate
+        same = next((n for n, d in enumerate(self.docs, 1) if d.source["report_key"] == doc.source["report_key"]), None)
+        if same is not None:
+            self.events.append(replace(event, event="skipped_duplicate", document_id=same))
+            return same, False
+        return self.save(doc, event), True
 
     def kinds(self):
         return [(e.event, e.stage) for e in self.events]
@@ -222,3 +230,16 @@ def test_export_of_unsupported_kind_is_501_without_event():
     with pytest.raises(ReportFailure) as err:
         exporter(store, html=UnsupportedReport("monthly")).export(stored(fake_body()), "html", ME)
     assert err.value.status == 501 and store.events == []
+
+
+def test_auto_report_without_user_is_watt_agent_and_skips_same_key():
+    store = FakeStore()
+    first = service(store).create(weekly(), None, BASIS, NORMAL)
+    again = service(store).create(weekly(), None, BASIS, NORMAL)
+    assert (first.created, again.created, again.document_id) == (True, False, first.document_id)
+    doc = store.docs[0]
+    assert (doc.is_auto, doc.author_user_id, doc.author_name, doc.author_team) == (True, None, "WATT AGENT", None)
+    duplicate = next(c for c in doc.body["verification"] if c["check"] == "duplicate_key")
+    assert duplicate["result"] == "pass"
+    assert {e.trigger for e in store.events} == {"backfill"} and {e.user_id for e in store.events} == {None}
+    assert [e.event for e in store.events][-1] == "skipped_duplicate" and len(store.docs) == 1

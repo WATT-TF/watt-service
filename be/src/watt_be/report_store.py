@@ -57,6 +57,11 @@ class ReportStore(Protocol):
         """문서와 저장 완료 기록(event.document_id 는 비워 둔다)을 한 트랜잭션에. 반환: 문서 id."""
         ...
 
+    def save_auto(self, doc: NewDocument, event: ReportEvent) -> tuple[int, bool]:
+        """자동 보고서. 같은 고유 키가 이미 있으면 넣지 않고 기존 문서에 skipped_duplicate 기록.
+        반환: (문서 id, 새로 만들었나)."""
+        ...
+
     def events(self, document_id: int) -> list[StoredEvent]:
         """그 문서를 만든 시도의 기록 전부와 그 문서의 출력 기록. 시각 순."""
         ...
@@ -89,9 +94,23 @@ def insert_event(conn, event: ReportEvent) -> None:  # noqa: ANN001 — psycopg.
 
 def save_report_with_event(conn, doc: NewDocument, event: ReportEvent) -> int:  # noqa: ANN001
     """문서 INSERT + 저장 완료 기록. 호출 쪽이 연 트랜잭션 안에서 부른다(하나가 실패하면 둘 다 되돌린다)."""
-    document_id = insert_document(conn, doc)
+    document_id = int(insert_document(conn, doc))
     insert_event(conn, replace(event, document_id=document_id))
     return document_id
+
+
+_EXISTING_AUTO = "SELECT id FROM app.documents WHERE is_auto AND format = 'report' AND source ->> 'report_key' = %s"
+
+
+def save_auto_report_with_event(conn, doc: NewDocument, event: ReportEvent) -> tuple[int, bool]:  # noqa: ANN001
+    """자동 보고서 INSERT(고유 키가 겹치면 건너뜀) + saved 또는 skipped_duplicate 기록. 한 트랜잭션 안에서 부른다."""
+    document_id = insert_document(conn, doc, skip_duplicate_auto=True)
+    if document_id is not None:
+        insert_event(conn, replace(event, document_id=document_id))
+        return document_id, True
+    existing = int(conn.execute(_EXISTING_AUTO, (event.report_key,)).fetchone()[0])
+    insert_event(conn, replace(event, event="skipped_duplicate", document_id=existing))
+    return existing, False
 
 
 class PgReportStore:
@@ -107,6 +126,10 @@ class PgReportStore:
     def save(self, doc: NewDocument, event: ReportEvent) -> int:
         with connect(self._db) as conn, conn.transaction():
             return save_report_with_event(conn, doc, event)
+
+    def save_auto(self, doc: NewDocument, event: ReportEvent) -> tuple[int, bool]:
+        with connect(self._db) as conn, conn.transaction():
+            return save_auto_report_with_event(conn, doc, event)
 
     def events(self, document_id: int) -> list[StoredEvent]:
         with connect(self._db) as conn:

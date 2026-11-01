@@ -3,6 +3,7 @@ watt_app 비밀번호와 등록된 사용자를 줄 때만 돈다. 시험 행은
 
 import os
 import uuid
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -95,3 +96,18 @@ def test_facility_list_matches_report_rule(db, until):
     report = [(s.facility_id, float(s.capacity_kw) if s.capacity_kw is not None else None, s.capacity_day)
               for s in states]  # fmt: skip
     assert sorted(api) == sorted(report)
+
+
+def test_auto_report_with_same_key_is_skipped_once(db):
+    store, docs = PgReportStore(db), PgDocumentStore(db)
+    key = uuid.uuid4().hex * 2
+    auto = NewDocument(category="report", format="report", report_kind="weekly", title=f"합성 자동 {key[:8]}",
+                       author_user_id=None, author_name="WATT AGENT", author_team=None, data_basis={},
+                       source={"type": "report", "report_key": key}, body={"syn": True}, is_auto=True)  # fmt: skip
+    saved = ReportEvent(uuid.uuid4(), "saved", "backfill", "weekly", date(2025, 4, 14), key)
+    first_id, created = store.save_auto(auto, saved)
+    again_id, again = store.save_auto(auto, replace(saved, attempt_id=uuid.uuid4()))
+    assert (created, again, again_id) == (True, False, first_id)
+    assert docs.get(first_id).is_auto
+    events = [e for e in store.events(first_id) if e.event in ("saved", "skipped_duplicate")]
+    assert [e.event for e in events] == ["saved", "skipped_duplicate"]

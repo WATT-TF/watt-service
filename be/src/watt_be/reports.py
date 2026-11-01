@@ -3,7 +3,10 @@
 시작 기록 커밋 → data build_report_body(검증 3단계 포함) → 중복 검사 칸 채움 → 계약 스키마 재검증 → 검증 완료 기록
 → 문서 + 저장 완료 기록(한 트랜잭션). 시작 기록 뒤의 실패는 모두 실패 기록(stage·error_code)으로 닫는다.
 
-- 본문 숫자는 data 함수만 만든다. be는 고치지 않고 duplicate_key 검사 결과만 채운다(수동은 중복 제약 없음 → not_applicable).
+- 본문 숫자는 data 함수만 만든다. be는 고치지 않고 duplicate_key 검사 결과만 채운다(수동은 중복 제약 없음 → not_applicable,
+  자동은 고유 키 유일 인덱스가 막는다 → pass).
+- 사용자가 없으면(user=None) 자동 보고서다(report-backfill, trigger=backfill, 작성자 WATT AGENT). 같은 고유 키가 이미 있으면
+  넣지 않고 기존 문서에 skipped_duplicate 를 남긴다.
 - 요청 검증(기간·설비)도 data 함수 안에서 일어나 시작 기록 뒤에야 알 수 있다 → 실패 기록 stage=request 로 닫는다.
   절(sections)은 be가 먼저 걸러 기록 없이 422로 돌려준다.
 - 기준일·알림 출처는 지금 시계(basis.Clock)를 따른다. 리플레이면 mode="replay"·as_of=가상 기준일(공개 상한 = 기준일 − 1),
@@ -37,6 +40,8 @@ log = logging.getLogger("watt_be")
 OPTIONAL_SECTIONS = ("daily", "facility")  # 끌 수 있는 절. 나머지는 늘 들어간다(계약 sections.always)
 MANUAL_DUPLICATE = {"check": "duplicate_key", "label": "동시 생성 중복(고유 키)", "result": "not_applicable",
                     "detail": {"reason": "수동 생성"}}  # fmt: skip
+AUTO_DUPLICATE = {"check": "duplicate_key", "label": "동시 생성 중복(고유 키)", "result": "pass",
+                  "detail": {"reason": "자동 보고서 고유 키 유일 인덱스로 막음"}}  # fmt: skip
 MAX_SCHEMA_ERRORS = 20  # 실패 기록 detail 에 남길 스키마 위반 수
 
 
@@ -52,6 +57,7 @@ class ReportRequest:
 class ReportCreated:
     document_id: int
     attempt_id: UUID
+    created: bool = True  # 자동 보고서가 이미 있어 건너뛰었으면 False(document_id 는 기존 문서)
 
 
 class ReportFailure(Exception):
@@ -73,8 +79,9 @@ BuildBody = Callable[..., dict]
 EXPORT_FORMATS = ("html", "pdf")
 
 
-def _with_manual_duplicate(body: Mapping[str, Any]) -> dict[str, Any]:
-    checks = [dict(MANUAL_DUPLICATE) if c.get("check") == "duplicate_key" else c for c in body["verification"]]
+def _with_duplicate_check(body: Mapping[str, Any], auto: bool) -> dict[str, Any]:
+    filled = AUTO_DUPLICATE if auto else MANUAL_DUPLICATE
+    checks = [dict(filled) if c.get("check") == "duplicate_key" else c for c in body["verification"]]
     return {**body, "verification": checks}
 
 
@@ -114,15 +121,16 @@ class ReportService:
                                           "bytes": len(content)}))  # fmt: skip
         return ExportFile(content, media, report_export.filename(body, fmt))
 
-    def create(self, req: ReportRequest, user: User, data_basis: dict[str, Any], clock: Clock) -> ReportCreated:
+    def create(self, req: ReportRequest, user: User | None, data_basis: dict[str, Any], clock: Clock) -> ReportCreated:
+        """user=None 이면 자동 보고서(report-backfill)."""
         if req.kind != "weekly":
             raise ReportFailure(501, "not_implemented", "월간 보고서는 본문 함수(P3-D04)가 생긴 뒤 붙입니다")
         bad = sorted(set(req.sections) - set(OPTIONAL_SECTIONS))
         if bad:
             raise ReportFailure(422, "section_invalid", f"끌 수 있는 절은 daily·facility 뿐입니다: {bad}")
         alerts = self._alerts.snapshot(clock)  # 비상 경로에서 서비스 적재가 없으면 LoadNotAvailable(라우터가 503)
-        attempt = uuid4()
-        base = ReportEvent(attempt, "started", "manual", req.kind, req.period_start, user_id=user.id)
+        attempt, trigger, user_id = uuid4(), "manual" if user else "backfill", user.id if user else None
+        base = ReportEvent(attempt, "started", trigger, req.kind, req.period_start, user_id=user_id)
         try:
             self._store.add_event(base)
         except Exception as exc:
@@ -130,11 +138,14 @@ class ReportService:
             raise ReportFailure(503, "storage_unavailable", "실행 기록을 남길 수 없습니다") from exc
         body = self._body(req, alerts, base, clock)
         key = body["basis"]["report_key"]
-        self._event(ReportEvent(attempt, "validated", "manual", req.kind, req.period_start, key, user_id=user.id,
+        self._event(ReportEvent(attempt, "validated", trigger, req.kind, req.period_start, key, user_id=user_id,
                                 detail={"verification": body["verification"]}))  # fmt: skip
         doc = report_document(body, alerts, user, data_basis, str(attempt))
-        saved = ReportEvent(attempt, "saved", "manual", req.kind, req.period_start, key, user_id=user.id)
+        saved = ReportEvent(attempt, "saved", trigger, req.kind, req.period_start, key, user_id=user_id)
         try:
+            if user is None:
+                document_id, created = self._store.save_auto(doc, saved)
+                return ReportCreated(document_id, attempt, created)
             return ReportCreated(self._store.save(doc, saved), attempt)
         except Exception as exc:
             log.exception("보고서 저장 실패 attempt=%s", attempt)
@@ -157,7 +168,7 @@ class ReportService:
             log.exception("보고서 본문 생성 오류 attempt=%s", base.attempt_id)
             self._fail(base, "build", "internal_error", type(exc).__name__)
             raise ReportFailure(500, "report_failed", "보고서를 만들지 못했습니다") from exc
-        body = _with_manual_duplicate(body)
+        body = _with_duplicate_check(body, auto=base.trigger == "backfill")
         errors = report_body_errors(body)
         if errors:
             self._fail(base, "schema_check", "schema_invalid", "본문이 계약 v1.0과 다름",
