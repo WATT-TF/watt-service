@@ -38,7 +38,7 @@
           },
           "comparisons": {
             "additionalProperties": true,
-            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간)·peers_same_day(같은 날 다른 설비)",
+            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간, 최대 31일. 실제 길이는 window_days)·peers_same_day(같은 날 다른 설비)",
             "title": "Comparisons",
             "type": "object"
           },
@@ -56,6 +56,12 @@
           },
           "data_scope": {
             "$ref": "#/components/schemas/DataScope"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "description": "유형별 추가 값(데이터 ALERT_API.md 10절). 지금은 LOW_EFFICIENCY 만 채우고 나머지는 {}",
+            "title": "Detail",
+            "type": "object"
           },
           "facility": {
             "additionalProperties": true,
@@ -159,6 +165,7 @@
           "observed_fact",
           "comparison_text",
           "next_action",
+          "detail",
           "daily",
           "sources",
           "limitations",
