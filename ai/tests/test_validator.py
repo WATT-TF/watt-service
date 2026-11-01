@@ -9,7 +9,7 @@ import pytest
 
 from watt_ai.core.answers import validate_answer
 from watt_ai.core.caveat_check import caveat_errors
-from watt_ai.core.trace import TraceContext, untraced_numbers
+from watt_ai.core.trace import TraceContext, facility_pattern, untraced_numbers
 from watt_contracts import schema_path
 
 EXAMPLES = schema_path().parent / "examples"
@@ -131,3 +131,61 @@ def test_validation_does_not_mutate_input():
     before = copy.deepcopy(answer)
     validate_answer(answer, BOUNDARY)
     assert answer == before
+
+
+def test_bare_day_is_a_count_not_a_date_tail():
+    """지원 기간 경계(말일·1일)가 항상 인정돼도 단독 "N일"은 끝자리로 통과하지 않는다."""
+    answer = load("answered")  # 기간 30일
+    answer["answer_summary"] = "30일 합계이며 31일과 1일은 근거가 없습니다."
+    assert untraced_numbers(answer, BOUNDARY) == ["31일", "1일"]
+
+
+def test_bare_day_traces_to_a_day_count_figure():
+    answer = load("answered")
+    answer["figures"].append({**answer["figures"][0], "name": "일수", "value": 12, "unit": "일"})
+    answer["answer_summary"] = "조건을 만족한 날은 12일입니다."
+    assert untraced_numbers(answer) == []
+
+
+def test_bare_month_does_not_pass_through_always_allowed_boundary():
+    answer = load("answered")  # 이 답의 기간은 9월뿐, 경계에는 8월·3월이 있다
+    answer["answer_summary"] = "9월 값이고 8월과 3월은 근거가 없습니다."
+    assert untraced_numbers(answer, BOUNDARY) == ["8월", "3월"]
+
+
+def test_korean_date_chain_is_compared_as_one_date():
+    answer = load("refused")
+    answer["answer_summary"] = "2026년 8월 31일까지 있습니다."
+    assert untraced_numbers(answer, BOUNDARY) == []
+    answer["answer_summary"] = "2026년 8월 15일까지 있습니다."  # 연·월·일 각각은 있어도 그 날짜는 없다
+    assert untraced_numbers(answer, BOUNDARY) == ["2026년 8월 15일"]
+    answer["answer_summary"] = "2026년 2월까지 있습니다."
+    assert untraced_numbers(answer, BOUNDARY) == ["2026년 2월"]
+
+
+def test_facility_id_is_not_limited_to_a_fixed_prefix():
+    answer = load("answered")
+    answer["answer_summary"] = "XY-ESS12 값입니다."  # 없는 설비: ID 통째로 보고, 12를 수치로 오인하지 않는다
+    assert untraced_numbers(answer) == ["XY-ESS12"]
+    context = TraceContext(request_facilities=frozenset({"XY-ESS12"}))
+    assert untraced_numbers(answer, context) == []
+
+
+def test_master_id_of_another_shape_is_read_as_a_facility():
+    answer = load("answered")
+    answer["answer_summary"] = "PV_77 값입니다."
+    assert untraced_numbers(answer) == ["77"]  # 마스터를 모르면 숫자로 읽힌다
+    context = TraceContext(known_facilities=frozenset({"PV_77"}), request_facilities=frozenset({"PV_77"}))
+    assert untraced_numbers(answer, context) == []
+
+
+def test_display_number_uses_trailing_digits_of_any_id():
+    answer = load("answered")
+    answer["evidence"][0]["filter"] = "설비ID == 'XY-ESS12' and 2025-09-01 <= 일자 <= 2025-09-30"
+    answer["figures"][0]["facility_id"] = "XY-ESS12"
+    answer["answer_summary"] = "#12 설비 값입니다."
+    assert untraced_numbers(answer) == []
+
+
+def test_longer_master_id_wins_over_its_prefix():
+    assert facility_pattern({"PV_7", "PV_77"}).findall("PV_77") == ["PV_77"]

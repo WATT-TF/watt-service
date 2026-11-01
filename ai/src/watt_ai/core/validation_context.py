@@ -21,11 +21,14 @@ from watt_data.query.frames import Frames
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START, parse_period
 
 from .planning import PlannedCall
-from .trace import FACILITY, TraceContext
+from .trace import TraceContext, facility_pattern
 
 
 def build_context(answer: Mapping[str, Any], calls: Sequence[PlannedCall], frames: Frames) -> TraceContext:
-    return TraceContext(_request_dates(calls), _request_facilities(calls), frozenset(_boundaries(answer, frames)))
+    known = frozenset(f.facility_id for f in frames.facilities)
+    return TraceContext(
+        _request_dates(calls), _request_facilities(calls, known), frozenset(_boundaries(answer, frames, known)), known
+    )
 
 
 def _request_dates(calls: Sequence[PlannedCall]) -> frozenset[str]:
@@ -41,12 +44,12 @@ def _request_dates(calls: Sequence[PlannedCall]) -> frozenset[str]:
     return frozenset(dates)
 
 
-def _request_facilities(calls: Sequence[PlannedCall]) -> frozenset[str]:
+def _request_facilities(calls: Sequence[PlannedCall], known: frozenset[str]) -> frozenset[str]:
     ids: set[str] = set()
     for call in calls:
         items = call.args.get("facility_ids")
         if isinstance(items, list):
-            ids.update(x for x in items if isinstance(x, str) and FACILITY.fullmatch(x))
+            ids.update(x for x in items if x in known)
     return frozenset(ids)
 
 
@@ -55,11 +58,11 @@ def _edges(span: tuple[date, date]) -> set[str]:
     return {d.isoformat() for d in (first, first - timedelta(days=1), last, last + timedelta(days=1))}
 
 
-def _boundaries(answer: Mapping[str, Any], frames: Frames) -> Iterable[str]:
+def _boundaries(answer: Mapping[str, Any], frames: Frames, known: frozenset[str]) -> Iterable[str]:
     dates = _edges((SUPPORTED_START, SUPPORTED_END))
     evidence = [e for e in answer.get("evidence") or [] if isinstance(e, Mapping)]
     filters = " ".join(e["filter"] for e in evidence if isinstance(e.get("filter"), str))
-    for facility in set(FACILITY.findall(filters)) & set(frames.facility_periods):
+    for facility in set(facility_pattern(known).findall(filters)) & set(frames.facility_periods):
         dates |= _edges(frames.facility_periods[facility])
     for entry in evidence:
         source, columns = entry.get("source_file"), entry.get("columns")

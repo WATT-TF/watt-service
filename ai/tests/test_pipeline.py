@@ -143,3 +143,14 @@ def test_caveat_mismatch_with_judgement_blocks(frames, monkeypatch):
     with pytest.raises(PipelineError) as caught:
         run("Q10", "합성 질문", Scripted(*([[gen("2025-01", "2025-01")]] * MAX_PLANS)), frames)
     assert caught.value.code == "caveats_invalid"
+
+
+def test_context_reads_master_ids_and_data_period_boundaries(frames):
+    from watt_ai.core.validation_context import build_context
+
+    call = gen("2025-01", "2025-01")
+    answer = run("Q11", "합성 질문", Scripted([call]), frames).answer
+    context = build_context(answer, (call,), frames)
+    assert "BR-PV01" in context.known_facilities and context.request_facilities == {"BR-PV01"}
+    assert {"2023-11-01", "2026-08-31"} <= context.boundary_dates
+    assert {"2025-01-01", "2025-01-31"} <= context.request_dates
