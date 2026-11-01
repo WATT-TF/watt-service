@@ -23,7 +23,8 @@ def test_line_format():
 
 
 def test_from_alert():
-    assert from_alert(ALERT) == RefContext("알림 발전량 0 기록", ("XA-PV01",), "2025-01-05", "2025-01-07")
+    # 유형 이름은 넘기지 않는다
+    assert from_alert(ALERT) == RefContext("알림", ("XA-PV01",), "2025-01-05", "2025-01-07")
 
 
 def test_question_scrap_uses_figures_not_title():
@@ -70,7 +71,7 @@ def test_question_scrap_takes_facilities_from_saved_scope():
 
 def test_alarm_scrap_and_other_documents():
     assert from_document(doc(category="alarm", body=ALERT)) == RefContext(
-        "스크랩(알림) 발전량 0 기록", ("XA-PV01",), "2025-01-05", "2025-01-07"
+        "스크랩(알림)", ("XA-PV01",), "2025-01-05", "2025-01-07"
     )
     smp = doc(category="smp", format="report", source={"start": "2025-03-01", "end": "2025-03-31"})
     assert from_document(smp) == RefContext("보고서", (), "2025-03-01", "2025-03-31")
@@ -116,7 +117,7 @@ def test_agent_question_uses_contexts_by_position():
     )
     text = agent_question(body, {0: from_alert(ALERT)})
     assert text.splitlines() == [
-        "[참고] 알림 발전량 0 기록 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
+        "[참고] 알림 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
         "[참고] 스크랩 doc_9",  # 원본을 못 읽은 문서는 ID 만
         "합성 질의",
     ]
