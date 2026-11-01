@@ -7,6 +7,10 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
     period_not_overlapping 질문에 날짜가 있는데 기간 호출이 하나도 그 기간과 겹치지 않는다
     facility_unresolved    설비 인자를 펼칠 수 없는데 질문에 본부·전체 범위가 있다(그 범위를 쓰라고 안내)
 
+계획이 `refuse`만이면 위 규칙 대신 `REFUSE_RULES`만 본다(DEC-20261101-02). `refuse`와 조회가 섞인 계획은 보지 않는다.
+
+    refuse_against_hints  질문 기간이 공통 지원 기간과 겹치고, 데이터 지표 어휘가 있고, 범위 밖 어휘가 없는데 `refuse`만 냈다
+
 지적은 `ToolError("bad_arguments")`로 내고, 흐름이 그 호출을 실행하지 않고 도구 오류처럼 재계획 재료로 넘긴다.
 **지적만으로 차단하지 않는다**: 힌트는 질문 일부만 읽으므로(상대 기간·별칭 누락) 틀릴 수 있다. 그래서 흐름은 재계획
 기회가 남은 LLM 계획에만 검증을 적용한다(`pipeline`). 공개 질문 문구에 맞춘 예외는 두지 않는다.
@@ -14,6 +18,8 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -21,11 +27,19 @@ from datetime import date
 from watt_data.query import registry
 from watt_data.query.common import ToolError
 from watt_data.query.frames import Frames
-from watt_data.query.selection import FacilityInfo, Period, expand_facilities, parse_period
+from watt_data.query.selection import (
+    SUPPORTED_END,
+    SUPPORTED_START,
+    FacilityInfo,
+    Period,
+    expand_facilities,
+    parse_period,
+)
 
 from ..hints import FacilityAliases, FacilityScope, PeriodHint, build_aliases, resolve_facilities, resolve_scope
 from ..hints import parse_period as parse_question_period
 from .base import Plan, PlannedCall
+from .rules import METRICS, OUT_OF_SCOPE
 
 REFUSE = "refuse"
 # 도구 이름 → 선언된 인자 이름(선언은 registry 한 곳)
@@ -41,6 +55,8 @@ class QuestionHints:
     facility_ids: tuple[str, ...]
     period: PeriodHint
     scope: FacilityScope = FacilityScope()  # 본부·전체 표현(재계획 안내에 쓴다)
+    metrics: tuple[str, ...] = ()  # 규칙 해석기 지표 어휘표(`METRICS`)로 읽은 데이터 지표
+    out_of_scope: bool = False  # 규칙 해석기 범위 밖 어휘(`OUT_OF_SCOPE`, 데이터 사전이 제공하지 않는 항목)가 있다
 
 
 Issues = dict[int, ToolError]
@@ -48,8 +64,13 @@ Rule = Callable[[QuestionHints, Sequence[PlannedCall], Sequence[FacilityInfo]], 
 
 
 def read_hints(question: str, aliases: FacilityAliases) -> QuestionHints:
+    text = unicodedata.normalize("NFKC", question)
     return QuestionHints(
-        resolve_facilities(question, aliases), parse_question_period(question), resolve_scope(question, aliases)
+        resolve_facilities(question, aliases),
+        parse_question_period(question),
+        resolve_scope(question, aliases),
+        tuple(name for name, pattern in METRICS if re.search(pattern, text, re.I)),
+        bool(OUT_OF_SCOPE.search(text)),
     )
 
 
@@ -130,14 +151,38 @@ def _scope_message(scope: FacilityScope, master: Sequence[FacilityInfo]) -> str:
 RULES: tuple[Rule, ...] = (facility_unresolved, facility_not_covered, period_not_overlapping)
 
 
+def refuse_against_hints(hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]) -> Issues:
+    """거부만 낸 계획인데 힌트로는 거부할 이유가 보이지 않으면 모든 `refuse` 호출을 지적한다(재계획 1회, 차단 아님)."""
+    asked = hints.period
+    if asked.start is None or asked.end is None or not hints.metrics or hints.out_of_scope:
+        return {}
+    if asked.end < SUPPORTED_START or asked.start > SUPPORTED_END:
+        return {}
+    span = f"{asked.start.isoformat()}~{asked.end.isoformat()}"
+    message = (
+        f"질문 기간({span})은 제공 데이터 기간 안이고 질문은 제공 지표({', '.join(hints.metrics)})를 묻는다. "
+        "거부하지 말고 조회 도구로 다시 계획한다. 제공 데이터에 정말 없는 항목만 refuse로 남긴다"
+    )
+    return {i: ToolError("bad_arguments", message, "reason") for i, c in enumerate(calls) if c.tool == REFUSE}
+
+
+REFUSE_RULES: tuple[Rule, ...] = (refuse_against_hints,)
+
+
 def check_calls(
     hints: QuestionHints,
     calls: Sequence[PlannedCall],
     master: Sequence[FacilityInfo],
     rules: Sequence[Rule] = RULES,
+    refuse_rules: Sequence[Rule] = REFUSE_RULES,
 ) -> Issues:
-    """호출 위치 → 지적. `refuse`가 들어 있으면 보지 않는다(거부도 유효한 계획, DEC-20261027-03). 앞 규칙의 지적이 남는다."""
-    if any(c.tool == REFUSE for c in calls):
+    """호출 위치 → 지적. 앞 규칙의 지적이 남는다.
+
+    `refuse`만인 계획은 `refuse_rules`만, `refuse`와 조회가 섞인 계획은 보지 않는다(DEC-20261027-03 #3, DEC-20261101-02).
+    """
+    if calls and all(c.tool == REFUSE for c in calls):
+        rules = refuse_rules
+    elif any(c.tool == REFUSE for c in calls):
         return {}
     issues: Issues = {}
     for rule in rules:

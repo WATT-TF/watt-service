@@ -135,3 +135,40 @@ def test_subset_of_the_group_is_flagged_as_not_covered():
     hints = read_hints("가람발전본부 설비 2024년 3월 합계", HQ_ALIASES)
     issues = check_calls(hints, [gen(facilities=("XA-PV02",))], HQ_MASTER)
     assert issues[0].valid == ("XA-PV01",)
+
+
+# --- 힌트와 어긋난 refuse (DEC-20261101-02) ----------------------------------------------------------
+REFUSE_ITEM = PlannedCall("refuse", {"reason": "item_not_in_data"})
+
+
+def test_refuse_only_plan_for_answerable_question_is_flagged():
+    hints = read_hints("가람 #1 태양광 2024년 3월 발전량 합계는?", ALIASES)
+    issues = check_calls(hints, [REFUSE_ITEM], MASTER)
+    assert issues[0].code == "bad_arguments" and issues[0].field == "reason"
+    assert "2024-03-01~2024-03-31" in issues[0].message and "generation" in issues[0].message
+
+
+def test_period_reason_refuse_inside_supported_range_is_flagged():
+    hints = read_hints("2025년 5월 SMP 평균 알려줘", ALIASES)
+    plan = [PlannedCall("refuse", {"reason": "period_out_of_range"})]
+    assert set(check_calls(hints, plan, MASTER)) == {0}
+
+
+def test_refuse_is_kept_when_question_names_out_of_scope_item():
+    hints = read_hints("가람 #1 태양광 2024년 3월 발전량과 REC 수익", ALIASES)
+    assert check_calls(hints, [REFUSE_ITEM], MASTER) == {}
+
+
+def test_refuse_is_kept_when_period_is_outside_supported_range():
+    hints = read_hints("가람 #1 태양광 2019년 3월 발전량", ALIASES)
+    assert check_calls(hints, [REFUSE_ITEM], MASTER) == {}
+
+
+def test_refuse_is_kept_without_period_or_data_metric():
+    assert check_calls(read_hints("가람 #1 태양광 발전량", ALIASES), [REFUSE_ITEM], MASTER) == {}
+    assert check_calls(read_hints("2024년 3월 인버터 점검 기록", ALIASES), [REFUSE_ITEM], MASTER) == {}
+
+
+def test_mixed_refuse_and_lookup_plan_is_not_checked():
+    hints = read_hints("가람 #1 태양광 2024년 3월 발전량", ALIASES)
+    assert check_calls(hints, [gen(facilities=("XB-PV01",)), REFUSE_ITEM], MASTER) == {}
