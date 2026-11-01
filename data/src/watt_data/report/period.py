@@ -66,11 +66,17 @@ def check_reportable(window: Window, data_until: date) -> None:
         )
 
 
+def _particle(word: str) -> str:
+    """주격 조사(받침이 있으면 이, 없으면 가)."""
+    code = ord(word[-1]) - 0xAC00
+    return "이" if 0 <= code < 11172 and code % 28 else "가"
+
+
 def _outside_reason(name: str, window: Window, verb: str) -> str | None:
     if window.start >= DATA_START:
         return None
     if window.end < DATA_START:
-        return f"{name}가 제공 데이터 기간({DATA_START.isoformat()}~) 밖이라 {verb}"
+        return f"{name}{_particle(name)} 제공 데이터 기간({DATA_START.isoformat()}~) 밖이라 {verb}"
     last_outside = DATA_START - timedelta(days=1)
     return (
         f"{name} 일부({window.start.isoformat()}~{last_outside.strftime('%m-%d')})가 "
@@ -92,3 +98,52 @@ def same_weekday_before(day: date) -> date | None:
     """일별 표의 전주 같은 요일. 데이터 기간 밖이면 None."""
     before = day - timedelta(days=7)
     return before if before >= DATA_START else None
+
+
+# ---------- 월간 ----------
+def month_window(year: int, month: int) -> Window:
+    start = date(year, month, 1)
+    following = date(year + month // 12, month % 12 + 1, 1)
+    return Window(start, following - timedelta(days=1))
+
+
+def add_months(window: Window, months: int) -> Window:
+    """`window`가 시작하는 달에서 `months`만큼 옮긴 달력 월."""
+    index = window.start.year * 12 + window.start.month - 1 + months
+    return month_window(index // 12, index % 12 + 1)
+
+
+def monthly_window(period_start: date) -> Window:
+    if period_start.day != 1:
+        raise ReportRequestError("period_invalid", f"월간 보고서는 1일에 시작합니다: {period_start.isoformat()}")
+    return month_window(period_start.year, period_start.month)
+
+
+def _compare(key: str, label: str, window: Window, verb: str) -> Comparison:
+    reason = _outside_reason(label, window, verb)
+    return Comparison(key, label, window, reason is None, reason)
+
+
+def monthly_comparisons(window: Window) -> dict[str, Comparison]:
+    """전월·전년 동월·연 누계·전년 동일 누계(v2 2-4). 데이터 기간 밖에 걸치면 비교하지 않는다."""
+    prev_year_month = add_months(window, -12)
+    return {
+        "prev_month": _compare("prev_month", "전월", add_months(window, -1), "비교하지 않았습니다"),
+        "prev_year_month": _compare("prev_year_month", "전년 동월", prev_year_month, "비교하지 않았습니다"),
+        "ytd": _compare("ytd", "연 누계", Window(date(window.start.year, 1, 1), window.end), "내지 않았습니다"),
+        "prev_year_ytd": _compare(
+            "prev_year_ytd",
+            "전년 동일 누계",
+            Window(date(window.start.year - 1, 1, 1), prev_year_month.end),
+            "비교하지 않았습니다",
+        ),
+    }
+
+
+TREND_MONTHS = 13
+TREND_OUTSIDE = "제공 데이터 기간(2023-11-01~) 밖"
+
+
+def trend_months(window: Window) -> list[Window]:
+    """보고서 달까지 최근 13개월(오래된 달부터)."""
+    return [add_months(window, -k) for k in range(TREND_MONTHS - 1, -1, -1)]

@@ -6,14 +6,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
 from . import display as dp
 from .aggregate import Totals, smp_mean, totals
-from .facilities import FacilityState, GenIndex, eligible_on, facility_period
+from .facilities import FacilityState, GenIndex, eligible_on
+from .kpi import CAPACITY_FACTOR, DAILY_MEAN, GENERATION, SETTLEMENT_WEEKLY, compare_entry
 from .period import SAME_WEEKDAY_OUTSIDE, Comparison, Window, same_weekday_before
 from .weather import irradiance_cell, precipitation_cell
 from .wording import (
@@ -69,52 +70,6 @@ def week_compare(index, smp, states: Sequence[FacilityState], comparison: Compar
     )
 
 
-@dataclass(frozen=True)
-class Metric:
-    """요약 지표 하나의 비교 규칙: 값 고르기, 표시, 비교 불가 칸 단위, 증감 방식(% 또는 %p)."""
-
-    pick: Callable[[Totals], Decimal | None]
-    show: Callable[[Decimal | None], dict]
-    unit: str
-    nd: int
-    basis: str = "total"
-    points: bool = False  # True면 %p 차이(이용률)
-
-
-GENERATION = Metric(lambda t: t.generation_kwh, lambda v: dp.mwh(v), "MWh", 3)
-DAILY_MEAN = Metric(lambda t: t.daily_mean_kwh, lambda v: dp.mwh(v, "기록 없음"), "MWh", 3, "daily_mean")
-CAPACITY_FACTOR = Metric(lambda t: t.capacity_factor_pct, lambda v: dp.pct(v, "기록 없음"), "%", 2, points=True)
-SETTLEMENT = Metric(lambda t: t.settlement_won, dp.won_weekly, "원", 0)
-
-
-def _cmp(wc: WeekCompare, cur: Totals, m: Metric) -> list[dict]:
-    key = wc.comparison.key
-    if not wc.available:
-        reason = wc.comparison.reason or "비교 불가"
-        return [
-            {
-                "to": key,
-                "basis": m.basis,
-                "facility_basis": "all",
-                "current": m.show(m.pick(cur)),
-                "value": dp.not_comparable(m.unit, reason, m.nd),
-                "change": dp.not_comparable("%p" if m.points else "%", reason),
-            }
-        ]
-    now, before = m.pick(wc.current), m.pick(wc.previous)
-    change = dp.change_pp(now, before) if m.points else dp.change_pct(now, before)
-    return [
-        {
-            "to": key,
-            "basis": m.basis,
-            "facility_basis": wc.facility_basis,
-            "current": m.show(now),
-            "value": m.show(before),
-            "change": change,
-        }
-    ]
-
-
 def kpis(cur: Totals, wc: WeekCompare, alert_levels: Mapping[str, int]) -> list[dict]:
     return [
         {
@@ -122,28 +77,28 @@ def kpis(cur: Totals, wc: WeekCompare, alert_levels: Mapping[str, int]) -> list[
             "label": "주간 발전량",
             "label_note": None,
             "value": GENERATION.show(cur.generation_kwh),
-            "compare": _cmp(wc, cur, GENERATION),
+            "compare": compare_entry(wc, cur, GENERATION),
         },
         {
             "key": "daily_mean_generation",
             "label": "일평균 발전량",
             "label_note": NOTE_DAILY_MEAN,
             "value": DAILY_MEAN.show(cur.daily_mean_kwh),
-            "compare": _cmp(wc, cur, DAILY_MEAN),
+            "compare": compare_entry(wc, cur, DAILY_MEAN),
         },
         {
             "key": "capacity_factor",
             "label": "평균 이용률",
             "label_note": NOTE_CF_MEAN,
             "value": CAPACITY_FACTOR.show(cur.capacity_factor_pct),
-            "compare": _cmp(wc, cur, CAPACITY_FACTOR),
+            "compare": compare_entry(wc, cur, CAPACITY_FACTOR),
         },
         {
             "key": "settlement",
             "label": SETTLEMENT_LABEL,
             "label_note": SETTLEMENT_NOTE,
-            "value": SETTLEMENT.show(cur.settlement_won),
-            "compare": _cmp(wc, cur, SETTLEMENT),
+            "value": SETTLEMENT_WEEKLY.show(cur.settlement_won),
+            "compare": compare_entry(wc, cur, SETTLEMENT_WEEKLY),
         },
         {
             "key": "alerts",
@@ -200,36 +155,6 @@ def daily_rows(index: GenIndex, states, cur: Totals, weather, lows: Sequence[dat
             }
         )
     return out
-
-
-def facility_rows(index: GenIndex, states, window: Window, wc: WeekCompare) -> list[dict]:
-    rows = []
-    for s in states:
-        fp = facility_period(index, s, window)
-        if not wc.available:
-            change = None
-        elif s.first_day > wc.comparison.window.end:
-            change = dp.not_comparable("%", "전주에는 첫 기록 전")
-        else:
-            prev = facility_period(index, s, wc.comparison.window).generation_kwh
-            change = dp.change_pct(fp.generation_kwh, prev)
-        rows.append(
-            {
-                "facility_id": s.facility_id,
-                "name": s.name,
-                "hq": s.hq,
-                "capacity": dp.kw(s.capacity_kw),
-                "capacity_record_date": s.capacity_day.isoformat(),
-                "generation": dp.mwh(fp.generation_kwh),
-                "capacity_factor": dp.pct(fp.capacity_factor_pct, "기간 안 기록 없음"),
-                "days_recorded": len(fp.rows),
-                "days_expected": len(fp.expected),
-                "zero_days": len(fp.zero_rows),
-                "missing_days": len(fp.missing),
-                "change": change,
-            }
-        )
-    return rows
 
 
 def smp_section(smp, window: Window, wc: WeekCompare) -> dict:
