@@ -5,8 +5,9 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from watt_be.app import create_app, get_agent  # noqa: E402
+from watt_be.app import create_app, get_agent, get_current_user  # noqa: E402
 from watt_be.ports import AgentFailure  # noqa: E402
+from watt_be.users import User  # noqa: E402
 from watt_contracts import schema_errors  # noqa: E402
 from watt_data.paths import find_data_dir  # noqa: E402
 
@@ -22,8 +23,17 @@ class FakeAgent:
         return self.result
 
 
-def client_with(agent):
+USER = User(None, "syn-user", "합성 사용자", None)
+
+
+def logged_in_app():
     app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: USER
+    return app
+
+
+def client_with(agent):
+    app = logged_in_app()
     app.dependency_overrides[get_agent] = lambda: agent
     return TestClient(app)
 
@@ -56,7 +66,7 @@ def test_invalid_query_id_is_rejected():
 
 def test_out_of_scope_question_is_refused_in_process():
     # REC 는 제공 범위 밖이라 데이터 없이도 refused 로 끝난다(분기 대상 질문이 아니라 범위 규칙 확인)
-    response = TestClient(create_app()).post("/api/ask", json={"question": "REC 알려줘", "query_id": "syn-1"})
+    response = TestClient(logged_in_app()).post("/api/ask", json={"question": "REC 알려줘", "query_id": "syn-1"})
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "refused" and schema_errors(body) == []
@@ -64,7 +74,7 @@ def test_out_of_scope_question_is_refused_in_process():
 
 @pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
 def test_in_process_answer_matches_schema():
-    response = TestClient(create_app()).post(
+    response = TestClient(logged_in_app()).post(
         "/api/ask", json={"question": "2025년 7월 보령 3호기 발전량 합계를 알려줘", "query_id": "syn-2"}
     )
     assert response.status_code == 200
