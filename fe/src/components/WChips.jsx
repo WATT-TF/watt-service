@@ -1,0 +1,12 @@
+import { ANSWER_CHIP, RESULT_CHIP } from "../lib/chips.js";
+
+// 상태 칩: 색 + 아이콘 + 단어(표는 lib/chips.js).
+
+function Chip({ spec, fallback }) {
+  if (!spec) return <span className="w-chip">{fallback ?? "—"}</span>;
+  const { label, cls, Icon } = spec;
+  return <span className={`w-chip${cls ? ` w-chip--${cls}` : ""}`}><Icon aria-hidden="true" />{label}</span>;
+}
+
+export const ResultChip = ({ result }) => <Chip spec={RESULT_CHIP[result]} fallback={result} />;
+export const AnswerChip = ({ status }) => <Chip spec={ANSWER_CHIP[status]} fallback={status} />;

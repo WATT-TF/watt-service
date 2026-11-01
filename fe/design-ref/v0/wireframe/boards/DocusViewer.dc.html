@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DOCUS viewer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1B1D22}a:hover{color:#3D35E0}
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+.lb{flex:none;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#C62828;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lb.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0;font-size:11px}
+.lb.n{border-radius:4px;background:#1B1D22}
+.ph{border:1.5px dashed #C3C8D0;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#5B616E;text-align:center}
+.tb{display:flex;flex-direction:column;font-size:12px}
+.th{background:#F4F5F7;color:#3F4450;font-weight:700;border-bottom:1px solid #C3C8D0}
+.th>span,.td>span{padding:9px 10px}
+.td{color:#5B616E;border-bottom:1px solid #E2E5EA}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1540px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">DOCUS</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">viewer · 문서 보기 (보고서 · 스크랩)</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">보관함에서 고른 문서(월간 보고서 · 질문 스크랩)를 보는 화면입니다.<br>문서 구분에 따라 본문에 해당 템플릿이 들어갑니다.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start">
+
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">GLOBAL COMPONENT</h2>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<sc-for list="{{interactions}}" as="it" hint-placeholder-count="5">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb">{{it.n}}</span><span>{{it.t}}</span></div>
+</sc-for>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">NOTE · 동작 설명</h2>
+<sc-for list="{{notes}}" as="nt" hint-placeholder-count="6">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb n">{{nt.n}}</span><span>{{nt.t}}</span></div>
+</sc-for>
+</section>
+</aside>
+
+<div style="align-self: start; background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 52px; background: #E9EBEF; border-bottom: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+
+<div style="padding: 32px 40px; display: flex; flex-direction: column; gap: 24px; position: relative">
+<span class="ob" aria-hidden="true" style="top: 12px; left: auto; right: 12px">4</span>
+
+<div style="display: flex; align-items: center; gap: 16px; border: 1px solid #C3C8D0; border-radius: 10px; padding: 12px 16px; background: #F7F8FA">
+<span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">← 돌아가기</button><span class="ob" aria-hidden="true">1</span></span>
+
+<span style="flex: 1"></span>
+<span class="lb n" aria-hidden="true">A</span>
+</div>
+
+<div style="display: flex; justify-content: flex-end; gap: 14px">
+<span class="lb n" aria-hidden="true">C</span>
+<span style="flex: 1"></span>
+<span class="rel"><button type="button" style="height: 36px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">데이터 원본 검증</button><span class="ob" aria-hidden="true">2</span></span>
+<span class="rel"><button type="button" style="height: 36px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">PDF 출력</button><span class="ob" aria-hidden="true">3</span></span>
+
+</div>
+
+
+<article style="border: 1px solid #8A909C; border-radius: 10px; padding: 28px 32px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; border-bottom: 1px solid #C3C8D0">
+<span class="rel" style="align-self: flex-start"><span style="height: 24px; padding: 0 10px; border-radius: 12px; background: #E9EBEF; font-size: 12px; font-weight: 700; display: flex; align-items: center">[문서 구분] 월간 보고서 · 질문 스크랩</span><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">1</span></span>
+<span class="rel" style="align-self: flex-start"><h3 style="margin: 0; font-size: 26px; font-weight: 900">[문서 제목]</h3><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">2</span></span>
+<div style="display: flex; flex-wrap: wrap; gap: 28px; font-size: 13px; color: #3F4450; padding-top: 6px">
+<span class="rel">생성 일시 [YYYY-MM-DD HH:MM] · 자료 기준 ~[YYYY-MM-DD] <span style="color: #8A909C">[· 모의 수집]</span><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -24px">3</span></span>
+<span class="rel">대상 기간 [YYYY-MM-DD ~ YYYY-MM-DD]<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -24px">4</span></span>
+</div>
+</div>
+
+
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5B616E"><span class="lb n" aria-hidden="true">B</span></div>
+
+<div style="display: flex; gap: 20px"><div style="flex: 1; min-width: 0; min-height: 260px; border: 1.5px dashed #C3C8D0; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; font-size: 14px; line-height: 1.7; color: #5B616E"><strong style="color: #1B1D22; font-size: 15px">문서 구분 = 월간 보고서</strong><span>[REPORT 월간 보고서 템플릿]</span></div><div style="flex: 1; min-width: 0; min-height: 260px; border: 1.5px dashed #C3C8D0; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; font-size: 14px; line-height: 1.7; color: #5B616E"><strong style="color: #1B1D22; font-size: 15px">문서 구분 = 질문 스크랩</strong><span>[SCRAP 스크랩 템플릿]</span></div></div>
+
+<div class="rel" style="display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid #C3C8D0; font-size: 12px; color: #5B616E">
+<span>데이터 출처 00~04 제공 데이터 · 보고서/스크랩 번호 [번호] · 검증 서명 [SHA-256 앞 8자리]</span><span>[질문 스크랩만] 모델 [이름] · 프롬프트 [버전] · query_id [ID]</span>
+<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: 6px; left: -28px">5</span>
+</div>
+</article>
+</div>
+
+<div style="height: 52px; background: #E9EBEF; border-top: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 28px; font-size: 14px">
+<sc-for list="{{data}}" as="d" hint-placeholder-count="13">
+<span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">{{d.n}}</span>{{d.t}}</span>
+</sc-for>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">이 문서로 질문하기(r_search) · HWP 내보내기 (PDF 출력만 남김) · 참고자료 · 바탕 자료 바뀜 주의 줄 · 작성자 · REPORT 본문 섹션(자동 기간 보고서용). 스크랩의 “보고서 제작” 버튼은 삭제하고 [QUESTIONS] “월간 보고서 만들기”로 옮김 · 스크랩 viewer는 이 화면으로 합침 (상세 답변 · 알림 스크랩 → 사건 보고서 삭제). 본문은 [REPORT] · [SCRAP] 템플릿 보드로 정리 ([DOCUMENT] 템플릿은 삭제)<!--</p-->
+</p></section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":1540}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+accent: this.props.accent ?? '#3D35E0',
+interactions: [
+{ n: '1', t: '[DOCUS list] 보관함 목록으로 돌아가기' },
+{ n: '2', t: '데이터 원본 검증 (질문 스크랩에서만 보임) → [LOGS detail]에서 이 스크랩을 만든 질의 로그로 이동' },
+{ n: '3', t: 'PDF 출력 (보고서 · 질문 스크랩 모두): 열려 있는 문서 본문을 PDF 파일로 내려받기' },
+{ n: '4', t: '화면 상하 스크롤' }
+],
+notes: [
+{ n: 'A', t: 'DOCUS list에서 문서를 고르면 필터·목록 영역이 한 줄 요약으로 축소되고, 그 아래에 문서 본문이 열림 (QUESTIONS answer의 축소 방식과 동일)' },
+{ n: 'B', t: '문서 구분이 월간 보고서면 [REPORT 월간 보고서 템플릿], 질문 스크랩이면 [SCRAP 스크랩 템플릿]이 본문 자리에 들어감. 보고서는 질문과 상관없이 [QUESTIONS]에서 고른 달의 데이터로 템플릿 칸을 채워 만들고, 스크랩은 QUESTIONS answer 카드를 그대로 저장함' },
+{ n: 'C', t: '버튼 ③ PDF 출력은 보고서 · 스크랩 문서 모두에서 보임 (내보내기는 PDF만, HWPX 없음). 보고서는 이 화면에서 만들지 않고 [QUESTIONS]의 “월간 보고서 만들기”(월 선택)로 만들어 보관함에 저장됨' },
+{ n: 'D', t: '월간 보고서는 질문 없이 달만 골라 코드로 계산해 만들어 질의 로그(query_id)가 없음. 그래서 월간 보고서에서는 ② 데이터 원본 검증 버튼을 숨기고, 꼬리 줄에는 보고서 번호 · 검증 서명만 보임. 질문 스크랩은 ② 버튼이 보이고, 꼬리 줄에 번호 · 검증 서명에 더해 모델 · 프롬프트 · query_id가 보임. 검증 서명은 모든 문서에 있음 (본문 JSON의 SHA-256 앞 8자리)' }
+],
+kpis: [
+{ label: '총 발전량', value: '[값] MWh', sub: '전월·전년 동월 대비 [%]' },
+{ label: '평균 설비 이용률', value: '[값] %', sub: '전월 대비 [%p]' },
+{ label: '추정 정산액 (SMP 기준)', value: '[값] 만 원', sub: '전월 대비 [%]' }
+
+],
+rows3: [1, 2, 3],
+rows2: [1, 2],
+weather: ['월 총 강수량', '강수 일수', '월 총 일조시간', '일평균 일조량', '월 누적 일사량'],
+quality: ['설비별 일별 발전량', '기상청 ASOS 관측 데이터', '전력거래소 육지 SMP', '설비 메타데이터'],
+data: [
+{ n: '1', t: '문서 구분 (월간 보고서 · 질문 스크랩)' },
+{ n: '2', t: '문서 제목' },
+{ n: '3', t: '생성 일시 (서버 실제 시각) · 자료 기준 (만들 때의 공개 상한 · 리플레이 중 만든 문서만 "· 모의 수집")' },
+{ n: '4', t: '대상 기간' },
+{ n: '5', t: '꼬리 줄: 보고서/스크랩 번호 · 검증 서명(모든 문서) · 모델 · 프롬프트 버전 · query_id (모델 · 프롬프트 · query_id는 질문 스크랩만, LOGS 상세와 같은 값)' }
+]
+};
+}
+}
+</script>
+</body>
+</html>
