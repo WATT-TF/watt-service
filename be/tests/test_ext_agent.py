@@ -46,20 +46,44 @@ def test_answer_from_llm_planner_with_run_log(devcore):
     assert agent.ask("q1", "질문") == ANSWER
     log = run_log_of(agent)
     assert log["planner"] == "llm" and log["prompt_version"] == "plan_v0" and log["replans"] == 0
-    assert log["attempts"] == [ATTEMPT] and log["timing_ms"] == {"total": 120, "llm": 40}
+    assert log["attempts"] == [ATTEMPT]
+    assert log["timing_ms"] == {"plan": 40, "tools": None, "compose": None, "validate": None}  # 화면 L3 4칸
     assert "fallback" not in log
 
 
-def test_llm_unreachable_falls_back_to_rule(devcore):
-    devcore["item"] = _item(error_code="llm_error", error="URLError: refused", attempts=[])
+# DEC-20261027-03 예비 경로 발동 조건: 접속 실패·시간 초과(llm_error), 형식 불량·빈 계획(no_calls), 재계획 뒤 도구 오류
+@pytest.mark.parametrize("code", ["llm_error", "no_calls", "tool_error"])
+def test_first_stage_plan_failure_falls_back_to_rules(devcore, code):
+    devcore["item"] = _item(error_code=code, error="합성 오류")
     rule = RuleAgent()
     agent = ExtAgent(settings=None, fallback=rule)
     assert agent.ask("q1", "질문") == RULE_ANSWER and rule.asked == ["질문"]
     log = run_log_of(agent)
-    assert log["planner"] == "rule" and log["fallback"] == {"error_code": "llm_error", "error": "URLError: refused"}
+    assert log["planner"] == "rules" and log["fallback"] == {"error_code": code, "error": "합성 오류"}
 
 
-@pytest.mark.parametrize("code", ["tool_error", "no_calls", "not_traceable", "schema_invalid", "other_error"])
+def test_rules_failure_is_not_retried(devcore):
+    # 규칙 해석기는 문항당 1회. 그것도 실패하면 그 실패가 그대로 나간다
+    devcore["item"] = _item(error_code="no_calls", error="빈 계획")
+
+    class FailingRule:
+        def ask(self, query_id, question):
+            raise AgentFailure("not_implemented", "규칙으로도 못 함")
+
+    with pytest.raises(AgentFailure) as exc:
+        ExtAgent(settings=None, fallback=FailingRule()).ask("q1", "질문")
+    assert exc.value.code == "not_implemented"
+
+
+def test_all_tools_are_implemented():
+    # not_implemented 도구 오류는 규칙 해석기로 넘기지 말고 바로 차단해야 한다. 지금은 tool_error 를 모두 넘기므로,
+    # 구현 안 된 도구가 생기면 ExtAgent 가 도구 오류 코드를 구분해야 한다(이 테스트가 그때 깨진다)
+    from watt_data.query import registry
+
+    assert [t for t in registry.TOOLS if t.run is None] == []
+
+
+@pytest.mark.parametrize("code", ["not_traceable", "schema_invalid", "other_error"])
 def test_planning_failure_is_not_hidden_by_rule(devcore, code):
     devcore["item"] = _item(error_code=code, error="합성 오류")
     rule = RuleAgent()
