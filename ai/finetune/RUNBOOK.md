@@ -945,6 +945,16 @@ uv run --with transformers --with jinja2 python -m watt_ai.ext.finetune.rerender
 읽는 법: Qwen e4(RNGD FP8, 합성 96.9%·evalB 96.5%)보다 1%p 안팎 높지만 정밀도·서빙 환경이 달라 모델 우열로 단정하지 않는다.
 비중국 모델로 파인튜닝까지 가능하다는 근거로 쓴다. 한계: 조건부 순위 일부 오인, 기간 부분 겹침 질의의 거부 판단.
 
+**6-5. 한계와 남은 일 (2026-11-01 기준).**
+
+- **end-to-end(`run_public`)는 파인튜닝 모델로 측정하지 못했다.** 위 표는 모두 도구 계획 정확도(`plan_accuracy`)다. 로드맵 배점(공개 수치 정확도, 근거 인용, 한계 명시, 스키마 1차 통과, 응답시간)은 최종 답 기준이라 별개 측정이 필요하다.
+- 이유: `origin/main`(e07e1b9)의 `ai/src/watt_ai/core/`에 `pipeline.py`·`planning/base.py`는 있으나 **LLM 도구 계획기(`planning/llm.py`)와 LLM 클라이언트(`llm/client.py`)가 없다.**
+  지금 `run_public`을 돌리면 규칙 해석기로 답이 나와 우리 모델이 쓰이지 않는다(P1-A03 담당 영역, 채점 경로 변경).
+- 연결할 때의 조건: 계획 프롬프트는 학습에 쓴 것과 **같은 문자열**이어야 한다(`plan_prompt(rows, supported, "plan_v2")`. `CURRENT_PLAN`은 아직 `plan_v0`). 호출 형식은 OpenAI `tools`,
+  모델은 vLLM `--tool-call-parser mistral`로 서빙한 `mistral-lora`(어댑터 `p3a01-20261029-8affd65/lora_mistral_adapter`). 채점 환경 변수는 `LLM_BASE_URL`·`LLM_MODEL`·`LLM_API_KEY`·`LLM_TEMPERATURE`(`core/config.py`).
+- 병합 충돌: 이 브랜치와 `origin/main` 사이에서 확인된 충돌은 `docs/decisions/README.md` 한 곳(`merge-tree` 기준, 실제 병합은 해 보지 않음).
+- 약점으로 남긴 것: 조건부 순위(`get_daily_ranking`) Mistral 94%·Qwen e4 83%, 기간 부분 겹침 질의의 거부 판단. 보강안(e5)은 조건부 순위 학습 템플릿을 늘리되 `rk_conditional`은 홀드아웃으로 유지하고, 순위가 늘 때 SMP 샘플이 밀리지 않게 함께 늘린다. 실행하지 않았다.
+
 ## 산출물 저장
 
 **기본(제안안): MinIO + HF private.** MinIO 키는 기존 규칙(`raw/<원천>/<run_id>/…`)에 맞춘 제안이며 인프라 확인 후 확정한다.
