@@ -1,0 +1,122 @@
+"""ExtAgent: 확장 계획기 결과를 답·실패·규칙 기반 대체로 나누고 run_log 를 남기는지. devcore 실행은 가짜로 바꾼다."""
+
+from types import SimpleNamespace
+
+import pytest
+
+import watt_ai.ext.devcore.run as devcore_run
+import watt_data.query.frames as frames_mod
+from watt_be.api_common import get_agent
+from watt_be.ports import AgentFailure, ExtAgent, InProcessAgent, run_log_of
+from watt_be.settings import PLAN_TIMEOUT_S, SettingsError, check_startup, load_settings
+
+ANSWER = {"status": "answered", "meta": {"model": "fake-model", "prompt_version": "plan_v0"}}
+RULE_ANSWER = {"status": "answered", "meta": {"model": "none"}}
+ATTEMPT = {"source": "tool_calls", "latency_ms": 40, "calls": [{"tool": "get_generation", "args": {}}]}
+
+
+class RuleAgent:
+    def __init__(self):
+        self.asked = []
+
+    def ask(self, query_id, question):
+        self.asked.append(question)
+        return RULE_ANSWER
+
+
+@pytest.fixture
+def devcore(monkeypatch):
+    """devcore.run.ask 가 돌려줄 기록을 정한다."""
+    state = {}
+    monkeypatch.setattr(frames_mod, "load_frames", lambda: "frames")
+    monkeypatch.setattr(
+        devcore_run, "build_planner", lambda frames, settings, version: SimpleNamespace(prompt_version="plan_v0")
+    )
+    monkeypatch.setattr(devcore_run, "ask", lambda query_id, question, planner, frames: state["item"])
+    return state
+
+
+def _item(**extra):
+    return {"status": None, "error_code": None, "error": None, "latency_ms": 120, "attempts": [ATTEMPT], **extra}
+
+
+def test_answer_from_llm_planner_with_run_log(devcore):
+    devcore["item"] = _item(status="answered", replans=0, answer=ANSWER, tool_errors=[])
+    agent = ExtAgent(settings=None, fallback=RuleAgent())
+    assert agent.ask("q1", "질문") == ANSWER
+    log = run_log_of(agent)
+    assert log["planner"] == "llm" and log["prompt_version"] == "plan_v0" and log["replans"] == 0
+    assert log["attempts"] == [ATTEMPT] and log["timing_ms"] == {"total": 120, "llm": 40}
+    assert "fallback" not in log
+
+
+def test_llm_unreachable_falls_back_to_rule(devcore):
+    devcore["item"] = _item(error_code="llm_error", error="URLError: refused", attempts=[])
+    rule = RuleAgent()
+    agent = ExtAgent(settings=None, fallback=rule)
+    assert agent.ask("q1", "질문") == RULE_ANSWER and rule.asked == ["질문"]
+    log = run_log_of(agent)
+    assert log["planner"] == "rule" and log["fallback"] == {"error_code": "llm_error", "error": "URLError: refused"}
+
+
+@pytest.mark.parametrize("code", ["tool_error", "no_calls", "not_traceable", "schema_invalid", "other_error"])
+def test_planning_failure_is_not_hidden_by_rule(devcore, code):
+    devcore["item"] = _item(error_code=code, error="합성 오류")
+    rule = RuleAgent()
+    agent = ExtAgent(settings=None, fallback=rule)
+    with pytest.raises(AgentFailure) as exc:
+        agent.ask("q1", "질문")
+    assert exc.value.code == code and rule.asked == []
+    assert run_log_of(agent)["attempts"] == [ATTEMPT]
+
+
+def _env(monkeypatch, **values):
+    monkeypatch.setenv("EXT_LLM_BASE_URL", "http://ext.invalid/v1")
+    monkeypatch.setenv("EXT_LLM_MODEL", "ext-model")
+    monkeypatch.setenv("WATT_SESSION_SECRET", "x" * 32)
+    for name in ("WATT_AGENT_PLANNER", "EXT_LLM_TIMEOUT_S", "EXT_LLM_EXTRA_BODY", "EXT_PLAN_PROMPT_VERSION"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+
+def test_planner_defaults_to_rule(monkeypatch):
+    _env(monkeypatch)
+    settings = load_settings()
+    assert settings.planner == "rule" and isinstance(get_agent(settings), InProcessAgent)
+
+
+def test_llm_planner_uses_ext_settings(monkeypatch):
+    _env(monkeypatch, WATT_AGENT_PLANNER="llm")
+    settings = load_settings()
+    check_startup(settings)
+    agent = get_agent(settings)
+    assert isinstance(agent, ExtAgent) and agent._settings.model == "ext-model"
+    # 계획 2번이 FE 120초 제한 안에 들어가게 api 기본 제한 시간은 devcore 기본(120초)보다 짧다
+    assert settings.ext_planner.timeout_s == PLAN_TIMEOUT_S < 60
+
+
+def test_timeout_from_env(monkeypatch):
+    _env(monkeypatch, EXT_LLM_TIMEOUT_S="20")
+    assert load_settings().ext_planner.timeout_s == 20
+
+
+def test_unknown_planner_stops_startup(monkeypatch):
+    _env(monkeypatch, WATT_AGENT_PLANNER="gpt")
+    with pytest.raises(SettingsError):
+        check_startup(load_settings())
+
+
+def test_bad_extra_body_is_settings_error(monkeypatch):
+    _env(monkeypatch, EXT_LLM_EXTRA_BODY="[1]")
+    with pytest.raises(SettingsError):
+        load_settings()
+
+
+def test_unknown_prompt_version_stops_llm_startup(monkeypatch):
+    # 프롬프트 판이 없으면 첫 질문이 아니라 기동 때 멈춘다. 규칙 기반이면 판을 보지 않는다
+    _env(monkeypatch, WATT_AGENT_PLANNER="llm", EXT_PLAN_PROMPT_VERSION="plan_v9")
+    with pytest.raises(SettingsError):
+        check_startup(load_settings())
+    _env(monkeypatch, EXT_PLAN_PROMPT_VERSION="plan_v9")
+    check_startup(load_settings())

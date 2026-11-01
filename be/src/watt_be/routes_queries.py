@@ -28,7 +28,7 @@ from .catalog import AlertNotFound, DataCatalog
 from .doc_builders import parse_doc_id, ref_doc_numbers
 from .documents import DocumentStore
 from .history import HistoryStore, QaRecord, StoredRecord
-from .ports import AgentFailure, AgentPort
+from .ports import AgentFailure, AgentPort, run_log_of
 from .queries import QueryInputError, QueryRequest, QueryScope
 from .ref_context import RefContext
 from .settings import Settings
@@ -165,6 +165,7 @@ def ask_query(
     except AgentFailure as exc:
         outcome = {"error_code": exc.code, "error_message": exc.message}
     elapsed = int((time.perf_counter() - started) * 1000)
+    base["run_log"] |= run_log_of(agent) or {}  # 확장 계획기의 시도별 기록(계획기·시도·시간·대체 이유). L3 에 보인다
     _save(store, QaRecord(**base, elapsed_ms=elapsed, **outcome))
     row = store.find_query(query_id)
     if row is None:  # 방금 넣은 행이 안 보이면 저장소 문제다

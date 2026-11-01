@@ -3,7 +3,16 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+
+from watt_ai.ext.config import ExtLLMSettings as PlannerLLMSettings
+from watt_ai.ext.config import ext_llm_settings
+from watt_ai.ext.devcore.prompt import prompt_version
+
+PLANNERS = ("rule", "llm")
+# 계획 1회 제한 시간 기본값. core.pipeline 은 계획을 최대 2번 하고 FE 는 120초에 끊으므로 120초보다 짧게 둔다
+PLAN_TIMEOUT_S = 50
 
 
 class SettingsError(RuntimeError):
@@ -50,9 +59,20 @@ class Settings:
     cors_origins: tuple[str, ...]
     agent_mode: str  # "inprocess" (지금) | "http" (서비스 분리 후)
     agent_url: str
+    planner: str  # "rule": 규칙 기반 core(LLM 없음) | "llm": 확장 LLM 계획기(ExtAgent, 접속 실패면 rule)
     ext_llm: ExtLLMSettings
+    ext_planner: PlannerLLMSettings  # ExtAgent 가 쓰는 EXT_LLM_* 전체(온도·제한 시간·EXTRA_BODY 포함)
+    plan_prompt_version: str  # EXT_PLAN_PROMPT_VERSION(비우면 devcore 기본 plan_v0). 모델의 학습 판과 같아야 한다
     db: DBSettings
     auth: AuthSettings
+
+
+def _planner_llm(env: Mapping[str, str]) -> PlannerLLMSettings:
+    try:
+        planner = ext_llm_settings(env)
+    except ValueError as exc:  # EXT_LLM_EXTRA_BODY 형식 오류
+        raise SettingsError(str(exc)) from exc
+    return replace(planner, timeout_s=float(env.get("EXT_LLM_TIMEOUT_S") or PLAN_TIMEOUT_S))
 
 
 def load_settings() -> Settings:
@@ -62,11 +82,14 @@ def load_settings() -> Settings:
         cors_origins=origins,
         agent_mode=env.get("WATT_AGENT_MODE", "inprocess").strip() or "inprocess",
         agent_url=env.get("WATT_AGENT_URL", "").strip().rstrip("/"),
+        planner=env.get("WATT_AGENT_PLANNER", "rule").strip() or "rule",
         ext_llm=ExtLLMSettings(
             base_url=env.get("EXT_LLM_BASE_URL", "").strip().rstrip("/"),
             model=env.get("EXT_LLM_MODEL", "").strip(),
             api_key=env.get("EXT_LLM_API_KEY", "").strip(),
         ),
+        ext_planner=_planner_llm(env),
+        plan_prompt_version=env.get("EXT_PLAN_PROMPT_VERSION", "").strip(),
         db=DBSettings(
             host=env.get("WATT_DB_HOST", "localhost").strip() or "localhost",
             port=int(env.get("WATT_DB_PORT") or 5432),
@@ -90,6 +113,13 @@ def check_startup(settings: Settings) -> None:
         raise SettingsError("EXT_LLM_MODEL이 비어 있습니다. 시연 앱은 확장 모델(EXT_LLM_*)로만 답합니다")
     if not settings.ext_llm.base_url:
         raise SettingsError("EXT_LLM_BASE_URL이 비어 있습니다")
+    if settings.planner not in PLANNERS:
+        raise SettingsError(f"WATT_AGENT_PLANNER는 rule 또는 llm입니다: {settings.planner}")
+    if settings.planner == "llm":
+        try:
+            prompt_version({"EXT_PLAN_PROMPT_VERSION": settings.plan_prompt_version})
+        except ValueError as exc:
+            raise SettingsError(str(exc)) from exc
     auth = settings.auth
     if auth.mode not in ("session", "dev"):
         raise SettingsError(f"WATT_AUTH_MODE는 session 또는 dev입니다: {auth.mode}")
