@@ -9,7 +9,8 @@
 | 위치 | 채점 경로 | 내용 |
 |---|---|---|
 | `src/watt_ai/core/cli.py` | O | `run_batch.py` 본체(입력 1줄 JSONL → 답 JSON 1개, 종료 코드·stderr JSON 계약)와 `answer(query_id, question)`(백엔드가 같은 프로세스에서 부르는 진입점) |
-| `src/watt_ai/core/planner.py` | O | 규칙 기반 해석기. **P1부터 예비 경로**(LLM이 유효한 도구 계획을 못 낼 때만). 설비 별칭·기간 파싱은 도우미로 분리해 LLM 힌트·인자 검증에 쓴다 (DEC-20261027-03) |
+| `src/watt_ai/core/planning/rules.py` | O | 규칙 기반 해석기(이전 `planner.py`). **P1부터 예비 경로**(LLM이 유효한 도구 계획을 못 낼 때만). 지원 기간은 `watt_data.query.selection`의 `SUPPORTED_START/END`를 쓴다 (DEC-20261027-03) |
+| `src/watt_ai/core/hints.py` | O | 결정론적 헬퍼: 설비 별칭 → 설비 ID, 질문 속 기간 표현 → 시작·끝 날짜. 규칙 해석기와 LLM 힌트·인자 검증이 같이 쓴다 |
 | `src/watt_ai/core/answers.py` | O | 계산 결과 → 06 스키마 답. 스키마·수치 추적·caveat 적용 검증 |
 | `src/watt_ai/core/config.py` | O | 환경변수(LLM_*)를 읽는 유일한 곳 |
 | `src/watt_ai/ext/` | X | 확장 경로(RAG·임베딩·추적). core에서 import 금지 |
