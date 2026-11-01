@@ -1,7 +1,7 @@
 """계획 타입과 `Planner` 경계.
 
 계획기는 질문을 받아 도구 이름·인자 목록만 낸다. 숫자를 계산하지 않고, 실행·판정·조립은 뒤 단계가 한다.
-재계획 때는 앞 시도의 도구 오류(`ToolFeedback`)를 받는다(DEC-20261027-03, 재계획 최대 2회 중 1회).
+재계획 때는 앞 시도의 도구 오류·인자 검증 지적(`ToolFeedback`)을 받는다(재계획 1회, DEC-20261031-01 결정 4).
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ class Plan:
 
 @dataclass(frozen=True)
 class ToolFeedback:
-    """재계획에 넘기는 앞 시도의 도구 오류. `index`는 그 계획 안의 호출 위치."""
+    """재계획에 넘기는 앞 시도의 도구 오류(인자 검증 지적 포함). `index`는 그 계획 안의 호출 위치."""
 
     index: int
     tool: str

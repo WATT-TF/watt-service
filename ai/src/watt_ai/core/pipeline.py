@@ -4,6 +4,8 @@
   (판정기 계약 v2.2) `PipelineError("tool_error")`로 끝낸다. 오류를 지우고 일부만 답하지 않는다(L5).
 - 조립한 답이 검증(06 스키마·source_ref·요약 숫자 추적·caveat 일관성)을 못 넘으면 재계획 없이 차단한다. 계획 문제가 아니고
   답을 코드가 조립해 다시 계획해도 같은 실패가 나기 때문이다(DEC-20261027-03 예비 경로 발동 조건, 과제 불변 규칙 1·3).
+- 인자 검증(`check`, 예: `planning.arg_check.HintCheck`)은 재계획 기회가 남은 LLM 계획에만 적용한다. 지적된 호출은
+  실행하지 않고 도구 오류처럼 재계획에 넘긴다. 마지막 계획은 검증하지 않는다 — 힌트가 틀릴 수 있어 지적만으로 차단하지 않는다.
 - `validation`은 실측이다. `meta.retry_count`는 06 출력 스키마 재시도 수라 0이고, 계획 재시도 수는 `PipelineRun`에 남긴다(L4).
 파일·로그 입출력은 하지 않는다(`cli`·`runlog` 몫).
 """
@@ -11,13 +13,14 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from watt_contracts import schema_errors
 from watt_data.query import registry
+from watt_data.query.common import ToolError
 from watt_data.query.frames import Frames
 from watt_data.query.judgement import Judgement, judge
 
@@ -29,6 +32,7 @@ from .summary import summarize
 from .validation_context import build_context
 
 MAX_PLANS = 2
+PlanCheck = Callable[[str, Plan, Frames], Mapping[int, ToolError]]
 
 
 class PipelineError(Exception):
@@ -63,11 +67,12 @@ def run(
     frames: Frames,
     *,
     runner: Runner = registry.call,
+    check: PlanCheck | None = None,
     clock: Callable[[], float] = time.perf_counter,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> PipelineRun:
     started, generated_at = clock(), now()
-    attempts = _plan_and_execute(question, planner, frames, runner)
+    attempts = _plan_and_execute(question, planner, frames, runner, check)
     final = attempts[-1]
     judgement = judge([item.record() for item in final.executed], frames)
     if judgement.status is None:
@@ -79,14 +84,18 @@ def run(
     return PipelineRun(answer, attempts, judgement)
 
 
-def _plan_and_execute(question: str, planner: Planner, frames: Frames, runner: Runner) -> tuple[Attempt, ...]:
+def _plan_and_execute(
+    question: str, planner: Planner, frames: Frames, runner: Runner, check: PlanCheck | None
+) -> tuple[Attempt, ...]:
     attempts: list[Attempt] = []
     hints: tuple[ToolFeedback, ...] = ()
-    for _ in range(MAX_PLANS):
+    for number in range(MAX_PLANS):
         plan = planner.plan(question, hints)
         if not plan.calls:
             raise PipelineError("no_calls", "계획에 도구 호출이 없다")
-        executed = execute(plan, frames, runner)
+        can_replan = number < MAX_PLANS - 1
+        rejected = check(question, plan, frames) if check and plan.source == "llm" and can_replan else {}
+        executed = execute(plan, frames, runner, rejected)
         attempts.append(Attempt(plan, executed))
         hints = feedback(executed)
         if not hints:
