@@ -4,7 +4,7 @@ LLM이 유효한 계획을 못 낼 때만 흐름(`pipeline`)이 문항당 1회 �
 숫자를 계산하지 않는다. 규칙 해석기가 읽은 지표·연산·묶음·설비·기간을 registry 도구 인자로 옮길 뿐이다.
 
 - 지표 → 도구는 `BUILDERS` 표 한 곳(지표 하나 = 함수 하나). 묶음은 `_grouped` 한 곳:
-  월별·추이·계절 → `get_monthly_series`(계절 경계는 만들지 않는다), 일별 → 하루면 그날 값, 31일 이하면 `get_daily_ranking`.
+  월별·`trend`·계절 → `get_monthly_series`(계절 경계는 만들지 않는다), 일별 → 하루면 그날 값, 31일 이하면 `get_daily_ranking`.
 - 옮길 도구가 없는 묶음(주별, 31일 넘는 일별)과 기간을 못 읽은 질문은 빈 계획을 낸다 —
   흐름이 빈 계획을 차단한다(종료 코드 6 또는 8). 추측으로 인자를 채우지 않는다.
 - 데이터 범위 밖(`out_of_scope`)은 `refuse` 호출 하나다. 기간이 지원 기간과 겹치지 않으면 `period_out_of_range`.
@@ -60,7 +60,7 @@ def _facilities(plan: QueryPlan) -> Args:
 
 def _grouping(plan: QueryPlan) -> str | None:
     """도구로 옮길 묶음. 계절은 경계가 데이터 계약에 없어 경계를 만들지 않고 월별 값으로 답한다.
-    하루 기간의 일별 묶음은 그날 값 하나다. 묶음 없는 추이는 월별이다."""
+    하루 기간의 일별 묶음은 그날 값 하나다. 묶음 없는 `operation=trend`는 월별이다."""
     grouping = plan.grouping
     if grouping == "season" or (grouping is None and plan.operation == "trend"):
         return "month"
