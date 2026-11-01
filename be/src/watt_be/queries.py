@@ -137,6 +137,14 @@ def state_of(row: StoredRecord) -> str:
     return STATE_BY_ERROR.get(row.error_code, "failed")
 
 
+def user_answer(answer: Mapping[str, Any], question: str) -> dict[str, Any]:
+    """06 답의 question 을 사용자가 쓴 원문으로 돌린다. ai 에는 조건·참고 줄을 붙여 넘겨서 core 가 그 문장을 답에 넣는다.
+    화면(스크랩 제목 등)은 원문을 보여야 한다. 넘긴 문장 그대로는 run_log.agent_question 에 남는다."""
+    if "question" not in answer or answer["question"] == question:
+        return dict(answer)
+    return {**answer, "question": question}
+
+
 def result(row: StoredRecord, titles: Mapping[int, tuple[str, bool]] | None = None) -> dict[str, Any]:
     """Q1·Q2 응답. titles(문서 id → 제목, 지워졌나)로 선택 문서의 title·status 를 채운다. 알림 등은 null."""
     state = state_of(row)
