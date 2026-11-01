@@ -6,8 +6,10 @@ DEC-20261027-03 "예비 경로 발동 조건"·DEC-20261028-04 보완 2: 성공 
 오류 호출의 "요청 부분" = 그 호출 인자 중 **읽을 수 있는 것**. 오류의 원인인 잘못된 인자는 요청으로 보지 않는다.
 규칙 호출 하나가 오류 호출 하나를 대신하려면 아래를 모두 만족한다(규칙 하나 = 함수 하나, `CRITERIA`).
 
-    same_tool       같은 도구다(다른 도구는 같은 질문을 다른 계산으로 답할 수 있어 대신한다고 보지 않는다)
-    same_subject    지표·종류·조건 지표 인자(`SUBJECT_KEYS`)가 오류 호출에서 유효한 enum 값이면 같은 값이다
+    same_tool       같은 도구다. 다른 도구는 같은 질문을 다른 계산으로 답할 수 있어 대신한다고 보지 않는다 —
+                    단 하나, 조건 요약의 조건 지표를 읽을 수 없을 때(조건이 요청 부분이 아니다)는 대상 지표를 기간 도구가 대신할 수 있다
+    same_subject    지표·종류·조건 지표 인자(`SUBJECT_KEYS`)가 오류 호출에서 유효한 enum 값이면 같은 값이다.
+                    도구가 다르면 두 호출이 조회하는 지표(`subject_of`)가 같다
     covers_period   오류 호출의 기간을 읽을 수 있으면 규칙 호출 기간이 그 기간을 포함한다
     covers_facility 오류 호출의 설비를 펼칠 수 있으면 규칙 호출 설비(생략 = 전체)가 그 설비를 모두 포함한다
 """
@@ -24,6 +26,7 @@ from watt_data.query.selection import FacilityInfo, Period, expand_facilities, p
 
 from .execution import ExecutedCall
 from .planning import PlannedCall
+from .planning.rules_plan import GENERATION, SETTLEMENT, SMP
 
 SUBJECT_KEYS = ("metric", "target_metric", "kind", "condition_metric")
 _ENUMS: dict[tuple[str, str], frozenset[Any]] = {
@@ -32,6 +35,16 @@ _ENUMS: dict[tuple[str, str], frozenset[Any]] = {
     for key, spec in d["function"]["parameters"].get("properties", {}).items()
     if "enum" in spec
 }
+
+# 기간 조회 도구 → 조회하는 지표. 문자열 = 도구가 그 지표만 다룬다, `metric` 인자 = 그 인자 값이 지표다
+_PERIOD_SUBJECT: dict[str, str] = {
+    "get_generation": GENERATION,
+    "get_settlement": SETTLEMENT,
+    "get_smp": SMP,
+}
+_PERIOD_SUBJECT_ARG = ("get_weather", "get_capacity_factor")
+# 조건 요약: 조건 지표를 읽을 수 없으면 조건은 요청 부분이 아니라 대상 지표의 기간 조회가 남는다
+_CONDITIONAL = "get_conditional_summary"
 
 Criterion = Callable[[PlannedCall, PlannedCall, Sequence[FacilityInfo]], bool]
 
@@ -58,11 +71,32 @@ class Replacement:
         }
 
 
+def _unconditioned(call: PlannedCall) -> bool:
+    """조건 지표를 읽을 수 없는 조건 요약(조건 없이 대상 지표만 남은 요청)."""
+    return (
+        call.tool == _CONDITIONAL
+        and call.args.get("condition_metric") not in _ENUMS[(_CONDITIONAL, "condition_metric")]
+    )
+
+
+def _target(call: PlannedCall) -> str | None:
+    value = call.args.get("target_metric")
+    return value if value in _ENUMS[(_CONDITIONAL, "target_metric")] else None
+
+
+def _period_subject(call: PlannedCall) -> str | None:
+    if call.tool in _PERIOD_SUBJECT:
+        return _PERIOD_SUBJECT[call.tool]
+    return call.args.get("metric") if call.tool in _PERIOD_SUBJECT_ARG else None
+
+
 def same_tool(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
-    return failed.tool == rule.tool
+    return failed.tool == rule.tool or _unconditioned(failed)
 
 
 def same_subject(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+    if failed.tool != rule.tool:  # 조건 없는 조건 요약 → 대상 지표를 조회하는 기간 도구
+        return _target(failed) is not None and _target(failed) == _period_subject(rule)
     for key in SUBJECT_KEYS:
         value = failed.args.get(key)
         if value in _ENUMS.get((failed.tool, key), frozenset()) and rule.args.get(key) != value:

@@ -117,6 +117,24 @@ def test_tool_error_after_replan_is_replaced_by_rules_and_traced(frames):
     }
 
 
+def test_conditional_summary_with_unreadable_condition_is_replaced_by_period_tool(frames):
+    """조건 지표가 enum 밖이라 오류 → 규칙의 기간 도구가 대상 지표 요청을 대신하면 answered(D07 계약 2절)."""
+    bad = PlannedCall(
+        "get_conditional_summary",
+        {
+            "target_metric": "발전량",
+            "condition_metric": "발전량",
+            "aggregation": "sum",
+            "start_date": "2025-01-01",
+            "end_date": "2025-01-31",
+            "facility_ids": ["BR-PV01"],
+        },
+    )
+    llm = FakeLLM([bad], [bad])
+    result = run("F3b", QUESTION, llm, frames, fallback=FixedRules([gen("2025-01-01", "2025-01-31")]))
+    assert result.answer["status"] == "answered" and result.trace.to_dict()["replacements"][0]["by"] == [0]
+
+
 def test_rules_plan_that_does_not_cover_the_failed_call_blocks(frames):
     """규칙 계획이 오류 호출(1~2월)을 1월만 대신하면 오류 호출을 남겨 차단한다 — answered로 숨기지 않는다."""
     bad = gen("2025-01", "2025-02", aggregation="sum")
