@@ -235,3 +235,13 @@ def test_flagged_refuse_is_restored_when_replan_and_rules_give_nothing(frames, f
         result = run("F17", question, FakeLLM([refuse], failure), frames, fallback=fallback, check=HintCheck())
         assert result.answer["status"] == "refused" and "OUT_OF_SCOPE" in result.answer["data_caveats"]
         assert result.attempts[-1].plan.calls == (refuse,)
+
+
+def test_flagged_refuse_is_not_run_when_rules_answer(frames):
+    """규칙 계획이 답하면 지적한 refuse를 실행하지 않는다 — 추적 로그에 LLM이 내지 않은 계획이 남지 않게."""
+    from watt_ai.core.planning.arg_check import HintCheck
+
+    question = "가나태양광 2025년 1월 발전량 합계를 알려 주세요"
+    refuse = PlannedCall("refuse", {"reason": "item_not_in_data"})
+    result = run("F18", question, FakeLLM([refuse], []), frames, fallback=FixedRules([gen()]), check=HintCheck())
+    assert [a.plan.source for a in result.attempts] == ["llm", "rules"] and result.replans == 0

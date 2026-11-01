@@ -246,3 +246,15 @@ def test_only_monthly_calls_are_flagged():
     hints = read_hints("가람 #1 태양광 2024년 3월 발전량과 이용률", ALIASES)
     calls = [gen("2024-03", "2024-03"), monthly("2024-03", "2024-03")]
     assert set(check_calls(hints, calls, MASTER, MONTHLY_ONLY)) == {1}
+
+
+@pytest.mark.parametrize("item", ["패널 온도", "모듈 표면 온도", "인버터 온도", "인버터 가동률"])
+def test_refuse_for_equipment_part_temperature_is_respected(item):
+    """설비 부위 + 온도·가동률은 기온·이용률이 아니다(범위 밖 어휘)."""
+    hints = read_hints(f"2025년 8월 가람 #1 태양광의 {item}는?", ALIASES)
+    assert check_calls(hints, [REFUSE_ITEM], MASTER) == {}
+
+
+def test_air_temperature_question_is_still_flagged():
+    hints = read_hints("2025년 8월 가람 #1 태양광 지역의 평균 온도는?", ALIASES)
+    assert set(check_calls(hints, [REFUSE_ITEM], MASTER)) == {0}

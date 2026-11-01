@@ -36,7 +36,9 @@ UNSUPPORTED_ITEMS: tuple[str, ...] = (
     "운영 인력 현황",
 )
 OUT_OF_SCOPE = re.compile(
-    r"(?<![A-Za-z])REC(?![A-Za-z])|재생에너지공급인증서|실제\s*정산|고장\s*이력|설비\s*고장", re.I
+    r"(?<![A-Za-z])REC(?![A-Za-z])|재생에너지공급인증서|실제\s*정산|고장\s*이력|설비\s*고장"
+    r"|(?:패널|모듈|인버터|셀|PCS)\s*(?:표면\s*)?(?:온도|가동률)",
+    re.I,
 )
 _ITEM_KEYS = tuple(compact(item) for item in UNSUPPORTED_ITEMS)
 

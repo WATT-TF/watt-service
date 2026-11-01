@@ -142,8 +142,8 @@ def _fall_back(
 ) -> tuple[Attempt, list[CallRecord], Trace]:
     """예비 경로 1회. 판정기 입력 = 규칙 계획 호출 + 대신하지 못한 앞 단계 오류 호출."""
     failed = attempts[-1].tool_errors if attempts else ()
-    restored = None if failed else _restore_refuse(frames, runner, attempts, reason)
     if fallback is None:
+        restored = None if failed else _restore_refuse(frames, runner, attempts, reason)
         if restored:
             return restored
         trace = Trace(tuple(attempts))
@@ -152,7 +152,8 @@ def _fall_back(
         code = "no_calls" if reason == "empty_plan" else "plan_unavailable"
         raise PipelineError(code, f"계획을 낼 수 없다({reason})", trace)
     plan = fallback.plan(question)
-    if not plan.calls and restored:
+    restored = None if plan.calls or failed else _restore_refuse(frames, runner, attempts, reason)
+    if restored:
         return restored
     if not plan.calls:
         trace = Trace(tuple(attempts), reason)
