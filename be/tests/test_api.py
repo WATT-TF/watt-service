@@ -67,7 +67,7 @@ def test_invalid_query_id_is_rejected():
 @pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
 def test_out_of_scope_question_is_refused_in_process():
     # REC 는 제공 범위 밖이라 refused 로 끝난다(분기 대상 질문이 아니라 범위 규칙 확인).
-    # P1-A04부터 거부도 refuse 도구(대안을 제공 데이터에서 만든다)를 거치므로 제공 원본이 필요하다.
+    # 거부도 refuse 도구(대안을 제공 데이터에서 만든다)를 거치므로 제공 원본이 필요하다.
     response = TestClient(logged_in_app()).post("/api/ask", json={"question": "REC 알려줘", "query_id": "syn-1"})
     assert response.status_code == 200
     body = response.json()

@@ -187,7 +187,7 @@ def test_validation_failure_does_not_trigger_fallback(frames, monkeypatch):
 
 
 def test_rules_fallback_used_once_from_real_interpreter(frames):
-    """실제 규칙 해석기(합성 마스터 별칭)로 대체 — 같은 도구·기간·설비라 대신한다."""
+    """`RulesPlanner`(합성 마스터 별칭)로 대체 — 같은 도구·기간·설비라 대신한다."""
     llm = FakeLLM([BAD_GEN], [BAD_GEN])
     result = run("F12", QUESTION, llm, frames, fallback=RulesPlanner.from_frames(frames))
     assert result.answer["status"] == "answered" and result.trace.replacements[0].replaced

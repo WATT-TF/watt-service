@@ -1,4 +1,4 @@
-"""Score finished public-run reports against the team expected values (P1-A09).
+"""Score finished public-run reports against the team expected values (required-item scorer task).
 
     uv run python -m watt_ai.eval.score --reports out/public-a.json out/public-b.json --out out/score-a-b
 
