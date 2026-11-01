@@ -183,7 +183,7 @@ items[]: alert_id, type, type_label, level, facility_id, facility_name,
 | `affected_dates[]` | **알림에 실제 포함된 날짜.** 기간 안 모든 날짜라는 보장 없음(예: `UNIT_CORRECTED-BR-PV03`은 기간 181일 중 180일) |
 | `summary{affected_days, provided_status_counts, solar_api_status_counts, cause_status}` | 집계와 원인 상태 |
 | `observed_fact`, `comparison_text`, `next_action` | 생성 단계 문장 그대로 |
-| `detail` | 유형별 추가 값. 지금은 `LOW_EFFICIENCY`만 채우고 나머지 유형은 `{}`(10절) |
+| `detail` | 유형별 추가 값. 고정 결과는 `LOW_EFFICIENCY`만 채우고 나머지 유형은 `{}`. 리플레이는 `CAPACITY_CHANGE`에도 `from_kw`·`to_kw`·`previous_row_date`를 넣는다. 고정과 리플레이가 같은 키를 쓰는 것은 `LOW_EFFICIENCY`뿐(10절) |
 | `daily_evidence[]` | `affected_dates` 순서대로 하루씩 |
 | `daily_evidence[].provided{status, generation_kwh, raw_generation, capacity_kw, unit_corrected, anomaly_flag, capacity_change}` | 제공 01 |
 | `daily_evidence[].filedata_api[]{version, combined, status, status_text, generation_raw, capacity_kw, match, capacity_match, comparable, unavailable_reason, scope{start,end,confirmed,basis}, run_id, collected_at, fallback}` | 원본 파일데이터 API 버전별(최신순) |
@@ -240,7 +240,7 @@ items[]: alert_id, type, type_label, level, facility_id, facility_name,
 - 제공 01·02만 쓴다. API 수집본을 쓰지 않으므로 `근거_출처키`는 `[]`, 상세의 `sources`·목록의 `evidence_collected_at`도 `[]`.
 - 판정 함수는 `watt_data.evidence.low_efficiency` 하나이고 리플레이도 같은 함수를 쓴다. 끝까지 진행한 리플레이와 고정 결과의 알림·`detail`·판정 상태가 같다(테스트).
 
-**`detail` 키** — 고정 알림 객체(`alerts.json`, DB `raw_record`)의 `detail`과 리플레이 `replay.alerts.detail`이 같은 키다.
+**`detail` 키** — 고정 알림 객체(`alerts.json`, DB `raw_record`)의 `detail`과 리플레이 `replay.alerts.detail`이 같은 키다. 같은 키 보장은 `LOW_EFFICIENCY`만이다. 리플레이 `CAPACITY_CHANGE`의 `detail`은 `{from_kw, to_kw, previous_row_date}`이고 고정 결과의 `CAPACITY_CHANGE`는 `{}`이므로, 다른 유형이 두 출처에서 같은 모양이라고 기대하지 말 것.
 
 | 키 | 형식 | 뜻 |
 |---|---|---|
@@ -263,5 +263,13 @@ items[]: alert_id, type, type_label, level, facility_id, facility_name,
 | `reason` | `not_judged`일 때만: `no_weather`(02 없음, 2026년) · `not_clear_day` · `no_irradiance` · `no_capacity` · `zero_generation`(기존 `ZERO_GEN`이 맡음) · `generation_missing` · `few_comparison_days`(7일 미만) · `baseline_nonpositive` |
 | `efficiency`, `baseline`, `ratio`, `comparison_days`, `comparison_zero_days` | 계산한 만큼만 채우고 나머지는 null |
 
-**비교 함수(전후 기간·같은 날짜 설비)** — `LOW_EFFICIENCY`에도 그대로 동작한다(2026-11-01 확인). 다만 제공 01의 발전량 상태·합계만 보여 주고 효율·기준값은 보여 주지 않는다. 효율은 `detail`에서 읽는다. 숨길지 보여 줄지는 화면 쪽에서 정한다.
+**비교 함수(전후 기간·같은 날짜 설비)** — `LOW_EFFICIENCY`에도 그대로 동작한다(2026-11-01 확인). 다만 제공 01의 발전량 상태·합계만 보여 주고 효율·기준값은 보여 주지 않는다. 효율은 `detail`에서 읽는다.
+
+be 알림 상세(A3)의 비교 3종에 대한 데이터 쪽 권장(2026-11-02):
+
+| be 비교 | 데이터 함수 | `LOW_EFFICIENCY`에서 |
+|---|---|---|
+| 전후 기간 `before_after` | `get_alert_period_comparison(days=7)` | 숨김 권장. 날씨·일사를 보정하지 않은 발전량 합계라 효율 저하를 보여 주지 못한다 |
+| 직전 같은 길이 `previous_same_length` | 같은 함수, `days` = 알림 달력 일수(최대 31)의 `before` 구간 | 숨김 권장. 이유는 위와 같고, 지금 결과 10건 중 2건은 직전 구간 합계가 알림 구간보다 작아 "직전보다 많이 발전함"으로 읽힌다. 직전 비교는 `detail.daily[]`의 `baseline`(같은 설비 직전 60일 맑은 날 효율 중앙값)·`comparison_days`·`comparison_start`~`comparison_end`가 대신한다 |
+| 같은 날 다른 설비 `peers_same_day` | `get_alert_facility_comparison()` | 발전량 합계는 숨김 권장(설비마다 용량이 달라 효율 비교가 아님). 같은 날 같이 후보가 된 설비는 `detail.same_day_facilities`로 보인다. 공통 원인으로 표시하지 말 것 |
 

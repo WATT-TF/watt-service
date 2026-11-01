@@ -142,4 +142,5 @@
 - 표 주인은 `watt_replay`. `watt_app`·`watt_readonly`에는 스키마 USAGE와 `replay.v_*` 뷰 SELECT만 준다. 뷰는 현재 세대·공개 상한 이하만 보여 준다. 원본 표·함수 권한은 없고, 함수(`request_step`)는 만들지 않는다.
 - 진행·초기화는 advisory lock 87001402를 기다리지 않고 잡는다(사용 중이면 종료코드 3). 적재·활성화(87001401)와 서로 막지 않는다.
 - 자료 행은 `replay.published_days`를 외래 키로 가진다. 공개하지 않은 날짜의 행은 넣을 수 없다.
+- 알림 유형 제약 `alerts_type_check`는 5유형(`MISSING_ROW`·`ZERO_GEN`·`CAPACITY_CHANGE`·`UNIT_CORRECTED`·`LOW_EFFICIENCY`)이다. 이미 설치한 DB에서 이 파일을 다시 실행하면 제약을 지우고 새 목록으로 다시 만든다(파일 전체가 `BEGIN`~`COMMIT` 한 트랜잭션이라 중간에 실패해도 제약 없는 상태로 남지 않음). 다시 실행하는 동안 `replay.alerts`에 잠깐 ACCESS EXCLUSIVE 잠금이 걸리므로 `advance` 중에는 실행하지 않는다.
 - 로컬 검증: `data/db/scripts/replay_pg16_check.sh [제공 폴더]`(임시 PostgreSQL 16 컨테이너, `test_replay_db.py` 9개 + 권한 점검 on + 잘못 준 권한 감지).
