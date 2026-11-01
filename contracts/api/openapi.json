@@ -529,6 +529,78 @@
         "title": "BulkDelete",
         "type": "object"
       },
+      "CheckFailure": {
+        "properties": {
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "stage": {
+            "description": "input_check | row_check_04 | aggregate_check",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "error_code"
+        ],
+        "title": "CheckFailure",
+        "type": "object"
+      },
+      "CreateReport": {
+        "properties": {
+          "facility_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "생략 = 종료일까지 기록이 확인된 설비 전부",
+            "title": "Facility Ids"
+          },
+          "period_start": {
+            "description": "주간은 월요일, 월간은 1일",
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "report_kind": {
+            "enum": [
+              "weekly",
+              "monthly"
+            ],
+            "title": "Report Kind",
+            "type": "string"
+          },
+          "sections": {
+            "default": [
+              "daily",
+              "facility"
+            ],
+            "description": "끌 수 있는 절(daily·facility)에서 넣을 것",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "report_kind",
+          "period_start"
+        ],
+        "title": "CreateReport",
+        "type": "object"
+      },
       "DataBasis": {
         "properties": {
           "as_of_date": {
@@ -658,7 +730,7 @@
             "type": "boolean"
           },
           "category": {
-            "description": "question | efos | alarm | smp",
+            "description": "question | efos | alarm | smp | report",
             "title": "Category",
             "type": "string"
           },
@@ -788,7 +860,7 @@
             "type": "boolean"
           },
           "category": {
-            "description": "question | efos | alarm | smp",
+            "description": "question | efos | alarm | smp | report",
             "title": "Category",
             "type": "string"
           },
@@ -2238,6 +2310,186 @@
         "title": "Reference",
         "type": "object"
       },
+      "ReportCreatedBody": {
+        "properties": {
+          "attempt_id": {
+            "description": "실행 기록 묶음 ID(uuid)",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "document_id": {
+            "description": "doc_<숫자>",
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "attempt_id"
+        ],
+        "title": "ReportCreatedBody",
+        "type": "object"
+      },
+      "ReportErrorBody": {
+        "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "report_check_failed 일 때만"
+          },
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retry_after_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After S"
+          }
+        },
+        "required": [
+          "error_code",
+          "message"
+        ],
+        "title": "ReportErrorBody",
+        "type": "object"
+      },
+      "ReportEventItem": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "event": {
+            "description": "started | validated | saved | skipped_duplicate | exported | failed",
+            "title": "Event",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "occurred_at": {
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "report_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Kind"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "failed 일 때 단계",
+            "title": "Stage"
+          },
+          "trigger": {
+            "description": "manual | backfill | export",
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "event",
+          "trigger",
+          "report_kind",
+          "period_start",
+          "stage",
+          "error_code",
+          "message",
+          "detail",
+          "occurred_at"
+        ],
+        "title": "ReportEventItem",
+        "type": "object"
+      },
+      "ReportEvents": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportEventItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReportEvents",
+        "type": "object"
+      },
       "RetryPass": {
         "properties": {
           "avg_retry": {
@@ -3129,7 +3381,8 @@
                       "question",
                       "efos",
                       "alarm",
-                      "smp"
+                      "smp",
+                      "report"
                     ],
                     "type": "string"
                   },
@@ -3163,6 +3416,29 @@
                 }
               ],
               "title": "Format"
+            }
+          },
+          {
+            "in": "query",
+            "name": "report_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "weekly",
+                      "monthly"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Report Kind"
             }
           },
           {
@@ -3356,6 +3632,97 @@
         "summary": "여러 문서 삭제. 하나라도 지울 수 없으면 아무것도 지우지 않고 403",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/documents/reports": {
+      "post": {
+        "operationId": "create_report_api_documents_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCreatedBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "운영보고서 수동 생성(주간). 같은 기간을 다시 만들면 새 문서",
+        "tags": [
+          "reports"
         ]
       }
     },
@@ -3592,6 +3959,78 @@
         "summary": "문서 1건(본문 포함)",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/documents/{document_id}/events": {
+      "get": {
+        "operationId": "report_events_api_documents__document_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEvents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "보고서 실행 기록(생성 시도·출력). 화면 계산·검증 근거 탭",
+        "tags": [
+          "reports"
         ]
       }
     },

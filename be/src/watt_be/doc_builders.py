@@ -1,4 +1,4 @@
-"""문서(스크랩) 만들기와 응답 모양. 입출력 없는 순수 함수만 둔다(라우터는 routes_documents.py).
+"""문서(스크랩·운영보고서) 만들기와 응답 모양. 입출력 없는 순수 함수만 둔다(라우터는 routes_documents.py).
 
 문서 ID 는 화면에 `doc_<숫자>`로 보인다. 숫자는 app.documents.id 다.
 검증 서명 = 본문(body) JSON(키 정렬·공백 없음)의 SHA-256 앞 8자리(명세 3-4 D2 꼬리 줄).
@@ -11,6 +11,8 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
+
+from watt_data.report import AlertSnapshot
 
 from . import ref_context
 from .basis import question_scope
@@ -151,3 +153,44 @@ def detail(
         "body": doc.body,
         "answer_scope": ref_context.scope_of(ref_context.from_document(doc, scopes)),
     }
+
+
+def report_document(body: Mapping[str, Any], alerts: AlertSnapshot, user: User, data_basis: dict[str, Any],
+                    attempt_id: str) -> NewDocument:  # fmt: skip
+    """운영보고서 본문(계약 v1.0, data build_report_body) → 문서. 설비·기간은 source 에도 둔다(상세의 answer_scope)."""
+    basis, period = body["basis"], body["period"]
+    data_scope = {"source": "files", "cap_applied": True, "data_until": basis["data_until"],
+                  "load_id": alerts.load_id, "replay_generation": alerts.replay_generation}  # fmt: skip
+    return NewDocument(
+        category="report",
+        format="report",
+        report_kind=body["kind"],
+        title=_title(body["title"]),
+        author_user_id=user.id,
+        author_name=user.name,
+        author_team=user.team,
+        data_basis={"data_basis": data_basis, "data_scope": data_scope},
+        source={
+            "type": "report",
+            "report_key": basis["report_key"],
+            "report_kind": body["kind"],
+            "facility_ids": list(body["facilities"]["ids"]),
+            "start": period["start"],
+            "end": period["end"],
+            "sections": list(body["sections"]["included"]),
+            "mode": basis["mode"],
+            "alert_source": alerts.source,
+            "load_id": alerts.load_id,
+            "replay_generation": alerts.replay_generation,
+        },
+        body=dict(body),
+        footer={
+            "report_no": None,
+            "signature": signature(body),
+            "model": None,
+            "prompt_version": None,
+            "query_ids": [],
+            "attempt_id": attempt_id,
+            "versions": basis["versions"],
+        },
+    )

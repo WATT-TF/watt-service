@@ -42,7 +42,7 @@ class Author(BaseModel):
 
 class DocumentItem(BaseModel):
     id: str = Field(description="doc_<숫자>")
-    category: str = Field(description="question | efos | alarm | smp")
+    category: str = Field(description="question | efos | alarm | smp | report")
     format: str = Field(description="scrap | report")
     report_kind: str | None
     title: str
@@ -114,16 +114,6 @@ def _number(value: str) -> int:
     return number
 
 
-def _data_basis(catalog: DataCatalog | None) -> dict[str, Any]:
-    latest = None
-    if catalog is not None:
-        try:
-            latest = catalog.latest_dates(basis.PUBLIC_UNTIL)
-        except Exception:  # 자료 기준의 지표별 날짜만 비게 된다. 문서 저장은 막지 않는다
-            log.exception("자료 기준 조회 실패")
-    return basis.normal_basis(latest)
-
-
 def _query_scraps(history: HistoryStore, query_ids: list[str], user: User, data_basis) -> tuple[list[NewDocument], int]:  # noqa: ANN001
     rows = [history.find_query(q) for q in dict.fromkeys(query_ids)]
     if any(r is None for r in rows):
@@ -151,16 +141,17 @@ def list_documents(
     store: Annotated[DocumentStore | None, Depends(get_documents)],
     user: Annotated[User, Depends(get_current_user)],
     scope: Literal["mine", "team", "all"] = "mine",
-    category: Annotated[list[Literal["question", "efos", "alarm", "smp"]] | None, Query()] = None,
+    category: Annotated[list[Literal["question", "efos", "alarm", "smp", "report"]] | None, Query()] = None,
     format: Annotated[list[Literal["scrap", "report"]] | None, Query()] = None,  # noqa: A002 — 명세의 쿼리 이름
+    report_kind: Annotated[list[Literal["weekly", "monthly"]] | None, Query()] = None,
     start: date | None = None,
     end: date | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 10,
 ) -> dict[str, Any]:
-    flt = DocumentFilter(user.id, user.team, scope, tuple(category or ()), tuple(format or ()), start, end,
-                         q.strip() if q and q.strip() else None, page, size)  # fmt: skip
+    flt = DocumentFilter(user.id, user.team, scope, tuple(category or ()), tuple(format or ()),
+                         tuple(report_kind or ()), start, end, q.strip() if q and q.strip() else None, page, size)  # fmt: skip
     result = _docs(store).list(flt)
     return {"items": [build.list_item(d, user) for d in result.items], "page": page, "size": size,
             "total": result.total, "total_all": result.total_all}  # fmt: skip
@@ -195,7 +186,7 @@ def create_scraps(
 ) -> dict[str, Any]:
     docs, source = _docs(store), body.source
     _registered(user)
-    data_basis = _data_basis(catalog)
+    data_basis = basis.current_basis(catalog)
     if source.type == "queries":
         if not source.query_ids:
             raise http_error(422, "bad_request", "query_ids 가 필요합니다")

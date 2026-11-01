@@ -14,6 +14,8 @@ from .documents import DocumentStore
 from .history import HistoryStore
 from .logs import LogStore
 from .ports import AgentPort, ExtAgent, InProcessAgent
+from .report_store import ReportStore
+from .reports import ReportService
 from .sessions import COOKIE_NAME
 from .settings import Settings
 from .users import User, UserStore
@@ -80,6 +82,14 @@ def get_documents(request: Request) -> DocumentStore | None:
 
 def get_logs(request: Request) -> LogStore | None:
     return request.app.state.logs
+
+
+def get_report_store(request: Request) -> ReportStore | None:
+    return request.app.state.report_store
+
+
+def get_report_service(request: Request) -> ReportService | None:
+    return request.app.state.reports
 
 
 def get_current_user(

@@ -18,7 +18,7 @@ Scope = Literal["mine", "team", "all"]
 
 @dataclass(frozen=True)
 class NewDocument:
-    category: str  # question | efos | alarm | smp
+    category: str  # question | efos | alarm | smp | report
     format: str  # scrap | report
     title: str
     author_user_id: int | None  # None = 자동 보고서
@@ -59,6 +59,7 @@ class DocumentFilter:
     scope: Scope = "mine"
     categories: tuple[str, ...] = ()
     formats: tuple[str, ...] = ()
+    report_kinds: tuple[str, ...] = ()  # weekly | monthly (보고서만 걸린다)
     start: date | None = None  # 생성일(KST) 범위
     end: date | None = None
     q: str | None = None  # 제목 검색
@@ -118,6 +119,9 @@ def _filters(flt: DocumentFilter) -> tuple[str, dict[str, Any]]:
     if flt.formats:
         parts.append("format = ANY(%(formats)s)")
         params["formats"] = list(flt.formats)
+    if flt.report_kinds:
+        parts.append("report_kind = ANY(%(report_kinds)s)")
+        params["report_kinds"] = list(flt.report_kinds)
     if flt.start:
         parts.append("(created_at AT TIME ZONE 'Asia/Seoul')::date >= %(start)s")
         params["start"] = flt.start
@@ -131,10 +135,27 @@ def _filters(flt: DocumentFilter) -> tuple[str, dict[str, Any]]:
     return "".join(f" AND {p}" for p in parts), params
 
 
-def _json(value: Any):  # noqa: ANN202 — psycopg Jsonb(지연 import)
+def jsonb(value: Any):  # noqa: ANN202 — psycopg Jsonb(지연 import). report_store 도 쓴다
     from psycopg.types.json import Jsonb
 
     return Jsonb(value) if value is not None else None
+
+
+def insert_document(conn, doc: NewDocument) -> int:  # noqa: ANN001 — psycopg.Connection(지연 import)
+    """문서 1건 INSERT. 커밋은 호출 쪽이 정한다(보고서는 실행 기록과 한 트랜잭션, report_store.py)."""
+    row = conn.execute(
+        """
+        INSERT INTO app.documents (category, format, report_kind, title, author_user_id, author_name,
+          author_team, is_auto, data_basis, source, ref_docs, body, footer)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+        """,
+        (
+            doc.category, doc.format, doc.report_kind, doc.title, doc.author_user_id, doc.author_name,
+            doc.author_team, doc.is_auto, jsonb(doc.data_basis), jsonb(doc.source), jsonb(doc.ref_docs),
+            jsonb(doc.body), jsonb(doc.footer),
+        ),
+    ).fetchone()  # fmt: skip
+    return int(row[0])
 
 
 class PgDocumentStore:
@@ -145,19 +166,7 @@ class PgDocumentStore:
 
     def add(self, doc: NewDocument) -> int:
         with connect(self._db) as conn:
-            row = conn.execute(
-                """
-                INSERT INTO app.documents (category, format, report_kind, title, author_user_id, author_name,
-                  author_team, is_auto, data_basis, source, ref_docs, body, footer)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
-                """,
-                (
-                    doc.category, doc.format, doc.report_kind, doc.title, doc.author_user_id, doc.author_name,
-                    doc.author_team, doc.is_auto, _json(doc.data_basis), _json(doc.source), _json(doc.ref_docs),
-                    _json(doc.body), _json(doc.footer),
-                ),
-            ).fetchone()  # fmt: skip
-        return int(row[0])
+            return insert_document(conn, doc)
 
     def list(self, flt: DocumentFilter) -> DocumentPage:
         where, params = _filters(flt)

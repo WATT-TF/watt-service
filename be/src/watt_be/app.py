@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from watt_contracts import SCHEMA_VERSION
 
-from . import auth, routes_alarms, routes_catalog, routes_documents, routes_logs, routes_queries
+from . import auth, routes_alarms, routes_catalog, routes_documents, routes_logs, routes_queries, routes_reports
 from .api_common import (  # get_agent·get_current_user 는 테스트가 여기서 가져다 바꿔 끼운다
     ErrorBody,
     auth_http,
@@ -43,6 +43,9 @@ from .history import HistoryStore, PgHistoryStore, QaRecord, StoredRecord
 from .login_limit import LoginLimiter
 from .logs import PgLogStore
 from .ports import AgentFailure, AgentPort
+from .report_alerts import PgReportAlerts
+from .report_store import PgReportStore
+from .reports import ReportService
 from .sessions import COOKIE_NAME
 from .settings import Settings, check_startup, load_settings
 from .users import PgUserStore, User, UserStore
@@ -142,6 +145,9 @@ def create_app() -> FastAPI:
     app.state.catalog = PgDataCatalog(settings.db) if settings.db.enabled else None
     app.state.documents = PgDocumentStore(settings.db) if settings.db.enabled else None
     app.state.logs = PgLogStore(settings.db) if settings.db.enabled else None
+    app.state.report_store = PgReportStore(settings.db) if settings.db.enabled else None
+    app.state.reports = (ReportService(app.state.report_store, PgReportAlerts(settings.db))
+                         if app.state.report_store is not None else None)  # fmt: skip
     app.state.limiter = LoginLimiter()
     app.add_middleware(
         CORSMiddleware,
@@ -153,6 +159,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, _bad_request)
     app.include_router(routes_queries.router)
     app.include_router(routes_catalog.router)
+    app.include_router(routes_reports.router)
     app.include_router(routes_documents.router)
     app.include_router(routes_logs.router)
     app.include_router(routes_alarms.router)

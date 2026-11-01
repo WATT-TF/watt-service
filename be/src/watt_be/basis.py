@@ -6,12 +6,18 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
 from .catalog import LatestDates
+
+if TYPE_CHECKING:
+    from .catalog import DataCatalog
+
+log = logging.getLogger("watt_be")
 
 PUBLIC_UNTIL: date = SUPPORTED_END
 DATA_START: date = SUPPORTED_START  # 조회 하한(제공 데이터 첫날)
@@ -34,6 +40,17 @@ def normal_basis(latest: LatestDates | None) -> dict[str, Any]:
         "replay_generation": None,
         "latest_data_dates": dates,
     }
+
+
+def current_basis(catalog: DataCatalog | None) -> dict[str, Any]:
+    """문서를 만들 때 남길 data_basis. 지표별 날짜 조회가 실패해도 그 날짜만 비우고 문서 저장은 막지 않는다."""
+    latest = None
+    if catalog is not None:
+        try:
+            latest = catalog.latest_dates(PUBLIC_UNTIL)
+        except Exception:
+            log.exception("자료 기준 조회 실패")
+    return normal_basis(latest)
 
 
 def question_scope() -> dict[str, Any]:

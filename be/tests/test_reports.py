@@ -1,0 +1,159 @@
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from watt_be.reports import ReportFailure, ReportRequest, ReportService
+from watt_be.users import User
+from watt_data.paths import find_data_dir
+from watt_data.report import AlertSnapshot, ReportCheckFailed, ReportRequestError
+
+ME = User(7, "syn-me", "합성 사용자", "합성팀")
+# 계약 예시(가짜 값). 실제 값은 테스트에 고정하지 않는다
+FAKE = Path(__file__).resolve().parents[2] / "docs/guides/운영보고서_BE전달/contract/examples/weekly_fake.json"
+BASIS = {"mode": "normal", "as_of_date": "2026-09-01"}
+
+
+def fake_body():
+    body = json.loads(FAKE.read_text(encoding="utf-8"))
+    for check in body["verification"]:
+        if check["check"] == "duplicate_key":  # data 함수는 not_run 으로 두고 be 가 채운다
+            check.update(result="not_run", detail={"reason": "be 저장 단계에서 판정"})
+    return body
+
+
+class FakeStore:
+    def __init__(self, fail_start=False, fail_save=False):
+        self.events, self.docs = [], []
+        self.fail_start, self.fail_save = fail_start, fail_save
+
+    def add_event(self, event):
+        if self.fail_start and event.event == "started":
+            raise OSError("db down")
+        self.events.append(event)
+
+    def save(self, doc, event):
+        if self.fail_save:
+            raise OSError("db down")
+        self.docs.append(doc)
+        self.events.append(event)
+        return len(self.docs)
+
+    def kinds(self):
+        return [(e.event, e.stage) for e in self.events]
+
+
+class FakeAlerts:
+    def snapshot(self):
+        return AlertSnapshot("monitoring", "load-x", None, "rule-x", ())
+
+
+class Builder:
+    def __init__(self, result=None, error=None):
+        self.result, self.error, self.calls = result, error, []
+
+    def __call__(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+        if self.error is not None:
+            raise self.error
+        return self.result if self.result is not None else fake_body()
+
+
+def service(store=None, build=None):
+    return ReportService(store or FakeStore(), FakeAlerts(), build or Builder())
+
+
+def weekly(**kw):
+    return ReportRequest(kw.pop("kind", "weekly"), date(2025, 4, 14), kw.pop("ids", None), **kw)
+
+
+def test_create_saves_document_with_events_and_manual_duplicate_check():
+    store, build = FakeStore(), Builder()
+    created = service(store, build).create(weekly(), ME, BASIS)
+    assert created.document_id == 1
+    assert store.kinds() == [("started", None), ("validated", None), ("saved", None)]
+    assert len({e.attempt_id for e in store.events}) == 1 and store.events[0].attempt_id == created.attempt_id
+    ((args, kwargs),) = build.calls
+    assert args == ("weekly", date(2025, 4, 14), None, ["daily", "facility"])
+    assert kwargs["mode"] == "normal" and kwargs["alerts"].load_id == "load-x"
+    doc = store.docs[0]
+    assert (doc.category, doc.format, doc.report_kind, doc.is_auto) == ("report", "report", "weekly", False)
+    assert doc.source["report_key"] == doc.body["basis"]["report_key"] == store.events[-1].report_key
+    assert doc.source["facility_ids"] == doc.body["facilities"]["ids"]
+    assert doc.data_basis["data_scope"]["load_id"] == "load-x"
+    duplicate = next(c for c in doc.body["verification"] if c["check"] == "duplicate_key")
+    assert duplicate["result"] == "not_applicable"
+
+
+def test_monthly_and_bad_section_are_rejected_before_any_event():
+    store = FakeStore()
+    with pytest.raises(ReportFailure) as monthly:
+        service(store).create(weekly(kind="monthly"), ME, BASIS)
+    with pytest.raises(ReportFailure) as section:
+        service(store).create(weekly(sections=("daily", "summary")), ME, BASIS)
+    assert (monthly.value.status, section.value.status, section.value.code) == (501, 422, "section_invalid")
+    assert store.events == []
+
+
+def test_request_error_from_data_closes_attempt_with_failed():
+    store = FakeStore()
+    build = Builder(error=ReportRequestError("facility_invalid", "기록 없는 설비"))
+    with pytest.raises(ReportFailure) as err:
+        service(store, build).create(weekly(ids=("SYN-PV01",)), ME, BASIS)
+    assert (err.value.status, err.value.code) == (422, "facility_invalid")
+    assert store.kinds() == [("started", None), ("failed", "request")]
+    assert build.calls[0][0][2] == ["SYN-PV01"]
+
+
+def test_check_failure_returns_stage_and_records_it():
+    store = FakeStore()
+    build = Builder(error=ReportCheckFailed("row_check_04", "row_mismatch", {"mismatched": 1}))
+    with pytest.raises(ReportFailure) as err:
+        service(store, build).create(weekly(), ME, BASIS)
+    assert (err.value.status, err.value.code) == (422, "report_check_failed")
+    assert err.value.check == {"stage": "row_check_04", "error_code": "row_mismatch"}
+    failed = store.events[-1]
+    assert (failed.event, failed.stage, failed.error_code, failed.detail) == (
+        "failed", "row_check_04", "row_mismatch", {"mismatched": 1})  # fmt: skip
+
+
+def test_body_outside_contract_is_not_saved():
+    store, body = FakeStore(), fake_body()
+    body["extra"] = 1
+    with pytest.raises(ReportFailure) as err:
+        service(store, Builder(result=body)).create(weekly(), ME, BASIS)
+    assert (err.value.status, err.value.code) == (500, "report_schema_invalid")
+    assert store.kinds() == [("started", None), ("failed", "schema_check")] and store.docs == []
+
+
+def test_unexpected_build_error_is_recorded():
+    store = FakeStore()
+    with pytest.raises(ReportFailure) as err:
+        service(store, Builder(error=ValueError("bad"))).create(weekly(), ME, BASIS)
+    assert (err.value.status, store.kinds()[-1]) == (500, ("failed", "build"))
+
+
+def test_save_failure_records_failed_save():
+    store = FakeStore(fail_save=True)
+    with pytest.raises(ReportFailure) as err:
+        service(store).create(weekly(), ME, BASIS)
+    assert (err.value.status, err.value.code) == (503, "storage_unavailable")
+    assert store.kinds() == [("started", None), ("validated", None), ("failed", "save")]
+
+
+def test_start_event_failure_stops_before_building():
+    store, build = FakeStore(fail_start=True), Builder()
+    with pytest.raises(ReportFailure) as err:
+        service(store, build).create(weekly(), ME, BASIS)
+    assert err.value.status == 503 and build.calls == []
+
+
+@pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
+def test_real_body_function_passes_contract():
+    """data build_report_body 를 그대로 불러 저장까지(가짜 저장소). 값은 보지 않고 계약 통과·기록 순서만 본다."""
+    store = FakeStore()
+    service_ = ReportService(store, FakeAlerts())
+    service_.create(ReportRequest("weekly", date(2025, 4, 14), None), ME, BASIS)
+    assert store.kinds() == [("started", None), ("validated", None), ("saved", None)]
+    assert store.docs[0].body["period"]["start"] == "2025-04-14"

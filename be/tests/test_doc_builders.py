@@ -1,4 +1,6 @@
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 from watt_be.doc_builders import (
     alarm_scrap,
@@ -8,11 +10,13 @@ from watt_be.doc_builders import (
     parse_doc_id,
     question_scrap,
     ref_doc_numbers,
+    report_document,
     signature,
 )
 from watt_be.documents import StoredDocument
 from watt_be.history import StoredRecord
 from watt_be.users import User
+from watt_data.report import AlertSnapshot
 
 ME = User(7, "syn-me", "합성 사용자", "합성팀")
 BASIS = {"mode": "normal", "public_until": "2026-08-31"}
@@ -86,3 +90,18 @@ def test_list_item_and_detail_references():
         (None, None),
     ]
     assert out["data_basis"] == BASIS and out["data_scope"] == {"source": "files"}
+
+
+def test_report_document_keeps_body_and_scope():
+    fake = Path(__file__).resolve().parents[2] / "docs/guides/운영보고서_BE전달/contract/examples/weekly_fake.json"
+    body = json.loads(fake.read_text(encoding="utf-8"))  # 계약 예시(가짜 값)
+    new = report_document(body, AlertSnapshot("monitoring", "load-x", None, "r", ()), ME, BASIS, "att-1")
+    assert (new.category, new.format, new.report_kind, new.author_user_id) == ("report", "report", "weekly", 7)
+    assert new.body == body and new.footer["attempt_id"] == "att-1" and new.footer["signature"] == signature(body)
+    assert new.data_basis["data_scope"] == {"source": "files", "cap_applied": True, "data_until": "2026-08-31",
+                                            "load_id": "load-x", "replay_generation": None}  # fmt: skip
+    stored = StoredDocument(5, new.category, new.format, new.report_kind, new.title, 7, ME.name, ME.team, False,
+                            datetime(2026, 1, 1, tzinfo=UTC), new.data_basis, new.source, None, new.body, new.footer)  # fmt: skip
+    scope = detail(stored, ME, {})["answer_scope"]
+    assert scope == {"facility_ids": body["facilities"]["ids"],
+                     "period": {"start": body["period"]["start"], "end": body["period"]["end"]}}  # fmt: skip
