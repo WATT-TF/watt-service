@@ -16,8 +16,9 @@
 
 | 생성 결과 파일 | 내용 |
 |---|---|
-| `build_info.json` | `build_id`, 생성 시각, 입력 00·01의 경로와 SHA-256(`inputs`), 사용한 수집본과 검증 결과 |
-| `alerts.json` | 알림 39건(현재). 각 알림에 `build_id`, `해당일자`, `한계`, `근거_출처키` |
+| `build_info.json` | `build_id`, 생성 시각, 입력 00·01·02의 경로와 SHA-256(`inputs`), 사용한 수집본과 검증 결과, 효율 저하일 판정 상태 건수(`low_efficiency`) |
+| `alerts.json` | 알림 49건(현재, 효율 저하일 10건 포함). 각 알림에 `build_id`, `해당일자`, `한계`, `근거_출처키`. 효율 저하일에는 `detail`(10절) |
+| `low_efficiency_status.jsonl` | 01 행마다 효율 저하일 판정 상태 1줄(6,506줄, 10절). 1차에는 DB에 적재하지 않음 |
 | `gen_evidence_daily.jsonl` | 설비·일자별 판정 1줄씩(6,516줄) |
 | `facility_crosswalk.csv` | 설비별 출처 이름·코드 |
 
@@ -47,7 +48,7 @@ uv run python -m watt_data.evidence.alert_compare facility MISSING_ROW-SB-PV01-2
 | 키 | 형식 | 의미 |
 |---|---|---|
 | `facility_id` | 문자열 또는 목록 | 예: `"SB-PV01"` |
-| `type` | 문자열 또는 목록 | `MISSING_ROW`, `ZERO_GEN`, `SOURCE_MISMATCH`, `CAPACITY_CHANGE`, `UNIT_CORRECTED` |
+| `type` | 문자열 또는 목록 | `MISSING_ROW`, `ZERO_GEN`, `SOURCE_MISMATCH`, `CAPACITY_CHANGE`, `UNIT_CORRECTED`, `LOW_EFFICIENCY` |
 | `level` | 문자열 | `확인 요청` 또는 `정보` |
 | `start`, `end` | `YYYY-MM-DD` | 알림 기간과 하루라도 겹치면 포함 |
 
@@ -73,7 +74,7 @@ uv run python -m watt_data.evidence.alert_compare facility MISSING_ROW-SB-PV01-2
 - `build_id`: 근거표를 만든 실행 하나의 ID(예: `20261021T063836Z-3672598b` = 생성 시각 + 입력·수집본 해시 8자리). 다시 생성하면 바뀜.
 - 세 파일의 `build_id`가 같을 때만 결과를 돌려줌. 비교 함수는 여기에 더해 00·01 해시가 `build_info.inputs`와 같은지 확인함(`input_check`).
 - 모든 응답에 `schema_version`, `build_id`, `generated_at`(근거표 생성 시각)이 들어감. 화면 표시·보고서 저장 시 함께 남기기를 권장.
-- `schema_version`: `alert_list/0.1`, `alert_detail/0.1`, `alert_period_comparison/0.1`, `alert_facility_comparison/0.1`. 필드가 바뀌면 올림.
+- `schema_version`: `alert_list/0.1`, `alert_detail/0.1`, `alert_period_comparison/0.1`, `alert_facility_comparison/0.1`. 필드를 바꾸거나 지우면 올림. 하위 호환인 필드 추가는 유지(2026-11-01 상세의 `detail` 추가, 버전 유지).
 - 파일이 바뀌면(수정 시각 기준) 자동으로 다시 읽음.
 
 ## 5. 숫자와 단위
@@ -182,6 +183,7 @@ items[]: alert_id, type, type_label, level, facility_id, facility_name,
 | `affected_dates[]` | **알림에 실제 포함된 날짜.** 기간 안 모든 날짜라는 보장 없음(예: `UNIT_CORRECTED-BR-PV03`은 기간 181일 중 180일) |
 | `summary{affected_days, provided_status_counts, solar_api_status_counts, cause_status}` | 집계와 원인 상태 |
 | `observed_fact`, `comparison_text`, `next_action` | 생성 단계 문장 그대로 |
+| `detail` | 유형별 추가 값. 지금은 `LOW_EFFICIENCY`만 채우고 나머지 유형은 `{}`(10절) |
 | `daily_evidence[]` | `affected_dates` 순서대로 하루씩 |
 | `daily_evidence[].provided{status, generation_kwh, raw_generation, capacity_kw, unit_corrected, anomaly_flag, capacity_change}` | 제공 01 |
 | `daily_evidence[].filedata_api[]{version, combined, status, status_text, generation_raw, capacity_kw, match, capacity_match, comparable, unavailable_reason, scope{start,end,confirmed,basis}, run_id, collected_at, fallback}` | 원본 파일데이터 API 버전별(최신순) |
@@ -230,3 +232,36 @@ items[]: alert_id, type, type_label, level, facility_id, facility_name,
 - `alert_facility_comparison_MISSING_ROW-SB-PV01-2024-12-12.json`: 12-12~17 다른 설비 상태
 
 샘플은 생성 당시 `build_id` 기준임. 근거표를 다시 만들면 `build_id`가 바뀜.
+
+## 10. 효율 저하일 `LOW_EFFICIENCY` (P3-D02, [DEC-20261031-02](../../docs/decisions/DEC-20261031-02-효율-저하일-탐지-기준.md))
+
+- 표시 이름 `효율 저하일`, 구분 `확인 요청`, 원인 상태 `원인 미확인`. "고장"·"이상 원인"이라고 표시하지 말 것.
+- 판정: 맑은 날(02 평균전운량 2 이하·강수 0)의 효율 kwh_per_kw_mj가 같은 설비 직전 60일 맑은 날 효율 중앙값의 60% 이하(규칙 `v1`). 같은 설비의 이어지는 후보일은 알림 하나.
+- 제공 01·02만 쓴다. API 수집본을 쓰지 않으므로 `근거_출처키`는 `[]`, 상세의 `sources`·목록의 `evidence_collected_at`도 `[]`.
+- 판정 함수는 `watt_data.evidence.low_efficiency` 하나이고 리플레이도 같은 함수를 쓴다. 끝까지 진행한 리플레이와 고정 결과의 알림·`detail`·판정 상태가 같다(테스트).
+
+**`detail` 키** — 고정 알림 객체(`alerts.json`, DB `raw_record`)의 `detail`과 리플레이 `replay.alerts.detail`이 같은 키다.
+
+| 키 | 형식 | 뜻 |
+|---|---|---|
+| `rule_version` | 문자열 | `v1` |
+| `representative_ratio`, `representative_date` | 숫자, `YYYY-MM-DD` | 묶음 안에서 가장 낮은 비율(효율 ÷ 기준값, 소수 4자리)과 그 날짜. 같으면 이른 날 |
+| `data_caveats` | 코드 목록 | 대상일이나 기준값 계산에 실제로 쓴 비교일이 2025-01-01~06-30이면 `UNIT_CORRECTED_2025H1`. 06 스키마와 같은 코드 |
+| `prior_alerts[]` | `{alert_id, start, end}` | 알림 시작일 직전 3일 안에 끝난 같은 설비의 `MISSING_ROW`·`ZERO_GEN`. 나란히 보여 주는 사실이며 원인이 아님 |
+| `same_day_facilities[]` | 설비ID | 알림 날짜에 같이 후보가 된 다른 설비. 공통 원인으로 표시하지 말 것 |
+| `daily[]` | 객체 | 후보일별: `date`, `efficiency`, `baseline`, `ratio`, `comparison_days`, `comparison_zero_days`, `comparison_start`·`comparison_end`(실제로 쓴 첫·마지막 비교일), `cloud`, `rain_mm`, `irradiance_mj`. 리플레이 `alert_days.evidence`도 이 객체 |
+| `comparison_text` | 문자열 | 같이 보여 주는 사실 문장(고정 알림의 `비교근거`와 같음) |
+
+- 효율 단위는 kWh/kW/MJ, 소수 6자리로 반올림한 표시값이다. 다시 계산의 원본으로 쓰지 말 것(원본은 제공 01·02).
+
+**판정 상태 `low_efficiency_status.jsonl`** (1차는 결과 파일만. DB 표와 화면 표시는 2차)
+
+| 키 | 뜻 |
+|---|---|
+| `build_id`, `facility_id`, `date`, `rule_version` | |
+| `status` | `candidate`(후보) · `not_candidate`(판정했고 기준 미충족) · `not_judged`(판정하지 않음). "정상"으로 표시하지 말 것 |
+| `reason` | `not_judged`일 때만: `no_weather`(02 없음, 2026년) · `not_clear_day` · `no_irradiance` · `no_capacity` · `zero_generation`(기존 `ZERO_GEN`이 맡음) · `generation_missing` · `few_comparison_days`(7일 미만) · `baseline_nonpositive` |
+| `efficiency`, `baseline`, `ratio`, `comparison_days`, `comparison_zero_days` | 계산한 만큼만 채우고 나머지는 null |
+
+**비교 함수(전후 기간·같은 날짜 설비)** — `LOW_EFFICIENCY`에도 그대로 동작한다(2026-11-01 확인). 다만 제공 01의 발전량 상태·합계만 보여 주고 효율·기준값은 보여 주지 않는다. 효율은 `detail`에서 읽는다. 숨길지 보여 줄지는 화면 쪽에서 정한다.
+
