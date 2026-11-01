@@ -1,0 +1,1272 @@
+{
+  "schema_version": "1.0",
+  "kind": "monthly",
+  "title": "보령·신보령 태양광 월간 운영실적 — 2025년 4월 [예시 · 가짜 값]",
+  "period": {
+    "start": "2025-04-01",
+    "end": "2025-04-30",
+    "days": 30
+  },
+  "comparisons": [
+    {
+      "key": "prev_month",
+      "label": "전월",
+      "start": "2025-03-01",
+      "end": "2025-03-31",
+      "days": 31,
+      "available": true,
+      "reason": null,
+      "common_facility_ids": null
+    },
+    {
+      "key": "prev_year_month",
+      "label": "전년 동월",
+      "start": "2024-04-01",
+      "end": "2024-04-30",
+      "days": 30,
+      "available": true,
+      "reason": null,
+      "common_facility_ids": null
+    },
+    {
+      "key": "ytd",
+      "label": "연 누계",
+      "start": "2025-01-01",
+      "end": "2025-04-30",
+      "days": 120,
+      "available": true,
+      "reason": null,
+      "common_facility_ids": null
+    },
+    {
+      "key": "prev_year_ytd",
+      "label": "전년 동일 누계",
+      "start": "2024-01-01",
+      "end": "2024-04-30",
+      "days": 121,
+      "available": true,
+      "reason": null,
+      "common_facility_ids": null
+    }
+  ],
+  "facilities": {
+    "rule": "first_record_on_or_before_end",
+    "ids": [
+      "BR-PV01",
+      "BR-PV03",
+      "BR-PV04",
+      "BR-PV05",
+      "SB-PV01",
+      "SB-PV02"
+    ],
+    "count": 6,
+    "label": "6기(종료일까지 기록 확인)"
+  },
+  "sections": {
+    "included": [
+      "facility"
+    ],
+    "excluded": [],
+    "always": [
+      "summary",
+      "header_basis",
+      "checks",
+      "basis_detail",
+      "limits",
+      "sources"
+    ]
+  },
+  "basis": {
+    "mode": "normal",
+    "data_until": "2026-08-31",
+    "generated_at": "2026-11-02T00:00:00+09:00",
+    "calc_files": {
+      "01_보령태양광_발전량_일별.csv": "673aec62c0452862af9d3ced8130b37c398f9a0ee0e60ae0ed55b519b67d7c7f",
+      "02_보령ASOS_일별집계.csv": "63724f57027a84eef62f21c2fbfa1cc00793b00a2a55a9fcbacd4304fb4b4fe9",
+      "03_SMP_육지_일별집계_시간별포함.csv": "479373d606a53e3d02e0d24e5d53afb6e412d0888e293869483c7a898efc61be",
+      "04_통합_설비일별_발전x기상xSMP.csv": "1f8ffd4520d629a0888dd5bbe0df04d7f511c91a4872b243a52f4e37a5ddb030"
+    },
+    "alerts": {
+      "source": "monitoring",
+      "load_id": "EXAMPLE-LOAD",
+      "replay_generation": null,
+      "rule_version": "alert-rule-0.1",
+      "external_data": false
+    },
+    "versions": {
+      "calc": "report-calc-0.1",
+      "alert_rule": "alert-rule-0.1",
+      "body_schema": "1.0",
+      "template": "report-tpl-0.1"
+    },
+    "report_key": "3c57154efc2b07a787a554fff0d82129f0cc1b48b8e51a50857360e0c47da672"
+  },
+  "summary_sentences": [
+    "2025년 4월 발전량은 877.231 MWh로 전월보다 4.10%(일평균 기준 7.57%) 증가, 전년 동월보다 9.36% 증가했습니다.",
+    "추정 정산액(주간 SMP 기준 근사)은 약 1억 1,451만 원으로 전월보다 16.94% 증가했고, 추정 정산단가는 130.54원/kWh입니다.",
+    "확인 요청 1건·정보 6건이 있으며, 원인은 제공 데이터로 확인할 수 없습니다."
+  ],
+  "kpis": [
+    {
+      "key": "generation",
+      "label": "월간 발전량",
+      "label_note": null,
+      "value": {
+        "value": 877.231,
+        "unit": "MWh",
+        "display": "877.231",
+        "display_unit": "MWh"
+      },
+      "compare": [
+        {
+          "to": "prev_month",
+          "basis": "total",
+          "facility_basis": "all",
+          "current": {
+            "value": 877.231,
+            "unit": "MWh",
+            "display": "877.231",
+            "display_unit": "MWh"
+          },
+          "value": {
+            "value": 842.663,
+            "unit": "MWh",
+            "display": "842.663",
+            "display_unit": "MWh"
+          },
+          "change": {
+            "value": 4.1022330397798346,
+            "unit": "%",
+            "display": "+4.10",
+            "display_unit": "%"
+          }
+        },
+        {
+          "to": "prev_month",
+          "basis": "daily_mean",
+          "facility_basis": "all",
+          "current": {
+            "value": 29.241033333333334,
+            "unit": "MWh",
+            "display": "29.241",
+            "display_unit": "MWh"
+          },
+          "value": {
+            "value": 27.18267741935484,
+            "unit": "MWh",
+            "display": "27.183",
+            "display_unit": "MWh"
+          },
+          "change": {
+            "value": 7.572307474439177,
+            "unit": "%",
+            "display": "+7.57",
+            "display_unit": "%"
+          }
+        },
+        {
+          "to": "prev_year_month",
+          "basis": "total",
+          "facility_basis": "all",
+          "current": {
+            "value": 877.231,
+            "unit": "MWh",
+            "display": "877.231",
+            "display_unit": "MWh"
+          },
+          "value": {
+            "value": 802.114,
+            "unit": "MWh",
+            "display": "802.114",
+            "display_unit": "MWh"
+          },
+          "change": {
+            "value": 9.364878309068292,
+            "unit": "%",
+            "display": "+9.36",
+            "display_unit": "%"
+          }
+        }
+      ]
+    },
+    {
+      "key": "ytd_generation",
+      "label": "연 누계 발전량",
+      "label_note": null,
+      "value": {
+        "value": 2863.06,
+        "unit": "MWh",
+        "display": "2,863.060",
+        "display_unit": "MWh"
+      },
+      "compare": [
+        {
+          "to": "prev_year_ytd",
+          "basis": "total",
+          "facility_basis": "all",
+          "current": {
+            "value": 2863.06,
+            "unit": "MWh",
+            "display": "2,863.060",
+            "display_unit": "MWh"
+          },
+          "value": {
+            "value": 2512.774,
+            "unit": "MWh",
+            "display": "2,512.774",
+            "display_unit": "MWh"
+          },
+          "change": {
+            "value": 13.940211097376842,
+            "unit": "%",
+            "display": "+13.94",
+            "display_unit": "%"
+          }
+        },
+        {
+          "to": "prev_year_ytd",
+          "basis": "daily_mean",
+          "facility_basis": "all",
+          "current": {
+            "value": 23.858833333333333,
+            "unit": "MWh",
+            "display": "23.859",
+            "display_unit": "MWh"
+          },
+          "value": {
+            "value": 20.766727272727273,
+            "unit": "MWh",
+            "display": "20.767",
+            "display_unit": "MWh"
+          },
+          "change": {
+            "value": 14.889712856521653,
+            "unit": "%",
+            "display": "+14.89",
+            "display_unit": "%"
+          }
+        }
+      ]
+    },
+    {
+      "key": "capacity_factor",
+      "label": "평균 이용률",
+      "label_note": "설비-일 단순평균",
+      "value": {
+        "value": 17.94,
+        "unit": "%",
+        "display": "17.94",
+        "display_unit": "%"
+      },
+      "compare": [
+        {
+          "to": "prev_month",
+          "basis": "total",
+          "facility_basis": "all",
+          "current": {
+            "value": 17.94,
+            "unit": "%",
+            "display": "17.94",
+            "display_unit": "%"
+          },
+          "value": {
+            "value": 15.91,
+            "unit": "%",
+            "display": "15.91",
+            "display_unit": "%"
+          },
+          "change": {
+            "value": 2.030000000000001,
+            "unit": "%p",
+            "display": "+2.03",
+            "display_unit": "%p"
+          }
+        }
+      ]
+    },
+    {
+      "key": "settlement",
+      "label": "추정 정산액",
+      "label_note": "주간 SMP 기준 근사",
+      "value": {
+        "value": 114513734.74,
+        "unit": "원",
+        "display": "11,451.4",
+        "display_unit": "만 원"
+      },
+      "compare": [
+        {
+          "to": "prev_month",
+          "basis": "total",
+          "facility_basis": "all",
+          "current": {
+            "value": 114513734.74,
+            "unit": "원",
+            "display": "11,451.4",
+            "display_unit": "만 원"
+          },
+          "value": {
+            "value": 97925867.22999999,
+            "unit": "원",
+            "display": "9,792.6",
+            "display_unit": "만 원"
+          },
+          "change": {
+            "value": 16.9392091989748,
+            "unit": "%",
+            "display": "+16.94",
+            "display_unit": "%"
+          }
+        }
+      ]
+    },
+    {
+      "key": "smp_daytime_mean",
+      "label": "SMP 주간평균의 월평균",
+      "label_note": "날짜별 단순평균",
+      "value": {
+        "value": 129.88,
+        "unit": "원/kWh",
+        "display": "129.88",
+        "display_unit": "원/kWh"
+      },
+      "compare": [
+        {
+          "to": "prev_month",
+          "basis": "total",
+          "facility_basis": "all",
+          "current": {
+            "value": 129.88,
+            "unit": "원/kWh",
+            "display": "129.88",
+            "display_unit": "원/kWh"
+          },
+          "value": {
+            "value": 114.62,
+            "unit": "원/kWh",
+            "display": "114.62",
+            "display_unit": "원/kWh"
+          },
+          "change": {
+            "value": 13.31355784330832,
+            "unit": "%",
+            "display": "+13.31",
+            "display_unit": "%"
+          }
+        }
+      ]
+    },
+    {
+      "key": "alerts",
+      "label": "확인 요청",
+      "label_note": "정보 알림은 따로 셈",
+      "value": {
+        "value": 1,
+        "unit": "건",
+        "display": "1",
+        "display_unit": "건"
+      },
+      "secondary": {
+        "label": "정보",
+        "value": {
+          "value": 6,
+          "unit": "건",
+          "display": "6",
+          "display_unit": "건"
+        }
+      },
+      "compare": []
+    }
+  ],
+  "daily": null,
+  "facility_table": [
+    {
+      "facility_id": "BR-PV01",
+      "name": "보령 #1 태양광",
+      "hq": "보령",
+      "capacity": {
+        "value": 525,
+        "unit": "kW",
+        "display": "525",
+        "display_unit": "kW"
+      },
+      "capacity_record_date": "2025-04-30",
+      "generation": {
+        "value": 61.406169999999996,
+        "unit": "MWh",
+        "display": "61.406",
+        "display_unit": "MWh"
+      },
+      "capacity_factor": {
+        "value": 16.43,
+        "unit": "%",
+        "display": "16.43",
+        "display_unit": "%"
+      },
+      "days_recorded": 30,
+      "days_expected": 30,
+      "zero_days": 0,
+      "missing_days": 0,
+      "change": {
+        "value": 7.16406342330278,
+        "unit": "%",
+        "display": "+7.16",
+        "display_unit": "%"
+      }
+    },
+    {
+      "facility_id": "BR-PV03",
+      "name": "보령 #3 태양광",
+      "hq": "보령",
+      "capacity": {
+        "value": 938,
+        "unit": "kW",
+        "display": "938",
+        "display_unit": "kW"
+      },
+      "capacity_record_date": "2025-04-30",
+      "generation": {
+        "value": 117.548954,
+        "unit": "MWh",
+        "display": "117.549",
+        "display_unit": "MWh"
+      },
+      "capacity_factor": {
+        "value": 17.95,
+        "unit": "%",
+        "display": "17.95",
+        "display_unit": "%"
+      },
+      "days_recorded": 29,
+      "days_expected": 30,
+      "zero_days": 0,
+      "missing_days": 1,
+      "change": {
+        "value": 0.35754839806112493,
+        "unit": "%",
+        "display": "+0.36",
+        "display_unit": "%"
+      }
+    },
+    {
+      "facility_id": "BR-PV04",
+      "name": "보령 #4 태양광",
+      "hq": "보령",
+      "capacity": {
+        "value": 427,
+        "unit": "kW",
+        "display": "427",
+        "display_unit": "kW"
+      },
+      "capacity_record_date": "2025-04-30",
+      "generation": {
+        "value": 64.037863,
+        "unit": "MWh",
+        "display": "64.038",
+        "display_unit": "MWh"
+      },
+      "capacity_factor": {
+        "value": 21.08,
+        "unit": "%",
+        "display": "21.08",
+        "display_unit": "%"
+      },
+      "days_recorded": 30,
+      "days_expected": 30,
+      "zero_days": 0,
+      "missing_days": 0,
+      "change": {
+        "value": 7.034690308506031,
+        "unit": "%",
+        "display": "+7.03",
+        "display_unit": "%"
+      }
+    },
+    {
+      "facility_id": "BR-PV05",
+      "name": "보령 수상태양광",
+      "hq": "보령",
+      "capacity": {
+        "value": 1172,
+        "unit": "kW",
+        "display": "1,172",
+        "display_unit": "kW"
+      },
+      "capacity_record_date": "2025-04-30",
+      "generation": {
+        "value": 128.075726,
+        "unit": "MWh",
+        "display": "128.076",
+        "display_unit": "MWh"
+      },
+      "capacity_factor": {
+        "value": 15.37,
+        "unit": "%",
+        "display": "15.37",
+        "display_unit": "%"
+      },
+      "days_recorded": 30,
+      "days_expected": 30,
+      "zero_days": 0,
+      "missing_days": 0,
+      "change": {
+        "value": 0.6551392305156112,
+        "unit": "%",
+        "display": "+0.66",
+        "display_unit": "%"
+      }
+    },
+    {
+      "facility_id": "SB-PV01",
+      "name": "신보령 태양광",
+      "hq": "신보령",
+      "capacity": {
+        "value": 2903,
+        "unit": "kW",
+        "display": "2,903",
+        "display_unit": "kW"
+      },
+      "capacity_record_date": "2025-04-30",
+      "generation": {
+        "value": 353.524093,
+        "unit": "MWh",
+        "display": "353.524",
+        "display_unit": "MWh"
+      },
+      "capacity_factor": {
+        "value": 17.52,
+        "unit": "%",
+        "display": "17.52",
+        "display_unit": "%"
+      },
+      "days_recorded": 30,
+      "days_expected": 30,
+      "zero_days": 0,
+      "missing_days": 0,
+      "change": {
+        "value": 5.145864448699933,
+        "unit": "%",
+        "display": "+5.15",
+        "display_unit": "%"
+      }
+    },
+    {
+      "facility_id": "SB-PV02",
+      "name": "신보령 #2 태양광",
+      "hq": "신보령",
+      "capacity": {
+        "value": 1135,
+        "unit": "kW",
+        "display": "1,135",
+        "display_unit": "kW"
+      },
+      "capacity_record_date": "2025-04-30",
+      "generation": {
+        "value": 152.638194,
+        "unit": "MWh",
+        "display": "152.638",
+        "display_unit": "MWh"
+      },
+      "capacity_factor": {
+        "value": 19.26,
+        "unit": "%",
+        "display": "19.26",
+        "display_unit": "%"
+      },
+      "days_recorded": 30,
+      "days_expected": 30,
+      "zero_days": 0,
+      "missing_days": 0,
+      "change": {
+        "value": 5.312724121637746,
+        "unit": "%",
+        "display": "+5.31",
+        "display_unit": "%"
+      }
+    }
+  ],
+  "hq_table": [
+    {
+      "hq": "보령",
+      "facility_ids": [
+        "BR-PV01",
+        "BR-PV03",
+        "BR-PV04",
+        "BR-PV05"
+      ],
+      "compare_facility_ids": null,
+      "generation": {
+        "value": 371.068713,
+        "unit": "MWh",
+        "display": "371.069",
+        "display_unit": "MWh"
+      },
+      "prev_generation": {
+        "value": 361.502427,
+        "unit": "MWh",
+        "display": "361.502",
+        "display_unit": "MWh"
+      },
+      "change": {
+        "value": 2.6462577525101727,
+        "unit": "%",
+        "display": "+2.65",
+        "display_unit": "%"
+      },
+      "ytd_generation": {
+        "value": 1211.0743799999998,
+        "unit": "MWh",
+        "display": "1,211.074",
+        "display_unit": "MWh"
+      },
+      "share": {
+        "value": 42.3,
+        "unit": "%",
+        "display": "42.30",
+        "display_unit": "%"
+      }
+    },
+    {
+      "hq": "신보령",
+      "facility_ids": [
+        "SB-PV01",
+        "SB-PV02"
+      ],
+      "compare_facility_ids": null,
+      "generation": {
+        "value": 506.162287,
+        "unit": "MWh",
+        "display": "506.162",
+        "display_unit": "MWh"
+      },
+      "prev_generation": {
+        "value": 481.160573,
+        "unit": "MWh",
+        "display": "481.161",
+        "display_unit": "MWh"
+      },
+      "change": {
+        "value": 5.196126907098031,
+        "unit": "%",
+        "display": "+5.20",
+        "display_unit": "%"
+      },
+      "ytd_generation": {
+        "value": 1651.98562,
+        "unit": "MWh",
+        "display": "1,651.986",
+        "display_unit": "MWh"
+      },
+      "share": {
+        "value": 57.699999999999996,
+        "unit": "%",
+        "display": "57.70",
+        "display_unit": "%"
+      }
+    }
+  ],
+  "trend_13m": [
+    {
+      "month": "2024-04",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 802.114,
+        "unit": "MWh",
+        "display": "802.114",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 99710791.34,
+        "unit": "원",
+        "display": "9,971.1",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-05",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 951.338,
+        "unit": "MWh",
+        "display": "951.338",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 123340971.7,
+        "unit": "원",
+        "display": "12,334.1",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-06",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 902.765,
+        "unit": "MWh",
+        "display": "902.765",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 118280270.30000001,
+        "unit": "원",
+        "display": "11,828.0",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-07",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 640.229,
+        "unit": "MWh",
+        "display": "640.229",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 88844578.33000001,
+        "unit": "원",
+        "display": "8,884.5",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-08",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 861.904,
+        "unit": "MWh",
+        "display": "861.904",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 129139076.32000001,
+        "unit": "원",
+        "display": "12,913.9",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-09",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 744.381,
+        "unit": "MWh",
+        "display": "744.381",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 104302665.72,
+        "unit": "원",
+        "display": "10,430.3",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-10",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 571.026,
+        "unit": "MWh",
+        "display": "571.026",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 71361119.22,
+        "unit": "원",
+        "display": "7,136.1",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-11",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 540.837,
+        "unit": "MWh",
+        "display": "540.837",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 63472630.32,
+        "unit": "원",
+        "display": "6,347.3",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2024-12",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 396.552,
+        "unit": "MWh",
+        "display": "396.552",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 50124172.800000004,
+        "unit": "원",
+        "display": "5,012.4",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2025-01",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 461.919,
+        "unit": "MWh",
+        "display": "461.919",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 56852990.519999996,
+        "unit": "원",
+        "display": "5,685.3",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2025-02",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 681.247,
+        "unit": "MWh",
+        "display": "681.247",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 83418695.15,
+        "unit": "원",
+        "display": "8,341.9",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2025-03",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 842.663,
+        "unit": "MWh",
+        "display": "842.663",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 97925867.22999999,
+        "unit": "원",
+        "display": "9,792.6",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    },
+    {
+      "month": "2025-04",
+      "available": true,
+      "reason": null,
+      "generation": {
+        "value": 877.231,
+        "unit": "MWh",
+        "display": "877.231",
+        "display_unit": "MWh"
+      },
+      "settlement": {
+        "value": 114513734.74,
+        "unit": "원",
+        "display": "11,451.4",
+        "display_unit": "만 원"
+      },
+      "facility_count": 6,
+      "composition_changed": false
+    }
+  ],
+  "settlement_change": {
+    "facility_basis": "all",
+    "facility_ids": [
+      "BR-PV01",
+      "BR-PV03",
+      "BR-PV04",
+      "BR-PV05",
+      "SB-PV01",
+      "SB-PV02"
+    ],
+    "rows": [
+      {
+        "key": "current",
+        "label": "당월(2025.04)",
+        "settlement": {
+          "value": 114513734.74,
+          "unit": "원",
+          "display": "11,451.4",
+          "display_unit": "만 원"
+        },
+        "generation": {
+          "value": 877.231,
+          "unit": "MWh",
+          "display": "877.231",
+          "display_unit": "MWh"
+        },
+        "unit_price": {
+          "value": 130.54,
+          "unit": "원/kWh",
+          "display": "130.54",
+          "display_unit": "원/kWh"
+        },
+        "smp_daytime_mean": {
+          "value": 129.88,
+          "unit": "원/kWh",
+          "display": "129.88",
+          "display_unit": "원/kWh"
+        }
+      },
+      {
+        "key": "prev_month",
+        "label": "전월(2025.03)",
+        "settlement": {
+          "value": 97925867.22999999,
+          "unit": "원",
+          "display": "9,792.6",
+          "display_unit": "만 원"
+        },
+        "generation": {
+          "value": 842.663,
+          "unit": "MWh",
+          "display": "842.663",
+          "display_unit": "MWh"
+        },
+        "unit_price": {
+          "value": 116.21,
+          "unit": "원/kWh",
+          "display": "116.21",
+          "display_unit": "원/kWh"
+        },
+        "smp_daytime_mean": {
+          "value": 114.62,
+          "unit": "원/kWh",
+          "display": "114.62",
+          "display_unit": "원/kWh"
+        }
+      },
+      {
+        "key": "prev_year_month",
+        "label": "전년 동월(2024.04)",
+        "settlement": {
+          "value": 99710791.34,
+          "unit": "원",
+          "display": "9,971.1",
+          "display_unit": "만 원"
+        },
+        "generation": {
+          "value": 802.114,
+          "unit": "MWh",
+          "display": "802.114",
+          "display_unit": "MWh"
+        },
+        "unit_price": {
+          "value": 124.31,
+          "unit": "원/kWh",
+          "display": "124.31",
+          "display_unit": "원/kWh"
+        },
+        "smp_daytime_mean": {
+          "value": 126.05,
+          "unit": "원/kWh",
+          "display": "126.05",
+          "display_unit": "원/kWh"
+        }
+      }
+    ],
+    "ratios": {
+      "to": "prev_month",
+      "settlement": {
+        "value": 1.169392091989748,
+        "unit": "배",
+        "display": "1.1694",
+        "display_unit": "배"
+      },
+      "generation": {
+        "value": 1.0410223303977983,
+        "unit": "배",
+        "display": "1.0410",
+        "display_unit": "배"
+      },
+      "unit_price": {
+        "value": 1.1233112468806472,
+        "unit": "배",
+        "display": "1.1233",
+        "display_unit": "배"
+      }
+    },
+    "relation_text": "추정 정산액 비 1.1694 ≈ 발전량 비 1.0410 × 추정 정산단가 비 1.1233 (당월 ÷ 전월). 세 지표의 산술 관계이며, 원인별 기여율이 아닙니다.",
+    "footnote": "추정 정산단가 = Σ(일별 발전량 × 일별 SMP 주간평균) ÷ Σ(일별 발전량)이며, 분자와 분모는 같은 행을 씁니다. 월 정산액을 \"월 발전량 × 월 평균 SMP\"로 계산하지 않습니다. 추정 정산액(주간 SMP 기준 근사)은 실제 정산(시간별 발전량 × 시간별 가격, 기타 요금)과 다른 근사치입니다."
+  },
+  "smp": {
+    "label": "SMP 주간평균(06~18시) · 월평균(날짜별 단순평균)",
+    "current": {
+      "value": 129.88,
+      "unit": "원/kWh",
+      "display": "129.88",
+      "display_unit": "원/kWh"
+    },
+    "compare": [
+      {
+        "to": "prev_month",
+        "value": {
+          "value": 114.62,
+          "unit": "원/kWh",
+          "display": "114.62",
+          "display_unit": "원/kWh"
+        }
+      }
+    ]
+  },
+  "checks": {
+    "note": "각 항목은 서로 겹칠 수 있어 합산하지 않습니다.",
+    "alerts": {
+      "by_level": {
+        "확인 요청": 1,
+        "정보": 6
+      },
+      "items": [
+        {
+          "alert_id": "EXAMPLE-MISSING_ROW-BR-PV03-20250417",
+          "type": "MISSING_ROW",
+          "type_label": "발전량 행 누락",
+          "level": "확인 요청",
+          "facility_id": "BR-PV03",
+          "start": "2025-04-17",
+          "end": "2025-04-17",
+          "days_in_period": 1,
+          "days_total": 1
+        },
+        {
+          "alert_id": "EXAMPLE-UNIT_CORRECTED-BR-PV01",
+          "type": "UNIT_CORRECTED",
+          "type_label": "2025년 상반기 단위 불일치 구간 보정",
+          "level": "정보",
+          "facility_id": "BR-PV01",
+          "start": "2025-01-01",
+          "end": "2025-06-30",
+          "days_in_period": 30,
+          "days_total": 181
+        },
+        {
+          "alert_id": "EXAMPLE-UNIT_CORRECTED-BR-PV03",
+          "type": "UNIT_CORRECTED",
+          "type_label": "2025년 상반기 단위 불일치 구간 보정",
+          "level": "정보",
+          "facility_id": "BR-PV03",
+          "start": "2025-01-01",
+          "end": "2025-06-30",
+          "days_in_period": 30,
+          "days_total": 181
+        },
+        {
+          "alert_id": "EXAMPLE-UNIT_CORRECTED-BR-PV04",
+          "type": "UNIT_CORRECTED",
+          "type_label": "2025년 상반기 단위 불일치 구간 보정",
+          "level": "정보",
+          "facility_id": "BR-PV04",
+          "start": "2025-01-01",
+          "end": "2025-06-30",
+          "days_in_period": 30,
+          "days_total": 181
+        },
+        {
+          "alert_id": "EXAMPLE-UNIT_CORRECTED-BR-PV05",
+          "type": "UNIT_CORRECTED",
+          "type_label": "2025년 상반기 단위 불일치 구간 보정",
+          "level": "정보",
+          "facility_id": "BR-PV05",
+          "start": "2025-01-01",
+          "end": "2025-06-30",
+          "days_in_period": 30,
+          "days_total": 181
+        },
+        {
+          "alert_id": "EXAMPLE-UNIT_CORRECTED-SB-PV01",
+          "type": "UNIT_CORRECTED",
+          "type_label": "2025년 상반기 단위 불일치 구간 보정",
+          "level": "정보",
+          "facility_id": "SB-PV01",
+          "start": "2025-01-01",
+          "end": "2025-06-30",
+          "days_in_period": 30,
+          "days_total": 181
+        },
+        {
+          "alert_id": "EXAMPLE-UNIT_CORRECTED-SB-PV02",
+          "type": "UNIT_CORRECTED",
+          "type_label": "2025년 상반기 단위 불일치 구간 보정",
+          "level": "정보",
+          "facility_id": "SB-PV02",
+          "start": "2025-01-01",
+          "end": "2025-06-30",
+          "days_in_period": 30,
+          "days_total": 181
+        }
+      ]
+    },
+    "missing_rows": {
+      "facility_days": 1,
+      "items": [
+        {
+          "facility_id": "BR-PV03",
+          "date": "2025-04-17"
+        }
+      ]
+    },
+    "zero_records": {
+      "facility_days": 0,
+      "items": []
+    },
+    "low_days": [],
+    "low_efficiency": {
+      "status": "not_applied",
+      "label": "효율 저하일 탐지(원인 미확인): 미적용 · 기능 적용 전",
+      "facility_days": null
+    },
+    "capacity_changes": {
+      "count": 0,
+      "items": []
+    }
+  },
+  "limits": {
+    "caveats": [
+      {
+        "code": "UNIT_CORRECTED_2025H1",
+        "text": "2025-01-01~2025-06-30 발전량은 2025년 상반기 단위 불일치 구간 보정값(원본 ÷1,000)입니다."
+      },
+      {
+        "code": "ESTIMATED_SETTLEMENT",
+        "text": "추정 정산액은 일별 발전량 × 일별 SMP 주간평균(06~18시)의 합이며, 실제 정산과 다른 근사치입니다."
+      },
+      {
+        "code": "CAPACITY_FACTOR_SIMPLE",
+        "text": "이용률 = 발전량 ÷ 설비용량 ÷ 24이며, 방위·경사·인버터 손실을 반영하지 않습니다. 평균 이용률은 설비-일 단순평균입니다."
+      },
+      {
+        "code": "ZERO_OR_MISSING_DAYS",
+        "text": "계산에 쓴 기간에 발전량 0 기록 또는 행이 없는 날이 있습니다. 행이 없는 날은 보간하지 않았고, 원인은 제공 데이터로 확인할 수 없습니다."
+      }
+    ],
+    "fixed": [
+      "추정 정산액(주간 SMP 기준 근사)은 실제 정산과 다른 근사치입니다.",
+      "설비 고장 이력·정비 기록·실제 정산 실적은 제공 데이터에 없습니다.",
+      "행이 없는 날은 보간하지 않으며, 0 기록과 구분합니다.",
+      "원인은 판정하지 않습니다(과거 일별 데이터 분석)."
+    ],
+    "partial_weather_days": []
+  },
+  "footnotes": [
+    "일평균 발전량은 날짜별 설비 합계의 평균이며, 누락 영향을 보정한 값이 아닙니다.",
+    "표시값 반올림으로 합계와 다를 수 있습니다."
+  ],
+  "sources": {
+    "files": [
+      {
+        "file": "01_보령태양광_발전량_일별.csv",
+        "use": "발전량·용량·이용률(단위 보정 완료)"
+      },
+      {
+        "file": "03_SMP_육지_일별집계_시간별포함.csv",
+        "use": "SMP 주간평균(06~18시)"
+      },
+      {
+        "file": "04_통합_설비일별_발전x기상xSMP.csv",
+        "use": "추정정산액 행별 대조"
+      }
+    ],
+    "attribution": "본 프로젝트는 한국중부발전·기상청·한국전력거래소가 공개한 데이터를 활용하여, ㈜에임위드의 멘토링으로 수행한 경기AI멤버십 채용연계교육 PoC입니다."
+  },
+  "verification": [
+    {
+      "check": "input_check",
+      "label": "입력 검사(중복·SMP 값·결합키·행 수)",
+      "result": "pass",
+      "detail": {
+        "rows": 179,
+        "duplicate_keys": 0,
+        "smp_missing_days": 0
+      }
+    },
+    {
+      "check": "row_check_04",
+      "label": "04 행별 대조(짝수 반올림 정확 일치)",
+      "result": "pass",
+      "detail": {
+        "rows": 179,
+        "mismatched": 0,
+        "max_abs_diff_won": 0
+      }
+    },
+    {
+      "check": "aggregate_check",
+      "label": "집계 연결 검사(행·설비·본문 합계, 차이 0.01원 미만)",
+      "result": "pass",
+      "detail": {
+        "max_abs_diff_won": 0.0
+      }
+    },
+    {
+      "check": "csv_hash",
+      "label": "제공 CSV 해시 대조",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "check": "future_data_block",
+      "label": "미래 자료 차단",
+      "result": "not_applicable",
+      "detail": {
+        "reason": "일반 모드(공개 상한 고정)"
+      }
+    },
+    {
+      "check": "duplicate_key",
+      "label": "동시 생성 중복(고유 키)",
+      "result": "not_applicable",
+      "detail": {
+        "reason": "수동 생성"
+      }
+    }
+  ],
+  "review_box": {
+    "print_only": true,
+    "title": "경영진 확인·결정 요청(인쇄용 · 담당자 기입 · 앱에 저장하지 않음)"
+  }
+}
