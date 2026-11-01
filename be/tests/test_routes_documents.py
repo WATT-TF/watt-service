@@ -143,6 +143,22 @@ def test_detail_and_bad_id():
     assert c.get("/api/documents/1").status_code == 404 and c.get("/api/documents/doc_9").status_code == 404
 
 
+def test_detail_answer_scope_reads_saved_scope():
+    """설비 2기 이상(figures 에 ALL): 조건으로 물었으면 그 설비, 질문 글에만 썼으면 모름(null)."""
+    several = {"status": "answered", "figures": [{"facility_id": "ALL", "period_start": "2025-07-01",
+                                                  "period_end": "2025-07-31"}]}  # fmt: skip
+    scope = {"facility_ids": ["XA-PV01", "XC-PV03"], "period": {"start": "2025-07-01", "end": "2025-07-31"}}
+    rows = FakeHistory({"scoped": qrow("scoped", answer=several, scope=scope), "free": qrow("free", answer=several)})
+    docs = FakeDocs()
+    c = client(docs, history=rows)
+    c.post("/api/documents/scraps", json={"source": {"type": "queries", "query_ids": ["scoped", "free"]}})
+    assert c.get("/api/documents/doc_1").json()["answer_scope"]["facility_ids"] == ["XA-PV01", "XC-PV03"]
+    assert c.get("/api/documents/doc_2").json()["answer_scope"] == {
+        "facility_ids": None,
+        "period": {"start": "2025-07-01", "end": "2025-07-31"},
+    }
+
+
 def test_delete_rules_other_auto_and_already_deleted():
     docs = FakeDocs()
     client(docs, history=history()).post("/api/documents/scraps", json={"source": {"type": "queries", "query_ids": ["ok"]}})  # fmt: skip
