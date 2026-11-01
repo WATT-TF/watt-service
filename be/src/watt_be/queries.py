@@ -88,6 +88,18 @@ def validate(body: QueryRequest) -> None:
             _check_period(ref.start, ref.end, f"references[{n}]")
 
 
+def check_contexts(contexts: Mapping[int, RefContext]) -> None:
+    """설비를 모르는 참고 문서는 넘기지 않는다. 설비 없이 넘기면 ai 가 전체 설비로 계산해 다른 범위의 숫자가 나온다."""
+    unknown = [n + 1 for n, ctx in sorted(contexts.items()) if not ctx.facilities_known]
+    if unknown:
+        raise QueryInputError(
+            422,
+            "reference_scope_unknown",
+            f"references[{unknown[0]}]: 이 문서가 다룬 설비를 알 수 없어 참고로 쓸 수 없습니다. "
+            "조건에서 설비를 선택해 다시 질문해 주세요",
+        )
+
+
 def _span(start: date | None, end: date | None) -> str:
     return f"{start.isoformat()}~{end.isoformat()}" if start and end else ""
 
@@ -162,7 +174,7 @@ def result(row: StoredRecord, titles: Mapping[int, tuple[str, bool]] | None = No
         "error": {"error_code": row.error_code, "message": message} if state == "failed" else None,
         "document_ids": list(row.document_ids),
         "data_scope": question_scope(),
-        "answer_scope": answer_scope(row.answer) if state == "done" else None,
+        "answer_scope": answer_scope(row.answer, row.scope) if state == "done" else None,
     }
 
 

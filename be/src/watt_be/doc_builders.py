@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import ref_context
@@ -134,7 +134,13 @@ def ref_doc_numbers(refs: list[Mapping[str, Any]] | None) -> list[int]:
     return [n for n in numbers if n is not None]
 
 
-def detail(doc: StoredDocument, user: User, titles: Mapping[int, tuple[str, bool]]) -> dict[str, Any]:
+def detail(
+    doc: StoredDocument,
+    user: User,
+    titles: Mapping[int, tuple[str, bool]],
+    scopes: Sequence[Mapping[str, Any] | None] = (),
+) -> dict[str, Any]:
+    """문서 1건. scopes = 질문 문서의 source.query_ids 마다 저장된 질의 조건(설비를 거기서 읽는다)."""
     saved = doc.data_basis or {}
     return list_item(doc, user) | {
         "data_basis": saved.get("data_basis"),
@@ -143,5 +149,5 @@ def detail(doc: StoredDocument, user: User, titles: Mapping[int, tuple[str, bool
         "references": [ref_status(r, titles) for r in doc.ref_docs or []],
         "footer": doc.footer,
         "body": doc.body,
-        "answer_scope": ref_context.scope_of(ref_context.from_document(doc)),
+        "answer_scope": ref_context.scope_of(ref_context.from_document(doc, scopes)),
     }

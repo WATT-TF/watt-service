@@ -394,11 +394,19 @@
         "description": "화면에 보일 대상 범위(답·문서가 다룬 설비·기간). 질문 답은 figures 에서 be 가 뽑는다.",
         "properties": {
           "facility_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Facility Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "[] = 전체 설비. null = 다룬 설비를 모름(설비 2기 이상을 질문 글에만 쓴 답 등)",
+            "title": "Facility Ids"
           },
           "period": {
             "anyOf": [
@@ -627,7 +635,7 @@
         "properties": {
           "answer_scope": {
             "$ref": "#/components/schemas/AnswerScope",
-            "description": "문서가 다룬 설비·기간. 질문 스크랩은 답의 figures, 알림은 알림 설비·기간"
+            "description": "문서가 다룬 설비·기간. 질문 스크랩은 원래 질의의 조건(없으면 답의 figures), 알림은 알림 설비·기간"
           },
           "author": {
             "$ref": "#/components/schemas/Author"
@@ -1903,7 +1911,7 @@
                 "type": "null"
               }
             ],
-            "description": "답이 다룬 설비·기간(figures 기준). state=done 일 때만"
+            "description": "답이 다룬 설비·기간(설비는 조건, 없으면 figures). state=done 일 때만"
           },
           "blocked": {
             "anyOf": [
