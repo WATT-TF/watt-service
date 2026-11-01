@@ -957,9 +957,9 @@ uv run --with transformers --with jinja2 python -m watt_ai.ext.finetune.rerender
 - 병합 충돌: 이 브랜치와 `origin/main` 사이에서 확인된 충돌은 `docs/decisions/README.md` 한 곳(`merge-tree` 기준, 실제 병합은 해 보지 않음).
 - 약점으로 남긴 것: 조건부 순위(`get_daily_ranking`) Mistral 94%·Qwen e4 83%, 기간 부분 겹침 질의의 거부 판단. 보강안(e5)은 조건부 순위 학습 템플릿을 늘리되 `rk_conditional`은 홀드아웃으로 유지하고, 순위가 늘 때 SMP 샘플이 밀리지 않게 함께 늘린다. 실행하지 않았다.
 
-- **rule-auditor 점검(2026-11-01, 읽기 전용, 위반 0·의심 4):** (S1) 멘토 허용(2026-11-01, 조건 4개): [DEC-20261101-01](../../docs/decisions/DEC-20261101-01-없는-설비-거부-합성샘플-허용.md)(제안). 조건 3(누출 검사 최대 유사도 재기록)은 미실행. (S2) `gh_*`·`kn_*` 문장이 공개 질문에 가까울 수 있음 — 유사도 필터 임계값 0.8, 손 계산 추정 0.73~0.76이라 실측이 필요하다:
+- **rule-auditor 점검(2026-11-01, 읽기 전용, 위반 0·의심 4):** (S1) 멘토 허용(2026-11-01, 조건 4개): [DEC-20261101-01](../../docs/decisions/DEC-20261101-01-없는-설비-거부-합성샘플-허용.md)(제안). 조건 3(누출 검사 최대 유사도): `summary.json` 기록값 0.76, passed True(기준 0.8 미만, 생성 시 검사). (S2) `gh_*`·`kn_*` 문장이 공개 질문에 가까울 수 있음 — 유사도 필터 임계값 0.8, 손 계산 추정 0.73~0.76이라 실측이 필요하다:
   `python3 -c "import json; from watt_ai.eval.leakage_synthetic import audit_synthetic_questions as a; q=[json.loads(l)['messages'][1]['content'] for l in open('out/finetune_e4v2/train.jsonl')]; p=[json.loads(l) for l in open('<공개 질문 jsonl>')]; r=a(q,p); print(r['max_similarity'], r['passed'])"`
-  (생성 환경에서, 제공 데이터가 있어야 한다. 결과는 미실행). (S3) `gh_*`의 `refuse.requested`에 "상위 5일" 같은 숫자가 든 자유 문장이 학습 라벨로 들어가 있다. 현재 `origin/main`의 `core/`는 이 값을 읽지 않지만,
+  (결과: 최대 유사도 0.76, passed True — 2026-11-01 `summary.json` 기록값, 별도 재실행은 하지 않음). (S3) `gh_*`의 `refuse.requested`에 "상위 5일" 같은 숫자가 든 자유 문장이 학습 라벨로 들어가 있다. 현재 `origin/main`의 `core/`는 이 값을 읽지 않지만,
   LLM 계획기를 연결하면 `requested`가 `figures`·`answer_summary`로 흘러가지 않도록 막아야 한다(규칙 1). 학습 라벨을 바꾸면 e4v2 해시를 재현할 수 없어 생성 코드는 그대로 두었다.
   (S4) `extras.py` 테스트는 `test_finetune_extras.py`로 분리했다. (프로필) Mistral `unverified` 중 서빙 파서·GPU 메모리는 실측으로 확인되어 뺐다.
 
