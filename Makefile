@@ -12,8 +12,8 @@ STAMP := $(shell date +%Y%m%dT%H%M%S)
 SCORE_OUT ?= out/score-$(STAMP)
 
 .PHONY: help sync sync-all check lint format test public score verify-data agent-build compose-one \
-	config up up-all down db-up db-init db-psql db-prepare db-grants db-replay-init db-load db-verify smoke \
-	storage-init storage-check embed-build embed-up embed-check llm-check
+	config up up-all down db-up db-init db-app-schema user-add user-disable db-psql db-prepare db-grants db-replay-init db-load db-verify smoke \
+	storage-init storage-check embed-build embed-up embed-check llm-check ext-check
 
 help:
 	@echo "make sync         채점 경로만 설치 (평가자 환경과 같음)"
@@ -31,6 +31,9 @@ help:
 	@echo "make up / down    확장 경로 서비스(api·web·postgres·minio) 기동·중지 (+ 버킷 준비)"
 	@echo "make up-all       통합 서버용: 위 + embed (KURE-v1 모델 폴더 EMBED_MODEL_DIR 필요)"
 	@echo "make db-init      서비스 스키마(app·rag·lg)·계정 3개·권한 생성 (반복 실행 안전)"
+	@echo "make db-app-schema 사용자·질의 이력 표(app.users·app.qa_history) 생성 (db-init 뒤, 반복 실행 안전)"
+	@echo "make user-add LOGIN=… NAME=… [TEAM=…]  로그인 사용자 추가·비밀번호 변경(비밀번호 입력, app.users)"
+	@echo "make user-disable LOGIN=…  사용자 막기(active=false, 기존 로그인 끊김)"
 	@echo "make db-psql      관리자(watt)로 대상 DB 접속"
 	@echo "make db-prepare   데이터 스키마 4개를 watt_loader 소유로 준비"
 	@echo "make db-grants    권한 점검 → watt_app·watt_readonly 에 데이터 읽기 권한 → 권한 점검"
@@ -41,6 +44,7 @@ help:
 	@echo "make storage-init MinIO 버킷(docs·reports·raw) 생성·버전 관리"
 	@echo "make embed-up     임베딩 서비스 기동 · make embed-check 확인"
 	@echo "make llm-check    컨테이너에서 도커 밖 Ollama 연결 확인"
+	@echo "make ext-check    api 의 DB·확장 LLM 연결 점검 (/api/health/deps, make up 뒤)"
 
 sync:
 	$(UV) sync
@@ -125,6 +129,15 @@ db-up:
 db-init: db-up
 	$(COMPOSE) run --rm --no-deps db-init
 
+db-app-schema: db-up
+	$(PSQL_ADMIN) -f /work/infra/db/app_schema.sql
+
+user-add: db-up
+	COMPOSE="$(COMPOSE)" bash infra/scripts/user_admin.sh add "$(LOGIN)" "$(NAME)" "$(TEAM)"
+
+user-disable: db-up
+	COMPOSE="$(COMPOSE)" bash infra/scripts/user_admin.sh disable "$(LOGIN)"
+
 db-psql:
 	$(COMPOSE) --profile app exec postgres sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
@@ -175,9 +188,18 @@ embed-check: agent-build embed-up
 llm-check: agent-build
 	$(COMPOSE) run --rm --no-deps llm-check
 
+ext-check:
+	$(COMPOSE) --profile app exec -T api python -c "import json, urllib.request; \
+	r = json.load(urllib.request.urlopen('http://localhost:8000/api/health/deps', timeout=10)); \
+	print(json.dumps(r, ensure_ascii=False, indent=2)); raise SystemExit(r['status'] != 'ok')"
+
 # ── 개발 서버 ────────────────────────────────────────────────────────────────
 .PHONY: api web openapi
+# 호스트 개발 서버도 compose api 와 같이 확장 값(EXT_LLM_*)을 LLM_* 로 넘긴다. 잠정 기본값은 x-ext-llm-env 와 같게 둔다
 api:
+	EXT_LLM_BASE_URL=$${EXT_LLM_BASE_URL:-http://localhost:11434/v1} EXT_LLM_MODEL=$${EXT_LLM_MODEL:-qwen3.5:9b}; \
+	LLM_BASE_URL=$$EXT_LLM_BASE_URL LLM_MODEL=$$EXT_LLM_MODEL LLM_API_KEY=$${EXT_LLM_API_KEY:-ollama} \
+	EXT_LLM_BASE_URL=$$EXT_LLM_BASE_URL EXT_LLM_MODEL=$$EXT_LLM_MODEL \
 	$(UV) run --package watt-be uvicorn watt_be.app:app --reload
 
 web:

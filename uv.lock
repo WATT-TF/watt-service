@@ -560,6 +560,7 @@ version = "0.1.0"
 source = { editable = "be" }
 dependencies = [
     { name = "fastapi" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "uvicorn", extra = ["standard"] },
     { name = "watt-ai" },
     { name = "watt-contracts" },
@@ -568,6 +569,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<3.3" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30,<1" },
     { name = "watt-ai", editable = "ai" },
     { name = "watt-contracts", editable = "contracts" },

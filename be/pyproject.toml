@@ -8,6 +8,8 @@ dependencies = [
   "watt-ai",
   "fastapi>=0.115,<1",
   "uvicorn[standard]>=0.30,<1",
+  # 질의 이력 DB(app). be 이미지에만 들어간다(채점 이미지·평가자 uv sync와 무관)
+  "psycopg[binary]>=3.2,<3.3",
 ]
 
 [build-system]
