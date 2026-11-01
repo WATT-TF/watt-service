@@ -1,0 +1,29 @@
+# Mistral-Nemo-Instruct-2407 — 비중국 모델 후보(Apache-2.0). GPU(vLLM) 서빙용. RNGD는 furiosa-llm에 mistral 파서가 없어 제외.
+# 병합본(HF 형식)은 --tokenizer-mode mistral·--load-format mistral을 쓰지 않는다(mistral 형식 파일이 없다).
+name = "mistral-nemo-12b"
+hf_id = "mistralai/Mistral-Nemo-Instruct-2407"
+fp8_reference = ""
+# 2026-11-01 실측으로 확인되어 뺀 항목: HF 형식 병합본에서 vLLM mistral 파서가 호출을 읽는다(smoke tool_calls 20/20),
+# H100 80GB에서 batch 4 LoRA 학습이 메모리에 들어간다.
+unverified = [
+  "render.call_format: [TOOL_CALLS] 바로 뒤에 JSON이 오는지(v2는 공백이 있었다)와 id 필드 유무 — 학습 완료문은 id 없이 만든다",
+  "render.end_of_turn: </s>",
+  "render.template_renders_tool_calls: 템플릿의 호출 id 규칙(9자 영숫자) 때문에 전체 대조를 끈다 — 프롬프트만 대조",
+  "render.parallel_calls: 템플릿이 한 응답에 호출 여러 개를 표현하는지 — 모델 카드·템플릿으로 확인",
+]
+
+[render]
+mode = "chat_template"
+call_format = "mistral"
+end_of_turn = "</s>"
+template_suffix = ""
+parallel_calls = true
+template_renders_tool_calls = false
+thinking_kwarg = ""
+
+[render.template_kwargs]
+
+[serve]
+tool_call_parser = "mistral"
+reasoning_parser = ""
+chat_template = ""

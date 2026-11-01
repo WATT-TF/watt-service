@@ -139,6 +139,7 @@ def test_detail_and_bad_id():
     c.post("/api/documents/scraps", json={"source": {"type": "queries", "query_ids": ["ok"]}})
     out = c.get("/api/documents/doc_1").json()
     assert out["body"] == ANSWER and out["footer"]["query_ids"] == ["ok"] and out["data_basis"]["mode"] == "normal"
+    assert set(out["answer_scope"]) == {"facility_ids", "period"}
     assert c.get("/api/documents/1").status_code == 404 and c.get("/api/documents/doc_9").status_code == 404
 
 

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from watt_be.documents import StoredDocument
 from watt_be.queries import QueryRequest, agent_question
-from watt_be.ref_context import RefContext, from_alert, from_document, line
+from watt_be.ref_context import RefContext, answer_scope, from_alert, from_document, line, scope_of
 
 ALERT = {"alert_id": "ZERO_GEN-XA-PV01-2025-01-05", "type_label": "발전량 0 기록", "facility": {"id": "XA-PV01"},
          "period": {"start": "2025-01-05", "end": "2025-01-07"}}  # fmt: skip
@@ -45,6 +45,23 @@ def test_alarm_scrap_and_other_documents():
     smp = doc(category="smp", format="report", source={"start": "2025-03-01", "end": "2025-03-31"})
     assert from_document(smp) == RefContext("보고서", (), "2025-03-01", "2025-03-31")
     assert from_document(doc(body={})) == RefContext("스크랩")
+
+
+def test_answer_scope_from_figures():
+    figures = [
+        {"facility_id": "XB-PV02", "period_start": "2025-02-01", "period_end": "2025-02-28"},
+        {"facility_id": "ALL", "period_start": "2025-01-01", "period_end": "2025-01-31"},
+    ]
+    assert answer_scope({"figures": figures}) == {
+        "facility_ids": ["XB-PV02"],
+        "period": {"start": "2025-01-01", "end": "2025-02-28"},
+    }
+    assert answer_scope({"status": "refused", "figures": []}) == {"facility_ids": [], "period": None}
+    assert answer_scope(None) is None
+
+
+def test_scope_of_needs_both_dates():
+    assert scope_of(RefContext("x", ("XA-PV01",), "2025-01-01", None)) == {"facility_ids": ["XA-PV01"], "period": None}
 
 
 def test_agent_question_uses_contexts_by_position():

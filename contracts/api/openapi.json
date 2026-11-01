@@ -383,6 +383,34 @@
         "title": "AlarmSummary",
         "type": "object"
       },
+      "AnswerScope": {
+        "description": "화면에 보일 대상 범위(답·문서가 다룬 설비·기간). 질문 답은 figures 에서 be 가 뽑는다.",
+        "properties": {
+          "facility_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Facility Ids",
+            "type": "array"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScopePeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "facility_ids",
+          "period"
+        ],
+        "title": "AnswerScope",
+        "type": "object"
+      },
       "AskRequest": {
         "properties": {
           "query_id": {
@@ -590,6 +618,10 @@
       },
       "DocumentDetail": {
         "properties": {
+          "answer_scope": {
+            "$ref": "#/components/schemas/AnswerScope",
+            "description": "문서가 다룬 설비·기간. 질문 스크랩은 답의 figures, 알림은 알림 설비·기간"
+          },
           "author": {
             "$ref": "#/components/schemas/Author"
           },
@@ -724,7 +756,8 @@
           "source",
           "references",
           "footer",
-          "body"
+          "body",
+          "answer_scope"
         ],
         "title": "DocumentDetail",
         "type": "object"
@@ -1854,6 +1887,17 @@
             "description": "06 답 원본(state=done)",
             "title": "Answer"
           },
+          "answer_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "답이 다룬 설비·기간(figures 기준). state=done 일 때만"
+          },
           "blocked": {
             "anyOf": [
               {
@@ -1940,7 +1984,8 @@
           "blocked",
           "error",
           "document_ids",
-          "data_scope"
+          "data_scope",
+          "answer_scope"
         ],
         "title": "QueryResult",
         "type": "object"
@@ -2201,6 +2246,24 @@
           "avg_retry"
         ],
         "title": "RetryPass",
+        "type": "object"
+      },
+      "ScopePeriod": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "ScopePeriod",
         "type": "object"
       },
       "ScrapRequest": {

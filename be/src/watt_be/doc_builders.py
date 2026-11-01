@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from . import ref_context
 from .basis import question_scope
 from .documents import NewDocument, StoredDocument
 from .history import StoredRecord
@@ -142,4 +143,5 @@ def detail(doc: StoredDocument, user: User, titles: Mapping[int, tuple[str, bool
         "references": [ref_status(r, titles) for r in doc.ref_docs or []],
         "footer": doc.footer,
         "body": doc.body,
+        "answer_scope": ref_context.scope_of(ref_context.from_document(doc)),
     }

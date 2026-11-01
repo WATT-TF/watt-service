@@ -1,7 +1,7 @@
 """ai 영역과의 경계. 백엔드는 이 인터페이스로만 질의응답을 부른다.
 
 - InProcessAgent: 같은 프로세스에서 watt_ai.core 규칙 기반 해석기를 부른다(LLM 없음, meta.model=none).
-- ExtAgent: 확장 LLM 계획기(watt_ai.ext.devcore) + core.pipeline. 확장 LLM 에 닿지 못하면 InProcessAgent 로 답한다.
+- ExtAgent: 확장 LLM 계획기(watt_ai.ext.devcore) + core.pipeline. 1단계 계획이 실패하면 InProcessAgent 로 답한다.
 ai 를 별도 서비스로 떼어내면 같은 인터페이스의 HTTP 어댑터만 추가하면 된다(라우터·화면은 그대로).
 """
 
@@ -50,12 +50,19 @@ class InProcessAgent:
             raise AgentFailure(exc.code, exc.message) from exc
 
 
+# 규칙 해석기로 넘기는 1단계 계획 실패(DEC-20261027-03 "예비 경로 발동 조건"):
+# 접속 실패·시간 초과(llm_error), 형식 불량·빈 계획(no_calls), 재계획 1회 뒤에도 도구 오류(tool_error).
+# not_implemented 도구 오류는 바로 차단이어야 하지만 지금 도구는 모두 구현돼 있어 생기지 않는다(테스트가 지킨다).
+# 06 스키마·숫자 추적 실패(schema_invalid·not_traceable)는 계획 문제가 아니라 넘기지 않는다.
+FALLBACK_CODES = frozenset({"llm_error", "no_calls", "tool_error"})
+
+
 class ExtAgent:
     """확장 LLM 이 도구 계획을 내고 실행·판정·조립·검증은 core.pipeline 이 한다(답 모양은 규칙 기반과 같다).
 
     요청마다 새로 만든다(계획기가 시도별 응답을 들고 있다). 제공 데이터는 load_frames 가 한 번만 읽는다.
-    확장 LLM 접속 실패·시간 초과(llm_error)면 fallback(규칙 기반)으로 답하고 run_log.fallback 에 이유를 남긴다.
-    계획·도구 오류는 넘기지 않고 AgentFailure 로 낸다(모델 문제를 규칙 기반 답으로 가리지 않게).
+    FALLBACK_CODES 면 fallback(규칙 기반, 문항당 1회)으로 답하고 run_log 에 계획 출처 rules 와 이유를 남긴다.
+    규칙 기반도 실패하면 그 AgentFailure 가 그대로 나간다(차단).
     """
 
     def __init__(self, settings: ExtLLMSettings, prompt_version: str = "", fallback: AgentPort | None = None) -> None:
@@ -78,11 +85,17 @@ class ExtAgent:
             "replans": item.get("replans"),
             "attempts": attempts,
             "tool_errors": item.get("tool_errors"),
-            "timing_ms": {"total": item["latency_ms"], "llm": sum(a["latency_ms"] for a in attempts)},
+            # 화면(L3) 4칸. 지금 잴 수 있는 것은 LLM 계획 시간뿐이고 나머지는 ai 로그(X06)가 오면 채운다
+            "timing_ms": {
+                "plan": sum(a["latency_ms"] for a in attempts),
+                "tools": None,
+                "compose": None,
+                "validate": None,
+            },
         }
         code = item["error_code"]
-        if code == "llm_error":
-            self.run_log |= {"planner": "rule", "fallback": {"error_code": code, "error": item["error"]}}
+        if code in FALLBACK_CODES:
+            self.run_log |= {"planner": "rules", "fallback": {"error_code": code, "error": item["error"]}}
             return self._fallback.ask(query_id, question)
         if code:
             raise AgentFailure(code, item["error"])

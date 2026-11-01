@@ -13,10 +13,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from .basis import PUBLIC_UNTIL, question_scope
+from .basis import DATA_START, PUBLIC_UNTIL, question_scope
 from .doc_builders import ref_status
 from .history import StoredRecord
-from .ref_context import RefContext, line
+from .ref_context import RefContext, answer_scope, line
 
 MAX_REFERENCES = 3
 # AgentFailure 코드 → 결과 상태. 검증을 통과하지 못한 답은 '답변 차단', 나머지는 '시스템 오류'.
@@ -67,6 +67,8 @@ def _check_period(start: date | None, end: date | None, what: str) -> None:
         raise QueryInputError(422, "bad_request", f"{what}: start 가 end 보다 뒤입니다")
     if end > PUBLIC_UNTIL:
         raise QueryInputError(422, "out_of_range", f"{what}: 공개 상한({PUBLIC_UNTIL.isoformat()}) 뒤 기간입니다")
+    if start < DATA_START:
+        raise QueryInputError(422, "out_of_range", f"{what}: 제공 데이터 시작({DATA_START.isoformat()}) 전 기간입니다")
 
 
 def validate(body: QueryRequest) -> None:
@@ -152,6 +154,7 @@ def result(row: StoredRecord, titles: Mapping[int, tuple[str, bool]] | None = No
         "error": {"error_code": row.error_code, "message": message} if state == "failed" else None,
         "document_ids": list(row.document_ids),
         "data_scope": question_scope(),
+        "answer_scope": answer_scope(row.answer) if state == "done" else None,
     }
 
 

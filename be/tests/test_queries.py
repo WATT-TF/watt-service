@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from watt_be.basis import PUBLIC_UNTIL
+from watt_be.basis import DATA_START, PUBLIC_UNTIL
 from watt_be.history import StoredRecord
 from watt_be.queries import QueryInputError, QueryRequest, agent_question, recent_item, refs_json, result, validate
 
@@ -40,6 +40,14 @@ def test_too_many_references():
 
 def test_scope_and_references_together_rejected():
     assert code_of(req(scope={"facility_ids": []}, references=[{"type": "alarm", "id": "A"}])) == "bad_request"
+
+
+def test_period_before_data_start_is_out_of_range():
+    earlier = date(DATA_START.year - 1, 1, 1).isoformat()
+    assert code_of(req(scope={"period": {"start": earlier, "end": "2025-01-31"}})) == "out_of_range"
+    assert code_of(req(references=[{"type": "efos", "start": earlier, "end": "2025-01-31"}])) == "out_of_range"
+    first = DATA_START.isoformat()
+    validate(req(scope={"period": {"start": first, "end": first}}))  # 첫날은 받는다
 
 
 def test_period_after_public_until_is_out_of_range():

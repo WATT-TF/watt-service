@@ -75,6 +75,7 @@ def test_ask_done_saves_conditions_and_returns_saved_row():
     (record,) = store.records
     assert record.question == "합성 질의" and record.scope["period"] == {"start": "2025-01-01", "end": "2025-01-31"}
     assert agent.questions[0].startswith("[조건] 설비 XA-PV01")  # ai 에는 조건을 붙인 문장
+    assert out["answer_scope"] == {"facility_ids": [], "period": None}  # 합성 답에는 figures 가 없다
 
 
 @pytest.mark.parametrize(("code", "state"), [("schema_invalid", "blocked"), ("other_error", "failed")])
@@ -84,6 +85,7 @@ def test_agent_failure_is_200_with_state_and_saved(code, state):
         "/api/queries", json={"question": "q"}
     )
     assert response.status_code == 200 and response.json()["state"] == state
+    assert response.json()["answer_scope"] is None  # 답이 없으면 범위도 없다
     assert store.records[0].error_code == code
 
 
