@@ -34,7 +34,10 @@ watt_ai/core/
 ├─ derived.py        파생 차·비율 figure(같은 종류 호출 정확히 2개, 계산은 data 순수 함수)
 ├─ figures.py        figure 한 줄 타입
 ├─ summary.py        템플릿 요약·거부 대안 문장
-├─ answers.py        06 검증(스키마·수치 추적·caveat)
+├─ answers.py        06 검증 진입점(스키마·수치 추적·caveat 일관성 묶음)
+├─ trace.py          요약 숫자 추적(계산 수치 반올림 일치·기간/설비는 요청 인자·evidence·데이터 기간)
+├─ caveat_check.py   caveat 일관성(status·figures와 모순, 판정기 caveat와 일치)
+├─ validation_context.py  요청 인자·Frames에서 추적 재료(TraceContext) 조립
 ├─ runlog.py         logs/ JSONL
 ├─ config.py         환경변수
 └─ prompts/          plan_v1.md 등(버전 관리)
