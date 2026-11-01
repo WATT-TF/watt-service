@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -71,8 +72,6 @@ def test_missing_facility_means_all_facilities_for_facility_metrics():
     "plan",
     [
         qp("generation", grouping="week"),  # 주별 묶음 도구 없음
-        qp("generation", grouping="season"),  # 계절 경계는 데이터 계약에 없다
-        qp("weather", facilities=()),  # 막연한 "기상"은 지표를 고를 수 없다
         qp("generation", dates=False),  # 기간을 못 읽음
         qp(None, status="not_implemented", reason="unsupported_metric"),
         qp("generation", status="not_implemented", reason="unsafe_instruction"),
@@ -120,3 +119,38 @@ def test_weekly_average_smp_is_not_a_weekly_grouping(tmp_path):
     planner = RulesPlanner.from_frames(fx.synthetic_frames(tmp_path, DAYS))
     (call,) = planner.plan("2025년 1월 주간평균 SMP 알려줘").calls
     assert call.tool == "get_smp"
+
+
+def qp_days(metric, start, end, **kw):
+    return replace(qp(metric, **kw), date_start=start, date_end=end)
+
+
+def test_season_grouping_becomes_monthly_values_without_season_boundaries():
+    (call,) = to_calls(
+        qp("utilization", "compare", "season", facilities=(), status="not_implemented", reason="missing_facility")
+    )
+    assert call.tool == "get_monthly_series" and call.args["metric"] == "이용률" and "facility_ids" not in call.args
+
+
+def test_daily_grouping_of_one_day_is_that_day_value():
+    (call,) = to_calls(qp_days("generation", "2025-01-10", "2025-01-10", operation="average", grouping="day"))
+    assert (call.tool, call.args["start_date"], call.args["end_date"]) == ("get_generation", "2025-01-10", "2025-01-10")
+
+
+def test_daily_grouping_up_to_31_days_lists_every_day():
+    (call,) = to_calls(qp("generation", grouping="day"))
+    assert call.tool == "get_daily_ranking" and call.args["n"] == 31 and call.args["metric"] == "발전량"
+    assert not list(Draft202012Validator(SCHEMAS[call.tool]).iter_errors(dict(call.args)))
+    assert to_calls(qp_days("generation", "2025-01-01", "2025-02-15", grouping="day")) == ()
+
+
+def test_smp_daytime_word_is_not_a_weekly_grouping():
+    (call,) = to_calls(qp("smp", grouping="week", facilities=()))
+    assert call.tool == "get_smp" and call.args["kind"] == "주간평균"
+
+
+def test_general_weather_queries_representative_items_and_named_facility_generation():
+    calls = to_calls(qp("weather"))
+    assert [c.tool for c in calls] == ["get_weather", "get_weather", "get_weather", "get_generation"]
+    assert [c.args.get("metric") for c in calls[:3]] == ["일사량", "강수량", "평균기온"]
+    assert [c.tool for c in to_calls(qp("weather", facilities=()))] == ["get_weather"] * 3
