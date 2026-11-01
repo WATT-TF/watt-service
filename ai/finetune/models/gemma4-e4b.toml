@@ -1,0 +1,29 @@
+# Gemma 4 E4B-it — 비중국 모델 후보(Gemma 4 계열 중 공식 id가 확인된 가장 작은 도구 호출 모델).
+# 8B급 12B 변형(google/gemma-4-12B…)은 공식 HF 페이지로 확인하지 못했다.
+name = "gemma4-e4b"
+hf_id = "google/gemma-4-E4B-it"
+fp8_reference = ""
+unverified = [
+  "render.end_of_turn: 턴 끝 토큰",
+  "render.parallel_calls: 응답 하나에 호출 여러 개(파서 문서 예시는 1개뿐) — 확인 전까지 false",
+  "render.template_renders_tool_calls: 템플릿이 assistant tool_calls를 렌더링하는지 — 확인 전까지 프롬프트만 대조",
+  "serve.reasoning_parser: vLLM에서 gemma4 reasoning 파서 이름",
+  "transformers 최소 버전(Gemma 4 아키텍처)",
+  "fp8_reference: RNGD fxb build 레지스트리 등록 여부",
+]
+
+[render]
+mode = "chat_template"
+call_format = "gemma4"                # <|tool_call>call:이름{키:<|"|>값<|"|>}<tool_call|>
+end_of_turn = "<turn|>"
+template_suffix = "\n"
+parallel_calls = false
+template_renders_tool_calls = false
+thinking_kwarg = "enable_thinking"    # vLLM gemma4 파서: chat_template_kwargs enable_thinking(기본 False)
+
+[render.template_kwargs]
+
+[serve]
+tool_call_parser = "gemma4"
+reasoning_parser = "gemma4"
+chat_template = "examples/tool_chat_template_gemma4.jinja"

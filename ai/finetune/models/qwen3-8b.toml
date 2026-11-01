@@ -1,0 +1,21 @@
+# Qwen3-8B — P3-A01 본 경로. render 값이 바뀌면 학습 데이터 해시가 바뀐다(test_finetune_profile_qwen_regression).
+name = "qwen3-8b"
+hf_id = "Qwen/Qwen3-8B"
+fp8_reference = "Qwen/Qwen3-8B-FP8"   # quantize_fp8.py --reference, RNGD fxb build 레지스트리 등록 형식
+unverified = []
+
+[render]
+mode = "qwen3_builtin"                # 생성기 내장 렌더러(render.py), 토크나이저 템플릿과 50건 일치 확인(train_lora --check-only)
+call_format = "hermes"
+end_of_turn = "<|im_end|>"
+template_suffix = "\n"
+parallel_calls = true
+template_renders_tool_calls = true
+thinking_kwarg = "enable_thinking"
+
+[render.template_kwargs]
+
+[serve]
+tool_call_parser = "hermes"
+reasoning_parser = "qwen3"
+chat_template = ""

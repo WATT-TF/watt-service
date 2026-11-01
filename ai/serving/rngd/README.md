@@ -167,3 +167,80 @@ python3 ai/serving/rngd/bench.py --summary
 필요하면 `BENCH_LABEL`만 바꾼 프로세스 여러 개로 동시 수를 나눠 같은 시각에 시작하고 처리량을 합산한다.
 시작 시각이 완전히 겹치지 않으면 합계는 상한값이므로 그렇게 적는다. 전력은 프로세스 하나에서만 재거나 `BENCH_DEVICE=none`으로 끈다.
 결과는 `out/bench/<label>-<시각>.json`(gitignore)에 쌓인다.
+
+## 4. 파인튜닝 병합 모델 → FP8 → `fxb build` → 서빙 → `EXT_LLM_*` → `llm_check`
+
+도구 계획 LoRA를 병합한 모델(`ai/finetune/merge.py` 출력, BF16)을 RNGD에 올리는 순서다. 전체 실행 순서는 `ai/finetune/RUNBOOK.md`.
+채점 경로(`LLM_*`)는 그대로 두고 확장 경로로만 연결한다. 병합본·FP8·FXB는 커밋하지 않는다(HF private·MinIO).
+
+**왜 FP8인가.** `fxb build` 레지스트리에는 Qwen3-8B가 FP8(공식 블록 FP8 형식)으로만 등록돼 있다.
+dry-run에서 BF16 베이스 `Qwen/Qwen3-8B`는 `no model registry entry … quant_method=None`으로 실패했고,
+`Qwen/Qwen3-8B-FP8`·`furiosa-ai/Qwen3-8B-FP8`은 통과했다. 그래서 병합본을 `ai/finetune/quantize_fp8.py`로
+공식 `Qwen/Qwen3-8B-FP8`과 같은 형식(config `quantization_config`, FP8로 바꾸는 텐서·스케일 이름·dtype·shape)으로 양자화한 뒤 빌드한다.
+스크립트가 공식 형식을 재현하는지는 베이스를 양자화해 공식본과 비교해 확인한다(`quantize_fp8.py verify`, RUNBOOK 2-1).
+
+**4-1. 입력 확인.** 빌드 입력은 FP8 폴더 두 개다 — 기준선 `base_fp8`(베이스를 같은 스크립트로 양자화), 파인튜닝 `merged_e1_fp8`.
+**같은 스크립트·같은 정밀도·같은 빌드 옵션**이어야 파인튜닝 전후 비교에 정밀도 차이가 섞이지 않는다
+(1절의 미리 만든 `furiosa-ai/Qwen3-8B-FP8` 아티팩트는 이 비교의 기준선으로 쓰지 않는다).
+각 폴더에 safetensors 샤드·`model.safetensors.index.json`·`config.json`(`quantization_config` 포함)·토크나이저·`chat_template`·
+`quantize_manifest.json`(샤드 해시)이 있어야 한다. 서버에서 받은 뒤 해시를 대조한다.
+
+```bash
+cd <FP8 폴더> && python3 -c "import json,hashlib,pathlib; m=json.load(open('quantize_manifest.json'))['shards']; \
+  bad=[f for f,h in m.items() if hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()!=h]; print('OK' if not bad else bad)"
+python3 -c "import json; print(json.load(open('<FP8 폴더>/config.json'))['quantization_config'])"   # quant_method fp8, weight_block_size
+```
+
+**4-2. 컴파일(`fxb build`).** 두 폴더를 같은 옵션으로 빌드한다.
+
+```bash
+fxb build <FP8 폴더>/base_fp8      <FXB 출력>/base_fp8      -tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir <캐시 경로>
+fxb build <FP8 폴더>/merged_e1_fp8 <FXB 출력>/merged_e1_fp8 -tp 8 --max-model-len 8192 --concurrency 16 --compiler-cache-dir <캐시 경로>
+```
+
+- `--max-model-len 8192`는 학습 샘플의 가장 긴 길이(`out/lora_e1/preflight.json`의 `lengths.total_max`, 프롬프트 + 정답)보다 커야 한다.
+- 두 빌드는 `--compiler-cache-dir`를 같이 쓴다(같은 구조라 캐시를 재사용할 수 있다).
+- 빌드 시간·FXB 크기·사용한 장치를 기록한다(PR 본문).
+- 서빙 장치는 P3-I02(PR #22)의 8B 설정과 같은 1장 `--devices "npu:4"`다.
+- 관문: 공식 `Qwen/Qwen3-8B-FP8`도 **같은 옵션**으로 빌드해 우리 `base_fp8`과 평가를 비교한다. strict 지표(도구 이름 일치율·인자 완전 일치율·
+  스키마 유효율) 차이가 1%p를 넘으면 파인튜닝 모델의 RNGD 비교를 보류한다(`ai/finetune/RUNBOOK.md` 4-A).
+- 공식 양자화 도구(Furiosa SDK 등)는 저장소 문서·P3-I02 기록에서 찾지 못했다 — 대안 미확인.
+
+**4-3. 학습 설정과 서빙 설정 일치 확인.** 학습 데이터의 렌더링 설정은 `out/finetune/summary.json`의 `render`에 있다.
+
+```bash
+python3 -c "import json; print(json.load(open('out/finetune/summary.json'))['render'])"
+# 예: {'format': 'qwen3_chat_template_tools', 'thinking': False, 'prompt_version': 'plan_v0'}
+```
+
+| 학습 설정 | 서빙 옵션(1절 형식) | 맞지 않으면 |
+|---|---|---|
+| 정답 형식 `<tool_call>{"name","arguments"}</tool_call>`(hermes) | `--enable-auto-tool-choice --tool-call-parser hermes` | 호출이 `tool_calls`가 아니라 본문에 남는다(평가 strict 실패) |
+| `thinking: false` | `--reasoning-parser qwen3` + `--default-chat-template-kwargs '{"enable_thinking": false}'` | 빈 `<think>` 블록 위치가 학습과 달라 정확도가 떨어질 수 있다 |
+| `thinking: true` | `--reasoning-parser qwen3`, 기본 템플릿 옵션(끄지 않음) | 위와 같음 |
+| `prompt_version` | 평가·서빙 쪽 system 프롬프트도 같은 버전(`watt_ai.core.prompts`) | 학습하지 않은 프롬프트로 평가하게 된다 |
+
+```bash
+furiosa-llm serve <FXB 출력>/merged_e1_fp8 --devices "npu:4" --host 127.0.0.1 --port <포트> \
+  --enable-auto-tool-choice --tool-call-parser hermes \
+  --reasoning-parser qwen3 --default-chat-template-kwargs '{"enable_thinking": false}'
+```
+
+**4-4. 확장 경로 연결과 `llm_check`.** 2절과 같다(SSH 터널 → `.env`의 `EXT_LLM_*`만 바꿈).
+
+```bash
+EXT_LLM_BASE_URL=http://host.docker.internal:8001/v1
+EXT_LLM_MODEL=<serve가 /v1/models에 내는 id 그대로>
+make llm-check                                # models에 새 모델 id, thinking 0자, 도구 호출 성공이면 연결된 것
+```
+
+**4-5. 일치 확인 마무리(짧은 평가).** 같은 설정으로 몇 문항만 돌려 서버 파서가 호출을 `tool_calls`로 내는지 본다.
+
+```bash
+uv run python -m watt_ai.eval.plan_accuracy run --dataset synthetic --data out/finetune --label rngd-lora-smoke --limit 20 \
+  --out out/plan_accuracy/rngd_lora_smoke.json
+```
+
+- 출력의 `parse_sources`에 `content`가 0이고 strict·lenient 값이 같아야 한다. `content`가 있으면 `--tool-call-parser`를,
+  응답에 `<think>` 내용이 섞이면 `--reasoning-parser`·`enable_thinking`을 먼저 의심한다.
+- 확인되면 전체 평가(합성 홀드아웃 + 공개 질문)를 돌리고 GPU 결과와 `compare`로 묶는다(`ai/finetune/RUNBOOK.md` 4단계).
