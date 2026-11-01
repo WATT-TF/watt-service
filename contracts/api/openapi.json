@@ -1,6 +1,388 @@
 {
   "components": {
     "schemas": {
+      "AlarmDetail": {
+        "properties": {
+          "affected_dates": {
+            "description": "알림에 실제 포함된 날짜(기간 안 모든 날짜가 아닐 수 있음)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Dates",
+            "type": "array"
+          },
+          "alarm": {
+            "$ref": "#/components/schemas/AlarmItem"
+          },
+          "build_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Id"
+          },
+          "comparison_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Text"
+          },
+          "comparisons": {
+            "additionalProperties": true,
+            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간)·peers_same_day(같은 날 다른 설비)",
+            "title": "Comparisons",
+            "type": "object"
+          },
+          "daily": {
+            "description": "일별 대조표(제공값 vs 원천 API값). ALERT_API.md daily_evidence",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "data_basis": {
+            "$ref": "#/components/schemas/DataBasis"
+          },
+          "data_scope": {
+            "$ref": "#/components/schemas/DataScope"
+          },
+          "facility": {
+            "additionalProperties": true,
+            "title": "Facility",
+            "type": "object"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Action"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "근거 기준 안내(SOURCE_MISMATCH 등). 없으면 null",
+            "title": "Note"
+          },
+          "observed_fact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Fact"
+          },
+          "recheck": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "재점검. 1차는 늘 null(화면 숨김)",
+            "title": "Recheck"
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "data_basis",
+          "data_scope",
+          "alarm",
+          "note",
+          "facility",
+          "affected_dates",
+          "summary",
+          "observed_fact",
+          "comparison_text",
+          "next_action",
+          "daily",
+          "sources",
+          "limitations",
+          "comparisons",
+          "recheck",
+          "build_id",
+          "schema_version"
+        ],
+        "title": "AlarmDetail",
+        "type": "object"
+      },
+      "AlarmItem": {
+        "properties": {
+          "affected_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affected Days"
+          },
+          "detected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "일반 모드는 근거 생성 시각(UTC). 알림별 감지 시각이 아니다",
+            "title": "Detected At"
+          },
+          "detection_basis": {
+            "description": "evidence_build | replay_reset | replay_advance",
+            "title": "Detection Basis",
+            "type": "string"
+          },
+          "end_confirmed": {
+            "description": "false 면 '진행 중(다음 날 미공개)'",
+            "title": "End Confirmed",
+            "type": "boolean"
+          },
+          "facility_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facility Id"
+          },
+          "facility_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facility Name"
+          },
+          "id": {
+            "description": "유형-설비ID-시작일",
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "확인 요청 | 정보",
+            "title": "Level"
+          },
+          "period": {
+            "$ref": "#/components/schemas/watt_be__routes_alarms__Period"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "type_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Label"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "type_label",
+          "level",
+          "facility_id",
+          "facility_name",
+          "period",
+          "affected_days",
+          "end_confirmed",
+          "detected_at",
+          "detection_basis",
+          "updated_at"
+        ],
+        "title": "AlarmItem",
+        "type": "object"
+      },
+      "AlarmList": {
+        "properties": {
+          "data_basis": {
+            "$ref": "#/components/schemas/DataBasis"
+          },
+          "data_scope": {
+            "$ref": "#/components/schemas/DataScope"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlarmItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_all": {
+            "title": "Total All",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data_basis",
+          "data_scope",
+          "items",
+          "page",
+          "size",
+          "total",
+          "total_all"
+        ],
+        "title": "AlarmList",
+        "type": "object"
+      },
+      "AlarmSummary": {
+        "properties": {
+          "by_level": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Level",
+            "type": "object"
+          },
+          "by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Type",
+            "type": "object"
+          },
+          "data_basis": {
+            "$ref": "#/components/schemas/DataBasis"
+          },
+          "data_scope": {
+            "$ref": "#/components/schemas/DataScope"
+          },
+          "top_facility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopFacility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data_basis",
+          "data_scope",
+          "total",
+          "by_type",
+          "by_level",
+          "top_facility"
+        ],
+        "title": "AlarmSummary",
+        "type": "object"
+      },
       "AskRequest": {
         "properties": {
           "query_id": {
@@ -1328,7 +1710,7 @@
         "title": "Me",
         "type": "object"
       },
-      "Period": {
+      "Period-Input": {
         "properties": {
           "end": {
             "format": "date",
@@ -1442,7 +1824,7 @@
           "scope": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/QueryScope"
+                "$ref": "#/components/schemas/QueryScope-Input"
               },
               {
                 "type": "null"
@@ -1529,7 +1911,7 @@
           "scope": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/QueryScope"
+                "$ref": "#/components/schemas/QueryScope-Output"
               },
               {
                 "type": "null"
@@ -1563,7 +1945,7 @@
         "title": "QueryResult",
         "type": "object"
       },
-      "QueryScope": {
+      "QueryScope-Input": {
         "properties": {
           "facility_ids": {
             "description": "비우면 전체 설비",
@@ -1577,7 +1959,32 @@
           "period": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Period"
+                "$ref": "#/components/schemas/Period-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "QueryScope",
+        "type": "object"
+      },
+      "QueryScope-Output": {
+        "properties": {
+          "facility_ids": {
+            "description": "비우면 전체 설비",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Facility Ids",
+            "type": "array"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/watt_be__queries__Period"
               },
               {
                 "type": "null"
@@ -1902,6 +2309,24 @@
         "title": "Status",
         "type": "object"
       },
+      "TopFacility": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "facility_id": {
+            "title": "Facility Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "facility_id",
+          "count"
+        ],
+        "title": "TopFacility",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1941,6 +2366,44 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "watt_be__queries__Period": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Period",
+        "type": "object"
+      },
+      "watt_be__routes_alarms__Period": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Period",
+        "type": "object"
       }
     }
   },
@@ -1951,6 +2414,424 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/alarms": {
+      "get": {
+        "operationId": "alarm_list_api_alarms_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "알림 유형(반복). 목록은 고정하지 않는다",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "알림 유형(반복). 목록은 고정하지 않는다",
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "facility_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Facility Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "알림 목록. 기간은 발생 기간과 하루라도 겹치면 포함, 끝날 최근 순",
+        "tags": [
+          "alarms"
+        ]
+      }
+    },
+    "/api/alarms/summary": {
+      "get": {
+        "operationId": "alarm_summary_api_alarms_summary_get",
+        "parameters": [
+          {
+            "description": "알림 유형(반복). 목록은 고정하지 않는다",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "알림 유형(반복). 목록은 고정하지 않는다",
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "facility_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Facility Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "알림 지표(알림 수·유형별·등급별·알림 많은 설비). 목록과 같은 필터를 받는다",
+        "tags": [
+          "alarms"
+        ]
+      }
+    },
+    "/api/alarms/{alarm_id}": {
+      "get": {
+        "operationId": "alarm_detail_api_alarms__alarm_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alarm_id",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Alarm Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlarmDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "알림 상세(머리·근거·일별 대조표·비교 3종). 재점검은 1차에 없음",
+        "tags": [
+          "alarms"
+        ]
+      }
+    },
     "/api/ask": {
       "post": {
         "operationId": "ask_api_ask_post",
