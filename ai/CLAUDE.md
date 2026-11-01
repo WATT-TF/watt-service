@@ -31,6 +31,8 @@ watt_ai/core/
 ├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가)
 ├─ execution.py      ToolCall → watt_data.query 레지스트리 실행
 ├─ assembly.py       ToolResult 병합 → 06 답(figures·evidence·status)
+├─ derived.py        파생 차·비율 figure(같은 종류 호출 정확히 2개, 계산은 data 순수 함수)
+├─ figures.py        figure 한 줄 타입
 ├─ summary.py        템플릿 요약·거부 대안 문장
 ├─ answers.py        06 검증(스키마·수치 추적·caveat)
 ├─ runlog.py         logs/ JSONL
@@ -55,4 +57,4 @@ watt_ai/core/
 4. 합성 패러프레이즈 테스트(공개 질문 원문 금지)를 추가하고 `make check`.
 5. `/run-public`으로 공개 20건 분포·오류·응답시간을 PR에 적는다. 채점 경로 PR은 `rule-auditor`로 판정기준 점검, 수치가 바뀌었으면 `data-verifier`로 재계산 대조.
 
-**모델 비교**: 같은 커밋·같은 프롬프트로 모델만 바꿔 `run_public`을 돌리고 정확도·한계·거부·스키마 통과·평균 응답시간을 한 표로 남긴다(리포트용, 멘토 요구).
+**모델 비교**: 같은 커밋·같은 프롬프트로 모델만 바꿔 `run_public`을 돌리고 정확도·한계·거부·스키마 통과·평균 응답시간을 한 표로 남긴다(리포트용, 멘토 요구). 표는 `make score REPORTS="out/public-a.json out/public-b.json"`로 만든다. 모델은 리포트의 `recorded_models`(응답에 기록된 값)로 확인하고, `single_version`이 거짓이거나 비교 불가로 나온 리포트는 비교에 쓰지 않는다.

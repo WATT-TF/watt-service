@@ -87,7 +87,8 @@ class Refusal:
 
 # 일수 키: candidate(하루 값을 만든 날, 조건이 있으면 조건 만족일 중에서) · judged(조건 값이 있는 날)
 # · matched(조건을 만족한 날) · unknown(조건 값이 없는 날 = 교집합 달력일 − judged)
-DAY_COUNT_KEYS: tuple[str, ...] = ("candidate", "judged", "matched", "unknown")
+# · outside_span(unknown 중 조건 지표 제공 기간 밖인 날 = 기간 규칙 결측. 나머지는 기간 중간 결측)
+DAY_COUNT_KEYS: tuple[str, ...] = ("candidate", "judged", "matched", "unknown", "outside_span")
 
 
 @dataclass(frozen=True)

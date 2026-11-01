@@ -84,6 +84,13 @@ def test_capacity_by_period_and_day_counts(frames):
     }
 
 
+def test_values_point_at_the_generation_evidence_line(frames):
+    """숫자(용량·일수)는 모두 01에서 센다 → 00 마스터 줄이 아니라 01 줄을 가리킨다(답 조립의 source_ref)."""
+    result = _call(frames)
+    files = [e.source_file[:2] for e in result.evidence]
+    assert files == ["00", "01"] and {files[v.evidence] for v in result.values} == {"01"}
+
+
 def test_headquarters_filter(frames):
     result = _call(frames, headquarters="신보령발전본부")
     assert [r.facility_id for r in result.facilities] == ["XB-PV01"]

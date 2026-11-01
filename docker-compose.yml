@@ -185,6 +185,9 @@ services:
       WATT_APP_DB_PASSWORD: ${WATT_APP_DB_PASSWORD:-}
       WATT_LOADER_DB_PASSWORD: ${WATT_LOADER_DB_PASSWORD:-}
       WATT_READONLY_DB_PASSWORD: ${WATT_READONLY_DB_PASSWORD:-}
+      # 리플레이(P3-I03): 권한 점검이 on·off를 읽고, make db-replay-init 이 on일 때 계정을 만든다. db-init 에는 넘기지 않는다
+      WATT_REPLAY_MODE: ${WATT_REPLAY_MODE:-off}
+      WATT_REPLAY_DB_PASSWORD: ${WATT_REPLAY_DB_PASSWORD:-}
     volumes:
       - ./data/db:/work/data/db:ro
       - ./infra:/work/infra:ro

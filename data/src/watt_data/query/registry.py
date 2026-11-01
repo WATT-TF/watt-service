@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 from .common import ToolError, ToolResult
 from .declaration import Tool, ToolCall
 from .frames import Frames
-from .selection import FacilitySelection, clip, expand_facilities, parse_period, split_members
+from .selection import FacilitySelection, clip, expand_facilities, named_facilities, parse_period, split_members
 from .tools import capacity, conditional, facilities, generation, monthly, ranking, refuse, settlement, smp, weather
 
 TOOLS: tuple[Tool, ...] = (
@@ -89,8 +89,17 @@ def prepare(tool: Tool, args: Any, frames: Frames) -> ToolCall | ToolError:
 
 def _with_members(call: ToolCall, selection: FacilitySelection, frames: Frames) -> ToolCall:
     members, parts = split_members(selection.facility_ids, frames.facility_periods, call.window)
+    named = named_facilities(call.args.get("facility_ids"), frames.facilities)  # 펼치기에 성공했으면 오류가 아니다
     return ToolCall(
-        call.tool, call.args, call.period, call.window, call.clipped, selection, members, member_coverage=parts
+        call.tool,
+        call.args,
+        call.period,
+        call.window,
+        call.clipped,
+        selection,
+        members,
+        member_coverage=parts,
+        named=() if isinstance(named, ToolError) else named,
     )
 
 

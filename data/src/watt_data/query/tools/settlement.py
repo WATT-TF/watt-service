@@ -18,6 +18,7 @@ from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall,
 from ..facility_days import (
     facility_coverage,
     facility_notes,
+    filter_facilities,
     filter_text,
     rank_by_facility,
     select_rows,
@@ -77,7 +78,7 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
     evidence = (
         Evidence(
             frames.file_name(m.GENERATION),
-            filter_text(included, call.window),
+            filter_text(filter_facilities(call), call.window),
             (COL_FACILITY_ID, COL_DATE, COL_GENERATION),
             len(picked.rows),
         ),

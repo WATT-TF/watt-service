@@ -17,6 +17,7 @@ from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall,
 from ..facility_days import (
     facility_coverage,
     facility_notes,
+    filter_facilities,
     filter_text,
     rank_by_facility,
     select_rows,
@@ -64,7 +65,9 @@ def run(call: ToolCall, frames: Frames) -> ToolResult:
     blank_rows = len(picked.rows) - len(observed)  # 값이 빈 행은 0으로 바꾸지 않고 결측으로 센다
     raw = call.args.get("value_basis") == RAW_BASIS
     columns = (COL_FACILITY_ID, COL_DATE, COL_GENERATION, *((COL_UNIT_FLAG, COL_RAW_GENERATION) if raw else ()))
-    evidence = Evidence(frames.file_name(m.GENERATION), filter_text(included, call.window), columns, len(picked.rows))
+    evidence = Evidence(
+        frames.file_name(m.GENERATION), filter_text(filter_facilities(call), call.window), columns, len(picked.rows)
+    )
     corrected = [(row, value) for row, value in observed if _is_corrected(row)]
     bounds: Bounds = (call.window.start, call.window.end) if call.window else (None, None)
     raw_check, diagnostics = _raw_diagnosis(corrected, bounds) if raw else (None, ())

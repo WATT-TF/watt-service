@@ -73,6 +73,11 @@ def _finite_float(text: str) -> float:
     return value
 
 
+def parse_answer_json(text: str) -> Any:
+    """Standard JSON only: NaN·Infinity and numbers that overflow to infinity raise ValueError."""
+    return json.loads(text, parse_constant=_reject_constant, parse_float=_finite_float)
+
+
 def inspect_answer_file(path: Path, schema: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     """Read the output file as the evaluator would, keeping each check separate.
 
@@ -103,7 +108,7 @@ def inspect_answer_file(path: Path, schema: dict[str, Any]) -> tuple[Any, dict[s
         facts["parse_error"] = f"not UTF-8: {exc}"
         return None, facts
     try:
-        answer = json.loads(facts["raw"], parse_constant=_reject_constant, parse_float=_finite_float)
+        answer = parse_answer_json(facts["raw"])
     except ValueError as exc:
         facts["parse_error"] = str(exc)
         return None, facts

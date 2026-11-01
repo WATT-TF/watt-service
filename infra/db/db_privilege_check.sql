@@ -3,12 +3,13 @@
 -- - 관리자 watt로 대상 DB에 접속해 실행한다. 아무것도 바꾸지 않는다. 문제가 하나라도 있으면 종료코드 3.
 -- - 계정 3개(watt_loader·watt_app·watt_readonly): 존재, SUPERUSER·CREATEDB·CREATEROLE·BYPASSRLS 없음, DB CREATE 없음.
 --   precheck.sql은 적재 계정의 DB CREATE를 출력만 하므로, 적재 전에 여기서 막는다(보완 2).
--- - 데이터 영역 = 시스템·public·서비스 영역(app·rag·lg)을 뺀 모든 스키마. 스키마 이름을 여기에 적지 않아
+-- - 데이터 영역 = 시스템·public·서비스 영역(app·rag·lg)·리플레이(replay)를 뺀 모든 스키마. 스키마 이름을 여기에 적지 않아
 --   데이터 파트가 스키마를 늘리거나 바꿔도 점검에서 빠지지 않는다.
 --   · 주인은 적재 계정이어야 한다(3-B).
---   · watt_app·watt_readonly: 스키마 CREATE 없음, 표 INSERT·UPDATE·DELETE·TRUNCATE·REFERENCES·TRIGGER 없음,
---     시퀀스 UPDATE 없음. has_*_privilege는 직접 부여·PUBLIC·상속(역할 멤버십)을 모두 반영한다(보완 3).
+--   · watt_app·watt_readonly: 스키마 CREATE 없음, 표 INSERT·UPDATE·DELETE·TRUNCATE·REFERENCES·TRIGGER 없음
+--     (INSERT·UPDATE·REFERENCES 는 열 단위 부여도), 시퀀스 UPDATE 없음. has_*_privilege는 직접 부여·PUBLIC·상속(역할 멤버십)을 모두 반영한다(보완 3).
 -- - 적재 계정은 서비스 영역(app·rag·lg)을 쓰지 못해야 한다.
+-- - 리플레이 영역(replay, 주인 watt_replay)은 끝에서 replay_privilege_check.sql 이 WATT_REPLAY_MODE 에 따라 따로 본다.
 \set ON_ERROR_STOP on
 \if :{?loader_role}
 \else
@@ -58,7 +59,7 @@ BEGIN
     FOR n IN
       SELECT ns.oid, ns.nspname, pg_get_userbyid(ns.nspowner) AS owner
         FROM pg_namespace ns
-       WHERE ns.nspname NOT LIKE 'pg\_%' AND ns.nspname NOT IN ('information_schema', 'public', 'app', 'rag', 'lg')
+       WHERE ns.nspname NOT LIKE 'pg\_%' AND ns.nspname NOT IN ('information_schema', 'public', 'app', 'rag', 'lg', 'replay')
        ORDER BY ns.nspname
     LOOP
       data_schemas := data_schemas + 1;
@@ -76,8 +77,9 @@ BEGIN
             IF has_sequence_privilege(role_name, c.oid, 'UPDATE') THEN
               problems := problems || format('%s: 시퀀스 %s.%s UPDATE', role_name, n.nspname, c.relname);
             END IF;
-          ELSIF has_table_privilege(role_name, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER') THEN
-            problems := problems || format('%s: 표 %s.%s 쓰기·구조 권한', role_name, n.nspname, c.relname);
+          ELSIF has_table_privilege(role_name, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+                OR has_any_column_privilege(role_name, c.oid, 'INSERT, UPDATE, REFERENCES') THEN
+            problems := problems || format('%s: 표 %s.%s 쓰기·구조 권한(열 단위 포함)', role_name, n.nspname, c.relname);
           END IF;
         END LOOP;
       END LOOP;
@@ -97,3 +99,5 @@ BEGIN
   RAISE NOTICE 'DB_PRIVILEGE_CHECK_OK: DB %, 데이터 스키마 %개', current_database(), data_schemas;
 END
 $check$;
+
+\ir replay_privilege_check.sql

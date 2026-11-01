@@ -1,22 +1,32 @@
 # WATT PostgreSQL 적재 패키지 v2
 
-> **새 저장소 경로 안내 (2026-10-27):** 이 문서는 이전 저장소(WATT_SERVICE) 기준으로 쓰였다. 경로 대응: `DB/` → `data/db/`, `METADATA/` → `data/evidence/`(생성기 `data/src/watt_data/evidence/build.py`), `watt_common` → `watt_data.evidence`, `scripts/db_*.sql` → `infra/db/`, `scripts/*.sh·*.py` → `infra/scripts/`, `docs/결정로그/` → `docs/decisions/legacy/`. 검증 기록(`results/`, `HANDOVER*.md`)은 옮기지 않았다(이전 저장소 참고).
-
+> **새 저장소 경로 안내 (2026-10-27):** 이 문서는 이전 저장소(WATT_SERVICE) 기준으로 쓰였다. 경로 대응: `DB/` → `data/db/`, `METADATA/` → `data/evidence/`(생성기 `data/src/watt_data/evidence/build.py`), `watt_common` → `watt_data.evidence`, `scripts/db_*.sql` → `infra/db/`, `scripts/*.sh·*.py` → `infra/scripts/`, `docs/결정로그/` → `docs/decisions/legacy/`. 본문의 `EVIDENCE/`도 `data/evidence/`다.
+>
+> **옮기지 않은 파일 (2026-10-31 정리):** 아래는 이 폴더에 없다. 원본은 이전 저장소 `main`(`7e5d3ab`)에 있다. 본문에서 이 파일들을 가리키는 곳은 이전 저장소 기준 기록이다.
+>
+> | 이 문서가 가리키는 것 | 이전 저장소 위치 |
+> |---|---|
+> | `HANDOVER.md`(서버 담당 인계 메모), `HANDOVER.db_python_precheck_20261026.md` | `DB/` |
+> | `results/`(`pg16_check.log`, `b_plan_3b_20261026/`, `schema_rename_20261026/` 등 검증 기록) | `DB/results/` |
+> | `scripts/pg16_schema_rename_check.sh`(스키마 이름 전환·되돌리기 검증) | `DB/scripts/` |
+> | 근거 테스트 실행 로그 `test_run.log`(2026-10-21, 40개 통과) | `METADATA/results/` |
+>
+> **현재 값 (2026-10-31, `main` `9b7612e`에서 ETL만 다시 실행):** `load_id` `d3074d6d94bbc625…`, `evidence_build_id` `20261021T063836Z-3672598b`, `checks_passed` 8개. 아래 블록의 `002f1165…`와 입력·`mapping.json`·근거 파일은 같고 `etl.py` 바이트만 다르다. 새 저장소로 옮길 때 서식(ruff)을 맞추고 import를 나눴으며, 오류 문구 속 경로 1곳(`DB/admin` → `data/db/admin`)을 고쳤다. 생성하는 SQL의 동작은 같다. PG16 검증 재실행은 [아래 '상태' 절](#상태)의 명령을 쓴다.
 
 작성: 2026-10-22. 대상: 서버 담당(적재·조회 연결), 패키지 작성자(v1 대비 변경 확인).
 
-> **현재 안내: B안 + 3-B 적재(2026-10-26. (갱신) PR #9로 `main` 반영. DEC-04·05 적용, DEC-06 논의 중(PR #11)·`make` 연결 없음·서버 미적용)**
+> **이전 안내(2026-10-26): B안 + 3-B 적재(2026-10-26. (갱신) PR #9로 `main` 반영. DEC-04·05 적용, DEC-06 논의 중(PR #11)·`make` 연결 없음·서버 미적용)**
 > - 이름은 B안이다(사용자 결정). 폴더 `METADATA/`와 DB 스키마 `metadata`만 바뀌었다. 표 `metadata.gen_evidence_daily`, 열 `evidence_build_id`, ETL 인자 `--evidence`, 환경변수 `EVIDENCE_RESULTS`(값은 `data/evidence/results`), 적재 형식 `watt-pg-v2`, 알림 응답 0.1은 그대로다. DEC-08 명칭 통일은 넣지 않았다.
 > - 관리자가 데이터 스키마를 `watt_loader` 소유로 미리 만들고, DB CREATE 없는 `watt_loader`가 적재할 수 있다. `etl.py --schema-mode precreated`가 이를 지원한다(DEC-20261026-06 3-B, 인프라 제안). 절차·계정·인프라 반영 항목: [`admin/README.md`](admin/README.md). 로컬 초기화는 기본값 `--schema-mode create` 그대로다.
-> - 이 코드의 `load_id`는 `002f1165511c773d…`다. 같은 입력이고 `etl.py`만 바뀌었다(3-B). 검증 기록: [`results/b_plan_3b_20261026/`](results/b_plan_3b_20261026/README.md).
+> - 이 코드의 `load_id`는 `002f1165511c773d…`다. 같은 입력이고 `etl.py`만 바뀌었다(3-B). 검증 기록: 이전 저장소 `DB/results/b_plan_3b_20261026/`.
 > - 아래 블록과 본문은 이전 단계 기록이다. 단계별 `load_id`: `main` 코드 `e222da14…`, DEC-05 코드 `32071b57…`.
 
 > **이전 안내: DB 스키마 이름 전환(2026-10-26, 브랜치 `work/data-db-schema-metadata`, 작성 당시 담당자 승인 전·`main` 미반영·서버 미적용. 이후 PR #9로 `main` 반영)**
 > - 근거 3개 표의 DB 스키마가 `evidence`에서 `metadata`로 바뀌었다(`metadata.facility_crosswalk`·`metadata.gen_evidence_daily`·`metadata.capacity_history`, 조회 인덱스 `metadata_*_lookup`). 결정 기록 [DEC-20261026-05](../docs/decisions/legacy/DEC-20261026-05-DB스키마-metadata-이름변경.md)(제안).
 > - 같은 입력이어도 DEC-05 코드의 `load_id`는 `32071b57…`이다(`etl.py`·`mapping.json` 변경). `evidence_build_id`는 그대로다. 3-B 뒤 값은 위 블록.
-> - 아래 본문과 [`HANDOVER.md`](HANDOVER.md)·`validation_sample.json`·`results/pg16_check.log`는 2026-10-22 evidence 스키마 판(`load_id` `e222da14…`) 기록이라 고치지 않았다. 본문의 `evidence.<표>`는 `metadata.<표>`로, `EVIDENCE/`는 `METADATA/`로 바꿔 읽는다.
+> - 아래 본문과 `HANDOVER.md`·`validation_sample.json`·`results/pg16_check.log`(`HANDOVER.md`·`results/`는 이전 저장소 `DB/`)는 2026-10-22 evidence 스키마 판(`load_id` `e222da14…`) 기록이라 고치지 않았다. 본문의 `evidence.<표>`는 `metadata.<표>`로, `EVIDENCE/`는 `METADATA/`로 바꿔 읽는다.
 > - 이미 `evidence`로 적재한 DB는 재적재하지 않고 [`migrations/20261026_schema_evidence_to_metadata/`](migrations/20261026_schema_evidence_to_metadata/README.md)의 사전 점검·적용·되돌리기 SQL로 바꾼다. 새 DB는 그대로 `etl.py` → `load.sql`이다.
-> - 임시 PostgreSQL 16 검증: `scripts/pg16_check.sh`(신규 설치 9단계), `scripts/pg16_schema_rename_check.sh`(전환·되돌리기). 로그는 [`results/schema_rename_20261026/`](results/schema_rename_20261026/README.md).
+> - 임시 PostgreSQL 16 검증: `scripts/pg16_check.sh`(신규 설치 9단계), `scripts/pg16_schema_rename_check.sh`(전환·되돌리기, 이전 저장소에만 있음). 로그는 이전 저장소 `DB/results/schema_rename_20261026/`.
 > - (후속 보완, 2026-10-26) 두 PG16 스크립트의 psycopg Python은 `DB_PY`로 지정한다(미설정이면 기존 기본값 `data/db/.venv/bin/python`). 확인에 실패하면 로그·컨테이너를 만들기 전에 종료코드 2로 멈춘다. `data/db/.venv`를 저장소 안에 두면 `preflight` 누출 검사가 그 안의 라이브러리 소스까지 읽으므로 저장소 밖 venv를 권한다. 규칙: [`scripts/db_python.sh`](scripts/db_python.sh).
 > - (후속 보완, 2026-10-26) DB 테스트의 `WATT_POC_INPUT`·`EVIDENCE_RESULTS`: 미설정이면 각 기본 경로(근거는 `data/evidence/results`)(없으면 이유를 적고 건너뜀). 명시하면 그 폴더만 쓰며, 빈 값·공백, 없는 경로, 폴더가 아님, 소비하는 필수 파일 누락(데이터 검사 5개, 계약 검사 4개)이면 건너뛰지 않고 실패한다(종료코드 0이 아님). 상대 경로는 현재 작업 디렉터리 기준. 쓰지 않을 때는 빈 값으로 두지 말고 변수를 지운다(unset). 규칙: [`input_paths.py`](input_paths.py).
 
@@ -24,12 +34,12 @@
 
 | 항목 | 결과 |
 |---|---|
-| 입력 | 제공 00~04 + `EVIDENCE/results`의 최신 근거 구조(`alerts.json`, `gen_evidence_daily.jsonl`, `build_info.json`, 대응표·용량 이력 CSV) |
+| 입력 | 제공 00~04 + `data/evidence/results`의 최신 근거 구조(`alerts.json`, `gen_evidence_daily.jsonl`, `build_info.json`, 대응표·용량 이력 CSV) |
 | PostgreSQL 16 실제 검증 | 임시 컨테이너에서 통과: 최초 적재, `verify.sql` 기대값, 같은 파일 재적재 시 행 수 불변, 변조 적재 시 롤백(빈 DB·적재 후 모두), 검토 전 활성화 거부 |
-| 조회 계약 | `repository.py` 결과가 파일 기반 `watt_data.evidence.alert_query`·`alert_compare`(= `EVIDENCE/ALERT_API.md`)와 **알림 39건 전체에서 같음**(목록 필터 10종, 상세, 전후 기간 일수 7·1·3·31, 설비 비교, 오류 동작). 값·자료형(int/float/null 구분)·목록 순서·해당일자·출처·한계·JSON 텍스트까지 비교 |
+| 조회 계약 | `repository.py` 결과가 파일 기반 `watt_data.evidence.alert_query`·`alert_compare`(= `data/evidence/ALERT_API.md`)와 **알림 39건 전체에서 같음**(목록 필터 10종, 상세, 전후 기간 일수 7·1·3·31, 설비 비교, 오류 동작). 값·자료형(int/float/null 구분)·목록 순서·해당일자·출처·한계·JSON 텍스트까지 비교 |
 | 이번 범위 밖 | 서버 API의 DB 전환, 서비스 활성화(`REVIEWED` 지정·`activate.sql` 실행), 운영 DB 적재. 파일 기반 함수는 그대로 유지 |
 
-검증 기록: `results/pg16_check.log`(evidence 버전 인계 증거, 덮어쓰지 않음). 다시 돌리기: `data/db/scripts/pg16_check.sh '/경로/교육생 PoC용 자료' [data/evidence/results] [로그 경로]`(docker의 postgres:16, `data/db/.venv`의 psycopg 사용, 운영 DB에 연결하지 않음). 로그 기본값은 `data/db/out/pg16_check_<UTC시각>_<PID>.log`(git 추적 안 함)이고, 지정한 로그 파일이 이미 있으면 ETL·DB·컨테이너 작업 전에 중단한다(2026-10-24 변경).
+검증 기록: 이전 저장소 `DB/results/pg16_check.log`(evidence 버전 인계 증거). 다시 돌리기: `DB_PY=<psycopg가 있는 Python> data/db/scripts/pg16_check.sh '/경로/교육생 PoC용 자료' [data/evidence/results] [로그 경로]`(docker의 postgres:16 사용, 운영 DB에 연결하지 않음). `DB_PY`를 안 주면 `data/db/.venv/bin/python`을 쓴다([`scripts/db_python.sh`](scripts/db_python.sh)). 9단계가 쓰는 `watt_data`는 스크립트가 `data/src`를 `PYTHONPATH`에 붙여 불러오므로 psycopg만 설치한 venv면 된다(2026-10-31 변경, 전에는 `ModuleNotFoundError: watt_data`로 9단계 실패). 로그 기본값은 `data/db/out/pg16_check_<UTC시각>_<PID>.log`(git 추적 안 함)이고, 지정한 로그 파일이 이미 있으면 ETL·DB·컨테이너 작업 전에 중단한다(2026-10-24 변경).
 
 ## v1 대비 변경
 
@@ -48,24 +58,24 @@
 
 | 파일 | 역할 |
 |---|---|
-| `HANDOVER.md` | **서버 담당 인계 메모**: 인계 대상 ID, 기존 구조 대조, 실행 순서·완료 기준, 검토 체크리스트 |
+| `HANDOVER.md` | (이전 저장소 `DB/`에만 있음) **서버 담당 인계 메모**: 인계 대상 ID, 기존 구조 대조, 실행 순서·완료 기준, 검토 체크리스트 |
 | `check_existing_schema.sql` | 대상 DB의 기존 구조를 v2 기대 구조와 대조(읽기 전용) |
 | `etl.py` | 입력 검증 → `validation.json`·`schema.sql`·`load.sql` 생성. 표준 라이브러리만 사용, DB 연결 없음 |
 | `mapping.json` | 파일별 형식(csv/jsonl/json_array)·헤더·자료형·업무 키·JSON 필드 경로 |
 | `schema.sql` | 테이블 정의(참고용. `load.sql`에 포함됨) |
 | `verify.sql` | 적재 후 행 수·합계·0·NULL, 근거-01 대조, 해당일자 연결 확인 |
 | `activate.sql` | 검토를 마친 적재만 서비스 포인터로 지정 |
-| `repository.py` | 서버용 조회 어댑터(psycopg 3). 목록·상세·전후 기간·설비 비교 |
+| `repository.py` | 진입점: 서버용 조회 어댑터 `watt_data.db.repository`(목록·상세·전후 기간·설비 비교)를 그대로 내보냄 |
 | `test_etl.py` | 값 변환 9개 |
 | `test_dataset.py` | 실제 입력 검증 3개 + 적재 중단 조건 8개 |
 | `test_db_contract.py` | 비교기 자체 1개 + 파일↔DB 동등성 7개(DB 필요) |
 | `scripts/pg16_check.sh` | 임시 PostgreSQL 16 컨테이너 전체 검증 |
 | `migrations/20261026_schema_evidence_to_metadata/` | (2026-10-26 추가) 기존 DB의 `evidence` 스키마를 `metadata`로 바꾸는 사전 점검·적용·되돌리기 SQL과 실행 안내 |
-| `scripts/pg16_schema_rename_check.sh` | (2026-10-26 추가) 임시 PostgreSQL 16에서 스키마 이름 전환·되돌리기 검증 |
+| `scripts/pg16_schema_rename_check.sh` | (이전 저장소 `DB/scripts/`에만 있음) (2026-10-26 추가) 임시 PostgreSQL 16에서 스키마 이름 전환·되돌리기 검증 |
 | `scripts/query_snapshot.py` | (2026-10-26 추가) 파일 기반·DB 기반 조회 결과 138사례를 떠서 바이트 비교 |
 | `test_migration_sql.py` | (2026-10-26 추가) 전환 SQL의 기대 구조가 `mapping.json`·`etl.py`와 같은지, 옛 스키마 참조 잔존 여부(DB 없이 6개) |
 | `input_paths.py`, `test_input_paths.py` | (2026-10-26 후속 추가) DB 테스트의 `EVIDENCE_RESULTS` 확인 규칙과 그 테스트(실제 unittest 프로세스 종료코드 포함 7개) |
-| `scripts/db_python.sh` | (2026-10-26 후속 추가) PG16 스크립트 두 개가 함께 쓰는 psycopg Python(`DB_PY`) 확인 |
+| `scripts/db_python.sh` | (2026-10-26 후속 추가) `pg16_check.sh`가 쓰는 psycopg Python(`DB_PY`) 확인 |
 | `expected_generation.json` | 설비별 01 행 수·합계·0건수 기준값 |
 | `validation_sample.json` | 현재 입력의 ETL 검증 결과(DB 실행 결과 아님) |
 
@@ -118,7 +128,7 @@
 
 1. **ETL 검증·SQL 생성** (DB 연결 없음)
    ```bash
-   uv run python data/db/etl.py --provided '/실제/교육생 PoC용 자료' --evidence EVIDENCE/results --output data/db/out --emit-sql
+   uv run python data/db/etl.py --provided '/실제/교육생 PoC용 자료' --evidence data/evidence/results --output data/db/out --emit-sql
    ```
    `data/db/out/validation.json`의 `load_id`, `evidence_build_id`, `checks_passed`(8개)를 확인.
 2. **적재** — DDL·적재·행 해시 검증이 한 트랜잭션. 오류 시 커밋 안 됨.
@@ -129,12 +139,13 @@
    ```bash
    psql "$DATABASE_URL" -X -v load_id='<load_id>' -f data/db/verify.sql
    ```
-4. **조회 동등성 확인**(권장) — 서버 DB에서 파일 기반 결과와 같은지. 파일 기반 비교 함수가 00·01을 읽으므로 경로를 지정.
+4. **조회 동등성 확인**(권장) — 서버 DB에서 파일 기반 결과와 같은지. 파일 기반 비교 함수가 00·01을 읽으므로 경로를 지정. psycopg가 있는 Python에 `PYTHONPATH=data/src`를 준다(`repository.py`가 `watt_data`를 import).
    ```bash
-   DATABASE_URL=... LOAD_ID='<load_id>' WATT_POC_INPUT='/실제/교육생 PoC용 자료' \
-     python -m unittest discover -s DB -p 'test_db_contract.py' -v
+   DATABASE_URL=... LOAD_ID='<load_id>' WATT_POC_INPUT='/실제/교육생 PoC용 자료' PYTHONPATH=data/src \
+     <psycopg Python> -m unittest discover -s data/db -p 'test_db_contract.py' -v
    ```
-5. **검토 후 표시** — 검토 담당이 해당 `evidence_build_id`의 `EVIDENCE/results/verification_log.md`·`test_run.log`를 확인한 뒤:
+   psycopg가 없거나 `DATABASE_URL`·`LOAD_ID`가 비면 동등성 7개가 건너뛰고도 `OK`가 나온다. `skipped` 수를 확인한다.
+5. **검토 후 표시** — 검토 담당이 해당 `evidence_build_id`의 `data/evidence/results/verification_log.md`(2026-10-21 근거 생성 검증 기록)와 근거 테스트 결과를 확인한 뒤. 그 기록이 가리키는 `test_run.log`(40개)는 옮기지 않았다(이전 저장소 `METADATA/results/`). 새 저장소에서는 `uv run pytest data/tests/test_evidence_rules.py data/tests/test_alert_query.py data/tests/test_alert_compare.py` = 41개(같은 40개 + 근거 폴더 기본값 테스트 1개)로 다시 확인한다:
    ```sql
    UPDATE pipeline.loads SET upstream_quality='REVIEWED'
    WHERE load_id='<검토를_마친_load_id>' AND status='VALIDATED';
@@ -146,11 +157,11 @@
 
 5~6과 서버 API의 DB 전환은 이번 작업 범위가 아님. 전환 전까지 서버는 파일 기반 함수(`watt_data.evidence.alert_query`·`alert_compare`)를 써도 응답이 같음.
 
-## 서버 연결 (`repository.py`)
+## 서버 연결 (`watt_data.db.repository`)
 
 ```python
 import psycopg
-from repository import (
+from watt_data.db.repository import (
     get_active_load,
     get_alert_list,
     get_alert_detail,
@@ -166,9 +177,10 @@ with psycopg.connect(DATABASE_URL) as conn:
     facilities = get_alert_facility_comparison(conn, load_id, "MISSING_ROW-SB-PV01-2024-12-12")
 ```
 
-- 반환 형식·자료형·null 의미는 `EVIDENCE/ALERT_API.md`와 같음. 응답 조립은 `watt_common`의 같은 함수를 쓰므로 저장소 루트(`data/src/watt_data/evidence/`)가 import 경로에 있어야 함(`repository.py`가 자동으로 추가).
+- 반환 형식·자료형·null 의미는 `data/evidence/ALERT_API.md`와 같음. 응답 조립은 `watt_data.evidence`의 같은 함수를 쓴다. 본문은 `data/src/watt_data/db/repository.py`이고, 이 폴더의 `repository.py`는 같은 이름을 내보내는 진입점이다(계약 테스트·`scripts/`가 `import repository`로 씀). 진입점은 import 경로를 추가하지 않으므로 uv 작업공간 환경에서 실행하거나 `PYTHONPATH=data/src`를 준다.
 - 기본으로 `REVIEWED`·`VALIDATED` 적재만 조회. 검증용으로만 `require_reviewed=False`.
-- 의존성: psycopg 3(`psycopg[binary]`). 연결 생성·인증·HTTP 응답은 서버 담당 영역.
+- 의존성: psycopg 3(`watt-data[db]` = `psycopg[binary]>=3.2,<3.3`). `watt_data.db`는 psycopg를 import 하지 않는다. 연결 생성·인증·HTTP 응답은 서버 담당 영역.
+- 계정: `watt_app`(데이터 스키마 읽기는 `admin/grant_data_read.sql`). 2026-10-31 임시 PG16에서 db-init → 스키마 준비·읽기 권한 → `watt_loader` 적재 → 검토·서비스 지정 순서로 올리고, `watt_app`·백엔드 환경(`watt-be` + psycopg)으로 알림 39건 목록·상세·기간(7일)·설비 비교와 오류 3종이 파일 기반 결과와 같음을 확인했다.
 - 같은 `load_id`의 내용은 바뀌지 않으므로 어댑터가 알림·대응표·제공 00·01을 `load_id`별로 메모리에 캐시함.
 
 | 예외 | 서버 응답 제안 |
@@ -179,13 +191,13 @@ with psycopg.connect(DATABASE_URL) as conn:
 | `InputMismatchError` | 503 |
 | `EvidenceIntegrityError`(해당일자 연결 불일치) | 500 |
 
-## 테스트 결과 (2026-10-22)
+## 테스트 결과 (2026-10-22, 이전 저장소)
 
 | 테스트 | 결과 |
 |---|---|
 | `test_etl.py` 9개, `test_dataset.py` 11개, 비교기 1개 | 통과(DB 없이) |
-| `scripts/pg16_check.sh` | 9단계 통과, 동등성 7개 포함(`results/pg16_check.log`) |
-| 저장소 `tests/` 40개(파일 기반 함수) | 통과. 응답 조립 함수를 나눈 뒤에도 샘플 JSON 4종과 동일 |
+| `scripts/pg16_check.sh` | 9단계 통과, 동등성 7개 포함(이전 저장소 `DB/results/pg16_check.log`) |
+| 저장소 `tests/` 40개(파일 기반 함수) | 통과. 응답 조립 함수를 나눈 뒤에도 샘플 JSON 4종과 동일. 새 저장소에서는 위 5단계의 41개 |
 
 ## 남은 확인 (서버 환경)
 

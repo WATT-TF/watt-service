@@ -64,6 +64,7 @@ class ToolCall:
     - `args`: 선언 스키마로 검사하고 기본값을 채운 인자(읽기 전용).
     - `period`: 요청 기간, `window`: 지원 범위로 자른 기간(겹치지 않으면 None), `clipped`: 잘렸는지.
     - `selection`·`members`·`member_coverage`: `facility_ids`를 받는 도구만 채운다.
+    - `named`: 그중 직접 지명한 설비 ID(본부·설치유형·생략으로 들어온 설비 제외). 근거 filter에 남길 설비를 정한다.
     """
 
     tool: str
@@ -74,6 +75,7 @@ class ToolCall:
     selection: FacilitySelection | None = None
     members: Members | None = None
     member_coverage: tuple[Coverage, ...] = ()
+    named: tuple[str, ...] = ()
 
 
 Runner = Callable[[ToolCall, "Frames"], "ToolResult | ToolError"]

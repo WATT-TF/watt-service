@@ -37,7 +37,7 @@ RAW_CHECKS: tuple[str, ...] = ("ok", "not_applicable", "raw_missing", "zero_deno
 #   metric_missing: 그날 행은 있지만 그 항목 값이 비어 있어 뺌(일사·일조 결측 등)
 #   no_row: 요청 기간의 그날에 행 자체가 없어 뺌(예: 제공 기상 기간 밖)
 #   irradiance_missing·irradiance_zero: 효율 계산에서 그날 일사가 없거나 영이라 분모를 만들 수 없음
-#   generation_missing: 효율 계산에서 그날 데이터 기간 안 설비 중 발전량 행·값이 빠진 설비가 있음
+#   generation_missing: 대상 설비 행이 하나도 없는 날(발전량·정산·kwh_per_mj·kwh_per_kw_mj 공통, DEC-04 보완 8)
 #   capacity_missing: kwh_per_kw_mj 계산에서 그날 설비용량 값이 빠진 설비가 있음(kwh_per_mj는 용량을 쓰지 않음)
 #   condition_missing: 조건 항목(기상·SMP) 값이 없어 조건을 판단할 수 없는 날(행이 없거나 값이 빔)
 # 설비 도구에서 `metric_missing`은 그 지표 값이 빈 설비-일 수다(예: 이용률). 기상·SMP에서는 날짜 수다
@@ -77,7 +77,9 @@ class ToolError:
 
 @dataclass(frozen=True)
 class ValueRow:
-    """값 하나. `value`는 반올림하지 않은 값이고 None은 계산할 수 없음(0으로 대신하지 않음)."""
+    """값 하나. `value`는 반올림하지 않은 값이고 None은 계산할 수 없음(0으로 대신하지 않음).
+    `evidence`: 이 값이 기대는 그 호출 evidence 줄 인덱스(답 조립이 `source_ref`로 다시 매긴다). `missing_facilities`:
+    하루를 나타내는 행에서 그날 데이터 기간 안인데 01 행 자체가 없는 설비(요약 문장용, figures·06 필드 아님)."""
 
     label: str
     value: float | None
@@ -88,6 +90,8 @@ class ValueRow:
     period_end: date | None = None
     rank: int | None = None
     observed_days: int | None = None
+    evidence: int = 0
+    missing_facilities: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.unit not in UNITS:
@@ -104,6 +108,8 @@ class ValueRow:
             "formula": self.formula,
             "rank": self.rank,
             "observed_days": self.observed_days,
+            "evidence": self.evidence,
+            "missing_facilities": list(self.missing_facilities),
         }
 
 
@@ -250,6 +256,8 @@ class ToolResult:
             raise ValueError(f"알 수 없는 coverage: {self.coverage}")
         if self.coverage == "none" and any(v.value is not None for v in (*self.values, *self.diagnostics)):
             raise ValueError("coverage=none인데 값이 있다")
+        if any(not 0 <= v.evidence < len(self.evidence) for v in (*self.values, *self.diagnostics)):
+            raise ValueError("값 행의 evidence 인덱스가 근거 줄 범위 밖이다")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -267,14 +275,14 @@ class ToolResult:
 
 
 def difference(a: float | None, b: float | None) -> float | None:
-    """두 값의 차이 b − a(쟁점 F). 어느 쪽이 a인지는 답 조립 규칙이 정한다. 한쪽이 없으면 None."""
+    """두 값의 차이 절댓값 |b − a|(DEC-20261030-01). 어느 쪽이 큰지는 이름에 적는다(`compare`). 한쪽이 없으면 None."""
     if a is None or b is None:
         return None
-    return b - a
+    return abs(b - a)
 
 
 def ratio(a: float | None, b: float | None) -> float | None:
-    """비율 b ÷ a, 단위 `배`(쟁점 F). a가 0이거나 한쪽이 없으면 None(0으로 나누지 않는다)."""
+    """비율 b ÷ a, 단위 `배`(DEC-20261030-01: 두 방향 모두 낸다). a가 0이거나 한쪽이 없으면 None(0으로 나누지 않는다)."""
     if a is None or b is None or a == 0:
         return None
     return b / a

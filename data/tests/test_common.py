@@ -60,6 +60,8 @@ def test_tool_result_to_dict_matches_schema_shape():
         "formula": "sum(발전량_kWh)",
         "rank": None,
         "observed_days": 31,
+        "evidence": 0,  # 그 호출 evidence 줄 인덱스(답 조립이 source_ref로 다시 매김)
+        "missing_facilities": [],  # 하루 행에서 행 자체가 없는 설비(요약 문장용, figures 아님)
     }
     assert out["members"] == {
         "included": ["BR-PV01"],
@@ -79,12 +81,24 @@ def test_source_file_must_be_06_source():
         Evidence("05_questions_public.jsonl", "f", (), 0)
 
 
+EVIDENCE = (Evidence(SOURCE, "설비ID in [BR-PV01] and 2024-01-01<=일자<=2024-01-31", ("설비ID", "일자"), 31),)
+
+
 def test_none_coverage_cannot_carry_values():
     row = ValueRow("x", 1.0, "kWh", "f")
     with pytest.raises(ValueError):
-        ToolResult("t", (row,), (), _usage(), "none")
+        ToolResult("t", (row,), EVIDENCE, _usage(), "none")
     empty = ValueRow("x", None, "kWh", "f")
-    assert ToolResult("t", (empty,), (), _usage(), "none").coverage == "none"
+    assert ToolResult("t", (empty,), EVIDENCE, _usage(), "none").coverage == "none"
+
+
+@pytest.mark.parametrize("index", [-1, 1])
+def test_value_row_must_point_at_an_existing_evidence_line(index):
+    """값 행의 근거 줄 인덱스는 그 결과의 evidence 범위 안이어야 한다(답 조립이 source_ref로 옮긴다)."""
+    with pytest.raises(ValueError):
+        ToolResult("t", (ValueRow("x", 1.0, "kWh", "f", evidence=index),), EVIDENCE, _usage(), "full")
+    with pytest.raises(ValueError):
+        ToolResult("t", (ValueRow("x", 1.0, "kWh", "f"),), (), _usage(), "full")  # 근거 없는 값
 
 
 def test_unknown_codes_rejected():
@@ -103,7 +117,7 @@ def test_tool_error_to_dict_omits_empty_fields():
 
 
 def test_difference_and_ratio():
-    assert difference(10.0, 15.0) == 5.0  # b - a
+    assert difference(10.0, 15.0) == 5.0 and difference(15.0, 10.0) == 5.0  # |b − a| (DEC-20261030-01)
     assert ratio(10.0, 15.0) == 1.5  # b / a
     assert ratio(0.0, 5.0) is None  # 0으로 나누지 않는다
     assert difference(None, 1.0) is None and ratio(1.0, None) is None
@@ -120,7 +134,7 @@ def test_coverage_of():
 def test_diagnostics_are_separate_from_values():
     ratio = ValueRow("원본÷보정 배율", 1000.0, "배", "f")
     result = ToolResult(
-        "t", (ValueRow("x", 1.0, "kWh", "f"),), (), _usage(raw_check="ok"), "full", diagnostics=(ratio,)
+        "t", (ValueRow("x", 1.0, "kWh", "f"),), EVIDENCE, _usage(raw_check="ok"), "full", diagnostics=(ratio,)
     )
     out = result.to_dict()
     assert [v["unit"] for v in out["values"]] == ["kWh"]  # figures 후보에 진단 값이 섞이지 않는다

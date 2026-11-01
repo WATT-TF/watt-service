@@ -8,9 +8,11 @@
 UV ?= uv
 PY := $(UV) run python
 STAMP := $(shell date +%Y%m%dT%H%M%S)
+# 채점 결과 경로 접두어(.json·.md가 붙는다). 같은 초에 다시 돌리면 이름이 겹치므로 바꿔 쓸 수 있게 둔다
+SCORE_OUT ?= out/score-$(STAMP)
 
-.PHONY: help sync sync-all check lint format test public verify-data agent-build compose-one \
-	config up up-all down db-up db-init db-psql db-prepare db-grants db-load db-verify smoke \
+.PHONY: help sync sync-all check lint format test public score verify-data agent-build compose-one \
+	config up up-all down db-up db-init db-psql db-prepare db-grants db-replay-init db-load db-verify smoke \
 	storage-init storage-check embed-build embed-up embed-check llm-check
 
 help:
@@ -21,6 +23,7 @@ help:
 	@echo "make test         pytest 전체 (원본 없으면 needs_data 건너뜀)"
 	@echo "make verify-data  제공 원본 위치·해시 확인"
 	@echo "make public       공개 20건 실행 → out/public-<시각>.json"
+	@echo "make score        실행 리포트 채점(내부 진단) REPORTS=\"out/public-a.json …\" → out/score-<시각>.json·.md (SCORE_OUT=접두어)"
 	@echo "make agent-build  채점 이미지 빌드"
 	@echo "make compose-one  채점 컨테이너로 공개 질문 1건 실행 (N=몇 번째 줄, 기본 1)"
 	@echo "── 인프라 (docker compose) ──"
@@ -31,6 +34,7 @@ help:
 	@echo "make db-psql      관리자(watt)로 대상 DB 접속"
 	@echo "make db-prepare   데이터 스키마 4개를 watt_loader 소유로 준비"
 	@echo "make db-grants    권한 점검 → watt_app·watt_readonly 에 데이터 읽기 권한 → 권한 점검"
+	@echo "make db-replay-init 리플레이 계정 watt_replay·빈 replay 스키마 (WATT_REPLAY_MODE=on 일 때만, db-init 과 따로)"
 	@echo "make db-load      제공 원본(WATT_DATA_DIR)으로 ETL → 적재 → 판정. 기록은 out/db-load/<시각>/"
 	@echo "make db-verify    적재 판정만 (LOAD_ID=…, 없으면 최근 적재)"
 	@echo "make smoke        권한 점검 + 판정 + 읽기 가능·쓰기 차단 확인"
@@ -68,6 +72,11 @@ verify-data:
 
 public:
 	$(PY) -m watt_ai.eval.run_public --report out/public-$(STAMP).json
+
+# 에이전트를 다시 돌리지 않고 리포트만 팀 기대값(ai/eval_expected)과 대조한다. 공식 점수가 아니다.
+score:
+	@test -n "$(REPORTS)" || { echo 'REPORTS="out/public-a.json out/public-b.json" 를 지정하세요' >&2; exit 2; }
+	$(PY) -m watt_ai.eval.score --reports $(REPORTS) --out "$(SCORE_OUT)"
 
 COMPOSE ?= docker compose
 N ?= 1
@@ -129,6 +138,9 @@ db-grants: db-up | $(LOAD_ROOT)
 	$(PSQL_ADMIN) -f /work/infra/db/db_privilege_check.sql
 	$(PSQL_ADMIN) -v loader_role=watt_loader -v app_role=watt_app -v readonly_role=watt_readonly -f /work/data/db/admin/grant_data_read.sql
 	$(PSQL_ADMIN) -f /work/infra/db/db_privilege_check.sql
+
+db-replay-init: db-up | $(LOAD_ROOT)
+	$(PSQL_ADMIN) -f /work/infra/db/replay_init.sql
 
 db-load: db-up | $(LOAD_ROOT)
 	COMPOSE="$(COMPOSE)" bash infra/scripts/db_load.sh "$(WATT_DATA_DIR)" "$(LOAD_DIR)"

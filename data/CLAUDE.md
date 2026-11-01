@@ -11,8 +11,10 @@
 | `src/watt_data/paths.py` | O | 제공 파일 위치(`WATT_DATA_DIR`) 해석, 00~04 접두어로 파일 찾기, SHA-256 확인 |
 | `src/watt_data/query/` | O | 조회·계산 함수(합계·평균·순위·월별·이용률·정산 추정·기상). 결과 = 값 + 근거(filter·columns·row_count) + caveat |
 | `src/watt_data/evidence/` | X | 공공 API 대조 근거표·이상 알림 생성과 조회 (`evidence/results/`가 결과물) |
+| `src/watt_data/db/` | X | 공용 DB 알림 조회 어댑터 `repository.py`(목록·상세·기간 비교·설비 비교). 백엔드가 import 한다. psycopg 연결은 호출 쪽이 넘긴다(설치는 `watt-data[db]`) |
+| `src/watt_data/replay/` | X | 데이터 리플레이: 제공 00~04를 가상 기준일 순서로 `replay` 스키마에 공개하고 공개 자료만으로 알림 4유형 생성. CLI `python -m watt_data.replay status·advance·reset`(psycopg는 cli에서만), 표 SQL은 `schema.py`가 만든다(`db/admin/replay_schema.sql`) |
 | `evidence/` | X | 근거 결과물(`results/`, 생성 스크립트로만 갱신)·`README.md`·알림 API 계약 `ALERT_API.md` |
-| `db/` | X | 공용 DB 도구: ETL(`etl.py`)·조회(`repository.py`, psycopg)·SQL 스키마·마이그레이션·관리자 스크립트·검증. 단독 스크립트 폴더(unittest) |
+| `db/` | X | 공용 DB 도구: ETL(`etl.py`)·SQL 스키마·마이그레이션·관리자 스크립트·검증. 단독 스크립트 폴더(unittest). `repository.py`는 `watt_data.db.repository` 진입점 |
 | `provided/` | — | 제공 원본을 두는 곳(gitignore). `README.md`·`SHA256SUMS`만 커밋 |
 
 ## 목표 모듈 구조 (P1에서 분리)
@@ -38,10 +40,11 @@ watt_data/query/
 │  ├─ conditional.py get_conditional_summary
 │  ├─ daily_notes.py 순위·조건부 집계 공용 안내 문장(숫자 없음)
 │  └─ refuse.py      refuse
-├─ availability.py   지표별 데이터 제공 기간(계산 지표는 입력 교집합, 적설은 행 기준). refuse 대안·D07 판정 공용
+├─ availability.py   지표별 데이터 제공 기간(계산 지표는 입력 교집합, 적설은 행 기준), 지원 기간 전체 기준 제공 기간(supported_span). refuse 대안·D07 판정·outside_span 공용
 ├─ daily_values.py   항목 하나를 날짜 → 값으로 바꾼다(설비 항목·기상·SMP·효율). 순위·조건부 집계 공용
 ├─ condition.py      조건 묶음(condition_metric·operator·threshold)으로 조건을 만족한 날 고르기. 순위·조건부 집계 공용
-├─ day_counts.py     순위·조건부 집계의 일수(usage.day_counts: candidate·judged·matched·unknown, figures 후보)
+├─ condition_case.py 조건 호출의 판정 경우(대상 쪽 유효 여부 → 조건 쪽 B1~B7, 조건부 근거 합의 v0.5). 판정기가 쓴다
+├─ day_counts.py     순위·조건부 집계의 일수(usage.day_counts: candidate·judged·matched·unknown·outside_span, figures 후보)
 ├─ caveats.py        caveat 조건 함수(README 조건표를 규칙 하나 = 함수 하나로). 적용 시점은 판정기(D07)가 정한다
 ├─ judgement.py      D07 판정기 judge: 최종 호출 목록 → 호출별 판정·전체 status·caveat(DEC-20261028-04)
 └─ registry.py       도구 이름 → 함수·인자 스키마, 도구 선언 JSON 한 벌(ai 도구 정의·gemma 학습이 같은 파일을 쓴다)
