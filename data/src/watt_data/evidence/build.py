@@ -1,4 +1,4 @@
-"""설비 대응표·설비-일 근거표·용량 이력표·이상 알림 생성. Python 표준 라이브러리만 사용.
+"""설비 대응표·설비-일 근거표·용량 이력표·이상 알림·효율 저하일 판정 상태 생성. Python 표준 라이브러리만 사용.
 
 순서: 수집본 검증·선택(watt_data.evidence.runs) → 누락 날짜 계산(watt_data.evidence.provided) →
 출처별 존재 판정과 문장(watt_data.evidence.presence). 근거_요약과 알림 비교근거는 같은 문장 함수를 쓴다.
@@ -7,14 +7,15 @@
 """
 
 import argparse
-import csv
 import hashlib
 import json
 from collections import defaultdict
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from watt_data.evidence import low_efficiency_alert as lea
+from watt_data.evidence.output import jnum, period, plain, runs_of, write_csv
 from watt_data.evidence.presence import (
     EvidenceSources,
     limitation_notes,
@@ -51,45 +52,8 @@ HERE = Path(__file__).resolve().parents[3] / "evidence"  # data/evidence (결과
 ROOT = Path(__file__).resolve().parents[4]  # 저장소 루트
 RAW = ROOT / "collector/data/raw"
 RT_NOTE = {"BR-PV05": "2024-08부터 '수상 태양광' 표기"}
+ALERT_ORDER = ("MISSING_ROW", "ZERO_GEN", "SOURCE_MISMATCH", "CAPACITY_CHANGE", "UNIT_CORRECTED", lea.TYPE_CODE)
 MISMATCH = ("1,000배", "다름", "API 0")
-
-
-def plain(x):
-    """Decimal → '1234.5' (표의 숫자 열용, 쉼표 없음)."""
-    return format(Decimal(x).normalize(), "f")
-
-
-def jnum(x):
-    """Decimal → JSON 숫자(int/float). 문자열로 다시 읽었을 때 원래 Decimal과 같은지 확인한다."""
-    if x is None:
-        return None
-    d = Decimal(x)
-    v = int(d) if d == d.to_integral_value() else float(d)
-    if Decimal(repr(v)) != d:
-        raise ValueError(f"JSON 숫자로 바꾸면 값이 달라짐: {d}")
-    return v
-
-
-def period(s, e):
-    return s if s == e else f"{s}~{e}"
-
-
-def runs_of(sorted_days):
-    """연속된 날짜끼리 묶는다."""
-    out = []
-    for d in sorted_days:
-        if out and (date.fromisoformat(d) - date.fromisoformat(out[-1][-1])).days == 1:
-            out[-1].append(d)
-        else:
-            out.append([d])
-    return out
-
-
-def write_csv(path, header, rows):
-    with open(path, "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.writer(f)
-        w.writerow(header)
-        w.writerows(rows)
 
 
 def main():
@@ -128,7 +92,7 @@ def main():
     generated_at = datetime.now(UTC)
     h = hashlib.sha256()
     inputs = {}
-    for f in ("00_설비마스터.csv", "01_보령태양광_발전량_일별.csv"):
+    for f in ("00_설비마스터.csv", "01_보령태양광_발전량_일별.csv", lea.WEATHER_FILE):
         digest = hashlib.sha256((src / f).read_bytes())
         inputs[f] = {"path": str((src / f).resolve()), "sha256": digest.hexdigest()}
         h.update(digest.digest())
@@ -425,7 +389,7 @@ def main():
 
     GEN_SRC = ["filedata_gen", "solargen"]
 
-    def add(code, kind, level, fid, ds, fact, evidence, action, limits, srcs=GEN_SRC):
+    def add(code, kind, level, fid, ds, fact, evidence, action, limits, srcs=GEN_SRC, detail=None):
         alerts.append(
             {
                 "알림ID": f"{code}-{fid}-{ds[0]}",
@@ -446,6 +410,7 @@ def main():
                 "한계": limits,
                 "근거_출처키": srcs,
                 "근거_수집본": basis_of(srcs),
+                **({"detail": detail} if detail is not None else {}),
             }
         )
 
@@ -601,7 +566,12 @@ def main():
             limitation_notes(dsg),
         )
 
-    order = {"MISSING_ROW": 0, "ZERO_GEN": 1, "SOURCE_MISMATCH": 2, "CAPACITY_CHANGE": 3, "UNIT_CORRECTED": 4}
+    # 효율 저하일(원인 미확인, DEC-20261031-02): 01 행마다 판정 상태, 이어지는 후보일 = 알림 하나
+    judged = lea.judge_files(src / lea.WEATHER_FILE, f01)
+    lea.add_alerts(add, judged, alerts, {fid: label(fid) for fid in fids})
+    lea.write_status(out / lea.STATUS_FILE, build_id, judged)
+
+    order = {c: i for i, c in enumerate(ALERT_ORDER)}  # 새 유형은 맨 뒤(기존 알림 순번 유지)
     alerts.sort(key=lambda x: (order[x["유형코드"]], x["설비ID"], x["시작"]))
     cols = [c for c in (alerts[0].keys() if alerts else []) if c != "해당일자"]
     write_csv(
@@ -623,6 +593,7 @@ def main():
         "evidence_rows_with_note": notes_n,
         "capacity_history_rows": len(caprows),
         "alerts": {c: sum(x["유형코드"] == c for x in alerts) for c in order},
+        "low_efficiency": lea.summary(judged),
     }
     (out / "build_info.json").write_text(
         json.dumps(info, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8"

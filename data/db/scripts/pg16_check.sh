@@ -69,7 +69,7 @@ echo "롤백 확인: pipeline.loads 없음"
 echo "== 4. 최초 적재"
 START=$(date +%s); run_sql < "$OUT/load.sql"; echo "적재 완료 $(( $(date +%s) - START ))초, load_id=$LOAD_ID"
 C1="$(q "$COUNTS")"; echo "행 수(loads|01|근거|알림|해당일자|SMP시간): $C1"
-[ "$C1" = "1|6506|6516|39|1141|24840" ] || fail "행 수 다름: $C1"
+[ "$C1" = "1|6506|6516|49|1152|24840" ] || fail "행 수 다름: $C1"
 [ "$(q "SELECT status||'|'||upstream_quality||'|'||evidence_build_id FROM pipeline.loads WHERE load_id='$LOAD_ID'")" = "VALIDATED|UNREVIEWED|$EBID" ] || fail "적재 상태"
 
 echo "== 5. verify.sql"
@@ -110,7 +110,7 @@ if run_sql -v load_id="$LOAD_ID" < "$DB_DIR/activate.sql" 2>"$OUT/a.err"; then f
 grep -o "ERROR:.*" "$OUT/a.err" | head -1
 [ "$(q "SELECT count(*) FROM pipeline.active_load")" = "0" ] || fail "active_load가 바뀜"
 
-echo "== 9. 파일 ↔ DB 조회 동등성 (알림 39건)"
+echo "== 9. 파일 ↔ DB 조회 동등성 (알림 49건)"
 PYTHONPATH="$PYPATH" WATT_POC_INPUT="$PROVIDED" EVIDENCE_RESULTS="$EVIDENCE" "$PY" -m unittest discover -s "$DB_DIR" -p 'test_db_contract.py' -v 2>&1 | tail -15
 PYTHONPATH="$PYPATH" WATT_POC_INPUT="$PROVIDED" EVIDENCE_RESULTS="$EVIDENCE" "$PY" -m unittest discover -s "$DB_DIR" -p 'test_db_contract.py' >/dev/null 2>&1 || fail "동등성 테스트 실패"
 

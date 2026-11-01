@@ -12,7 +12,7 @@
 | `src/watt_data/query/` | O | 조회·계산 함수(합계·평균·순위·월별·이용률·정산 추정·기상). 결과 = 값 + 근거(filter·columns·row_count) + caveat |
 | `src/watt_data/evidence/` | X | 공공 API 대조 근거표·이상 알림 생성과 조회 (`evidence/results/`가 결과물) |
 | `src/watt_data/db/` | X | 공용 DB 알림 조회 어댑터 `repository.py`(목록·상세·기간 비교·설비 비교). 백엔드가 import 한다. psycopg 연결은 호출 쪽이 넘긴다(설치는 `watt-data[db]`) |
-| `src/watt_data/replay/` | X | 데이터 리플레이: 제공 00~04를 가상 기준일 순서로 `replay` 스키마에 공개하고 공개 자료만으로 알림 4유형 생성. CLI `python -m watt_data.replay status·advance·reset`(psycopg는 cli에서만), 표 SQL은 `schema.py`가 만든다(`db/admin/replay_schema.sql`) |
+| `src/watt_data/replay/` | X | 데이터 리플레이: 제공 00~04를 가상 기준일 순서로 `replay` 스키마에 공개하고 공개 자료만으로 알림 5유형(`MISSING_ROW`·`ZERO_GEN`·`CAPACITY_CHANGE`·`UNIT_CORRECTED`·`LOW_EFFICIENCY`, 일별 실적 API 대조 제외) 생성. CLI `python -m watt_data.replay status·advance·reset`(psycopg는 cli에서만), 표 SQL은 `schema.py`가 만든다(`db/admin/replay_schema.sql`) |
 | `evidence/` | X | 근거 결과물(`results/`, 생성 스크립트로만 갱신)·`README.md`·알림 API 계약 `ALERT_API.md` |
 | `db/` | X | 공용 DB 도구: ETL(`etl.py`)·SQL 스키마·마이그레이션·관리자 스크립트·검증. 단독 스크립트 폴더(unittest). `repository.py`는 `watt_data.db.repository` 진입점 |
 | `provided/` | — | 제공 원본을 두는 곳(gitignore). `README.md`·`SHA256SUMS`만 커밋 |

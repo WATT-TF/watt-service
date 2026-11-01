@@ -15,7 +15,19 @@ from decimal import Decimal
 from pathlib import Path
 
 from .. import paths
-from .tables import DAY_COLUMN, GENERATION, SMP, SMP_HOURLY, TABLES, DataTable, convert, hourly_values, row_values
+from ..evidence import low_efficiency as le
+from .tables import (
+    DAY_COLUMN,
+    GENERATION,
+    SMP,
+    SMP_HOURLY,
+    TABLES,
+    WEATHER,
+    DataTable,
+    convert,
+    hourly_values,
+    row_values,
+)
 
 
 @dataclass(frozen=True)
@@ -63,6 +75,13 @@ class Provided:
 
     def gen_rows(self, day: date) -> dict[str, GenRow]:
         return self.generation.get(day, {})
+
+    def weather(self, day: date) -> le.Weather | None:
+        """그날 02 한 행(효율 저하일 판정용). 행이 없으면 None."""
+        rows = self.day_rows(WEATHER, day)
+        if len(rows) > 1:
+            raise ValueError(f"02에 같은 날짜 행이 둘: {day}")
+        return le.weather_from_row(dict(zip(WEATHER.column_names, rows[0], strict=True))) if rows else None
 
 
 def _read(path: Path) -> list[dict[str, str]]:
