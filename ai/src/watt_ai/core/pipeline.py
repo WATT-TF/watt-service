@@ -1,20 +1,26 @@
-"""흐름 제어: 계획 → 실행 → (도구 오류면 재계획) → 판정 → 조립 → 요약 → 검증.
+"""흐름 제어: 계획 → 실행 → (도구 오류면 재계획) → (필요하면 예비 경로) → 판정 → 조립 → 요약 → 검증.
 
-- 계획은 최대 `MAX_PLANS`번(첫 계획 + 도구 오류 재계획 1회, DEC-20261031-01 결정 4). 도구 오류가 남으면 status를 낼 수 없어
-  (판정기 계약 v2.2) `PipelineError("tool_error")`로 끝낸다. 오류를 지우고 일부만 답하지 않는다(L5).
-- 조립한 답이 검증(06 스키마·source_ref·요약 숫자 추적·caveat 일관성)을 못 넘으면 재계획 없이 차단한다. 계획 문제가 아니고
-  답을 코드가 조립해 다시 계획해도 같은 실패가 나기 때문이다(DEC-20261027-03 예비 경로 발동 조건, 과제 불변 규칙 1·3).
-- 인자 검증(`check`, 예: `planning.arg_check.HintCheck`)은 재계획 기회가 남은 LLM 계획에만 적용한다. 지적된 호출은
-  실행하지 않고 도구 오류처럼 재계획에 넘긴다. 마지막 계획은 검증하지 않는다 — 힌트가 틀릴 수 있어 지적만으로 차단하지 않는다.
+- 주 계획기는 최대 `MAX_PLANS`번(첫 계획 + 도구 오류 재계획 1회, DEC-20261031-01 결정 4).
+- 예비 경로(`fallback`, 규칙 해석기)는 문항당 1회, DEC-20261027-03 "예비 경로 발동 조건"대로만 쓴다.
+  발동: 주 계획기가 계획을 못 냄(`PlanUnavailable`: connection·timeout·bad_response·empty_plan, 빈 계획 포함),
+  재계획 1회 뒤에도 도구 오류(`tool_error`). `not_implemented` 도구 오류는 발동하지 않고 바로 차단한다.
+  `refuse` 호출, 06 스키마·숫자 추적 실패는 계획 문제가 아니라 발동하지 않는다.
+- 도구 오류 뒤 예비 경로: 규칙 계획이 오류 호출의 요청 부분을 전부 대신하지 않으면(`substitution`) 그 오류 호출을
+  판정기 입력에 남긴다 → status None → `PipelineError("tool_error")`(종료 코드 6). 대체 관계는 `replacements`에 남긴다.
+  답은 규칙 계획만으로 만든다(앞 LLM 계획의 성공 호출은 섞지 않는다 — 계획 출처 `rules` 하나).
+- 빈 규칙 계획: 앞 단계 도구 오류가 남아 있으면 `tool_error`(6), 실패한 호출이 없을 때만 `no_calls`(8).
+- 도구 오류가 남으면 status를 낼 수 없다(판정기 계약 v2.2). 오류를 지우고 일부만 답하지 않는다(L5).
+- 조립한 답이 검증(06 스키마·source_ref·요약 숫자 추적·caveat 일관성)을 못 넘으면 재계획 없이 차단한다.
+- 인자 검증(`check`)은 재계획 기회가 남은 LLM 계획에만 적용한다. 지적된 호출은 실행하지 않고 재계획에 넘긴다.
 - `validation`은 실측이다. `meta.retry_count`는 06 출력 스키마 재시도 수라 0이고, 계획 재시도 수는 `PipelineRun`에 남긴다(L4).
-파일·로그 입출력은 하지 않는다(`cli`·`runlog` 몫).
+파일·로그 입출력은 하지 않는다(`cli`·`runlog` 몫). 실패에도 시도 기록을 `PipelineError.trace`로 넘긴다.
 """
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
@@ -22,25 +28,20 @@ from watt_contracts import schema_errors
 from watt_data.query import registry
 from watt_data.query.common import ToolError
 from watt_data.query.frames import Frames
-from watt_data.query.judgement import Judgement, judge
+from watt_data.query.judgement import CallRecord, Judgement, judge
 
 from .answers import validate_answer
 from .assembly import assemble
 from .execution import ExecutedCall, Runner, execute, feedback
 from .planning import Plan, Planner, ToolFeedback
+from .planning.llm import PlanUnavailable
+from .substitution import Replacement, substitute
 from .summary import summarize
 from .validation_context import build_context
 
 MAX_PLANS = 2
+NOT_IMPLEMENTED = "not_implemented"
 PlanCheck = Callable[[str, Plan, Frames], Mapping[int, ToolError]]
-
-
-class PipelineError(Exception):
-    """답을 만들지 못함. `code`: tool_error · no_calls · schema_invalid · not_traceable · caveats_invalid."""
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
 
 
 @dataclass(frozen=True)
@@ -48,16 +49,74 @@ class Attempt:
     plan: Plan
     executed: tuple[ExecutedCall, ...]
 
+    @property
+    def errors(self) -> tuple[tuple[int, ExecutedCall], ...]:
+        return tuple((i, e) for i, e in enumerate(self.executed) if not e.ok)
+
+
+@dataclass(frozen=True)
+class Trace:
+    """계획 시도 기록(추적 로그 재료). `fallback_reason`: 예비 경로로 간 이유, 안 갔으면 None."""
+
+    attempts: tuple[Attempt, ...] = ()
+    fallback_reason: str | None = None
+    replacements: tuple[Replacement, ...] = ()
+    fallback_planned: bool = False  # 예비 경로 계획이 `attempts` 끝에 들어 있는지
+
+    @property
+    def replans(self) -> int:
+        """주 계획기의 재계획 수(예비 경로 계획은 세지 않는다)."""
+        return max(0, len(self.attempts) - 1 - int(self.fallback_planned))
+
+    def to_dict(self) -> dict[str, Any]:
+        """추적 로그용(DEC-20261027-03 `logs/` 명세의 plans·replans·fallback_reason + 대체 관계)."""
+        return {
+            "plan_source": self.attempts[-1].plan.source if self.attempts else None,
+            "fallback_reason": self.fallback_reason,
+            "plans": [
+                {
+                    "source": a.plan.source,
+                    "calls": [
+                        {
+                            "tool": e.call.tool,
+                            "arguments": dict(e.call.args),
+                            "ok": e.ok,
+                            "error_code": None if e.ok else getattr(e.result, "code", None),
+                        }
+                        for e in a.executed
+                    ],
+                }
+                for a in self.attempts
+            ],
+            "replans": self.replans,
+            "replacements": [r.to_dict() for r in self.replacements],
+        }
+
+
+class PipelineError(Exception):
+    """답을 만들지 못함. `code`: tool_error · no_calls · not_implemented · plan_unavailable ·
+    schema_invalid · not_traceable · caveats_invalid."""
+
+    def __init__(self, code: str, message: str, trace: Trace | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.trace = trace or Trace()
+
 
 @dataclass(frozen=True)
 class PipelineRun:
     answer: dict[str, Any]
     attempts: tuple[Attempt, ...]
     judgement: Judgement
+    trace: Trace = field(default_factory=Trace)
 
     @property
     def replans(self) -> int:
-        return len(self.attempts) - 1
+        return self.trace.replans
+
+    @property
+    def fallback_reason(self) -> str | None:
+        return self.trace.fallback_reason
 
 
 def run(
@@ -66,41 +125,96 @@ def run(
     planner: Planner,
     frames: Frames,
     *,
+    fallback: Planner | None = None,
     runner: Runner = registry.call,
     check: PlanCheck | None = None,
     clock: Callable[[], float] = time.perf_counter,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> PipelineRun:
     started, generated_at = clock(), now()
-    attempts = _plan_and_execute(question, planner, frames, runner, check)
-    final = attempts[-1]
-    judgement = judge([item.record() for item in final.executed], frames)
+    attempts: list[Attempt] = []
+    reason = _plan_and_execute(question, planner, frames, runner, check, attempts)
+    trace = Trace(tuple(attempts))
+    records: list[CallRecord]
+    if reason is None:
+        final = attempts[-1]
+        records = [item.record() for item in final.executed]
+    else:
+        final, records, trace = _fall_back(question, fallback, frames, runner, attempts, reason)
+    judgement = judge(records, frames)
     if judgement.status is None:
         code = "tool_error" if judgement.tool_errors else "no_calls"
-        raise PipelineError(code, f"계획 {len(attempts)}회 뒤에도 status를 정할 수 없다({code})")
+        raise PipelineError(code, f"계획 {len(trace.attempts)}회 뒤에도 status를 정할 수 없다({code})", trace)
     answer = _build(query_id, question, final.plan, final.executed, judgement, frames, generated_at)
     answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
-    _validate(answer, final.plan, judgement, frames)
-    return PipelineRun(answer, attempts, judgement)
+    try:
+        _validate(answer, final.plan, judgement, frames)
+    except PipelineError as error:
+        raise PipelineError(error.code, str(error), trace) from error
+    return PipelineRun(answer, trace.attempts, judgement, trace)
 
 
 def _plan_and_execute(
-    question: str, planner: Planner, frames: Frames, runner: Runner, check: PlanCheck | None
-) -> tuple[Attempt, ...]:
-    attempts: list[Attempt] = []
+    question: str, planner: Planner, frames: Frames, runner: Runner, check: PlanCheck | None, attempts: list[Attempt]
+) -> str | None:
+    """주 계획기 단계. 예비 경로 발동 사유를 돌려준다(None = 발동 없음, 마지막 시도로 판정한다)."""
     hints: tuple[ToolFeedback, ...] = ()
     for number in range(MAX_PLANS):
-        plan = planner.plan(question, hints)
+        try:
+            plan = planner.plan(question, hints)
+        except PlanUnavailable as unavailable:
+            return unavailable.reason
         if not plan.calls:
-            raise PipelineError("no_calls", "계획에 도구 호출이 없다")
+            return "empty_plan"
         can_replan = number < MAX_PLANS - 1
         rejected = check(question, plan, frames) if check and plan.source == "llm" and can_replan else {}
         executed = execute(plan, frames, runner, rejected)
         attempts.append(Attempt(plan, executed))
+        _stop_if_not_implemented(attempts)
         hints = feedback(executed)
         if not hints:
-            break
-    return tuple(attempts)
+            return None
+    return "tool_error"
+
+
+def _fall_back(
+    question: str,
+    fallback: Planner | None,
+    frames: Frames,
+    runner: Runner,
+    attempts: list[Attempt],
+    reason: str,
+) -> tuple[Attempt, list[CallRecord], Trace]:
+    """예비 경로 1회. 판정기 입력 = 규칙 계획 호출 + 대신하지 못한 앞 단계 오류 호출."""
+    failed = attempts[-1].errors if attempts else ()
+    if fallback is None:
+        trace = Trace(tuple(attempts))
+        if failed:
+            raise PipelineError("tool_error", "재계획 뒤에도 도구 오류가 남았고 예비 경로가 없다", trace)
+        code = "no_calls" if reason == "empty_plan" else "plan_unavailable"
+        raise PipelineError(code, f"계획을 낼 수 없다({reason})", trace)
+    plan = fallback.plan(question)
+    if not plan.calls:
+        trace = Trace(tuple(attempts), reason)
+        code = "tool_error" if failed else "no_calls"
+        raise PipelineError(code, f"예비 경로 계획이 비었다(앞 단계 도구 오류 {len(failed)}건)", trace)
+    executed = execute(plan, frames, runner)
+    attempts.append(Attempt(plan, executed))
+    replacements = substitute(failed, executed, frames.facilities)
+    trace = Trace(tuple(attempts), reason, replacements, fallback_planned=True)
+    _stop_if_not_implemented(attempts, trace)
+    left = {r.failed_index for r in replacements if not r.replaced}
+    kept = [item.record() for i, item in failed if i in left]
+    return attempts[-1], [item.record() for item in executed] + kept, trace
+
+
+def _stop_if_not_implemented(attempts: list[Attempt], trace: Trace | None = None) -> None:
+    """`not_implemented` 도구 오류는 재계획·예비 경로 없이 바로 차단한다(DEC-20261028-04 보완 2)."""
+    for _, item in attempts[-1].errors:
+        if isinstance(item.result, ToolError) and item.result.code == NOT_IMPLEMENTED:
+            raise PipelineError(
+                NOT_IMPLEMENTED, f"{item.call.tool}: 구현되지 않은 도구", trace or Trace(tuple(attempts))
+            )
 
 
 def _build(

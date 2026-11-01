@@ -122,6 +122,14 @@ class QueryPlanner:
     def __post_init__(self) -> None:
         self.table = load_aliases(Path(self.master_path) if self.master_path else _default_master_path())
 
+    @classmethod
+    def from_table(cls, table: FacilityAliases) -> QueryPlanner:
+        """이미 만든 별칭표(예: `Frames.master`로 만든 표)로 해석기를 만든다. 파일을 다시 읽지 않는다."""
+        planner = cls.__new__(cls)
+        planner.master_path = None
+        planner.table = table
+        return planner
+
     @property
     def aliases(self) -> Mapping[str, str]:
         return self.table.aliases

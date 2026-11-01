@@ -8,7 +8,8 @@
 
 | 위치 | 채점 경로 | 내용 |
 |---|---|---|
-| `src/watt_ai/core/cli.py` | O | `run_batch.py` 본체(입력 1줄 JSONL → 답 JSON 1개, 종료 코드·stderr JSON 계약)와 `answer(query_id, question)`(백엔드가 같은 프로세스에서 부르는 진입점) |
+| `src/watt_ai/core/cli.py` | O | `run_batch.py` 본체. 입출력만(입력 1줄 JSONL → 답 JSON 1개, 종료 코드·stderr JSON 계약). `answer`·`AnswerError`는 `service`에서 다시 내보낸다(백엔드 진입점) |
+| `src/watt_ai/core/service.py` | O | 채점 경로 조립: 제공 데이터·LLM 계획기(주)·규칙 계획기(예비)·인자 검증 → `pipeline.run`, 실패 → 종료 코드(3·5·6·7·8) |
 | `src/watt_ai/core/planning/rules.py` | O | 규칙 기반 해석기(이전 `planner.py`). **P1부터 예비 경로**(LLM이 유효한 도구 계획을 못 낼 때만). 지원 기간은 `watt_data.query.selection`의 `SUPPORTED_START/END`를 쓴다 (DEC-20261027-03) |
 | `src/watt_ai/core/hints.py` | O | 결정론적 헬퍼: 설비 별칭 → 설비 ID, 질문 속 기간 표현 → 시작·끝 날짜. 규칙 해석기와 LLM 힌트·인자 검증이 같이 쓴다 |
 | `src/watt_ai/core/answers.py` | O | 계산 결과 → 06 스키마 답. 스키마·수치 추적·caveat 적용 검증 |
@@ -22,15 +23,18 @@
 
 ```
 watt_ai/core/
-├─ cli.py            입출력만: 입력 JSONL 파싱 → pipeline 호출 → 답 JSON 쓰기·종료 코드
-├─ pipeline.py       흐름 제어: 힌트 → 계획 → 실행 → 조립 → 검증·재시도 → 로그
+├─ cli.py            입출력만: 입력 JSONL 파싱 → service.answer → 답 JSON 쓰기·종료 코드
+├─ service.py        조립: Frames·계획기(LLM 주 + 규칙 예비)·인자 검증 → pipeline, PipelineError → 종료 코드
+├─ pipeline.py       흐름 제어: 계획 → 실행 → 재계획 1회 → 예비 경로 1회 → 판정 → 조립 → 검증, 시도 기록(Trace)
+├─ substitution.py   예비 경로 대체 판정: 규칙 호출이 오류 호출의 요청 부분(도구·지표·기간·설비)을 전부 대신하는지
 ├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
 │  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan
 │  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
 │  ├─ tool_defs.py   LLM 도구 정의 = registry.declarations() 복사본(구현된 도구만)
-│  └─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
+│  ├─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
+│  └─ rules_plan.py  규칙 해석 결과 → 도구 호출 계획(`RulesPlanner`, 지표 → 도구 표 `BUILDERS`)
 ├─ llm/client.py     OpenAI 호환 클라이언트(공급자 교체 = 어댑터 추가). 실패는 LLMError.reason = connection·timeout·bad_response
 ├─ llm/reply.py      응답 message → 도구 호출 목록(순수 함수)
 ├─ execution.py      ToolCall → watt_data.query 레지스트리 실행
