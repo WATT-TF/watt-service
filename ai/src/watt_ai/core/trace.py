@@ -5,7 +5,8 @@
 | 계산 수치 | figures 값과 표시 자릿수 기준 반올림 일치(±1%는 쓰지 않는다) |
 | 날짜·월·연도 | figure 기간, evidence filter(0행 근거 포함), 요청 인자, 데이터 기간 경계(`TraceContext.boundary_dates`). 연·월·일을 이어 쓰면 전체를 한 날짜로 비교한다 |
 | 연도 없는 "N월" | 이 답의 기간(figure·evidence·요청)만. 항상 인정되는 데이터 기간 경계로는 통과하지 않는다 |
-| 단독 "N일" | 일수로 본다: figure 값 또는 figure 기간의 일수. 날짜 끝자리로 통과하지 않는다 |
+| 연도 없는 "M월 D일" | 이 답의 기간에 있는 날짜만 |
+| 단독 "N일" | 일수로 본다: 단위가 `일`인 figure 값 또는 figure 기간의 일수. 날짜 끝자리나 다른 단위 값으로 통과하지 않는다 |
 | 설비 번호(`BR-PV03`, `#3`) | figures·evidence filter·요청 인자의 설비 |
 | 조건 임계값 | evidence filter 숫자, 비교 표현("20mm 이상")일 때만 |
 
@@ -34,11 +35,12 @@ SCALE = {"만": 10**4, "억": 10**8}
 COMPARED_AFTER = re.compile(r"\s*\S*?\s*(?:이상|이하|초과|미만|넘|보다)")
 COMPARED_BEFORE = re.compile(r"(?:>=|<=|>|<|≥|≤)\s*$")
 DISPLAY_NUMBER = re.compile(r"#\s*$")
+DAY_UNIT = "일"
 
 
 @dataclass(frozen=True)
 class TraceContext:
-    """답 밖에서 오는 추적 재료. 모두 코드가 구한 값이다(LLM 출력 아님)."""
+    """답 밖에서 오는 추적 재료. 요청 인자는 도구 검증을 통과한 계획 인자이고, 나머지는 코드가 데이터에서 구한다."""
 
     request_dates: frozenset[str] = frozenset()  # 요청 인자의 시작·종료일(일·월 표기 모두)
     request_facilities: frozenset[str] = frozenset()  # 요청 인자에 나온 설비 ID
@@ -108,7 +110,7 @@ def _take_dates(text: str, own: set[str], bounds: set[str]) -> tuple[str, list[s
     """전체 날짜 표기를 비교하고 지운다(ISO → 한글 연월일 → 한글 연월 → 한글 월일 순)."""
     months = ({d[:7] for d in own}, {d[:7] for d in bounds})
     allowed = own | bounds
-    tails = {d[5:] for d in allowed if len(d) == 10}
+    tails = {d[5:] for d in own if len(d) == 10}  # 연도가 없으면 항상 인정되는 경계로 통과시키지 않는다
     untraced: list[str] = []
 
     def sweep(pattern: re.Pattern[str], key: Callable[[re.Match[str]], str], pool: set[str]) -> None:
@@ -140,7 +142,9 @@ def untraced_numbers(answer: Mapping[str, Any], context: TraceContext | None = N
     conditions = _plain_numbers(filters, pattern)
     years = {d[:4] for d in own | bounds}
     own_months = {d[5:7] for d in own if len(d) >= 7}
-    day_counts = _period_days(answer)
+    day_counts = _period_days(answer) | {
+        float(f["value"]) for f in _dicts(answer, "figures") if f.get("unit") == DAY_UNIT and f.get("value") is not None
+    }
 
     rest, untraced = _take_dates(summary, own, bounds)
     untraced += [f for f in pattern.findall(rest) if f not in facilities]
@@ -151,11 +155,11 @@ def untraced_numbers(answer: Mapping[str, Any], context: TraceContext | None = N
         factor = SCALE.get(scale or "", 1)
         half = 0.5 * 10**-decimals * factor + 1e-9
         compared = COMPARED_AFTER.match(rest, m.end(1)) or COMPARED_BEFORE.search(rest, 0, m.start(1))
-        if suffix == "년" and f"{int(value):04d}" in years:
-            continue
-        if suffix == "월" and f"{int(value):02d}" in own_months:
-            continue
-        if suffix == "일" and value in day_counts:
+        if suffix in ("년", "월", "일"):  # 날짜 단위 숫자는 계산 수치나 조건 숫자로 통과하지 않는다
+            pool = {"년": years, "월": own_months}.get(suffix)
+            hit = value in day_counts if pool is None else f"{int(value):0{4 if suffix == '년' else 2}d}" in pool
+            if not hit:
+                untraced.append(m.group(0).strip())
             continue
         if DISPLAY_NUMBER.search(rest, 0, m.start(1)) and value.is_integer() and int(value) in display:
             continue

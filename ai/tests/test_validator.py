@@ -189,3 +189,27 @@ def test_display_number_uses_trailing_digits_of_any_id():
 
 def test_longer_master_id_wins_over_its_prefix():
     assert facility_pattern({"PV_7", "PV_77"}).findall("PV_77") == ["PV_77"]
+
+
+@pytest.mark.parametrize("text", ["8월", "31일", "2031년"])
+def test_date_unit_number_does_not_pass_as_a_value_of_another_unit(text):
+    answer = load("answered")
+    answer["figures"][0]["value"] = float(text[:-1]) + 0.2
+    answer["answer_summary"] = f"{text} 값입니다."
+    assert untraced_numbers(answer) == [text]
+
+
+def test_month_number_does_not_pass_as_a_day_count_or_filter_number():
+    answer = load("answered")
+    answer["figures"].append({**answer["figures"][0], "name": "일수", "value": 3, "unit": "일"})
+    answer["evidence"][0]["filter"] += " and 강수량_mm >= 8"
+    answer["answer_summary"] = "3월과 8월 이상입니다."
+    assert untraced_numbers(answer) == ["3월", "8월"]
+
+
+def test_month_day_without_year_does_not_pass_through_boundary():
+    answer = load("answered")  # 이 답의 기간은 2025-09뿐, 경계에는 8월 31일이 있다
+    answer["answer_summary"] = "8월 31일 값입니다."
+    assert untraced_numbers(answer, BOUNDARY) == ["8월 31일"]
+    answer["answer_summary"] = "9월 30일까지입니다."
+    assert untraced_numbers(answer, BOUNDARY) == []
