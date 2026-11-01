@@ -1,0 +1,35 @@
+/* 운영보고서 색·글꼴 토큰 v0.1 (11/01 채택 화면에서 추출). FE 새 색 파일과 같은 값을 쓴다. 키트 색(청록)은 쓰지 않는다.
+   대비는 흰 배경 기준 WCAG 계산값. 글자는 4.5:1 이상인 색만 쓴다. */
+:root {
+  /* 바탕 */
+  --rpt-page: #ffffff;          /* 인쇄 바탕 */
+  --rpt-surface: #f5f8fd;       /* 표 머리·요약 상자 */
+  --rpt-surface-info: #ebf2fe;  /* 안내 상자(화면 추출) */
+  --rpt-line: #d5dde8;
+  /* 글자 */
+  --rpt-text: #0f172a;          /* 본문 17.9:1 */
+  --rpt-text-muted: #475569;    /* 보조 7.6:1 */
+  --rpt-text-subtle: #64748b;   /* 각주 4.8:1 — 이보다 연한 글자 금지 */
+  /* 브랜드·그래프 */
+  --rpt-primary: #0052eb;       /* 강조·제목 막대 6.16:1 (화면 기본 버튼) */
+  --rpt-series-current: #1466db;/* 이번 기간 막대 5.31:1 */
+  --rpt-series-compare: #b7c0cd;/* 비교 기간 막대(그래프 면 전용, 글자 금지 1.84:1) */
+  --rpt-series-compare-label: #475569; /* 비교 막대 값 라벨 */
+  --rpt-series-light: #98c8fc;  /* 13개월 이전 달 막대(면 전용) */
+  /* 상태: 색 + 아이콘 + 단어. 정상 상태(미제공·미적용·미실행·비교 불가)는 회색 */
+  --rpt-warn-bg: #fef3d4;       /* 확인 요청 바탕 */
+  --rpt-warn-text: #b45309;     /* 확인 요청 글자 4.54:1(바탕 위) */
+  --rpt-warn-icon: #ef7b00;     /* 확인 요청 아이콘(면 전용) */
+  --rpt-info-bg: #ebf2fe;
+  --rpt-info-text: #0052eb;     /* 정보 5.48:1(바탕 위) */
+  --rpt-neutral-bg: #eef1f5;
+  --rpt-neutral-text: #475569;
+  /* 증감: 색을 쓰지 않고 ▲▼ + 부호로 표시(확인 요청 색과 겹치지 않게) */
+  --rpt-delta: #0f172a;
+  /* 글꼴: Pretendard(OFL) 우선, 서버에 없으면 나눔고딕. be 이미지에 둘 중 하나는 설치 */
+  --rpt-font: "Pretendard", "Pretendard Variable", "NanumGothic", "Nanum Gothic", "Noto Sans KR", sans-serif;
+  --rpt-size-min: 9pt;          /* = 12px. 각주·축 글자 포함 이보다 작게 쓰지 않는다 */
+  --rpt-size-body: 10pt;
+  --rpt-size-h2: 12.5pt;
+  --rpt-size-h1: 18pt;
+}
