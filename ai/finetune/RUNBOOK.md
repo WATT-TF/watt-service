@@ -1006,3 +1006,36 @@ huggingface-cli upload "$HF_REPO_ID" out/plan_accuracy    "$RUN_ID/plan_accuracy
 - 저장소 폴더 구성: `<RUN_ID>/{adapter,merged,base_fp8,merged_e1_fp8,plan_accuracy,lora_meta,data}/`. 학습 데이터 원본(`train/eval.jsonl`)은 같은 커밋·시드로 다시 만들 수 있으므로 올리지 않는다(해시만 기록).
 - `huggingface_hub` 새 CLI면 `huggingface-cli upload` 대신 `hf upload`(인자 같음). 저장소가 없으면 `--private`로 새로 만든다.
 - 공개 질문 문장이 들어 있는 public run JSON도 private 저장소에만 둔다.
+
+### Mistral-Nemo LoRA 병합본 업로드 기록 (P3-A01, 2026-11-01)
+
+P3-I04(GPU vLLM 서빙)가 받아 쓰는 병합본이다. 저장소는 `$HF_REPO_ID`(팀 HF private, P3 phase 문서의 P3-I04 행과 같음), `RUN_ID=p3a01-20261029-8affd65`.
+
+| 산출물 | 저장소 경로 | 상태 |
+|---|---|---|
+| 병합본 BF16(샤드 5개 + tokenizer·config·`merge_manifest.json`, 13개 파일, 24,495,607,104바이트) | `$RUN_ID/merged_mistral/` | 업로드 완료(2026-11-01) |
+| 평가 run JSON 8개(합성 800·개수 표현 180·공개 20·독립셋 evalB·재병합 재현) | `$RUN_ID/mistral_eval_1101/` | 업로드 완료(2026-11-01) |
+| 어댑터(`out/lora_mistral/adapter`, 약 175MB) | `$RUN_ID/lora_mistral_adapter/` | 업로드 완료(2026-11-01) |
+
+```bash
+# RunPod GPU Pod. HF_TOKEN·HF_REPO_ID는 셸에만. 캐시는 /workspace 디스크 한도를 피해 /tmp에 둔다
+HF_HOME=/tmp/hf_tmp python -c "import os; from huggingface_hub import HfApi; HfApi().upload_folder(repo_id=os.environ['HF_REPO_ID'], folder_path='out/merged_mistral', path_in_repo='p3a01-20261029-8affd65/merged_mistral')"
+```
+
+- **재병합본이다.** 업로드한 파일은 같은 날 `out/lora_mistral/adapter` + `mistralai/Mistral-Nemo-Instruct-2407`로 `merge.py`를 다시 돌려 만든 것이다(6-4 병합 명령과 같음).
+  재병합본으로 합성 800건을 다시 평가해 6-4 결과와 같음을 확인했다(인자 98.1%, 도구 이름 98.9%, 도구별·혼동표·오류 문항 동일). 처음 병합본의 해시는 남기지 않아 **바이트 일치는 확인하지 못했다.**
+- 샤드 sha256(`merge_manifest.json`의 `shards`)과 크기:
+
+| 파일 | sha256 | 바이트 |
+|---|---|---|
+| `model-00001-of-00005.safetensors` | `4ce1962e2fd80c41fe907c5b6ee57f9b582abf5e4f6a65a32f4147988f156bdd` | 4,865,522,496 |
+| `model-00002-of-00005.safetensors` | `41b24c39ed77242cde666fdd7bd76d934d1a0169a252a8ab5fe152120e3be8b7` | 4,907,529,424 |
+| `model-00003-of-00005.safetensors` | `be1b0cdcd32c779f25137b03321686ed72dfe2295645e379a449416d26204e60` | 4,907,529,456 |
+| `model-00004-of-00005.safetensors` | `6748f91da5857107c68bc0a58430b803d5ee41fbda5003853b80128cbadb8c46` | 4,907,529,456 |
+| `model-00005-of-00005.safetensors` | `c00345f35a49b07415a1b75e3b5393a370778af311dc9a0b1c08a7122e99b9ea` | 4,907,496,272 |
+
+받은 뒤 확인(서빙 전에, `True`여야 한다):
+
+```bash
+cd merged_mistral && python3 -c "import json,hashlib,pathlib; m=json.load(open('merge_manifest.json'))['shards']; print(all(hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()==h for f,h in m.items()))"
+```
