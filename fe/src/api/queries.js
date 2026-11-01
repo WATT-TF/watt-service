@@ -1,14 +1,57 @@
 // 화면이 쓰는 API 호출 층. 목업/실제 전환은 VITE_USE_MOCK (기본 목업, "false"면 실제 API).
 // 에러 형태(HTTP 5xx + detail.error_code / HTTP 200 + state)는 여기서 같은 상태로 바꾼다.
 import { ApiError, ask, notifyUnauthorized, request } from "./client.js";
-import { mockAnswer, mockAuth, mockDocs, mockLogs, mockStatus, sleep } from "./mock.js";
+import { mockAnswer, mockAuth, mockDashboard, mockDocs, mockFacilities, mockLogs, mockStatus, sleep } from "./mock.js";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
+export const IS_MOCK = USE_MOCK;
 
-// 데이터 상태(ST1). 결과 { mode: normal|replay, publicUntil }. ST1 이 아직 없으면 /api/health 로 대신한다(03 2-10).
+// 데이터 상태(ST1). 결과 { mode: normal|replay, publicUntil, asOfDate, latestDataDates, replayGeneration }.
+// ST1 이 아직 없으면 /api/health 로 대신한다(03 2-10).
 export const STATUS_POLL_MS = 60_000;
 const STATUS_TIMEOUT_MS = 10_000;
-const FALLBACK_STATUS = { mode: "normal", publicUntil: "2026-08-31" };
+const FALLBACK_STATUS = { mode: "normal", publicUntil: "2026-08-31", asOfDate: null, latestDataDates: null, replayGeneration: null };
+
+export function toStatus(res) {
+  const b = res?.data_basis ?? {};
+  return {
+    mode: b.mode ?? "normal",
+    publicUntil: b.public_until ?? FALLBACK_STATUS.publicUntil,
+    asOfDate: b.as_of_date ?? null,
+    latestDataDates: b.latest_data_dates ?? null,
+    replayGeneration: b.replay_generation ?? null,
+  };
+}
+
+// 설비 목록(C2). 목록·용량은 API, 표시 이름은 FE 정의(11/01 BE 회신). 리플레이면 be 가 시계 기준으로 자른다.
+export async function fetchFacilities(publicUntil) {
+  if (USE_MOCK) {
+    await sleep(150);
+    return mockFacilities(publicUntil);
+  }
+  const res = await request("GET", "/facilities");
+  return (res.items ?? []).map((f) => ({
+    id: f.facility_id,
+    region: f.region ?? null,
+    capacityKw: f.capacity_kw ?? null,
+    dataStart: f.data_start ?? null,
+    dataEnd: f.data_end ?? null,
+  }));
+}
+
+// 홈 요약(신규 요청, BE 전달 자료 9-1). be 에 아직 없으면(404·405·501) not_implemented 로 바꿔 화면이 "준비 중"을 그린다.
+export async function fetchDashboardSummary(date) {
+  if (USE_MOCK) {
+    await sleep(250);
+    return mockDashboard(date);
+  }
+  try {
+    return await request("GET", "/dashboard/summary", { query: { date } });
+  } catch (e) {
+    if (e instanceof ApiError && [404, 405, 501].includes(e.status)) throw new ApiError(e.status, "not_implemented", "홈 요약 API 준비 중");
+    throw e;
+  }
+}
 
 export async function fetchStatus() {
   if (USE_MOCK) {
@@ -19,7 +62,7 @@ export async function fetchStatus() {
   const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS);
   try {
     const res = await request("GET", "/status", { signal: controller.signal });
-    return { mode: res.data_basis?.mode ?? "normal", publicUntil: res.data_basis?.public_until ?? FALLBACK_STATUS.publicUntil };
+    return toStatus(res);
   } catch (e) {
     if (!(e instanceof ApiError) || ![404, 501].includes(e.status)) throw e;
     await request("GET", "/health", { signal: controller.signal });
@@ -78,18 +121,21 @@ export async function runQuery(args) {
   return { queryId: args.queryId, elapsedMs: Date.now() - startedAt, ...result };
 }
 
-async function runQueryInner({ question, queryId, scope }) {
+async function runQueryInner({ question, queryId, scope, references }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
   try {
     if (USE_MOCK) return await mockRun({ question, queryId, scope }, controller.signal);
-    const res = await ask(question, queryId, scope, controller.signal);
+    const res = await ask(question, queryId, scope, controller.signal, references);
     const id = res.query_id ?? res.answer?.query_id;
     const withId = (r) => ({
       ...r,
       ...(id ? { queryId: id } : {}),
       ...(res.elapsed_ms != null ? { elapsedMs: res.elapsed_ms } : {}),
       ...(res.alternatives?.length ? { alternatives: res.alternatives } : {}),
+      ...(res.answer_scope ? { answerScope: res.answer_scope } : {}),
+      ...(res.data_scope ? { dataScope: res.data_scope } : {}),
+      ...(res.references?.length ? { references: res.references } : {}),
     });
     if (res.state === "blocked") return withId({ state: "blocked", reason: res.blocked?.reason, retryCount: res.blocked?.retry_count });
     if (res.state === "failed") return withId({ state: "failed", errorCode: res.error?.error_code ?? "other_error" });
@@ -135,33 +181,37 @@ export async function getDocument(id) {
   return request("GET", `/documents/${encodeURIComponent(id)}`);
 }
 
-// PDF 출력(D7a). 서버 렌더가 없거나 실패하면 브라우저 인쇄로 대신한다(03 2-4).
+// PDF 출력(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
+// 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절).
 export async function downloadPdf(id, title) {
-  if (!USE_MOCK) {
-    try {
-      const res = await fetch(`/api/documents/${encodeURIComponent(id)}/export?format=pdf`);
-      if (res.ok) {
-        const url = URL.createObjectURL(await res.blob());
-        const a = Object.assign(document.createElement("a"), { href: url, download: `${title || id}.pdf` });
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        return;
-      }
-    } catch { /* 아래 인쇄로 */ }
+  if (USE_MOCK) throw new ApiError(501, "not_implemented", "목업에는 PDF가 없어요");
+  const res = await fetch(`/api/documents/${encodeURIComponent(id)}/export?format=pdf`);
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))).detail ?? {};
+    if (res.status === 401) notifyUnauthorized();
+    const code = [404, 405, 501].includes(res.status) ? "not_implemented" : detail.error_code ?? "export_failed";
+    throw new ApiError(res.status, code, detail.message ?? res.statusText);
   }
-  window.print();
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${title || id}.pdf` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// 보관함 목록(D1). V0 는 보관형식·생성 일시·제목 검색·페이지만 쓴다.
-// 보관함은 공용(팀 구분 없음)이라 scope=all 을 보내 전체 문서를 받는다(handoff B-6).
-export async function listDocuments({ format, start, end, q, page }) {
+export const printPage = () => window.print();
+
+export const PDF_ERROR_TEXT = { not_implemented: "PDF 내려받기는 be 연결 뒤 제공돼요. 지금은 브라우저 인쇄를 쓰세요.", export_failed: "PDF를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+
+// 보관함 목록(D1). scope: all|mine|team, kind: ""(전체)|question|alarm|report → category·format 으로 바꾼다.
+const KIND_QUERY = { question: { category: "question", format: "scrap" }, alarm: { category: "alarm", format: "scrap" }, report: { format: "report" } };
+export async function listDocuments({ scope = "all", kind = "", start, end, q, page }) {
+  const k = KIND_QUERY[kind] ?? {};
   if (USE_MOCK) {
     await sleep(300);
-    return mockDocs.list({ format, start, end, q, page });
+    return mockDocs.list({ scope, ...k, start, end, q, page });
   }
-  return request("GET", "/documents", { query: { format, start, end, q, page, size: 10, scope: "all" } });
+  return request("GET", "/documents", { query: { scope, category: k.category, format: k.format, start, end, q, page, size: 10 } });
 }
-
 // 검증 로그 상단 지표(L1). 조회 기간을 같이 보낸다.
 export async function getLogSummary({ start, end }) {
   if (USE_MOCK) {

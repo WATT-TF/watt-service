@@ -1,6 +1,7 @@
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 
-import { downloadPdf, getDocument } from "../api/queries.js";
+import { getDocument } from "../api/queries.js";
+import PdfButton from "../components/PdfButton.jsx";
 import { CaveatBadge } from "../components/AnswerCard.jsx";
 import { useElapsed, useLoad } from "../lib/hooks.js";
 import { docStamp, formatDate, formatRaw } from "../lib/labels.js";
@@ -188,8 +189,8 @@ export default function Report({ making, onBack, onRetry }) {
       <div className="poc-card__head">
         <button type="button" className="poc-btn poc-btn--secondary poc-btn--sm" onClick={onBack}>← 돌아가기</button>
         <div style={{ display: "flex", gap: "var(--poc-space-2)" }}>
-          <button type="button" className="poc-btn poc-btn--secondary poc-btn--sm" disabled={!ready} onClick={() => downloadPdf(docId, doc.data?.title)}>PDF 출력</button>
-          <button type="button" className="poc-btn poc-btn--primary poc-btn--sm" disabled={!ready} onClick={() => navigate("/docs?format=report")}>보관함 보기</button>
+          <PdfButton id={docId} title={doc.data?.title} disabled={!ready} className="poc-btn poc-btn--secondary poc-btn--sm" />
+          <button type="button" className="poc-btn poc-btn--primary poc-btn--sm" disabled={!ready} onClick={() => navigate("/docs?kind=report")}>보관함 보기</button>
         </div>
       </div>
 

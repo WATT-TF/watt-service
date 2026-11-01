@@ -50,9 +50,11 @@ export function mockStatus() {
   let forced = null;
   try { forced = localStorage.getItem("watt_mock_status"); } catch { /* 기본값 */ }
   if (forced === "offline") throw new ApiError(0, "network_error", "응답 없음");
-  if (forced === "replay") return { mode: "replay", publicUntil: "2024-12-15" };
-  return { mode: "normal", publicUntil: "2026-08-31" };
+  if (forced === "replay") return { mode: "replay", publicUntil: "2025-03-31", asOfDate: "2025-04-01", latestDataDates: null, replayGeneration: 1 };
+  return { mode: "normal", publicUntil: "2026-08-31", asOfDate: "2026-09-01", latestDataDates: null, replayGeneration: null };
 }
+
+export { mockDashboard, mockFacilities } from "./mockHome.js";
 
 export function mockAnswer(question, queryId, scope) {
   const start = scope?.start ?? "2026-08-01";
@@ -169,6 +171,8 @@ const SEED_SCOPE = { facilityIds: ["BR-PV01", "SB-PV02"], start: "2026-08-01", e
   ["2026-03", 40], ["2026-04", 33], ["2026-05", 21], ["2026-06", 12], ["2026-07", 5], ["2026-08", 1],
 ].forEach(([month, ago]) => addDoc(mockReport(month), daysAgo(ago, 9)));
 SEED_QUESTIONS.forEach((q, i) => addDoc(scrapDoc(mockAnswer(q, `q_seed_${i + 1}`, SEED_SCOPE), SEED_SCOPE), daysAgo(45 - i * 5, 14)));
+addDoc(mockWeeklyReport(), daysAgo(2, 8));
+addDoc(mockAlarmScrap(), daysAgo(3, 16));
 savedDocs().forEach((d) => { docs.push(d); docSeq = Math.max(docSeq, Number(d.id.slice(4)) || 0); });
 docs.sort((a, b) => b.created_at.localeCompare(a.created_at));
 
@@ -186,18 +190,59 @@ export const mockDocs = {
     if (!doc) throw new ApiError(404, "not_found", "문서 없음");
     return doc;
   },
-  // D1 V0: 보관형식(scrap·report)·생성 일시·제목 검색·10행 페이지
-  list({ format = [], start, end, q, page = 1, size = 10 }) {
+  // D1: 범위(all·team·mine)·분류(category)·형식(format)·생성 일시·제목 검색·10행 페이지.
+  // 목업에는 작성자가 없어 mine 은 이 브라우저에서 만든 문서만, team·all 은 전체로 본다.
+  list({ scope = "all", category, format, start, end, q, page = 1, size = 10 }) {
+    const mine = new Set(savedDocs().map((d) => d.id));
     const hit = docs.filter((d) =>
-      (!format.length || format.includes(d.format)) &&
+      (scope !== "mine" || mine.has(d.id)) &&
+      (!category || d.category === category) &&
+      (!format || d.format === format) &&
       (!start || d.created_at.slice(0, 10) >= start) &&
       (!end || d.created_at.slice(0, 10) <= end) &&
       (!q || d.title.includes(q)));
     const items = hit.slice((page - 1) * size, page * size)
-      .map(({ id, category, format: f, report_kind, title, created_at }) => ({ id, category, format: f, report_kind, title, created_at }));
+      .map(({ id, category: c, format: f, report_kind, title, created_at, is_auto }) => ({ id, category: c, format: f, report_kind, title, created_at, is_auto: Boolean(is_auto) }));
     return { items, page, size, total: hit.length, total_all: docs.length };
   },
 };
+
+function fakeNum(value, unit, display, displayUnit = unit) { return { value, unit, display, display_unit: displayUnit }; }
+
+// 운영보고서 본문 계약 v1.0 모양(be 전달 자료 contract/). 숫자는 가짜 값이다.
+function mockWeeklyReport() {
+  return {
+    category: "report", format: "report", report_kind: "weekly", is_auto: true,
+    title: "보령·신보령 태양광 주간 운영보고서 — 2026.08.24(월)~08.30(일) [목업]",
+    source: { type: "report", report_key: "mock" },
+    data_basis: DATA_BASIS,
+    data_scope: { source: "files", cap_applied: true, data_until: "2026-08-30" },
+    answer_scope: { facility_ids: [], period: { start: "2026-08-24", end: "2026-08-30" } },
+    footer: { report_no: null, signature: "mock0001", model: null, prompt_version: null, query_ids: [] },
+    body: {
+      schema_version: "1.0", kind: "weekly", title: "주간 운영보고서 [목업]",
+      period: { start: "2026-08-24", end: "2026-08-30", days: 7 },
+      summary_sentences: ["주간 발전량은 123.456 MWh입니다(목업).", "전주 130.000 MWh보다 감소했습니다(목업).", "확인 사항은 행 누락 1건입니다(목업)."],
+      kpis: [
+        { key: "generation", label: "주간 발전량", value: fakeNum(123.456, "MWh", "123.456") },
+        { key: "settlement", label: "추정 정산액", value: fakeNum(16000000, "원", "16,000,000") },
+      ],
+    },
+  };
+}
+
+function mockAlarmScrap() {
+  return {
+    category: "alarm", format: "scrap", report_kind: null,
+    title: "발전량 행 누락 근거 확인 [목업]",
+    source: { type: "alarm", alarm_id: "MISSING_ROW-BR-PV03-2025-04-17", load_id: "mock", replay_generation: null },
+    data_basis: DATA_BASIS,
+    data_scope: { source: "db", cap_applied: true, data_until: "2026-08-31" },
+    answer_scope: { facility_ids: ["BR-PV03"], period: { start: "2025-04-17", end: "2025-04-17" } },
+    footer: { report_no: null, signature: "mock0002", model: null, prompt_version: null, query_ids: [] },
+    body: { alert_id: "MISSING_ROW-BR-PV03-2025-04-17", type_label: "발전량 행 누락", observed_fact: "BR-PV03의 발전량 행이 1일 없습니다(목업).", period: { start: "2025-04-17", end: "2025-04-17" } },
+  };
+}
 
 export function mockReport(month) {
   const [y, m] = month.split("-").map(Number);

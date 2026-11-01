@@ -12,14 +12,14 @@ export default function AuthProvider({ children }) {
     setUnauthorizedHandler(() => setState((s) => (s.status === "in" ? { status: "out", expired: true } : s)));
     // /api/me 가 401 이 아닌 오류(서버 꺼짐 등)면 로그인 화면으로 보내고, 거기서 다시 시도하게 한다.
     fetchMe()
-      .then((me) => setState({ status: me ? "in" : "out", expired: false }))
+      .then((me) => setState({ status: me ? "in" : "out", expired: false, me: me ?? null }))
       .catch(() => setState({ status: "out", expired: false }));
     return () => setUnauthorizedHandler(() => {});
   }, []);
 
   const login = useCallback(async (loginId, password) => {
-    await apiLogin(loginId, password);
-    setState({ status: "in", expired: false });
+    const me = await apiLogin(loginId, password);
+    setState({ status: "in", expired: false, me: me ?? { login_id: loginId } }); // me.login_id: 홈 자주 하는 질문 저장 키
   }, []);
 
   // 로그아웃 요청이 실패해도 화면은 LOGIN 으로 보낸다(확인 팝업 없음).

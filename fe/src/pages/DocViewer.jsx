@@ -1,6 +1,7 @@
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { downloadPdf, getDocument } from "../api/queries.js";
+import { getDocument } from "../api/queries.js";
+import PdfButton from "../components/PdfButton.jsx";
 import ScrapBody from "../components/ScrapBody.jsx";
 import { useLoad } from "../lib/hooks.js";
 import { docKindLabel, docStamp, formatPeriod } from "../lib/labels.js";
@@ -55,7 +56,7 @@ export default function DocViewer() {
                 {scrap && queryId && (
                   <button type="button" className="poc-btn poc-btn--secondary poc-btn--sm" onClick={() => navigate(`/logs/${encodeURIComponent(queryId)}`)}>데이터 원본 검증</button>
                 )}
-                <button type="button" className="poc-btn poc-btn--primary poc-btn--sm" onClick={() => downloadPdf(d.id, d.title)}>PDF 출력</button>
+                <PdfButton id={d.id} title={d.title} />
               </div>
             </div>
             <h1 className="poc-title" style={{ margin: 0 }}>{d.title}</h1>

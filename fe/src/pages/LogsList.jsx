@@ -1,137 +1,136 @@
-import { Search } from "lucide-react";
+import { Ban, CalendarDays, CircleCheck, Clock, FileText, Info, RefreshCw, Search, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { getLogSummary, listLogs } from "../api/queries.js";
-import { EmptyState, Pager, PeriodPicker } from "../components/ListParts.jsx";
+import { IS_MOCK, getLogSummary, listLogs } from "../api/queries.js";
+import WPager from "../components/WPager.jsx";
+import { AnswerChip, ResultChip } from "../components/WChips.jsx";
+import { RESULT_CHIP } from "../lib/chips.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
-import { RESULT_LABEL, formatRaw } from "../lib/labels.js";
+import { formatRaw } from "../lib/labels.js";
 
-const RESULTS = Object.keys(RESULT_LABEL);
+const RESULTS = Object.keys(RESULT_CHIP);
+const dash = (v, unit = "") => (v == null ? "—" : `${formatRaw(v)}${unit}`);
 
-// 조회 조건은 주소(?result=&model=&q=&start=&end=&page=)에 둔다. 고르는 즉시 다시 조회한다.
-function readQuery(params) {
+function readQuery(p) {
   return {
-    result: (params.get("result") ?? "").split(",").filter((r) => RESULTS.includes(r)),
-    model: params.get("model") ?? "",
-    q: params.get("q") ?? "",
-    start: params.get("start") ?? "",
-    end: params.get("end") ?? "",
-    page: Math.max(1, Number(params.get("page")) || 1),
+    result: (p.get("result") ?? "").split(",").filter((r) => RESULTS.includes(r)),
+    model: p.get("model") ?? "",
+    q: p.get("q") ?? "",
+    start: p.get("start") ?? "",
+    end: p.get("end") ?? "",
+    page: Math.max(1, Number(p.get("page")) || 1),
   };
 }
+const toParams = (q) => Object.fromEntries(Object.entries(q)
+  .filter(([k, v]) => (Array.isArray(v) ? v.length : v) && !(k === "page" && v === 1))
+  .map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : String(v)]));
 
-function toParams(query) {
-  const out = {};
-  Object.entries(query).forEach(([k, v]) => {
-    if (Array.isArray(v) ? v.length : v && !(k === "page" && v === 1)) out[k] = Array.isArray(v) ? v.join(",") : String(v);
-  });
-  return out;
-}
-
-function Tile({ title, value, unit, sub }) {
+function Tile({ icon, tone, title, value, unit, sub }) {
+  const Icon = icon;
   return (
-    <div className="tile">
-      <span className="poc-caption poc-muted">{title}</span>
-      <span><strong className="tile__value">{value}</strong> <span className="poc-body-sm">{unit}</span></span>
-      <span className="poc-caption poc-muted">{sub}</span>
+    <div className="w-tile">
+      <span className={`w-tile__icon${tone ? ` w-tile__icon--${tone}` : ""}`}><Icon size={24} aria-hidden="true" /></span>
+      <div><span>{title}</span><strong>{value} {unit && <small>{unit}</small>}</strong>{sub && <em>{sub}</em>}</div>
     </div>
   );
 }
 
-// LOGS list: 처리된 질문의 실행 기록. 실패·재시도·차단도 그대로 남는다(NOTE A).
+// 검증로그 · 질문 이력. 범위 밖 거절은 정상 동작이라 차단·오류와 따로 센다.
+// 목록 응답에 답변 요약·답 상태가 아직 없어 그 칸은 "—"다(BE 요청).
 export default function LogsList() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
-  const [search, setSearch] = useState(query.q);
   const key = params.toString();
-  const list = useLoad(() => listLogs(query), key);
-  const summary = useLoad(() => getLogSummary(query), `${query.start}~${query.end}`);
+  const [search, setSearch] = useState(query.q);
+  const list = useLoad(() => listLogs(query), `logs?${key}`);
+  const summary = useLoad(() => getLogSummary(query), `sum?${query.start}~${query.end}`);
   const apply = (patch) => setParams(toParams({ ...query, page: 1, ...patch }));
-
   const s = summary.data;
-  const data = list.data;
-  const allOn = query.result.length === 0;
+  const items = list.data?.items ?? [];
   const toggle = (r) => apply({ result: query.result.includes(r) ? query.result.filter((x) => x !== r) : [...query.result, r] });
 
   return (
-    <div className="page page--wide">
-      <section className="poc-card">
-        <div className="poc-card__head">
-          <h1 className="poc-heading" style={{ margin: 0 }}>검증 로그 · 질의 히스토리</h1>
-          {s && <span className="poc-body-sm poc-muted">질의 {s.total}건 · 검증 통과율 {formatRaw(s.pass_rate_pct)}%</span>}
-        </div>
-        <div className="tiles">
-          <Tile title="1차 통과 (재시도 없음)" value={s?.first_pass.count ?? "–"} unit={`건 · ${s ? formatRaw(s.first_pass.pct) : "–"}%`} sub="스키마·근거 검증 기준" />
-          <Tile title="재시도 후 통과" value={s?.retry_pass.count ?? "–"} unit="건" sub={`평균 재시도 ${s ? formatRaw(s.retry_pass.avg_retry) : "–"}회`} />
-          <Tile title="차단·거절·시스템 오류" value={s ? s.blocked + s.refused + s.failed : "–"} unit="건"
-            sub={`차단 ${s?.blocked ?? "–"} · 거절 ${s?.refused ?? "–"} · 오류 ${s?.failed ?? "–"}`} />
-          <Tile title="평균 응답 시간" value={s ? formatRaw(s.latency_s.avg) : "–"} unit="초" sub={`최대 ${s ? formatRaw(s.latency_s.max) : "–"}초`} />
-        </div>
-      </section>
+    <div className="w-page">
+      <header className="w-head">
+        <div className="w-head__row"><h1>검증로그 · 질문 이력</h1>{IS_MOCK && <span className="w-badge w-badge--warn">목업 값</span>}</div>
+        <p>발전량·기상·SMP 데이터를 근거로 한 질문 이력과 검증 결과를 확인할 수 있습니다.</p>
+      </header>
 
-      <section className="poc-card">
-        <div className="filter-row">
-          <span className="poc-label filter-row__name">검증 결과</span>
-          <span className="seg" role="group" aria-label="검증 결과">
-            <button type="button" className={`seg__btn${allOn ? " is-active" : ""}`} aria-pressed={allOn} onClick={() => apply({ result: [] })}>전체</button>
-            {RESULTS.map((r) => (
-              <button key={r} type="button" className={`seg__btn${query.result.includes(r) ? " is-active" : ""}`} aria-pressed={query.result.includes(r)}
-                onClick={() => toggle(r)}>{RESULT_LABEL[r].label}</button>
-            ))}
-          </span>
-          <label className="filter-row" style={{ gap: "var(--poc-space-2)" }}>
-            <span className="poc-label">모델</span>
-            <select className="poc-input filter-date" value={query.model} onChange={(e) => apply({ model: e.target.value })}>
+      <div className="w-tiles">
+        <Tile icon={FileText} title="1차 통과" value={dash(s?.first_pass?.count)} unit="건" sub={s ? `${formatRaw(s.first_pass.pct)}% · 재시도 없이 통과` : null} />
+        <Tile icon={RefreshCw} tone="ok" title="재시도 후 통과" value={dash(s?.retry_pass?.count)} unit="건" sub={s ? `평균 재시도 ${formatRaw(s.retry_pass.avg_retry)}회` : null} />
+        <Tile icon={Ban} tone="neutral" title="범위 밖 거절" value={dash(s?.refused)} unit="건" sub="정상 동작(데이터 밖 질문)" />
+        <Tile icon={ShieldAlert} tone="blocked" title="차단·시스템 오류" value={s ? formatRaw(s.blocked + s.failed) : "—"} unit="건" sub={s ? `차단 ${s.blocked} · 오류 ${s.failed}` : null} />
+        <Tile icon={Clock} tone="failed" title="평균 응답시간" value={dash(s?.latency_s?.avg)} unit="초" sub={s ? `최대 ${formatRaw(s.latency_s.max)}초` : null} />
+      </div>
+      {summary.status === "error" && <p className="w-info"><Info size={20} aria-hidden="true" /> 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다.</p>}
+
+      <section className="w-card">
+        <div className="w-filters">
+          <div className="w-fgroup">
+            <span>검증 결과</span>
+            <div className="w-seg">
+              <button type="button" className={`w-seg__btn${query.result.length === 0 ? " is-on" : ""}`} aria-pressed={query.result.length === 0} onClick={() => apply({ result: [] })}>전체</button>
+              {RESULTS.map((r) => <button key={r} type="button" className={`w-seg__btn${query.result.includes(r) ? " is-on" : ""}`} aria-pressed={query.result.includes(r)} onClick={() => toggle(r)}>{RESULT_CHIP[r].label}</button>)}
+            </div>
+          </div>
+          <label className="w-fgroup">
+            <span>모델</span>
+            <select className="w-select" value={query.model} onChange={(e) => apply({ model: e.target.value })}>
               <option value="">전체</option>
-              {(data?.facets?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
+              {(list.data?.facets?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>
-        </div>
-        <PeriodPicker start={query.start} end={query.end} onChange={(p) => apply(p)} />
-        <form className="filter-row" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: search.trim() }); }}>
-          <span className="poc-label filter-row__name">검색</span>
-          <label className="list-search__box">
-            <Search size={16} aria-hidden="true" />
-            <input className="list-search__input" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="질문 내용으로 검색" aria-label="질문 내용으로 검색" />
-          </label>
-          <button type="submit" className="poc-btn poc-btn--secondary poc-btn--sm">검색</button>
-        </form>
-      </section>
-
-      <section className="poc-card">
-        <div className="list" role="table" aria-label="검증 로그 목록">
-          <div className="list__row list__row--head logs-cols" role="row">
-            <span role="columnheader">일시</span><span role="columnheader">질문</span><span role="columnheader">모델</span>
-            <span role="columnheader">검증 결과</span><span role="columnheader" className="poc-num">응답</span>
+          <div className="w-fgroup">
+            <span>질문 실행일</span>
+            <label className="w-daterange"><CalendarDays size={18} aria-hidden="true" />
+              <input type="date" aria-label="실행일 시작" value={query.start} onChange={(e) => apply({ start: e.target.value })} />~
+              <input type="date" aria-label="실행일 끝" value={query.end} onChange={(e) => apply({ end: e.target.value })} />
+            </label>
           </div>
-          {list.status === "loading" && !data && <p className="poc-body-sm poc-muted list-note" role="status">불러오는 중이에요</p>}
-          {list.status === "error" && (
-            <p className="poc-body-sm list-note" role="alert">
-              목록을 불러오지 못했어요. <button type="button" className="poc-btn poc-btn--ghost poc-btn--sm" onClick={list.reload}>다시 불러오기</button>
-            </p>
-          )}
-          {data && data.items.length === 0 && <EmptyState />}
-          {data?.items.map((row) => (
-            <button key={row.query_id} type="button" role="row" className="list__row list__row--link logs-cols"
+          <form className="w-fgroup w-fgroup--grow" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: search.trim() }); }}>
+            <span>질문 검색</span>
+            <label className="w-searchbox"><Search size={18} aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="질문 내용을 검색하세요." aria-label="질문 검색" /></label>
+          </form>
+        </div>
+
+        <div className="w-table" role="table" aria-label="검증로그 목록">
+          <div className="w-row w-row--head logs-w-cols" role="row">
+            <span role="columnheader">실행 일시</span><span role="columnheader">질문</span><span role="columnheader">답변</span>
+            <span role="columnheader">답 상태</span><span role="columnheader">검증 결과</span><span role="columnheader">응답시간</span>
+          </div>
+          {list.status === "loading" && !list.data && <p className="w-loading">불러오는 중이에요.</p>}
+          {list.status === "error" && <p className="w-loading" role="alert">목록을 불러오지 못했어요. <button type="button" className="h-link" onClick={list.reload}>다시 불러오기</button></p>}
+          {list.data && items.length === 0 && <p className="w-empty">{list.data.total_all === 0 ? "아직 질문 이력이 없어요." : "조건에 맞는 이력이 없어요."}</p>}
+          {items.map((row) => (
+            <button key={row.query_id} type="button" role="row" className="w-row w-row--link logs-w-cols"
               onClick={() => navigate(`/logs/${encodeURIComponent(row.query_id)}`, { state: { listSearch: key } })}>
-              <span role="cell" className="poc-mono poc-caption">{formatDateTime(row.at)}</span>
-              <span role="cell" className="list__title">{row.question}</span>
-              <span role="cell" className="poc-caption list__title">{row.model}</span>
-              <span role="cell"><span className={`poc-chip ${RESULT_LABEL[row.result]?.chip ?? ""}`}>{RESULT_LABEL[row.result]?.label ?? row.result}</span></span>
-              <span role="cell" className="poc-num poc-mono poc-caption">{row.latency_s != null ? `${formatRaw(row.latency_s)}초` : "–"}</span>
+              <span role="cell" className="w-num">{formatDateTime(row.at)}</span>
+              <span role="cell" className="w-cut">{row.question}</span>
+              <span role="cell" className="w-cut h-muted">{row.answer_summary ?? "—"}</span>
+              <span role="cell">{row.status ? <AnswerChip status={row.status} /> : "—"}</span>
+              <span role="cell"><ResultChip result={row.result} /></span>
+              <span role="cell" className="w-num">{dash(row.latency_s, "초")}</span>
             </button>
           ))}
         </div>
-        {data && data.items.length > 0 && (
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <Pager page={query.page} total={data.total} onPage={(page) => apply({ page })} />
-          </div>
-        )}
+        {list.data && items.length > 0 && <div className="w-tablefoot"><span className="h-muted">총 {list.data.total}건</span><WPager page={query.page} total={list.data.total} onPage={(page) => setParams(toParams({ ...query, page }))} /></div>}
       </section>
+
+      <section className="w-card">
+        <div className="w-card__title"><h2>상태를 이렇게 구분합니다</h2></div>
+        <div className="w-legend">
+          <div><span className="w-tile__icon w-tile__icon--ok"><CircleCheck size={20} aria-hidden="true" /></span><strong>통과</strong><p>답이 만들어지고 스키마·근거·한계 검사를 모두 통과했습니다.</p></div>
+          <div><span className="w-tile__icon"><RefreshCw size={20} aria-hidden="true" /></span><strong>재시도 후 통과</strong><p>검사에 한 번 이상 걸린 뒤 다시 만들어 통과했습니다.</p></div>
+          <div><span className="w-tile__icon w-tile__icon--neutral"><Ban size={20} aria-hidden="true" /></span><strong>범위 밖 거절</strong><p>제공 데이터 밖이라 수치를 만들지 않았습니다. 정상 동작입니다.</p></div>
+          <div><span className="w-tile__icon w-tile__icon--blocked"><ShieldAlert size={20} aria-hidden="true" /></span><strong>검증 차단</strong><p>근거 부족·스키마 불일치 등으로 답을 보여 주지 않았습니다.</p></div>
+          <div><span className="w-tile__icon w-tile__icon--failed"><TriangleAlert size={20} aria-hidden="true" /></span><strong>시스템 오류</strong><p>시간 초과·연결 실패 등으로 답을 만들지 못했습니다.</p></div>
+        </div>
+      </section>
+      <p className="w-foot"><span>검증 통과는 스키마·근거·한계 검사 기준이며 답의 모든 사실을 보증하지 않습니다.</span></p>
     </div>
   );
 }

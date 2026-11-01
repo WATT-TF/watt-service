@@ -16,15 +16,16 @@ import LogDetail from "./pages/LogDetail.jsx";
 import Login from "./pages/Login.jsx";
 import LogsList from "./pages/LogsList.jsx";
 import Report from "./pages/Report.jsx";
+import Upcoming from "./pages/Upcoming.jsx";
 
 // 로그인한 뒤의 공용 틀: 상단바(COM_01) · 본문 · 하단바(COM_02). 데이터 상태는 여기서 한 번만 부른다.
 function Layout({ toast }) {
   const data = useDataStatus();
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <TopBar dataStatus={data.status} />
+      <TopBar data={data} />
       <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <Outlet />
+        <Outlet context={data} />
       </main>
       <BottomBar publicUntil={data.publicUntil} replay={data.replay} />
       {toast && <div className="toast" role="status">{toast}</div>}
@@ -49,12 +50,15 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  async function ask(question, useScope = scope) {
+  // opts: { scope?, references? }. 참고 문서로 물을 때는 scope 를 보내지 않는다(둘 중 하나, be queries.py).
+  async function ask(question, opts = {}) {
+    const references = opts.references?.length ? opts.references : null;
+    const useScope = references ? null : opts.scope === undefined ? scope : opts.scope;
     const id = `q${Date.now()}-${++seq.current}`;
-    const card = { id, question, scope: useScope, status: "pending", startedAt: Date.now() };
+    const card = { id, question, scope: useScope, references, status: "pending", startedAt: Date.now() };
     setCards((list) => [card, ...list]);
     navigate("/questions/answer");
-    const result = await runQuery({ question, queryId: id, scope: useScope });
+    const result = await runQuery({ question, queryId: id, scope: useScope, references });
     setCards((list) => list.map((c) => (c.id === id ? { ...c, ...result, status: result.state } : c)));
   }
 
@@ -96,13 +100,15 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={layout}>
-        <Route index element={<Home onAsk={(q) => ask(q, null)} />} />
+        <Route index element={<Home scope={scope} onScope={setScope} onAsk={ask} />} />
+        <Route path="alarms" element={<Upcoming kind="alarms" />} />
+        <Route path="reports" element={<Upcoming kind="reports" />} />
         <Route path="questions" element={
           <DSearch scope={scope} onScope={setScope} month={month} onMonth={setMonth}
             onBack={goBack} onAsk={(q) => ask(q)} onMakeReport={makeReport} />
         } />
         <Route path="questions/answer" element={
-          <Answer cards={cards} scope={scope} onScope={setScope} onBack={() => navigate("/questions")} onAsk={(q) => ask(q)} onScrap={scrap} />
+          <Answer cards={cards} scope={scope} onScope={setScope} onAsk={(q) => ask(q)} onScrap={scrap} />
         } />
         <Route path="questions/report/:docId?" element={
           <Report making={making} onBack={() => navigate("/questions")} onRetry={(m) => makeReport(m)} />

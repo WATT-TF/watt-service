@@ -2,6 +2,9 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./styles/tokens.css";
 import "./styles/poc-ui.css";
 import "./styles/pages.css";
+import "./styles/watt-tokens.css";
+import "./styles/home.css";
+import "./styles/pages-w.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

@@ -29,9 +29,14 @@ export const PRESETS = [
   "[기간] 동안 발전량이 0이거나 비어 있던 날이 있었어?",
 ];
 
-export function facilityText(ids) {
-  if (ids.length === ALL_FACILITY_IDS.length) return "보령·신보령 태양광 8기";
+// 표시 이름은 FE 정의를 쓴다(11/01 BE 회신). 목록·용량은 /api/facilities 에서 받는다.
+export const FACILITY_NAMES = Object.fromEntries(FACILITIES.map((f) => [f.id, f.name]));
+
+// 질문 문장에 넣는 설비 표현. 8기 전부일 때만 묶어 부르고, 그 밖에는 ID를 그대로 나열한다
+// (리플레이 중 6기만 보일 때 "6기"라고 쓰면 어느 6기인지 모호해진다).
+export function facilityText(ids, allIds = ALL_FACILITY_IDS) {
   if (ids.length === 0) return "선택한 설비";
+  if (ids.length === 8 && ids.length === allIds.length) return "보령·신보령 태양광 8기";
   return ids.join(", ");
 }
 
