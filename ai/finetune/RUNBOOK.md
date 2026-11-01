@@ -446,7 +446,7 @@ uv run python -m watt_ai.eval.plan_accuracy compare "$E3/base-bf16-gpu_count.jso
 ## 3-E4. plan_v2 프롬프트 + e4 데이터로 학습 → e4 평가
 
 e3 평가의 보강 후보(5절)를 반영한 e4: 계획 프롬프트 `plan_v2`, N기 샘플을 다른 도구 샘플 **대체가 아닌 추가**, 개수 표현 없는 본부·설치유형 이름 유지 샘플, 없는 설비 거부 샘플.
-`CURRENT_PLAN`은 `plan_v0`로 두고 `--prompt-version plan_v2`로 고른다(e3 재현 유지). 프롬프트 규칙(aggregation·기간 단위·도구 선택·SMP kind)은 도구 선언의 인자 정의에서 도출한 일반 규칙이다. **없는 설비 거부 추가 샘플(`gh_*`)의 동기는 별개다:** e3 평가에서 공개 20건 스키마 무효 1건이 존재하지 않는 설비 ID 호출로 집계됐고(아래 5절 e3 결과), 그 관찰이 e4 보강 후보로 올랐다. 공개 질문 원문·ID·정답값은 어떤 프롬프트·템플릿·데이터에도 쓰지 않았다. 동기가 공개 평가 집계라는 점은 규칙 5(`CLAUDE.md`)의 경계에 있어 확인했고, **멘토가 2026-11-01에 허용**했다(조건 4개). 팀 규칙("공개 질문 오류를 근거로 합성 템플릿을 추가·수정하지 않는다")의 **예외**이며 앞으로 같은 방식으로 유형을 추가하지 않는다. 기록: [DEC-20261101-01](../../docs/decisions/DEC-20261101-01-없는-설비-거부-합성샘플-허용.md)(제안).
+`CURRENT_PLAN`은 `plan_v0`로 두고 `--prompt-version plan_v2`로 고른다(e3 재현 유지). 프롬프트 규칙(aggregation·기간 단위·도구 선택·SMP kind)은 도구 선언의 인자 정의에서 도출한 일반 규칙이다. **없는 설비 거부 추가 샘플(`gh_*`)의 동기는 별개다:** e3 평가에서 공개 20건 스키마 무효 1건이 존재하지 않는 설비 ID 호출로 집계됐고(아래 5절 e3 결과), 그 관찰이 e4 보강 후보로 올랐다. 공개 질문 원문·ID·정답값은 어떤 프롬프트·템플릿·데이터에도 쓰지 않았다. 동기가 공개 평가 집계라는 점은 규칙 5(`CLAUDE.md`)의 경계에 있어 확인했고, **멘토가 2026-11-01에 허용**했다(조건 4개). 팀 규칙("공개 질문 오류를 근거로 합성 템플릿을 추가·수정하지 않는다")의 **예외**이며 앞으로 같은 방식으로 유형을 추가하지 않는다. 기록: [DEC-20261101-01](../../docs/decisions/DEC-20261101-01-없는-설비-거부-합성샘플-허용.md)(승인).
 
 **프롬프트 시도 경과(같은 e3 모델 `lora-e3-fp8-rngd`, RNGD, 프롬프트만 바꿔 합성 홀드아웃 800건 strict).** 학습 없이 프롬프트 효과만 본 실험이다.
 e3는 plan_v0로 학습했으므로 학습 때 본 적 없는 프롬프트의 효과로 읽는다(제출 구성이 아니다).
@@ -957,7 +957,7 @@ uv run --with transformers --with jinja2 python -m watt_ai.ext.finetune.rerender
 - 병합 충돌: 이 브랜치와 `origin/main` 사이에서 확인된 충돌은 `docs/decisions/README.md` 한 곳(`merge-tree` 기준, 실제 병합은 해 보지 않음).
 - 약점으로 남긴 것: 조건부 순위(`get_daily_ranking`) Mistral 94%·Qwen e4 83%, 기간 부분 겹침 질의의 거부 판단. 보강안(e5)은 조건부 순위 학습 템플릿을 늘리되 `rk_conditional`은 홀드아웃으로 유지하고, 순위가 늘 때 SMP 샘플이 밀리지 않게 함께 늘린다. 실행하지 않았다.
 
-- **rule-auditor 점검(2026-11-01, 읽기 전용, 위반 0·의심 4):** (S1) 멘토 허용(2026-11-01, 조건 4개): [DEC-20261101-01](../../docs/decisions/DEC-20261101-01-없는-설비-거부-합성샘플-허용.md)(제안). 조건 3(누출 검사 최대 유사도): `summary.json` 기록값 0.76, passed True(기준 0.8 미만, 생성 시 검사). (S2) `gh_*`·`kn_*` 문장이 공개 질문에 가까울 수 있음 — 유사도 필터 임계값 0.8, 손 계산 추정 0.73~0.76이라 실측이 필요하다:
+- **rule-auditor 점검(2026-11-01, 읽기 전용, 위반 0·의심 4):** (S1) 멘토 허용(2026-11-01, 조건 4개): [DEC-20261101-01](../../docs/decisions/DEC-20261101-01-없는-설비-거부-합성샘플-허용.md)(승인). 조건 3(누출 검사 최대 유사도): `summary.json` 기록값 0.76, passed True(기준 0.8 미만, 생성 시 검사). (S2) `gh_*`·`kn_*` 문장이 공개 질문에 가까울 수 있음 — 유사도 필터 임계값 0.8, 손 계산 추정 0.73~0.76이라 실측이 필요하다:
   `python3 -c "import json; from watt_ai.eval.leakage_synthetic import audit_synthetic_questions as a; q=[json.loads(l)['messages'][1]['content'] for l in open('out/finetune_e4v2/train.jsonl')]; p=[json.loads(l) for l in open('<공개 질문 jsonl>')]; r=a(q,p); print(r['max_similarity'], r['passed'])"`
   (결과: 최대 유사도 0.76, passed True — 2026-11-01 `summary.json` 기록값, 별도 재실행은 하지 않음). (S3) `gh_*`의 `refuse.requested`에 "상위 5일" 같은 숫자가 든 자유 문장이 학습 라벨로 들어가 있다. 현재 `origin/main`의 `core/`는 이 값을 읽지 않지만,
   LLM 계획기를 연결하면 `requested`가 `figures`·`answer_summary`로 흘러가지 않도록 막아야 한다(규칙 1). 학습 라벨을 바꾸면 e4v2 해시를 재현할 수 없어 생성 코드는 그대로 두었다.
