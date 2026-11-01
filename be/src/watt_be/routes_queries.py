@@ -162,7 +162,7 @@ def ask_query(
     }
     started = time.perf_counter()
     try:
-        answer = agent.ask(query_id, question)
+        answer = queries.user_answer(agent.ask(query_id, question), body.question)
         outcome: dict[str, Any] = {"answer": answer}
     except AgentFailure as exc:
         outcome = {"error_code": exc.code, "error_message": exc.message}

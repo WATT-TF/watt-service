@@ -98,6 +98,23 @@ def test_agent_run_log_is_saved_with_agent_question(failure):
     assert store.records[0].run_log == {"agent_question": "q", **agent.run_log}
 
 
+def test_answer_question_is_user_original_not_agent_sentence():
+    # ai 에는 [조건] 줄을 붙여 넘기지만, 저장·응답하는 06 답의 question 은 사용자가 쓴 원문이다(스크랩 제목에 쓰임)
+    store = FakeStore()
+
+    class EchoAgent(FakeAgent):
+        def ask(self, query_id, question):
+            self.questions.append(question)
+            return {**ANSWER, "question": question}
+
+    agent = EchoAgent()
+    body = {"question": "합성 질의", "scope": {"facility_ids": ["XA-PV01"], "period": {"start": "2025-01-01", "end": "2025-01-31"}}}  # fmt: skip
+    out = client(agent, store).post("/api/queries", json=body).json()
+    assert agent.questions[0].startswith("[조건]")
+    assert out["answer"]["question"] == "합성 질의" and store.records[0].answer["question"] == "합성 질의"
+    assert store.records[0].run_log["agent_question"] == agent.questions[0]
+
+
 def test_input_errors_use_error_shape_and_are_not_saved():
     store = FakeStore()
     c = client(FakeAgent(result=ANSWER), store)
