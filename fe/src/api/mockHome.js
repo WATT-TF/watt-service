@@ -1,5 +1,5 @@
 // 홈 목업(설비 목록·홈 요약). 숫자는 모두 가짜 값이다(제공 자료와 무관, 저장소 규칙 5번).
-// 모양은 BE 전달 자료 9-1과 contract/examples/dashboard_summary_fake.json 을 따른다.
+// 모양은 BE 전달 자료(PR #89) docs/guides/운영보고서_BE전달/README.md 9-1과 contract/dashboard_summary_fake.json 을 따른다.
 // 목업 서버 역할이라 평균·최고·최저를 여기서 만든다(화면 코드는 계산하지 않는다).
 import { FACILITIES } from "../lib/facilities.js";
 import { addDays } from "../lib/dataDates.js";
