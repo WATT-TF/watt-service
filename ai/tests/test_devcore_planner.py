@@ -25,7 +25,7 @@ def _reply(*calls):
 def test_plan_is_llm_plan_with_model_and_prompt_version():
     client = FakeClient(_reply(("get_smp", {"kind": "육지"})))
     plan = ExtLLMPlanner(client, "시스템", [{"type": "function"}]).plan("합성 질문")
-    assert plan.source == "llm" and plan.model == "fake-model" and plan.prompt_version == "plan_v0"
+    assert plan.source == "llm" and plan.model == "fake-model" and plan.prompt_version == "plan_v2"
     assert [(c.tool, dict(c.args)) for c in plan.calls] == [("get_smp", {"kind": "육지"})]
     assert [m["role"] for m in client.sent[0]] == ["system", "user"]
 

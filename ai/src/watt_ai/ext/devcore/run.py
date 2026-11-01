@@ -26,7 +26,7 @@ REPORT_KIND = "ext-devcore-v1"
 
 
 def build_planner(frames: Frames, settings: ExtLLMSettings, version: str | None = None) -> ExtLLMPlanner:
-    """version 이 없으면 EXT_PLAN_PROMPT_VERSION(기본 plan_v0). 파인튜닝 모델의 학습 판과 같아야 한다."""
+    """version 이 없으면 EXT_PLAN_PROMPT_VERSION(기본 plan_v2). 파인튜닝 모델의 학습 판과 같아야 한다."""
     version = version or prompt_version()
     return ExtLLMPlanner(
         OpenAIChatClient(settings), system_prompt(frames, version), registry.declarations(), prompt_version=version

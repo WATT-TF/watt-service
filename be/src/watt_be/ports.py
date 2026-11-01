@@ -67,7 +67,7 @@ class ExtAgent:
 
     def __init__(self, settings: ExtLLMSettings, prompt_version: str = "", fallback: AgentPort | None = None) -> None:
         self._settings = settings
-        self._prompt_version = prompt_version  # 비우면 devcore 기본(plan_v0)
+        self._prompt_version = prompt_version  # 비우면 devcore 기본(plan_v2)
         self._fallback = fallback or InProcessAgent()
         self.run_log: dict[str, Any] | None = None
 

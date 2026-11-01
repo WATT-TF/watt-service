@@ -11,6 +11,11 @@ ENV PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH \
     WATT_DATA_DIR=/app/data/provided
 WORKDIR /app
+# 운영보고서 PDF(WeasyPrint): pango·harfbuzz와 글꼴. 나눔고딕에 없는 기호(▲▼−≈×Σ)는 DejaVu Sans로 대체된다
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-nanum fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml uv.lock .python-version ./
 COPY contracts/ contracts/
 COPY data/ data/
