@@ -20,12 +20,14 @@ from watt_data.query import metrics as m
 from watt_data.query.frames import Frames
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
-from ..hints import build_aliases, outside
+from ..hints import build_aliases, compact, outside
 from .base import Plan, PlannedCall, ToolFeedback
 from .rules import QueryPlan, QueryPlanner
 
 GENERATION, UTILIZATION, SETTLEMENT, SMP = "발전량", "이용률", "추정정산액", "SMP"
 SMP_KIND = "주간평균"  # 정산 추정·다른 도구의 SMP 지표와 같은 열(이전 규칙 경로의 주간 SMP 평균과 같다)
+# 질문에 다른 SMP 종류 이름(도구 enum)이 나오면 규칙 해석기는 종류를 고르지 못하므로 주간평균으로 대신 답하지 않는다
+OTHER_SMP_KINDS = tuple(kind for kind in m.SMP_KINDS if kind != SMP_KIND)
 # 규칙 해석기의 기상 지표 → (get_weather metric, 기본 집계). 평균을 물으면 mean
 WEATHER = {
     "irradiance": ("일사량", "sum"),
@@ -138,4 +140,12 @@ class RulesPlanner:
         return cls(QueryPlanner.from_table(build_aliases(frames.master)))
 
     def plan(self, question: str, feedback: Sequence[ToolFeedback] = ()) -> Plan:
-        return Plan(to_calls(self._interpreter.plan(question)), "rules")
+        parsed = self._interpreter.plan(question)
+        if parsed.metric == "smp" and _names_other_smp_kind(question):
+            return Plan((), "rules")
+        return Plan(to_calls(parsed), "rules")
+
+
+def _names_other_smp_kind(question: str) -> bool:
+    text = compact(question)
+    return any(compact(kind) in text for kind in OTHER_SMP_KINDS)

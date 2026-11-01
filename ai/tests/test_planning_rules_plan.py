@@ -106,3 +106,17 @@ def test_planner_ignores_feedback(tmp_path):
     planner = RulesPlanner.from_frames(fx.synthetic_frames(tmp_path, DAYS))
     question = "가나 태양광 2025년 1월 이용률 알려 줘"
     assert planner.plan(question) == planner.plan(question, ())
+
+
+def test_smp_question_naming_another_kind_is_not_answered_with_weekly_average(tmp_path):
+    planner = RulesPlanner.from_frames(fx.synthetic_frames(tmp_path, DAYS))
+    assert planner.plan("2025년 1월 SMP 최대 값이 궁금해요").calls == ()
+    assert planner.plan("2025년 1월 일가중 평균 SMP는?").calls == ()
+    (call,) = planner.plan("2025년 1월 SMP 평균 알려줘").calls
+    assert dict(call.args)["kind"] == "주간평균"
+
+
+def test_weekly_average_smp_is_not_a_weekly_grouping(tmp_path):
+    planner = RulesPlanner.from_frames(fx.synthetic_frames(tmp_path, DAYS))
+    (call,) = planner.plan("2025년 1월 주간평균 SMP 알려줘").calls
+    assert call.tool == "get_smp"
