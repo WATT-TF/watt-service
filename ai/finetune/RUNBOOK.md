@@ -1015,7 +1015,7 @@ P3-I04(GPU vLLM 서빙)가 받아 쓰는 병합본이다. 저장소는 `$HF_REPO
 |---|---|---|
 | 병합본 BF16(샤드 5개 + tokenizer·config·`merge_manifest.json`, 13개 파일, 24,495,607,104바이트) | `$RUN_ID/merged_mistral/` | 업로드 완료(2026-11-01) |
 | 평가 run JSON 8개(합성 800·개수 표현 180·공개 20·독립셋 evalB·재병합 재현) | `$RUN_ID/mistral_eval_1101/` | 업로드 완료(2026-11-01) |
-| 어댑터(`out/lora_mistral/adapter`, 약 175MB) | `$RUN_ID/lora_mistral_adapter/` | 업로드 확인 대기 |
+| 어댑터(`out/lora_mistral/adapter`, 약 175MB) | `$RUN_ID/lora_mistral_adapter/` | 업로드 완료(2026-11-01) |
 
 ```bash
 # RunPod GPU Pod. HF_TOKEN·HF_REPO_ID는 셸에만. 캐시는 /workspace 디스크 한도를 피해 /tmp에 둔다
