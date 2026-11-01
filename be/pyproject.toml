@@ -10,6 +10,8 @@ dependencies = [
   "uvicorn[standard]>=0.30,<1",
   # 질의 이력 DB(app). be 이미지에만 들어간다(채점 이미지·평가자 uv sync와 무관)
   "psycopg[binary]>=3.2,<3.3",
+  # 운영보고서 본문 JSON → HTML 템플릿(계산 없이 display 문자열만 찍는다)
+  "jinja2>=3.1.6,<3.2",
   # 운영보고서 HTML → PDF. 시스템 라이브러리(pango·글꼴)는 be/Dockerfile 에서 넣는다
   "weasyprint>=70,<71",
 ]
