@@ -29,9 +29,10 @@ from watt_data.query.calculations import (
     weekly_smp_average,
 )
 from watt_data.query.csv_io import read_csv
+from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
 from .answers import build_answer
-from .planner import QueryPlanner
+from .planning.rules import QueryPlanner
 
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 ISO_DATE_RE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
@@ -40,7 +41,6 @@ K_YEAR_RE = re.compile(r"(?<!\d)(\d{4})년(?!\s*\d)")
 # Only the actual Korean calendar markers are supported by the runtime contract.
 K_DATE_RE = re.compile(r"(?<!\d)(\d{4})\uB144\s*(\d{1,2})\uC6D4(?:\s*(\d{1,2})\uC77C)?")
 K_YEAR_RE = re.compile(r"(?<!\d)(\d{4})\uB144(?!\s*\d)")
-MIN_DATE, MAX_DATE = date(2023, 11, 1), date(2026, 8, 31)
 
 
 def emit_error(code: str, message: str, query_id: str | None, classification: str | None, exit_code: int) -> int:
@@ -141,7 +141,7 @@ def classify(question: str) -> tuple[str, str]:
     dates = explicit_dates(question)
     if unavailable and not re.search(r"발전량|기상|일사|일조|SMP|발전\s*효율|이용률", question, re.IGNORECASE):
         return "out_of_scope", "refused"
-    if dates and all(end < MIN_DATE or start > MAX_DATE for start, end in dates):
+    if dates and all(end < SUPPORTED_START or start > SUPPORTED_END for start, end in dates):
         return "out_of_scope", "refused"
     return "in_scope" if dates else "ambiguous", "not_implemented"
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from watt_ai.core.planner import QueryPlanner
+from watt_ai.core.planning.rules import QueryPlanner
 from watt_ai.eval.leakage import audit_generation_sources
 from watt_data.paths import find_data_dir, public_questions_path
 
