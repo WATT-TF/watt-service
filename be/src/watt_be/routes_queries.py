@@ -14,6 +14,7 @@ from watt_contracts import SCHEMA_VERSION
 
 from . import queries, ref_context
 from .api_common import (
+    AnswerScope,
     ErrorBody,
     get_agent,
     get_catalog,
@@ -78,6 +79,7 @@ class QueryResult(BaseModel):
     error: QueryError | None
     document_ids: list[str] = Field(description="이 질의로 만든 스크랩·보고서")
     data_scope: DataScope
+    answer_scope: AnswerScope | None = Field(description="답이 다룬 설비·기간(figures 기준). state=done 일 때만")
 
 
 class RecentQuery(BaseModel):

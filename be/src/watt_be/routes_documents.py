@@ -14,7 +14,16 @@ from pydantic import BaseModel, Field
 
 from . import basis
 from . import doc_builders as build
-from .api_common import ErrorBody, get_catalog, get_current_user, get_documents, get_store, http_error, require_store
+from .api_common import (
+    AnswerScope,
+    ErrorBody,
+    get_catalog,
+    get_current_user,
+    get_documents,
+    get_store,
+    http_error,
+    require_store,
+)
 from .catalog import AlertNotFound, DataCatalog, LoadNotAvailable
 from .documents import DeleteForbidden, DocumentFilter, DocumentStore, NewDocument
 from .history import HistoryStore
@@ -58,6 +67,9 @@ class DocumentDetail(DocumentItem):
     references: list[dict[str, Any]] = Field(description="참고자료. status: ok | deleted")
     footer: dict[str, Any] | None = Field(description="보고서 번호·검증 서명·모델·프롬프트 버전·query_ids")
     body: dict[str, Any] | None
+    answer_scope: AnswerScope = Field(
+        description="문서가 다룬 설비·기간. 질문 스크랩은 답의 figures, 알림은 알림 설비·기간"
+    )
 
 
 class ScrapSource(BaseModel):

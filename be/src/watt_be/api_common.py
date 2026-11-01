@@ -19,6 +19,18 @@ from .settings import Settings
 from .users import User, UserStore
 
 
+class ScopePeriod(BaseModel):
+    start: str
+    end: str
+
+
+class AnswerScope(BaseModel):
+    """화면에 보일 대상 범위(답·문서가 다룬 설비·기간). 질문 답은 figures 에서 be 가 뽑는다."""
+
+    facility_ids: list[str]
+    period: ScopePeriod | None
+
+
 class ErrorBody(BaseModel):
     error_code: str
     message: str

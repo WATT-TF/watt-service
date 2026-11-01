@@ -9,11 +9,12 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from watt_data.query.selection import SUPPORTED_END
+from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
 from .catalog import LatestDates
 
 PUBLIC_UNTIL: date = SUPPORTED_END
+DATA_START: date = SUPPORTED_START  # 조회 하한(제공 데이터 첫날)
 AS_OF_DATE: date = SUPPORTED_END + timedelta(days=1)
 
 

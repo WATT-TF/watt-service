@@ -48,6 +48,19 @@ def _from_figures(figures: Iterable[Mapping[str, Any]], label: str) -> RefContex
     return RefContext(label, tuple(ids), min(starts) if starts else None, max(ends) if ends else None)
 
 
+def scope_of(ctx: RefContext) -> dict[str, Any]:
+    """화면에 보일 대상 범위 { facility_ids, period }. 기간을 모르면 period 는 null."""
+    period = {"start": ctx.start, "end": ctx.end} if ctx.start and ctx.end else None
+    return {"facility_ids": list(ctx.facility_ids), "period": period}
+
+
+def answer_scope(answer: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """06 답이 다룬 설비·기간(figures 기준). 화면이 숫자를 직접 뽑지 않게 be 가 내려 준다."""
+    if answer is None:
+        return None
+    return scope_of(_from_figures(answer.get("figures") or [], ""))
+
+
 def from_document(doc: StoredDocument) -> RefContext:
     label = "보고서" if doc.format == "report" else "스크랩"
     body, source = doc.body or {}, doc.source or {}
