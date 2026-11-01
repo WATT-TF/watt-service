@@ -4,6 +4,7 @@
 - 받는 사람: 양세윤(BE·infra), 이주영(공유·합의). P3-B02 범위.
 - 기준: `watt-service` main `83d8758`.
 - 설계 근거: 「운영보고서 자동 생성 제안 v2」 + 「v2.1 보완」(어채은, 11/01). 실제 계산값이 들어 있어 저장소 밖에서 공유한다. 이 문서에는 be에 필요한 결정만 옮겼다.
+- **이 폴더가 BE 전달의 단일 출처다.** 질문·회신은 PR #89 코멘트로 남긴다. 화면 구현은 FE PR #91.
 - 실제 값이 들어간 화면 시안은 공개 문항과 겹치므로 이 폴더와 저장소에 넣지 않는다. 이 폴더의 숫자는 모두 **가짜 값**이다.
 
 ---
@@ -17,7 +18,8 @@
    - **DB 변경 SQL 1개**(3절): 임시 PG16에서 시험 통과
    - **WeasyPrint로 HTML→PDF**(5절): 시안을 실제 WeasyPrint 70.0으로 그려 확인함
 4. 일정은 v2와 같다. HTML·저장은 11/03, 서버 PDF는 11/04다(8절).
-5. **홈 화면(보고서 다음 순서):** 홈 요약 API 1개를 요청하고, 설비 목록을 FE 고정값으로 둘지 API로 바꿀지 **BE 의견을 묻는다**(9절).
+5. **홈 화면(보고서 다음 순서):** 홈 요약 API 1개를 요청한다. 설비 목록은 API에서 받고 표시명은 FE 정의를 쓴다(9절, 11/01 회신).
+6. **앱 자료 출처는 리플레이로 통일한다**(11/01, 양세윤 동의). "일반 모드"는 리플레이를 2026-09-01까지 진행한 상태로 대신하고, `WATT_REPLAY_MODE=off`는 비상 경로로 남긴다. 의견 요청·회신·답장은 `01_리플레이통일_의견요청_회신_답장.md`.
 
 ## 1. 폴더 구성
 
@@ -30,7 +32,8 @@
 | 5 | 보고서 디자인 | `design/report_tokens.css`, `design/report_a4_sample.html`·`.pdf`, `design/render_sample.py` | WeasyPrint 70.0 렌더링 확인(14쪽) |
 | 6 | 알림 화면 회신 | 이 문서 6절 | 외부 데이터 제외 포함 |
 | 7 | #78 요청 항목 정리 | 이 문서 7절 | B-11·B-12·B-15 결정 필요 |
-| 8 | 홈 요약 API 요청·설비 목록 질문 | 이 문서 9절(근거: FE 홈 개편 제안, 저장소 밖 공유) | BE 의견 대기 |
+| 8 | 홈 요약 API 요청·설비 목록 | 이 문서 9절, 화면 FE PR #91 | 설비 목록 회신 받음(11/01) |
+| 9 | 리플레이 통일 의견 요청·회신·답장 | `01_리플레이통일_의견요청_회신_답장.md` | 동의 받음. backfill 범위·비상 경로 보완은 답장 대기 |
 
 ## 2. API 요청서
 
@@ -43,7 +46,7 @@
 | `GET /api/documents/{id}` | 있음 | `body`에 본문 JSON(계약 v1.0)을 그대로 담는다. `answer_scope`는 보고서면 `body.facilities.ids`·`body.period`로 채운다 |
 | `GET /api/documents/{id}/export?format=html\|pdf` | 없음 | HTML 11/03, PDF 11/04. 저장된 `body` + 템플릿 버전으로 그린다. PDF 파일명 예: `운영보고서_주간_2025-04-14.pdf` |
 | `GET /api/documents/{id}/events` | 없음 | 그 문서의 실행 기록(시작·검증 완료·저장 완료·출력 완료·실패). 화면 "계산·검증 근거" 탭용. 실패 목록 화면은 후속 |
-| `report-backfill`(be 명령) | 없음 | 자동 보고서. 리플레이 진행 뒤 완결된 주·월을 모두 만든다. 화면 버튼 없음(v2 4절) |
+| `report-backfill`(be 명령) | 없음 | 자동 보고서. 화면 버튼 없음. **범위(11/01 양세윤 권장):** 이 세대 reset 시점의 공개 상한 기준 직전 완결 4주·직전 완결 1개월 + 그 뒤 새로 완결된 주·월 전부. 그 전 기간은 수동 생성(D4)으로 만든다 |
 
 ### 2-2. 생성 규칙
 
@@ -70,7 +73,7 @@
 - **자동 보고서 중복:** `INSERT … ON CONFLICT DO NOTHING RETURNING id`를 쓴다.
   - 0행이면 `source.report_key`로 기존 id를 조회하고 `skipped_duplicate` 이벤트를 남긴다.
   - 고유 키 계산은 `contract/validate_examples.py`의 `report_key()`를 그대로 쓴다(정렬 JSON의 sha256).
-  - 키 항목: 종류, 시작일, 설비 ID, 절, 제공 파일 해시, 알림 적재 또는 리플레이 세대, 계산·알림 규칙·본문 스키마 버전.
+  - 키 항목: 종류, 시작일, 설비 ID, 절, 제공 파일 해시, 리플레이 세대(비상 경로 off면 알림 `load_id`), 계산·알림 규칙·본문 스키마 버전.
   - 문서 `source`에는 `{type: "report", report_key, ...}`를 넣는다.
 
 ### 2-3. 오류 규칙
@@ -217,16 +220,18 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 > - 효율 저하일(`LOW_EFFICIENCY`) 등급은 `확인 요청`입니다. #63 병합·재적재 전에는 나오지 않습니다.
 > - 질문 답은 리플레이 상한을 지키지 않으므로 "(전체 제공 데이터)" 표시를 유지해 주세요.
 >
-> **외부 데이터 제외(11/01 결정)**
-> - 일반 모드 알림에서 **일별 실적 API 대조 알림(`SOURCE_MISMATCH`, 지금 적재 10건)을 뺍니다.** 리플레이 알림은 처음부터 만들지 않습니다(`watt_data.replay.alerts`).
-> - 알림 상세(A3)에서 외부 API에서 온 필드를 보이지 않습니다:
+> **외부 데이터 제외(11/01 결정) — 리플레이 통일 뒤**
+> - 앱 알림은 리플레이(`replay.v_alerts`)에서 읽습니다. 리플레이 알림에는 **일별 실적 API 대조 알림(`SOURCE_MISMATCH`)이 처음부터 없습니다**(`watt_data.replay.alerts`). 그래서 일반 모드용 새 알림 적재본은 만들지 않습니다(11/01 양세윤 동의).
+> - **비상 경로(`WATT_REPLAY_MODE=off`)에서 `monitoring.alerts`를 읽을 때만** `SOURCE_MISMATCH`를 뺍니다(지금 적재 39건 → 29건, 확인 요청 18·정보 11). 보고서 계약(4절)이 이 유형을 거부하므로, 빼지 않으면 비상 경로에서 그 기간 보고서 생성이 실패합니다. 기준일·알림 출처를 주는 basis 함수 한 곳에서 처리하면 됩니다.
+> - 비상 경로의 효율 저하일(`LOW_EFFICIENCY`)은 재적재하지 않고 "미적용"으로 둡니다.
+> - 비상 경로의 알림 상세(A3)에서 외부 API에서 온 필드를 보이지 않습니다:
 >   - `facility.solar_api_code`, `facility.plant_monthly`
 >   - `summary.solar_api_status_counts`
 >   - `daily[].solar_api`
 >   - `sources`의 API 수집본
 >   - `comparison_text`·`limitations`의 API 문장
 >   - `alarms.py`의 `NOTES["SOURCE_MISMATCH"]`도 지웁니다.
-> - data가 **제공 데이터만으로 판정한 일반 모드 알림 적재본**을 새로 드립니다(리플레이 알림과 같은 판정 기준, 새 `load_id`). 그 전까지는 be에서 위 유형·필드를 숨겨 주세요. 지금 39건에서 10건이 빠지면 **29건**(확인 요청 18·정보 11)이 됩니다. 새 적재 뒤 다시 확인합니다.
+> - 리플레이 알림 상세에는 이 필드들이 처음부터 없습니다(제공 데이터만으로 만듦).
 
 ## 7. #78 요청 항목 정리
 
@@ -237,19 +242,22 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 | B-12 | L3 `blocked.last_draft`(마지막 시도 응답) | 결정 필요(FE). 권장: **후속**(없으면 그 줄을 숨김) |
 | B-15 | Q1 응답 `alternatives`(대안 질문 문장) | 결정 필요(FE). 권장: **후속**(채점과 무관, 없으면 버튼을 숨김) |
 
-## 8. 일정 (v2 7절 기준)
+## 8. 일정 (11/01 양세윤 회신 반영)
+
+**be 작업 순서(회신):** DB·의존성 → 상태 → 보고서(주간·HTML) → 알림 → 보고서(월간·backfill) → 설비 → PDF → 홈
 
 | 날짜 | data(어채은) | be(양세윤) | 함께 |
 |---|---|---|---|
-| 11/02 오전 | 계약 v1.0 확정, 제공 데이터 전용 알림 적재본 | DB 변경 PR(`report_db_change.sql` + 권한 점검 패치) | 이주영 합의(결정 1~3), 멘토 확인("추정 정산단가") |
-| 11/02 | `build_report_body` 주간 | `POST /api/documents/reports`, 목록 필터, HTML 출력, 저장 함수 | |
-| 11/03 | 월간·13개월·공통 설비, 리플레이 알림 재구성 | 월간 저장, `report-backfill`, 실행 기록 조회 → app 공용 배포 | 18:00 코드 동결(v1.0 태그) |
-| 11/04 | 미래 자료·독립 재계산 테스트 | 서버 PDF(WeasyPrint) | |
+| 11/02 오전 | 계약 v1.0 확정, #63 병합 준비 | DB·의존성: DB 변경 PR(`report_db_change.sql` + 권한 점검 패치), WeasyPrint 의존성 | DB 계약 이주영 확인, 이주영 합의(결정 1~3), 멘토 확인("추정 정산단가") |
+| 11/02 | `build_report_body` 주간, 리플레이 읽기 함수, **#63 병합(18:00 전)** | 상태(`replay.v_clock`), 보고서 주간·HTML, 저장 함수 | |
+| 11/02 저녁 | — | **공용 replay 설치 + app 표 배포(보고서 DB 변경 포함) 한 번에** | #63이 늦으면 #63의 `replay_schema.sql` 재적용 → reset(답장 2번) |
+| 11/03 | 월간·13개월·공통 설비, 리플레이 알림 재구성 | 알림(리플레이), 월간 저장, `report-backfill`, 실행 기록 조회 | 18:00 코드 동결(v1.0 태그). 의존성 변경은 태그 전에 채점 드라이런 |
+| 11/04 | 미래 자료·독립 재계산 테스트 | 설비(리플레이 상한), 서버 PDF, 홈 | |
 | 11/05 | — | 새 환경 리허설 | 데모 녹화 |
 
 ## 9. 홈 화면: 요약 API 요청과 설비 목록 질문
 
-근거는 FE 홈 개편 제안(어채은, 저장소 밖 공유)과 11/01 결정이다. 일정은 보고서(2~8절) 다음, P2다.
+근거는 FE 홈 개편 제안(어채은, 저장소 밖 공유)과 11/01 결정이다. 화면은 FE PR #91. 일정은 보고서(2~8절) 다음, P2다.
 
 ### 9-1. `GET /api/dashboard/summary?date=YYYY-MM-DD` (신규 요청)
 
@@ -261,16 +269,16 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 **출처: 채점 경로 도구는 바꾸지 않고 DB를 읽는다**
 - `get_smp`·`get_weather`를 바꾸면 도구 선언 해시가 달라지고(모델 재학습 영향) 11/03 동결에 걸린다.
 
-| 모드 | SMP(시간별·일) | 기상 |
+| 경로 | SMP(시간별·일) | 기상 |
 |---|---|---|
-| 리플레이 | `replay.v_smp_hourly`·`replay.v_smp_daily` | `replay.v_weather_daily` |
-| 일반 | `provided.smp_hourly`·`provided.smp_daily`(active load) | `provided.weather_daily`(active load) |
+| **리플레이(기본)** | `replay.v_smp_hourly`·`replay.v_smp_daily` | `replay.v_weather_daily` |
+| 비상(off) | `provided.smp_hourly`·`provided.smp_daily`(active load) | `provided.weather_daily`(active load) |
 
 - 조회 함수는 data(어채은)가 `watt_data.db.repository`에 더한다(알림 조회와 같은 방식). be는 그 함수를 부른다.
-- 리플레이 쪽은 공용 replay 설치(11/03)와 be 리플레이 연결 뒤에 동작한다. 지금 be의 `/api/status`·알림은 늘 일반 모드다(`routes_alarms.py:3`).
-- 출처는 일반 모드면 `load_id`, 리플레이면 `replay_generation`을 한 요청 안에서 고정해 응답에 남긴다.
+- 공용 replay 설치는 11/02 저녁이다(회신). 그 전에는 로컬에서 `WATT_REPLAY_MODE=on`으로 붙인다.
+- 출처는 리플레이면 `replay_generation`, 비상 경로면 `load_id`를 한 요청 안에서 고정해 응답에 남긴다.
 
-**응답**
+**응답** — 예시(가짜 값): `contract/dashboard_summary_fake.json`. FE PR #91의 홈이 이 모양을 읽는다(`fe/src/api/queries.js` `fetchDashboardSummary`, 목업 `fe/src/api/mockHome.js`). 404·405·501이면 화면은 "준비 중"으로 비워 둔다.
 - `data_basis`, `requested_date`
 - `smp`: `status`, `date`, 주간평균, KPX 일가중평균, 전일 대비 차이, 최고·최저 값과 정산시간 배열(동률이면 전부), 24개 시간별 값, `source`
 - `weather`: `status`, `date`, 관측소, 마지막 제공일, 항목별 값 + 결측 사유, `source`
@@ -281,18 +289,37 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 - SMP 시간 열은 구간이 끝나는 시각이다(`07시` = 06:00~07:00). 응답의 시간은 정산시간 1~24 그대로 주고, 화면이 "정산시간 19시(18:00~19:00)"로 보인다.
 - `SMP_주간평균_07to18` = 06:00~18:00 구간 평균. 기상의 07~18시(관측 시각 기준)와 다르다.
 
-### 9-2. 설비 목록 — BE 의견 요청
+### 9-2. 설비 목록 — 회신 받음(11/01)
 
-**지금 상황**
+**결정(양세윤 회신):** 목록과 용량은 `/api/facilities`에서 받고, 리플레이 시계 기준으로 자른다. 표시 이름은 FE 정의를 유지한다.
+
+**답장으로 보탤 것**(`01_…` 답장 4번)
+- 자르는 규칙은 보고서와 같게 한다: 기준일까지 첫 기록이 있는 설비(기간 안에 행이 없어도 포함), 용량 = 기준일 이하 마지막 기록. 응답에 **용량 기록일** 칸을 더한다.
+- 같은 규칙이 보고서(CSV, data)와 API(DB, be) 두 곳에 구현되므로, 같은 날짜에서 결과가 같은지 테스트 하나를 둔다.
+
+**처음 물었을 때 상황(기록)**
 - #78은 설비 8기를 FE 코드에 고정했다(`fe/src/lib/facilities.js`). 11/01 BE 회신 때 "설비 표시명은 FE 정의를 유지하고 `/api/facilities`의 이름 필드는 쓰지 않는다"로 정했다(#78 `fe/handoff/팀원_전달사항.md` 1절).
 - 홈 개편 제안은 `/api/facilities` 응답으로 바꾸자고 한다.
 - `/api/facilities`는 고정 공개 상한 기준으로 용량·`data_start`·`data_end`를 준다(`routes_catalog.py:78`). 리플레이 상한은 아직 적용되지 않는다.
 - 보고서는 "보고서 종료일까지 첫 기록이 확인된 설비"를 따로 쓴다(2-2절).
 
-**여쭐 것**
+**여쭸던 것(회신으로 1·2·3 모두 답 받음)**
 1. 설비 체크박스·칩 목록을 FE 고정값으로 둘까요, `/api/facilities`로 바꿀까요?
 2. `/api/facilities`를 쓴다면, 리플레이 중에는 기준일까지 기록이 있는 설비만 주고 용량도 그날까지의 마지막 기록으로 잘라 줄 수 있을까요? 지금 그대로 쓰면 리플레이 2025년 시점에 BR-PV06·07과 2026-04 용량이 보입니다.
 3. 설비 표시명의 출처는 어디로 할까요? (FE 정의 / `metadata.facility_crosswalk`)
+
+### 9-3. 새 화면(보관함·검증로그)에서 나온 요청 — 11/01
+
+FE PR #91에서 보관함·질문과 근거·검증로그 목록·상세를 새로 그렸다. 목록 응답에 없는 칸은 지금 "—"로 둔다.
+
+| API | 지금 목록 칸 | 요청 |
+|---|---|---|
+| `GET /api/documents` (D1) | `id, category, format, report_kind, title, author, is_auto, can_delete, created_at` | 목록 항목에 **`answer_scope`**(대상 설비·기간)를 더해 주세요. 화면 "대상 기간" 칸용. 보고서면 `body.period`와 같은 값 |
+| `GET /api/logs` (L2) | `query_id, at, question, user, model, result, latency_s, documents_count` | 목록 항목에 **`status`**(answered·partial·refused)와 **`answer_summary`**(앞부분만 잘라도 됨)를 더해 주세요. 화면 "답 상태"·"답변" 칸용 |
+
+- 정렬 인자는 요청하지 않는다(화면에서 정렬 아이콘을 뺐다).
+- FE는 PDF 실패를 브라우저 인쇄로 숨기지 않도록 고쳤다(2-3절). 404·405·501은 "be 연결 뒤 제공", 그 밖은 "만들지 못함"으로 보이고 인쇄는 별도 버튼이다.
+- "이 문서로 질문"은 Q1 `references`(`{type: report|scrap, id}`)로 보내고 `scope`는 함께 보내지 않는다(be `queries.py` 규칙과 같음).
 
 ## 10. 확인한 범위
 

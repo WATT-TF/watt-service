@@ -1,0 +1,164 @@
+{
+  "data_basis": {
+    "mode": "replay",
+    "as_of_date": "2026-09-01",
+    "public_until": "2026-08-31",
+    "replay_generation": 1
+  },
+  "requested_date": "2026-08-31",
+  "calc_version": "dash-v1",
+  "smp": {
+    "status": "ok",
+    "date": "2026-08-31",
+    "region": "육지",
+    "unit": "원/kWh",
+    "weekday_avg": {
+      "value": 132.08,
+      "column": "SMP_주간평균_07to18"
+    },
+    "kpx_weighted": {
+      "value": 120.75,
+      "column": "SMP_일가중평균_KPX"
+    },
+    "prev": {
+      "date": "2026-08-30",
+      "weekday_avg": 131.08,
+      "diff": 1
+    },
+    "max": {
+      "value": 137,
+      "hours": [
+        9,
+        14,
+        19
+      ]
+    },
+    "min": {
+      "value": 99,
+      "hours": [
+        5
+      ]
+    },
+    "hourly": [
+      {
+        "hour": 1,
+        "value": 100
+      },
+      {
+        "hour": 2,
+        "value": 101
+      },
+      {
+        "hour": 3,
+        "value": 102
+      },
+      {
+        "hour": 4,
+        "value": 103
+      },
+      {
+        "hour": 5,
+        "value": 99
+      },
+      {
+        "hour": 6,
+        "value": 100
+      },
+      {
+        "hour": 7,
+        "value": 117
+      },
+      {
+        "hour": 8,
+        "value": 118
+      },
+      {
+        "hour": 9,
+        "value": 137
+      },
+      {
+        "hour": 10,
+        "value": 133
+      },
+      {
+        "hour": 11,
+        "value": 134
+      },
+      {
+        "hour": 12,
+        "value": 135
+      },
+      {
+        "hour": 13,
+        "value": 136
+      },
+      {
+        "hour": 14,
+        "value": 137
+      },
+      {
+        "hour": 15,
+        "value": 133
+      },
+      {
+        "hour": 16,
+        "value": 134
+      },
+      {
+        "hour": 17,
+        "value": 135
+      },
+      {
+        "hour": 18,
+        "value": 136
+      },
+      {
+        "hour": 19,
+        "value": 137
+      },
+      {
+        "hour": 20,
+        "value": 133
+      },
+      {
+        "hour": 21,
+        "value": 116
+      },
+      {
+        "hour": 22,
+        "value": 117
+      },
+      {
+        "hour": 23,
+        "value": 102
+      },
+      {
+        "hour": 24,
+        "value": 103
+      }
+    ],
+    "source": {
+      "mode": "replay",
+      "replay_generation": 1,
+      "load_id": null,
+      "public_until": "2026-08-31",
+      "cap_applied": true
+    }
+  },
+  "weather": {
+    "status": "no_data",
+    "date": "2026-08-31",
+    "station": "보령(235)",
+    "last_available": "2025-12-31",
+    "reason": "NO_WEATHER_2026",
+    "fields": null,
+    "source": {
+      "mode": "replay",
+      "replay_generation": 1,
+      "load_id": null,
+      "public_until": "2026-08-31",
+      "cap_applied": true
+    }
+  },
+  "_note": "가짜 값(목업). 모양만 계약. 시간은 정산시간(구간 끝 시각, README 37행). 자료 없음은 status=no_data + reason."
+}
