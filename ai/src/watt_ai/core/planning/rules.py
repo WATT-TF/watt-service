@@ -70,7 +70,9 @@ GROUPINGS = (
 EXPLANATION = re.compile(r"이유|원인|설명|왜|근거")
 FACILITY_COMPARISON = re.compile(r"설비|발전소|태양광.*비교")
 WEATHER_COMPARISON = re.compile(r"조건|이상일|강수|일사량|기상")
-NO_FACILITY_METRICS = frozenset({"weather", "smp"})
+NO_FACILITY_METRICS = frozenset(
+    {"weather", "smp", "irradiance", "sunshine", "precipitation", "temperature"}
+)  # 날짜별 값(설비 무관)
 
 
 def _default_master_path() -> Path:
@@ -98,11 +100,12 @@ class QueryPlan:
     status: str = "not_implemented"
     reason: str | None = None
     aliases: tuple[str, ...] = ()
+    metrics: tuple[str, ...] = ()  # 질문에서 읽은 지표 전부(어휘표 순서). `metric`은 그 첫 번째
     groups: tuple[str, ...] = ()  # 질문에 나온 발전본부 이름(설비 인자에 그대로 넘긴다 — 그룹 확장으로 판정되게)
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
-        for key in ("facility_ids", "aliases", "groups"):
+        for key in ("facility_ids", "aliases", "groups", "metrics"):
             result[key] = list(result[key])
         return result
 
@@ -171,6 +174,7 @@ class QueryPlanner:
 
         shape = {
             "metric": metric,
+            "metrics": tuple(name for name, pattern in METRICS if re.search(pattern, text, re.I)),
             "operation": _first(OPERATIONS, text, "value"),
             "grouping": _first(GROUPINGS, text),
             "comparison": (

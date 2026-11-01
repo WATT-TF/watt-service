@@ -160,3 +160,16 @@ def test_group_names_pass_through_as_facility_arguments():
     plan = replace(qp("generation", "rank", facilities=()), groups=("보령발전본부",))
     (call,) = to_calls(plan)
     assert call.args["facility_ids"] == ["보령발전본부"]
+
+
+def test_every_data_metric_in_the_question_gets_a_call(tmp_path):
+    planner = RulesPlanner.from_frames(fx.synthetic_frames(tmp_path, DAYS))
+    tools = [c.tool for c in planner.plan("가나태양광 2025년 1월 발전량과 같은 달 SMP 평균").calls]
+    assert tools == ["get_generation", "get_smp"]
+
+
+def test_same_call_from_two_metrics_is_kept_once(tmp_path):
+    planner = RulesPlanner.from_frames(fx.synthetic_frames(tmp_path, DAYS))
+    calls = planner.plan("2025년 1월 기상 조건과 일사량을 보여 줘").calls
+    keys = [(c.tool, c.args.get("metric")) for c in calls]
+    assert len(keys) == len(set(keys)) and ("get_weather", "일사량") in keys

@@ -8,6 +8,7 @@
 - 도구 오류 뒤 예비 경로: 규칙 계획이 오류 호출의 요청 부분을 전부 대신하지 않으면(`substitution`) 그 오류 호출을
   판정기 입력에 남긴다 → status None → `PipelineError("tool_error")`(종료 코드 6). 대체 관계는 `replacements`에 남긴다.
   답은 규칙 계획만으로 만든다(앞 LLM 계획의 성공 호출은 섞지 않는다 — 계획 출처 `rules` 하나).
+- 인자 검증 지적(`Attempt.rejected`)은 앞 단계 도구 오류로 세지 않는다(지적만으로 차단하지 않는다).
 - 빈 규칙 계획: 앞 단계 도구 오류가 남아 있으면 `tool_error`(6), 실패한 호출이 없을 때만 `no_calls`(8).
 - 도구 오류가 남으면 status를 낼 수 없다(판정기 계약 v2.2). 오류를 지우고 일부만 답하지 않는다(L5).
 - 조립한 답이 검증(06 스키마·source_ref·요약 숫자 추적·caveat 일관성)을 못 넘으면 재계획 없이 차단한다.
@@ -48,10 +49,16 @@ PlanCheck = Callable[[str, Plan, Frames], Mapping[int, ToolError]]
 class Attempt:
     plan: Plan
     executed: tuple[ExecutedCall, ...]
+    rejected: frozenset[int] = frozenset()  # 인자 검증이 지적해 실행하지 않은 호출 위치
 
     @property
     def errors(self) -> tuple[tuple[int, ExecutedCall], ...]:
         return tuple((i, e) for i, e in enumerate(self.executed) if not e.ok)
+
+    @property
+    def tool_errors(self) -> tuple[tuple[int, ExecutedCall], ...]:
+        """실제 도구 오류만. 인자 검증 지적은 차단 사유가 아니다(지적만으로 차단하지 않는다)."""
+        return tuple((i, e) for i, e in self.errors if i not in self.rejected)
 
 
 @dataclass(frozen=True)
@@ -169,7 +176,7 @@ def _plan_and_execute(
         can_replan = number < MAX_PLANS - 1
         rejected = check(question, plan, frames) if check and plan.source == "llm" and can_replan else {}
         executed = execute(plan, frames, runner, rejected)
-        attempts.append(Attempt(plan, executed))
+        attempts.append(Attempt(plan, executed, frozenset(rejected)))
         _stop_if_not_implemented(attempts)
         hints = feedback(executed)
         if not hints:
@@ -186,7 +193,7 @@ def _fall_back(
     reason: str,
 ) -> tuple[Attempt, list[CallRecord], Trace]:
     """예비 경로 1회. 판정기 입력 = 규칙 계획 호출 + 대신하지 못한 앞 단계 오류 호출."""
-    failed = attempts[-1].errors if attempts else ()
+    failed = attempts[-1].tool_errors if attempts else ()
     if fallback is None:
         trace = Trace(tuple(attempts))
         if failed:

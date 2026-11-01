@@ -205,3 +205,20 @@ def test_flagged_refuse_gets_one_replan_and_a_second_refuse_stands(frames):
     assert answered.trace.to_dict()["plans"][0]["calls"][0]["error_code"] == "bad_arguments"
     refused = run("F14", question, FakeLLM([refuse], [refuse]), frames, check=HintCheck())
     assert refused.answer["status"] == "refused" and refused.replans == 1
+
+
+def test_flagged_refuse_then_empty_replan_is_answered_by_rules(frames):
+    """인자 검증 지적은 도구 오류가 아니다: 예비 경로가 대신하지 못해도 차단 사유로 남지 않는다."""
+    from watt_ai.core.planning.arg_check import HintCheck
+
+    question = "가나태양광 2025년 1월 발전량 합계를 알려 주세요"
+    refuse = PlannedCall("refuse", {"reason": "item_not_in_data"})
+    result = run("F15", question, FakeLLM([refuse], []), frames, fallback=FixedRules([gen()]), check=HintCheck())
+    assert result.answer["status"] == "answered" and result.fallback_reason == "empty_plan"
+    assert result.trace.replacements == ()
+
+
+def test_real_tool_error_still_blocks_after_empty_replan(frames):
+    with pytest.raises(PipelineError) as caught:
+        run("F16", QUESTION, FakeLLM([BAD_GEN], []), frames, fallback=FixedRules([cap()]))
+    assert caught.value.code == "tool_error"

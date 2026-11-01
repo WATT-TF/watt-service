@@ -13,6 +13,7 @@ LLM이 유효한 계획을 못 낼 때만 흐름(`pipeline`)이 문항당 1회 �
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
@@ -149,14 +150,18 @@ def refuse_call(plan: QueryPlan) -> PlannedCall:
 
 
 def to_calls(plan: QueryPlan) -> tuple[PlannedCall, ...]:
-    """규칙 해석 결과 하나 → 도구 호출(없으면 빈 값)."""
+    """규칙 해석 결과 하나 → 도구 호출(없으면 빈 값). 질문의 지표마다 호출을 만들고 같은 호출은 합친다."""
     if plan.status == "out_of_scope":
         return (refuse_call(plan),)
     ready = plan.status == "ready" or (plan.reason == "missing_facility" and plan.metric in _ALL_FACILITY_OK)
-    builder = BUILDERS.get(plan.metric or "")
-    if not ready or builder is None or not (plan.date_start and plan.date_end):
+    if not ready or not (plan.date_start and plan.date_end):
         return ()
-    return builder(plan)
+    calls: dict[str, PlannedCall] = {}  # 같은 호출은 한 번만(예: 막연한 기상 + 일사량)
+    for metric in plan.metrics or (plan.metric,):
+        builder = BUILDERS.get(metric or "")
+        for call in builder(replace(plan, metric=metric)) if builder else ():
+            calls.setdefault(json.dumps([call.tool, dict(call.args)], ensure_ascii=False, sort_keys=True), call)
+    return tuple(calls.values())
 
 
 class RulesPlanner:
