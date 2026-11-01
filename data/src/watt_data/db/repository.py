@@ -8,7 +8,9 @@
 - 최신 폴더·최신 적재를 자동 선택하지 않는다. 서비스는 get_active_load()가 준 load_id를 요청 동안 유지한다.
 
 오류(서버 응답 제안): AlertNotFoundError 404 / ValueError 400 / LoadNotAvailableError 503 /
-EvidenceIntegrityError 500 / InputMismatchError 503
+EvidenceIntegrityError 500 / InputMismatchError 503 / ReplayNotInitializedError 503
+
+운영보고서: get_replay_report_alerts(conn) → 리플레이 기준일 + build_report_body(alerts=…)에 넘길 스냅샷.
 
 백엔드: `from watt_data.db import repository`. 공개 이름은 __all__ 이다(오류 클래스 포함).
 """
@@ -29,16 +31,22 @@ from watt_data.evidence.alert_query import (
 )
 from watt_data.evidence.provided import index_daily, index_master  # noqa: E402
 
+# 운영보고서용 리플레이 알림 스냅샷(P3-D05). 구현은 report_alerts.py
+from .report_alerts import ReplayNotInitializedError, ReplayReportAlerts, get_replay_report_alerts  # noqa: E402
+
 __all__ = [
     "AlertNotFoundError",
     "EvidenceIntegrityError",
     "InputMismatchError",
     "LoadNotAvailableError",
+    "ReplayNotInitializedError",
+    "ReplayReportAlerts",
     "get_active_load",
     "get_alert_detail",
     "get_alert_facility_comparison",
     "get_alert_list",
     "get_alert_period_comparison",
+    "get_replay_report_alerts",
     "require_load",
 ]
 

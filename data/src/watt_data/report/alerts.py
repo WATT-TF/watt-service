@@ -20,6 +20,11 @@ from typing import Literal
 from .period import Window
 from .wording import ALERT_TYPES
 
+# 보고서가 받는 알림 규칙의 버전(AlertSnapshot.rule_version). 알림 5유형(효율 저하일 규칙 v1 포함), 외부 데이터 대조 없음.
+# 리플레이·비상 경로(monitoring) 모두 같은 판정 함수를 쓰므로 하나만 둔다. 알림 판정 규칙이 바뀌면 올린다.
+# 적재 build_id는 쓰지 않는다: 비상 경로는 load_id가 고유 키에 이미 있고, 리플레이에는 build_id가 없다.
+ALERT_RULE_VERSION = "alert-rule-1.0"
+
 
 @dataclass(frozen=True)
 class AlertDay:
