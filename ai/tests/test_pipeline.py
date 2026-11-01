@@ -74,6 +74,14 @@ def test_tool_error_after_last_plan_fails_without_partial_answer(frames):
     assert caught.value.code == "tool_error"
 
 
+def test_tool_error_replans_only_once(frames):
+    bad = PlannedCall("없는_도구", {})
+    planner = Scripted([bad], [bad], [gen("2025-01", "2025-01")])
+    with pytest.raises(PipelineError):
+        run("Q12", "합성 질문", planner, frames)
+    assert len(planner.feedbacks) == MAX_PLANS == 2
+
+
 def test_empty_plan_is_an_error(frames):
     with pytest.raises(PipelineError) as caught:
         run("Q4", "합성 질문", Scripted([]), frames)
@@ -100,34 +108,17 @@ def test_answer_with_unknown_top_level_field_fails_schema(frames):
     assert schema_errors(answer)
 
 
-def test_validation_failure_replans_with_reason_then_passes(frames, monkeypatch):
-    """요약 숫자 추적 실패 → 검증 사유를 힌트로 재계획 → 통과. retry_count는 검증 재시도 수."""
-    from watt_ai.core import pipeline
-
-    real, calls = pipeline.summarize, []
-
-    def flaky(status, caveats):
-        calls.append(1)
-        return "합계는 9,999,999 kWh입니다." if len(calls) == 1 else real(status, caveats)
-
-    monkeypatch.setattr(pipeline, "summarize", flaky)
-    planner = Scripted([gen("2025-01", "2025-01")], [gen("2025-01", "2025-01")])
-    run_ = run("Q8", "합성 질문", planner, frames)
-    assert planner.feedbacks[1][0].tool == pipeline.VALIDATION_TOOL
-    assert "9,999,999" in planner.feedbacks[1][0].error["message"]
-    assert run_.answer["meta"]["retry_count"] == 1 and run_.replans == 1
-    assert run_.answer["validation"]["rule_errors"] == []
-
-
-def test_validation_failure_blocks_after_max_retries(frames, monkeypatch):
+def test_validation_failure_blocks_without_replanning(frames, monkeypatch):
+    """검증 실패는 계획 문제가 아니다: 재계획 없이 차단하고 사유를 남긴다."""
     from watt_ai.core import pipeline
 
     monkeypatch.setattr(pipeline, "summarize", lambda status, caveats: "합계는 9,999,999 kWh입니다.")
-    planner = Scripted(*([[gen("2025-01", "2025-01")]] * MAX_PLANS))
+    planner = Scripted([gen("2025-01", "2025-01")])
     with pytest.raises(PipelineError) as caught:
         run("Q9", "합성 질문", planner, frames)
     assert caught.value.code == "not_traceable"
-    assert len(planner.feedbacks) == MAX_PLANS == 3
+    assert "9,999,999" in str(caught.value)
+    assert len(planner.feedbacks) == 1
 
 
 def test_caveat_mismatch_with_judgement_blocks(frames, monkeypatch):
@@ -141,7 +132,7 @@ def test_caveat_mismatch_with_judgement_blocks(frames, monkeypatch):
 
     monkeypatch.setattr(pipeline, "assemble", drop_caveats)
     with pytest.raises(PipelineError) as caught:
-        run("Q10", "합성 질문", Scripted(*([[gen("2025-01", "2025-01")]] * MAX_PLANS)), frames)
+        run("Q10", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames)
     assert caught.value.code == "caveats_invalid"
 
 
