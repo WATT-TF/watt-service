@@ -98,3 +98,48 @@ def test_answer_with_unknown_top_level_field_fails_schema(frames):
     answer = run("Q7", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames).answer
     answer["missing_facilities"] = ["BR-PV01"]
     assert schema_errors(answer)
+
+
+def test_validation_failure_replans_with_reason_then_passes(frames, monkeypatch):
+    """요약 숫자 추적 실패 → 검증 사유를 힌트로 재계획 → 통과. retry_count는 검증 재시도 수."""
+    from watt_ai.core import pipeline
+
+    real, calls = pipeline.summarize, []
+
+    def flaky(status, caveats):
+        calls.append(1)
+        return "합계는 9,999,999 kWh입니다." if len(calls) == 1 else real(status, caveats)
+
+    monkeypatch.setattr(pipeline, "summarize", flaky)
+    planner = Scripted([gen("2025-01", "2025-01")], [gen("2025-01", "2025-01")])
+    run_ = run("Q8", "합성 질문", planner, frames)
+    assert planner.feedbacks[1][0].tool == pipeline.VALIDATION_TOOL
+    assert "9,999,999" in planner.feedbacks[1][0].error["message"]
+    assert run_.answer["meta"]["retry_count"] == 1 and run_.replans == 1
+    assert run_.answer["validation"]["rule_errors"] == []
+
+
+def test_validation_failure_blocks_after_max_retries(frames, monkeypatch):
+    from watt_ai.core import pipeline
+
+    monkeypatch.setattr(pipeline, "summarize", lambda status, caveats: "합계는 9,999,999 kWh입니다.")
+    planner = Scripted(*([[gen("2025-01", "2025-01")]] * MAX_PLANS))
+    with pytest.raises(PipelineError) as caught:
+        run("Q9", "합성 질문", planner, frames)
+    assert caught.value.code == "not_traceable"
+    assert len(planner.feedbacks) == MAX_PLANS == 3
+
+
+def test_caveat_mismatch_with_judgement_blocks(frames, monkeypatch):
+    from watt_ai.core import pipeline
+
+    real = pipeline.assemble
+
+    def drop_caveats(executed, judgement, frames_):
+        got = real(executed, judgement, frames_)
+        return got.__class__(got.status, got.figures, got.evidence, ("NO_WEATHER_2026",))
+
+    monkeypatch.setattr(pipeline, "assemble", drop_caveats)
+    with pytest.raises(PipelineError) as caught:
+        run("Q10", "합성 질문", Scripted(*([[gen("2025-01", "2025-01")]] * MAX_PLANS)), frames)
+    assert caught.value.code == "caveats_invalid"
