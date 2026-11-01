@@ -2,7 +2,8 @@
 
 LLM 도구 계획(서빙)과 파인튜닝 데이터 생성이 같은 함수(`plan_prompt`)를 쓴다. 학습 때와 서빙 때 문자열이 같아야 하므로
 프롬프트 문자열을 다른 곳에 복사하지 않는다. 버전은 답의 `meta.prompt_version`과 학습 데이터 요약에 기록한다.
-`plan_v0`은 임시본이다. 정식 계획 프롬프트(`plan_v1.md`)를 추가하면 `CURRENT_PLAN`을 바꾼다.
+기본 판은 `plan_v2`다(P1-A03 결정 2026-11-01). `plan_v0`은 임시본, `plan_v3`은 폐기한 실험이다.
+판 파일은 학습 데이터와 묶여 있으므로 내용을 고치지 않고 새 번호로 추가한다. 서빙 모델은 학습 때와 같은 판을 받아야 한다.
 
 자리표시자: `{data_start}`·`{data_end}`(제공 기간), `{facility_table}`(설비 표, 00 설비마스터와 데이터 기간에서 만든다).
 """
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 from importlib.resources import files
 
-CURRENT_PLAN = "plan_v0"
+CURRENT_PLAN = "plan_v2"
 
 
 @dataclass(frozen=True)

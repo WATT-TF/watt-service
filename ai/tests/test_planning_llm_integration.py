@@ -14,7 +14,7 @@ from watt_ai.core.config import llm_settings
 from watt_ai.core.llm import OpenAIChatClient
 from watt_ai.core.planning.llm import LLMPlanner
 from watt_ai.core.planning.tool_defs import implemented_tool_names, tool_definitions
-from watt_ai.core.prompts import FacilityRow, plan_prompt
+from watt_ai.core.prompts import CURRENT_PLAN, FacilityRow, plan_prompt
 
 SETTINGS = llm_settings()
 pytestmark = pytest.mark.skipif(not SETTINGS.enabled, reason="LLM_BASE_URL·LLM_MODEL이 없어 LLM 통합 테스트를 건너뛴다")
@@ -27,7 +27,7 @@ ROWS = [
         "XB-PV01", "나래태양광", "나래 태양광", "신보령발전본부", "지상형", date(2023, 11, 1), date(2026, 8, 31)
     ),
 ]
-PROMPT_VERSION = "plan_v1"
+PROMPT_VERSION = CURRENT_PLAN  # 채점 경로 기본 판
 
 
 @pytest.fixture(scope="module")
