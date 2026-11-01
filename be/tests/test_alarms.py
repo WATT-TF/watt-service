@@ -99,3 +99,27 @@ def test_detail_assembles_head_daily_and_three_comparisons():
     assert "build_id" not in cmp["before_after"] and cmp["before_after"]["segments"] == [before]
     assert cmp["previous_same_length"] == {"window_days": 2, "segment": before}
     assert cmp["peers_same_day"] == {"facilities": [1, 2], "by_date": []}
+    assert out["detail"] == {}  # 유형별 추가 값이 없는 유형
+
+
+def test_detail_passes_type_specific_values():
+    extra = {"rule_version": "v1", "representative_ratio": 0.42, "data_caveats": []}
+    bundle = AlertBundle("load-x", GEN, {"alert_id": "NEW_KIND-XA-PV01-1", "type": "NEW_KIND",
+                                          "period": {"start": "2025-01-05", "end": "2025-01-05"}, "detail": extra},
+                         _compare({"name": "before"}), _compare({"name": "before"}), {})  # fmt: skip
+    assert alarms.detail(bundle)["detail"] == extra  # 데이터 쪽 키를 그대로 넘긴다
+
+
+def test_level_must_be_known():
+    with pytest.raises(AlarmInputError) as err:
+        AlarmFilter(level="check").data_filters()
+    assert err.value.status == 422
+    assert AlarmFilter(level="정보").data_filters() == {"level": "정보"}
+
+
+def test_check_types_uses_types_in_current_load():
+    rows = [{"type": "ZERO_GEN"}, {"type": "NEW_KIND"}]
+    alarms.check_types(("NEW_KIND",), rows)  # 코드에 없는 유형이라도 적재에 있으면 통과
+    with pytest.raises(AlarmInputError) as err:
+        alarms.check_types(("ZERO_GEN", "ZERO_VALUE"), rows)
+    assert err.value.status == 422 and "ZERO_VALUE" in err.value.message

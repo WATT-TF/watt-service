@@ -81,11 +81,15 @@ class AlarmDetail(BaseModel):
     observed_fact: str | None
     comparison_text: str | None
     next_action: str | None
+    detail: dict[str, Any] = Field(
+        description="유형별 추가 값(데이터 ALERT_API.md 10절). 지금은 LOW_EFFICIENCY 만 채우고 나머지는 {}"
+    )
     daily: list[dict[str, Any]] = Field(description="일별 대조표(제공값 vs 원천 API값). ALERT_API.md daily_evidence")
     sources: list[dict[str, Any]]
     limitations: list[str]
     comparisons: dict[str, Any] = Field(
-        description="before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간)·peers_same_day(같은 날 다른 설비)"
+        description="before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간, 최대 31일. "
+        "실제 길이는 window_days)·peers_same_day(같은 날 다른 설비)"
     )
     recheck: dict[str, Any] | None = Field(description="재점검. 1차는 늘 null(화면 숨김)")
     build_id: str | None
@@ -127,13 +131,28 @@ def _filter(
     )
 
 
-def _matching(catalog: DataCatalog, flt: AlarmFilter) -> tuple[str, list[dict[str, Any]]]:
-    load_id, data = _read(lambda: catalog.alerts(flt.data_filters()))
-    return load_id, [a for a in alarms.items(data) if alarms.matches(a, flt.q)]
+def _everything(catalog: DataCatalog) -> list[dict[str, Any]]:
+    return alarms.items(_read(catalog.alerts, {})[1])
 
 
-def _basis(load_id: str) -> dict[str, Any]:
-    return {"data_basis": basis.normal_basis(None), "data_scope": basis.db_scope(load_id)}
+def _matching(catalog: DataCatalog, flt: AlarmFilter) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]] | None]:
+    """(load_id, 조건에 맞는 알림, 조건 없는 전체 알림). 유형으로 거를 때만 전체를 먼저 읽어 유형을 확인한다."""
+    filters = _read(flt.data_filters)
+    everything = None
+    if flt.types:
+        everything = _everything(catalog)
+        _read(alarms.check_types, flt.types, everything)
+    load_id, data = _read(catalog.alerts, filters)
+    return load_id, [a for a in alarms.items(data) if alarms.matches(a, flt.q)], everything
+
+
+def _basis(catalog: DataCatalog, load_id: str) -> dict[str, Any]:
+    latest = None
+    try:
+        latest = catalog.latest_dates(basis.PUBLIC_UNTIL)
+    except Exception:  # 자료 기준의 지표별 날짜만 비게 된다. 알림 조회는 막지 않는다
+        log.exception("자료 기준 조회 실패")
+    return {"data_basis": basis.normal_basis(latest), "data_scope": basis.db_scope(load_id)}
 
 
 @router.get("/summary", response_model=AlarmSummary, responses=_ERRORS,
@@ -143,8 +162,9 @@ def alarm_summary(
     flt: Annotated[AlarmFilter, Depends(_filter)],
     _user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
-    load_id, rows = _matching(_catalog(catalog), flt)
-    return {**_basis(load_id), **alarms.summary(rows)}
+    cat = _catalog(catalog)
+    load_id, rows, _ = _matching(cat, flt)
+    return {**_basis(cat, load_id), **alarms.summary(rows)}
 
 
 @router.get("", response_model=AlarmList, responses=_ERRORS,
@@ -157,10 +177,11 @@ def alarm_list(
     size: Annotated[int, Query(ge=1, le=100)] = 10,
 ) -> dict[str, Any]:
     cat = _catalog(catalog)
-    load_id, rows = _matching(cat, flt)
-    total_all = len(alarms.items(_read(cat.alerts, {})[1])) if flt != AlarmFilter() else len(rows)
-    return {**_basis(load_id), "items": alarms.page(rows, page, size), "page": page, "size": size,
-            "total": len(rows), "total_all": total_all}  # fmt: skip
+    load_id, rows, everything = _matching(cat, flt)
+    if everything is None:
+        everything = _everything(cat) if flt != AlarmFilter() else rows
+    return {**_basis(cat, load_id), "items": alarms.page(rows, page, size), "page": page, "size": size,
+            "total": len(rows), "total_all": len(everything)}  # fmt: skip
 
 
 @router.get("/{alarm_id}", response_model=AlarmDetail, responses={**_ERRORS, 404: {"model": ErrorBody}},
@@ -170,5 +191,6 @@ def alarm_detail(
     catalog: Annotated[DataCatalog | None, Depends(get_catalog)],
     _user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
-    bundle = _read(_catalog(catalog).alert_bundle, alarm_id)
-    return {**_basis(bundle.load_id), **alarms.detail(bundle)}
+    cat = _catalog(catalog)
+    bundle = _read(cat.alert_bundle, alarm_id)
+    return {**_basis(cat, bundle.load_id), **alarms.detail(bundle)}
