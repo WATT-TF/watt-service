@@ -4,7 +4,8 @@ core 는 문서 ID 로 내용을 읽지 못한다. `[참고] 스크랩 doc_3`만
 (11/01 실측: not_implemented), 원본에서 설비·기간을 꺼내 `[참고] … · 설비 … · 기간 …` 한 줄로 넘긴다.
 원본 제목(이전 질문)은 넘기지 않는다: 그 안의 지표 이름이 새 질문의 지표를 덮어쓸 수 있다.
 
-설비는 질문할 때 고른 조건(qa_history.scope)을 먼저 쓴다. figures 의 `ALL`은 "설비 2기 이상"과
+설비는 질문할 때 고른 조건(qa_history.scope)을 먼저 쓴다. 조건에서 설비를 고르지 않았으면(빈 목록) figures 로 정한다:
+빈 목록은 "고르지 않음"이지 "전체로 계산함"이 아니다(규칙 해석기는 글에 쓴 설비로 계산한다). figures 의 `ALL`은 "설비 2기 이상"과
 "설비와 무관한 값(기상 등)"이 같은 표기라 목록을 되살릴 수 없다. 그때는 설비를 모름(None)으로 두고,
 전체 설비(빈 목록)와 구분한다.
 """
@@ -62,12 +63,15 @@ def _from_figures(figures: Sequence[Mapping[str, Any]], label: str) -> RefContex
 
 
 def _with_scopes(ctx: RefContext, scopes: Sequence[Mapping[str, Any] | None]) -> RefContext:
-    """질문할 때 고른 조건(qa_history.scope)으로 설비를 채운다. 조건 없이 물은 질의가 하나라도 있으면 그대로 둔다.
-    조건의 빈 설비 목록은 전체 설비다. 기간은 figures 에 없을 때만 조건의 기간을 쓴다."""
+    """질문할 때 고른 조건(qa_history.scope)으로 설비를 채운다. 조건 없이 물은 질의가 하나라도 있거나 조건에서 설비를
+    고르지 않은(빈 목록) 질의가 있으면 설비는 figures 판단(설비·전체·모름) 그대로다. 기간은 figures 에 없을 때만 조건의 기간을 쓴다."""
     if not scopes or any(s is None for s in scopes):
         return ctx
     lists = [list(s.get("facility_ids") or []) for s in scopes if s is not None]
-    ids = () if any(not chosen for chosen in lists) else tuple(dict.fromkeys(f for chosen in lists for f in chosen))
+    if any(not chosen for chosen in lists):
+        ids = ctx.facility_ids
+    else:
+        ids = tuple(dict.fromkeys(f for chosen in lists for f in chosen))
     periods = [s["period"] for s in scopes if s is not None and s.get("period")]
     if (ctx.start and ctx.end) or not periods:
         return replace(ctx, facility_ids=ids)

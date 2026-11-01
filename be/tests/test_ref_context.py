@@ -54,9 +54,16 @@ def test_question_scrap_takes_facilities_from_saved_scope():
     ctx = from_document(doc(body={"figures": figures}), [scope])
     assert ctx == RefContext("스크랩", ("XA-PV01", "XC-PV03"), "2025-07-01", "2025-07-31")
     assert line(ctx) == "스크랩 · 설비 XA-PV01, XC-PV03 · 기간 2025-07-01~2025-07-31"
-    # 조건의 빈 설비 목록은 전체 설비, figures 에 기간이 없으면 조건의 기간
-    whole = {"facility_ids": [], "period": {"start": "2025-03-01", "end": "2025-03-31"}}
-    assert from_document(doc(body={"figures": []}), [whole]) == RefContext("스크랩", (), "2025-03-01", "2025-03-31")
+    # 조건에서 설비를 고르지 않음(빈 목록): 설비는 figures 판단, figures 에 기간이 없으면 조건의 기간
+    period_only = {"facility_ids": [], "period": {"start": "2025-03-01", "end": "2025-03-31"}}
+    assert from_document(doc(body={"figures": []}), [period_only]) == RefContext(
+        "스크랩", None, "2025-03-01", "2025-03-31"
+    )
+    one = [{"facility_id": "XA-PV01", "period_start": "2025-03-01", "period_end": "2025-03-31"}]
+    assert from_document(doc(body={"figures": one}), [period_only]).facility_ids == ("XA-PV01",)  # 글에 쓴 1기
+    assert from_document(doc(body={"figures": figures}), [period_only]).facility_ids is None  # 글에 쓴 2기 이상
+    whole = [{"name": "total", "period_start": "2025-03-01", "period_end": "2025-03-31"}]
+    assert from_document(doc(body={"figures": whole}), [period_only]).facility_ids == ()  # 설비를 좁히지 않은 답
     # 여러 질의(보고서): 하나라도 조건이 없으면 figures 기준
     assert from_document(doc(body={"figures": figures}), [scope, None]).facility_ids is None
 
@@ -93,7 +100,10 @@ def test_answer_scope_prefers_saved_scope():
         "facility_ids": ["XA-PV01", "XC-PV03"],
         "period": {"start": "2025-07-01", "end": "2025-07-31"},
     }
-    assert answer_scope({"figures": []}, {"facility_ids": [], "period": None}) == {"facility_ids": [], "period": None}
+    # 조건에서 설비를 고르지 않았으면 figures 판단: 글에 쓴 1기는 그 설비, figures 가 없으면 모름
+    one = [{"facility_id": "XA-PV01", "period_start": "2025-07-01", "period_end": "2025-07-31"}]
+    assert answer_scope({"figures": one}, {"facility_ids": [], "period": None})["facility_ids"] == ["XA-PV01"]
+    assert answer_scope({"figures": []}, {"facility_ids": [], "period": None}) == {"facility_ids": None, "period": None}
 
 
 def test_scope_of_needs_both_dates():
