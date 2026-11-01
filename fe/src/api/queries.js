@@ -163,13 +163,45 @@ export async function scrapQuery(answer, scope) {
   return request("POST", "/documents/scraps", { body: { source: { type: "queries", query_ids: [answer.query_id] } } });
 }
 
-// 월간 보고서 만들기(D4): 만들어지는 즉시 보관함에 저장된다. 응답 { document_ids }.
-export async function createMonthlyReport(month) {
+// 운영보고서 만들기(D4, BE 전달 자료 2-1). 만들어지는 즉시 저장된다.
+// 요청 { report_kind, period_start, facility_ids?, sections } → 201 { document_id, attempt_id }.
+// facility_ids 를 빼면 be 가 "보고서 종료일까지 첫 기록이 확인된 설비"로 만든다. sections 는 ["daily","facility"]의 부분집합.
+// be 에 아직 없으면(404·405·501) not_implemented 로 바꿔 화면이 "be 연결 뒤 제공"을 보인다.
+export async function createReport({ kind, periodStart, facilityIds = null, sections }) {
+  const body = { report_kind: kind, period_start: periodStart, ...(facilityIds ? { facility_ids: facilityIds } : {}), sections };
   if (USE_MOCK) {
     await sleep(1200);
-    return mockDocs.createReport(month);
+    return mockDocs.createReport(body);
   }
-  return request("POST", "/documents/reports", { body: { report_kind: "monthly", month } });
+  try {
+    return await request("POST", "/documents/reports", { body });
+  } catch (e) {
+    if (e instanceof ApiError && [404, 405, 501].includes(e.status)) throw new ApiError(e.status, "not_implemented", "보고서 만들기 API 준비 중");
+    throw e;
+  }
+}
+
+// 운영보고서 목록(D1). 지금 be 는 format=report 로 거른다(category=report 는 아직 422).
+// report_kind 필터는 BE 전달 자료 2-1 요청이고 모르는 인자는 be 가 무시하므로, 받은 쪽에서도 한 번 더 거른다.
+// 화면의 대상기간·자료기준 칸(answer_scope·data_basis)이 목록 응답에 없으면 문서 상세(D2)로 채운다.
+// be 목록에 그 칸이 생기면 상세 호출은 저절로 건너뛴다.
+export async function listReports({ kind = "", q, page = 1 }) {
+  const query = { scope: "all", format: "report", report_kind: kind || undefined, q, page, size: 10 };
+  let res;
+  if (USE_MOCK) {
+    await sleep(300);
+    res = mockDocs.list(query);
+  } else {
+    res = await request("GET", "/documents", { query });
+  }
+  const rows = (res.items ?? []).filter((d) => !kind || d.report_kind === kind);
+  const items = await Promise.all(rows.map(async (d) => {
+    if (d.answer_scope?.period && d.data_basis) return d;
+    const full = await getDocument(d.id).catch(() => null);
+    if (!full) return d;
+    return { ...d, answer_scope: d.answer_scope ?? full.answer_scope ?? (full.body?.period ? { period: full.body.period } : null), data_basis: d.data_basis ?? full.data_basis ?? null };
+  }));
+  return { ...res, items };
 }
 
 // 문서 1건(D2): 보고서·스크랩 본문과 꼬리 줄.

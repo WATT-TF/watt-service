@@ -1,17 +1,10 @@
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { getDocument } from "../api/queries.js";
 import PdfButton from "../components/PdfButton.jsx";
 import ScrapBody from "../components/ScrapBody.jsx";
 import { useLoad } from "../lib/hooks.js";
 import { docKindLabel, docStamp, formatPeriod } from "../lib/labels.js";
-import { ReportBody } from "./Report.jsx";
-
-// 월간 보고서의 대상 기간 = 그 달 1일 ~ 말일
-function monthPeriod(month) {
-  const [y, m] = month.split("-").map(Number);
-  return formatPeriod(`${month}-01`, `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`);
-}
 
 // 보관함 목록에서 고른 조건을 한 줄로(NOTE A: 필터·목록 영역을 한 줄 요약으로 축소)
 function listSummary(search) {
@@ -21,7 +14,7 @@ function listSummary(search) {
   return `보관형식 ${format}${period}${p.get("q") ? ` · 제목 "${p.get("q")}"` : ""}`;
 }
 
-// DOCUS viewer: 문서 구분에 따라 본문에 REPORT 또는 SCRAP 템플릿이 들어간다.
+// DOCUS viewer: 스크랩을 보여 준다. 운영보고서는 보고서 보기 화면(/reports/:id)으로 넘긴다.
 export default function DocViewer() {
   const { docId } = useParams();
   const navigate = useNavigate();
@@ -29,8 +22,9 @@ export default function DocViewer() {
   const listSearch = state?.listSearch ?? "";
   const doc = useLoad(() => getDocument(docId), docId);
   const d = doc.data;
-  const queryId = d?.source?.query_ids?.[0]; // 월간 보고서는 비어 있어 데이터 원본 검증을 숨긴다(02 1-3)
-  const scrap = d?.format === "scrap";
+  const queryId = d?.source?.query_ids?.[0]; // 질문 스크랩만 있다. 없으면 데이터 원본 검증을 숨긴다(02 1-3)
+
+  if (d && d.format === "report") return <Navigate to={`/reports/${encodeURIComponent(d.id)}`} replace />;
 
   return (
     <div className="page">
@@ -53,7 +47,7 @@ export default function DocViewer() {
             <div className="poc-card__head">
               <span className={`kind-chip kind-chip--${d.format}`}>{docKindLabel(d)}</span>
               <div style={{ display: "flex", gap: "var(--poc-space-2)" }}>
-                {scrap && queryId && (
+                {queryId && (
                   <button type="button" className="poc-btn poc-btn--secondary poc-btn--sm" onClick={() => navigate(`/logs/${encodeURIComponent(queryId)}`)}>데이터 원본 검증</button>
                 )}
                 <PdfButton id={d.id} title={d.title} />
@@ -62,12 +56,12 @@ export default function DocViewer() {
             <h1 className="poc-title" style={{ margin: 0 }}>{d.title}</h1>
             <p className="poc-caption poc-muted" style={{ margin: 0 }}>{docStamp(d)}</p>
             <p className="poc-body-sm" style={{ margin: 0 }}>
-              대상 기간 {scrap ? (d.answer_scope?.period ? formatPeriod(d.answer_scope.period.start, d.answer_scope.period.end) : "–") : monthPeriod(d.body.month)}
-              {scrap && <> · 대상 설비 {d.answer_scope?.facility_ids ? `${d.answer_scope.facility_ids.length}기` : "–"} · 만든 곳 QUESTIONS answer 카드</>}
+              대상 기간 {d.answer_scope?.period ? formatPeriod(d.answer_scope.period.start, d.answer_scope.period.end) : "–"}
+              {" "}· 대상 설비 {d.answer_scope?.facility_ids ? `${d.answer_scope.facility_ids.length}기` : "–"} · 만든 곳 QUESTIONS answer 카드
             </p>
           </section>
 
-          {scrap ? <ScrapBody doc={d} /> : <ReportBody report={d} head={false} />}
+          <ScrapBody doc={d} />
         </>
       )}
     </div>

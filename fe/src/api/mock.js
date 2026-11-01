@@ -1,6 +1,7 @@
 // 목업 응답. 모양은 06 답변 스키마와 03_BE_공유사항.md의 V0 명세 수정안을 그대로 따른다. 숫자는 가짜 값이다.
 // 개발 확인용으로 질문에 "차단"·"오류"·"고장"·"기상"·"만료"가 들어 있으면 해당 상태로 답한다(queries.js 참고).
 import { ApiError } from "./client.js";
+import { SEED_REPORTS, mockReportDoc } from "./mockReports.js";
 
 export const sleep = (ms, signal) =>
   new Promise((resolve, reject) => {
@@ -167,11 +168,9 @@ const SEED_QUESTIONS = [
   "2026년 4월 일사량과 발전량을 비교해서 효율이 제일 낮았던 날을 찾아줘",
 ];
 const SEED_SCOPE = { facilityIds: ["BR-PV01", "SB-PV02"], start: "2026-08-01", end: "2026-08-31" };
-[
-  ["2026-03", 40], ["2026-04", 33], ["2026-05", 21], ["2026-06", 12], ["2026-07", 5], ["2026-08", 1],
-].forEach(([month, ago]) => addDoc(mockReport(month), daysAgo(ago, 9)));
+const SEED_BASIS = { mode: "normal", publicUntil: "2026-08-31", asOfDate: "2026-09-01", replayGeneration: null };
+SEED_REPORTS.forEach(([req, isAuto, ago]) => addDoc(mockReportDoc(req, SEED_BASIS, { isAuto, createdAt: daysAgo(ago, 9) }), daysAgo(ago, 9)));
 SEED_QUESTIONS.forEach((q, i) => addDoc(scrapDoc(mockAnswer(q, `q_seed_${i + 1}`, SEED_SCOPE), SEED_SCOPE), daysAgo(45 - i * 5, 14)));
-addDoc(mockWeeklyReport(), daysAgo(2, 8));
 addDoc(mockAlarmScrap(), daysAgo(3, 16));
 savedDocs().forEach((d) => { docs.push(d); docSeq = Math.max(docSeq, Number(d.id.slice(4)) || 0); });
 docs.sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -183,53 +182,36 @@ function createDoc(doc) {
 }
 
 export const mockDocs = {
-  createReport: (month) => createDoc(mockReport(month)),
+  // D4: 기간이 맞지 않으면 be 처럼 422. 응답 { document_id, attempt_id }
+  createReport(req) {
+    const saved = addDoc(mockReportDoc(req, mockStatus()));
+    keepDoc(saved);
+    return { document_id: saved.id, attempt_id: `mock-attempt-${saved.id}` };
+  },
   createScrap: (answer, scope) => createDoc(scrapDoc(answer, scope)),
   get(id) {
     const doc = docs.find((d) => d.id === id);
     if (!doc) throw new ApiError(404, "not_found", "문서 없음");
     return doc;
   },
-  // D1: 범위(all·team·mine)·분류(category)·형식(format)·생성 일시·제목 검색·10행 페이지.
+  // D1: 범위(all·team·mine)·분류(category)·형식(format)·보고서 종류(report_kind)·생성 일시·제목 검색·10행 페이지.
   // 목업에는 작성자가 없어 mine 은 이 브라우저에서 만든 문서만, team·all 은 전체로 본다.
-  list({ scope = "all", category, format, start, end, q, page = 1, size = 10 }) {
+  // answer_scope 는 be 에 요청한 목록 칸(BE 전달 자료 9-3)이라 목업 목록에 미리 넣는다. data_basis 도 같이 넣는다.
+  list({ scope = "all", category, format, report_kind: kind, start, end, q, page = 1, size = 10 }) {
     const mine = new Set(savedDocs().map((d) => d.id));
     const hit = docs.filter((d) =>
       (scope !== "mine" || mine.has(d.id)) &&
       (!category || d.category === category) &&
       (!format || d.format === format) &&
+      (!kind || d.report_kind === kind) &&
       (!start || d.created_at.slice(0, 10) >= start) &&
       (!end || d.created_at.slice(0, 10) <= end) &&
       (!q || d.title.includes(q)));
     const items = hit.slice((page - 1) * size, page * size)
-      .map(({ id, category: c, format: f, report_kind, title, created_at, is_auto }) => ({ id, category: c, format: f, report_kind, title, created_at, is_auto: Boolean(is_auto) }));
+      .map(({ id, category: c, format: f, report_kind, title, created_at, is_auto, answer_scope, data_basis }) => ({ id, category: c, format: f, report_kind, title, created_at, is_auto: Boolean(is_auto), answer_scope: answer_scope ?? null, data_basis: data_basis ?? null }));
     return { items, page, size, total: hit.length, total_all: docs.length };
   },
 };
-
-function fakeNum(value, unit, display, displayUnit = unit) { return { value, unit, display, display_unit: displayUnit }; }
-
-// 운영보고서 본문 계약 v1.0 모양(be 전달 자료 contract/). 숫자는 가짜 값이다.
-function mockWeeklyReport() {
-  return {
-    category: "report", format: "report", report_kind: "weekly", is_auto: true,
-    title: "보령·신보령 태양광 주간 운영보고서 — 2026.08.24(월)~08.30(일) [목업]",
-    source: { type: "report", report_key: "mock" },
-    data_basis: DATA_BASIS,
-    data_scope: { source: "files", cap_applied: true, data_until: "2026-08-30" },
-    answer_scope: { facility_ids: [], period: { start: "2026-08-24", end: "2026-08-30" } },
-    footer: { report_no: null, signature: "mock0001", model: null, prompt_version: null, query_ids: [] },
-    body: {
-      schema_version: "1.0", kind: "weekly", title: "주간 운영보고서 [목업]",
-      period: { start: "2026-08-24", end: "2026-08-30", days: 7 },
-      summary_sentences: ["주간 발전량은 123.456 MWh입니다(목업).", "전주 130.000 MWh보다 감소했습니다(목업).", "확인 사항은 행 누락 1건입니다(목업)."],
-      kpis: [
-        { key: "generation", label: "주간 발전량", value: fakeNum(123.456, "MWh", "123.456") },
-        { key: "settlement", label: "추정 정산액", value: fakeNum(16000000, "원", "16,000,000") },
-      ],
-    },
-  };
-}
 
 function mockAlarmScrap() {
   return {
@@ -241,67 +223,6 @@ function mockAlarmScrap() {
     answer_scope: { facility_ids: ["BR-PV03"], period: { start: "2025-04-17", end: "2025-04-17" } },
     footer: { report_no: null, signature: "mock0002", model: null, prompt_version: null, query_ids: [] },
     body: { alert_id: "MISSING_ROW-BR-PV03-2025-04-17", type_label: "발전량 행 누락", observed_fact: "BR-PV03의 발전량 행이 1일 없습니다(목업).", period: { start: "2025-04-17", end: "2025-04-17" } },
-  };
-}
-
-export function mockReport(month) {
-  const [y, m] = month.split("-").map(Number);
-  const eight = month >= "2026-04";
-  const ids = ["BR-PV01", "BR-PV03", "BR-PV04", "BR-PV05", "BR-PV06", "BR-PV07", "SB-PV01", "SB-PV02"];
-  const caps = [1010, 990, 1020, 1000, 640, 700, 1180, 1100];
-  const total = eight ? 7640 : 6300;
-  const rows = ids.map((id, i) => {
-    const has = eight || (id !== "BR-PV06" && id !== "BR-PV07");
-    return {
-      facility_id: id,
-      capacity_kw_prev: has ? caps[i] : null,
-      capacity_kw: has ? caps[i] : null,
-      capacity_diff: has ? 0 : null,
-      share_pct: has ? Math.round((caps[i] / total) * 1000) / 10 : null,
-      zero_days: has && i === 0 ? 2 : 0,
-      missing_days: has && i === 3 ? 1 : 0,
-      zero_dates: has && i === 0 ? [`${month}-09`, `${month}-10`] : [],
-      missing_dates: has && i === 3 ? [`${month}-21`] : [],
-    };
-  });
-  const days = new Date(y, m, 0).getDate();
-  const daily = Array.from({ length: days }, (_, d) => ({
-    date: `${month}-${String(d + 1).padStart(2, "0")}`,
-    kpx_weighted: Math.round((120 + 25 * Math.sin(d / 4)) * 100) / 100,
-    weekday_avg_07_18: Math.round((95 + 30 * Math.sin(d / 4 + 1)) * 100) / 100,
-  }));
-  const last = daily[daily.length - 1];
-  return {
-    category: "report",
-    format: "report",
-    report_kind: "monthly",
-    title: `${y}년 ${m}월 보령 태양광 운영실적`,
-    source: { type: "month", month },
-    footer: { report_no: null, signature: "a1b2c3d4", model: null, prompt_version: null, query_ids: [] },
-    data_basis: DATA_BASIS,
-    data_scope: { source: "db", cap_applied: true, data_until: "2026-08-31" },
-    body: {
-      month,
-      facility_count: eight ? 8 : 6,
-      capacity_kw_total: rows.reduce((s, r) => s + (r.capacity_kw ?? 0), 0),
-      facilities: rows,
-      // 아래 두 키는 FE 제안(handoff B-10·D-2). 목업이라 여기서 더한다.
-      facility_count_by_region: { BR: eight ? 6 : 4, SB: 2 },
-      totals: {
-        capacity_kw_prev: rows.reduce((s, r) => s + (r.capacity_kw_prev ?? 0), 0),
-        capacity_kw: rows.reduce((s, r) => s + (r.capacity_kw ?? 0), 0),
-        capacity_diff: 0,
-        zero_days: rows.reduce((s, r) => s + r.zero_days, 0),
-        missing_days: rows.reduce((s, r) => s + r.missing_days, 0),
-      },
-      smp: {
-        latest: { date: last.date, kpx_weighted: last.kpx_weighted, weekday_avg_07_18: last.weekday_avg_07_18, max: 180.5, min: 60.2 },
-        month_avg: { kpx_weighted: 121.3, weekday_avg_07_18: 96.8, max: 195.1, min: 48.7 },
-        daily,
-      },
-      settlement: { amount_krw: 412345678, basis: "SMP_주간평균_07to18", scope: "facilities_sum" },
-      data_caveats: rows.some((r) => r.zero_days || r.missing_days) ? ["ESTIMATED_SETTLEMENT", "ZERO_OR_MISSING_DAYS"] : ["ESTIMATED_SETTLEMENT"],
-    },
   };
 }
 
