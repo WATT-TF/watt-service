@@ -3102,7 +3102,8 @@
               "default": "mine",
               "enum": [
                 "mine",
-                "team"
+                "team",
+                "all"
               ],
               "title": "Scope",
               "type": "string"
@@ -3273,7 +3274,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "보관함 목록([내 문서]·[팀 문서], 자동 보고서는 늘 포함)",
+        "summary": "보관함 목록([내 문서]·[팀 문서]·전체(all), 자동 보고서는 늘 포함)",
         "tags": [
           "documents"
         ]

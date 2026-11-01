@@ -13,7 +13,7 @@ from typing import Any, Literal, Protocol
 from .db import connect
 from .settings import DBSettings
 
-Scope = Literal["mine", "team"]
+Scope = Literal["mine", "team", "all"]
 
 
 @dataclass(frozen=True)
@@ -70,7 +70,7 @@ class DocumentFilter:
 class DocumentPage:
     items: list[StoredDocument]
     total: int  # 조건에 맞는 수
-    total_all: int  # 같은 범위(내 문서·팀 문서 + 자동 보고서)에서 조건 없이 센 수
+    total_all: int  # 같은 범위(내 문서·팀 문서·전체 + 자동 보고서)에서 조건 없이 센 수
 
 
 class DeleteForbidden(Exception):
@@ -103,9 +103,10 @@ class DocumentStore(Protocol):
 _LIST_COLUMNS = (
     "id, category, format, report_kind, title, author_user_id, author_name, author_team, is_auto, created_at"
 )
-# 볼 수 있는 범위: 자동 보고서는 모두에게, 나머지는 [내 문서]·[팀 문서](작성 당시 소속이 내 소속과 같음)
+# 볼 수 있는 범위: 자동 보고서는 모두에게, 나머지는 [내 문서]·[팀 문서](작성 당시 소속이 내 소속과 같음)·전체(all, V0 공용 보관함)
 _VISIBLE = (
-    "deleted_at IS NULL AND (is_auto OR author_user_id = %(me)s OR (%(scope)s = 'team' AND author_team = %(team)s))"
+    "deleted_at IS NULL AND (%(scope)s = 'all' OR is_auto OR author_user_id = %(me)s"
+    " OR (%(scope)s = 'team' AND author_team = %(team)s))"
 )
 
 
