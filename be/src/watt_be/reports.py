@@ -123,8 +123,6 @@ class ReportService:
 
     def create(self, req: ReportRequest, user: User | None, data_basis: dict[str, Any], clock: Clock) -> ReportCreated:
         """user=None 이면 자동 보고서(report-backfill)."""
-        if req.kind != "weekly":
-            raise ReportFailure(501, "not_implemented", "월간 보고서는 본문 함수(P3-D04)가 생긴 뒤 붙입니다")
         bad = sorted(set(req.sections) - set(OPTIONAL_SECTIONS))
         if bad:
             raise ReportFailure(422, "section_invalid", f"끌 수 있는 절은 daily·facility 뿐입니다: {bad}")
