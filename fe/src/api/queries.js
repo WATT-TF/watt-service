@@ -2,6 +2,7 @@
 // 에러 형태(HTTP 5xx + detail.error_code / HTTP 200 + state)는 여기서 같은 상태로 바꾼다.
 import { ApiError, ask, notifyUnauthorized, request } from "./client.js";
 import { mockAnswer, mockAuth, mockDashboard, mockDocs, mockFacilities, mockLogs, mockStatus, sleep } from "./mock.js";
+import { mockAlarms } from "./mockAlarms.js";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 export const IS_MOCK = USE_MOCK;
@@ -301,4 +302,44 @@ export async function getLog(queryId) {
     return mockLogs.get(queryId);
   }
   return request("GET", `/logs/${encodeURIComponent(queryId)}`);
+}
+
+// 알림(A1 요약·A2 목록·A3 상세, be routes_alarms.py). filter: { types, level, facilityId, start, end }
+// types 는 화면이 정한 "보여 줄 유형" 목록이다(lib/alarms.js shownTypes). 비워 보내면 be 는 모든 유형을 준다.
+const alarmQuery = ({ types, level, facilityId, start, end } = {}) => ({
+  type: types?.length ? types : undefined, level: level || undefined, facility_id: facilityId ? [facilityId] : undefined, start: start || undefined, end: end || undefined,
+});
+
+export async function getAlarmSummary(filter) {
+  if (USE_MOCK) {
+    await sleep(200);
+    return mockAlarms.summary(alarmQuery(filter));
+  }
+  return request("GET", "/alarms/summary", { query: alarmQuery(filter) });
+}
+
+export async function listAlarms({ page = 1, ...filter }) {
+  const query = { ...alarmQuery(filter), page, size: 10 };
+  if (USE_MOCK) {
+    await sleep(300);
+    return mockAlarms.list(query);
+  }
+  return request("GET", "/alarms", { query });
+}
+
+export async function getAlarm(id) {
+  if (USE_MOCK) {
+    await sleep(300);
+    return mockAlarms.get(id);
+  }
+  return request("GET", `/alarms/${encodeURIComponent(id)}`);
+}
+
+// 알림 1건 스크랩(D3). 응답 { document_ids }.
+export async function scrapAlarm(detail) {
+  if (USE_MOCK) {
+    await sleep(300);
+    return mockDocs.createAlarmScrap(detail);
+  }
+  return request("POST", "/documents/scraps", { body: { source: { type: "alarm", alarm_id: detail.alarm.id } } });
 }

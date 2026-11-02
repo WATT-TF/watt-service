@@ -189,6 +189,7 @@ export const mockDocs = {
     return { document_id: saved.id, attempt_id: `mock-attempt-${saved.id}` };
   },
   createScrap: (answer, scope) => createDoc(scrapDoc(answer, scope)),
+  createAlarmScrap: (detail) => createDoc(alarmScrapDoc(detail)),
   get(id) {
     const doc = docs.find((d) => d.id === id);
     if (!doc) throw new ApiError(404, "not_found", "문서 없음");
@@ -225,6 +226,20 @@ export const mockDocs = {
     return { items, page, size, total: hit.length, total_all: docs.length };
   },
 };
+
+function alarmScrapDoc(detail) {
+  const a = detail.alarm;
+  return {
+    category: "alarm", format: "scrap", report_kind: null,
+    title: `${a.type_label} · ${a.facility_name ?? a.facility_id} · ${a.period.start}~${a.period.end} [목업]`,
+    source: { type: "alarm", alarm_id: a.id, load_id: "mock", replay_generation: null },
+    data_basis: DATA_BASIS,
+    data_scope: { source: "db", cap_applied: true, data_until: "2026-08-31" },
+    answer_scope: { facility_ids: [a.facility_id], period: a.period },
+    footer: { report_no: null, signature: "mock0003", model: null, prompt_version: null, query_ids: [] },
+    body: { alert_id: a.id, type_label: a.type_label, observed_fact: detail.observed_fact, period: a.period },
+  };
+}
 
 function mockAlarmScrap() {
   return {
