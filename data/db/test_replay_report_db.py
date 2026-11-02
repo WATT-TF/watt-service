@@ -60,11 +60,11 @@ class ReplayReportDbTest(unittest.TestCase):
         )
         return [r[0] for r in rows]
 
-    def report(self, start):
+    def report(self, start, kind="weekly"):
         got = self.repo.get_replay_report_alerts(self.app)
         (clock,) = self.q("SELECT replay_generation, as_of_date, public_until FROM replay.v_clock")
         self.assertEqual((got.snapshot.replay_generation, got.as_of_date, got.public_until), clock)
-        body = self.build("weekly", start, mode="replay", as_of=got.as_of_date, alerts=got.snapshot)
+        body = self.build(kind, start, mode="replay", as_of=got.as_of_date, alerts=got.snapshot)
         results = {c["check"]: c["result"] for c in body["verification"]}
         self.assertEqual({k: results[k] for k in CHECKS}, dict.fromkeys(CHECKS, "pass"))
         self.assertEqual(body["basis"]["alerts"]["replay_generation"], clock[0])
@@ -103,6 +103,34 @@ class ReplayReportDbTest(unittest.TestCase):
                 self.assertEqual(item["days_in_period"], len(self.replay_days(item["alert_id"], start, end)))
                 self.assertEqual((item["level"], item["type_label"]), ("정보", "2025년 상반기 단위 불일치 구간 보정"))
         self.assertIn("UNIT_CORRECTED_2025H1", [c["code"] for c in body["limits"]["caveats"]])
+
+    def test_03_monthly_report_cuts_ongoing_alerts(self):
+        """월간(P3-D04) × 리플레이 알림(P3-D05): 2025-05-03까지 진행하면 단위 보정 알림은 리플레이 쪽에서 05-02까지 늘어나
+        있지만, 2025-04 월간 보고서에서는 04-30까지만 센다. 효율 저하일 후보 수 = 리플레이 알림-날짜 중 4월 날짜 수."""
+        self.move("advance", "--to", "2025-05-03")  # 공개 상한 05-02
+        start, end = D("2025-04-01"), D("2025-04-30")
+        _, body = self.report(start.isoformat(), kind="monthly")
+        items = body["checks"]["alerts"]["items"]
+        unit = [a for a in items if a["type"] == "UNIT_CORRECTED"]
+        self.assertTrue(unit)
+        for item in unit:
+            with self.subTest(alert=item["alert_id"]):
+                self.assertGreater(self.replay_alert(item["alert_id"])[0], end)
+                upto_end = self.replay_days(item["alert_id"], D("2023-11-01"), end)
+                self.assertEqual((item["end"], item["days_total"]), (upto_end[-1].isoformat(), len(upto_end)))
+                self.assertEqual(item["days_in_period"], len(self.replay_days(item["alert_id"], start, end)))
+        low_eff_days = self.q(
+            "SELECT count(*) FROM replay.v_alert_days d JOIN replay.v_alerts a USING (generation, alert_id) "
+            'WHERE a.type = %s AND d."일자" BETWEEN %s AND %s',
+            ("LOW_EFFICIENCY", start, end),
+        )[0][0]
+        low_eff = body["checks"]["low_efficiency"]
+        self.assertEqual((low_eff["status"], low_eff["facility_days"]), ("applied", low_eff_days))
+        asks = sum(a["level"] == "확인 요청" for a in items)
+        self.assertEqual(body["checks"]["alerts"]["by_level"]["확인 요청"], asks)
+        with self.assertRaises(self.request_error) as err:  # 5월은 공개 상한 05-02라 끝나지 않음
+            self.report("2025-05-01", kind="monthly")
+        self.assertEqual(err.exception.code, "period_incomplete")
 
 
 if __name__ == "__main__":
