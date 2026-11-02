@@ -30,6 +30,13 @@ export const mockAuth = {
     storage.set(me);
     return me;
   },
+  async register(loginId, name, team) {
+    await sleep(600);
+    if (loginId === "taken") throw new ApiError(409, "login_taken", "이미 쓰는 아이디입니다");
+    const me = { login_id: loginId, name, team: team || null };
+    storage.set(me);
+    return me;
+  },
   async logout() {
     await sleep(200);
     storage.set(null);

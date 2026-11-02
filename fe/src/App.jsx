@@ -20,6 +20,7 @@ import LogsList from "./pages/LogsList.jsx";
 import Report from "./pages/Report.jsx";
 import ReportBasis from "./pages/ReportBasis.jsx";
 import Reports from "./pages/Reports.jsx";
+import Signup from "./pages/Signup.jsx";
 
 // 로그인한 뒤의 공용 틀: 상단바(COM_01) · 본문 · 하단바(COM_02). 데이터 상태는 여기서 한 번만 부른다.
 function Layout({ toast }) {
@@ -101,6 +102,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
       <Route element={layout}>
         <Route index element={
           <Home condition={condition} onCondition={setCondition} scope={scope} onScope={setScope} onAsk={ask} />

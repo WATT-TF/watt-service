@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# make user-add · user-disable: 확장 경로 사용자 관리(관리자). DB app.users 를 바꾼다. 회원가입은 없다.
+# make user-add · user-disable: 확장 경로 사용자 관리(관리자). DB app.users 를 바꾼다.
+# 공개 가입(api POST /api/auth/register, P3-B05)은 새 사용자 추가만 하고, 이름·비밀번호 변경과 막기는 여기서 한다.
 #
 #   bash infra/scripts/user_admin.sh add <login_id> <이름> [소속]
 #   bash infra/scripts/user_admin.sh disable <login_id>
