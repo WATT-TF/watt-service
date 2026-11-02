@@ -1,4 +1,4 @@
-import { ArrowLeft, Code2, Info, Pencil } from "lucide-react";
+import { ArrowLeft, Code2, Info, MessagesSquare, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
@@ -37,7 +37,7 @@ export default function LogDetail() {
           {log.error?.status !== 404 && <div><button type="button" className="h-btn h-btn--plain" onClick={log.reload}>다시 불러오기</button></div>}
         </section>
       )}
-      {d && <Body d={d} onEdit={() => navigate("/", { state: { question: d.question } })} />}
+      {d && <Body d={d} queryId={queryId} onEdit={() => navigate("/", { state: { question: d.question } })} />}
     </div>
   );
 }
@@ -45,7 +45,7 @@ export default function LogDetail() {
 // 실행 정보·검사 결과·도구 호출(출처)·최종 응답을 같은 모양의 탭과 표로 둔다. 인자 JSON·원본 JSON 같은 긴 원문은 펼쳐 본다.
 const TABS = [["run", "처리 단계·실행 정보"], ["checks", "검사 결과"], ["tools", "도구 호출(출처)"], ["answer", "최종 응답"]];
 
-function Body({ d, onEdit }) {
+function Body({ d, queryId, onEdit }) {
   const [tab, setTab] = useState("run");
   const a = d.answer;
   const bannerText = d.result === "blocked" ? d.blocked?.reason || "검증을 통과하지 못해 답을 보여 주지 않았어요."
@@ -78,6 +78,7 @@ function Body({ d, onEdit }) {
 
       <div className="w-actions">
         <details className="w-more w-more--json"><summary><Code2 size={14} aria-hidden="true" /> 원본 JSON 보기</summary><pre className="w-json">{JSON.stringify(d, null, 2)}</pre></details>
+        <Link className="h-btn h-btn--plain" to={`/questions/answer?q=${encodeURIComponent(queryId)}`}><MessagesSquare size={16} aria-hidden="true" /> 답 보기</Link>
         <button type="button" className="h-btn h-btn--plain" onClick={onEdit}><Pencil size={16} aria-hidden="true" /> 질문 수정</button>
       </div>
     </>

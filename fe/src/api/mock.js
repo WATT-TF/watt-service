@@ -346,3 +346,20 @@ export const mockLogs = {
     return log;
   },
 };
+
+// 질의 결과 다시 읽기(GET /queries/{id}). 이 탭에서 물은 것만 남는다(시드 로그는 답 원본이 없어 404).
+const QUERIES_KEY = "watt_mock_queries";
+export const mockQueries = {
+  save(result) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(QUERIES_KEY)) ?? {};
+      sessionStorage.setItem(QUERIES_KEY, JSON.stringify({ ...saved, [result.queryId]: result }));
+    } catch { /* 저장 못 하면 새로고침 뒤 다시 읽지 못함 */ }
+  },
+  get(queryId) {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(QUERIES_KEY))?.[queryId] ?? null; } catch { /* 없음으로 처리 */ }
+    if (!saved) throw new ApiError(404, "not_found", "질의 기록 없음");
+    return saved;
+  },
+};
