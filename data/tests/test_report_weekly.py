@@ -37,7 +37,7 @@ def _contract_checker():
 
 
 def schema_errors(doc) -> list[str]:
-    """계약 스키마 오류 + 계약 검증기 오류(P3-D03 완료 조건: validate_examples.py 기준)."""
+    """계약 스키마 오류 + 계약 검증기 오류(완료 조건: validate_examples.py 기준)."""
     validator = jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
     errors = [f"{list(e.path)}: {e.message}" for e in validator.iter_errors(doc)]
     return errors or _contract_checker()(doc)
