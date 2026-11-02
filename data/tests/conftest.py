@@ -119,3 +119,92 @@ def replay_files(tmp_path) -> Callable[..., Path]:
         return tmp_path
 
     return build
+
+
+# ---------- 운영보고서(watt_data.report) 합성 제공 폴더 ----------
+# 실제 설비 ID(구조 정보)를 쓰지만 발전량·SMP·기상 값은 모두 지어낸 값이다(공개 질문 값과 무관).
+REPORT_WEEK = ("2024-05-06", "2024-05-12")  # 대상 주(월~일). 전주는 2024-04-29~05-05
+
+
+def _report_rows():
+    from datetime import date, timedelta
+    from decimal import ROUND_HALF_EVEN, Decimal
+
+    def days(a: str, b: str):
+        d0, d1 = date.fromisoformat(a), date.fromisoformat(b)
+        return [(d0 + timedelta(i)).isoformat() for i in range((d1 - d0).days + 1)]
+
+    facilities = [
+        {"설비ID": "BR-PV01", "발전설비명_원본": "가1", "사업현황_사업명": "가 #1 태양광", "발전본부": "보령발전본부"},
+        {
+            "설비ID": "BR-PV06",
+            "발전설비명_원본": "가6원본",
+            "사업현황_사업명": "(사업현황 미등재)",
+            "발전본부": "보령발전본부",
+        },
+        {
+            "설비ID": "BR-PV07",
+            "발전설비명_원본": "가7",
+            "사업현황_사업명": "(사업현황 미등재)",
+            "발전본부": "보령발전본부",
+        },
+        {"설비ID": "SB-PV01", "발전설비명_원본": "나1", "사업현황_사업명": "나 태양광", "발전본부": "신보령발전본부"},
+    ]
+    span = days("2024-04-22", "2024-05-19")
+    smp = {d: Decimal("100") + i for i, d in enumerate(span)}
+    gen = []
+
+    def add(fid: str, day: str, kwh: str, cap: str) -> None:
+        util = (Decimal(kwh) / Decimal(cap) / 24).quantize(Decimal("0.0001"))
+        gen.append(
+            {
+                "설비ID": fid,
+                "일자": day,
+                "설비용량_kW": cap,
+                "발전량_kWh": kwh,
+                "이용률": str(util),
+                "단위보정": "N",
+                "발전량_원본_kWh": kwh,
+                "발전량_이상플래그": "0또는결측" if Decimal(kwh) == 0 else "",
+            }
+        )
+
+    for i, d in enumerate(span):
+        cap = "100" if d < "2024-05-10" else "110" if d < "2024-05-14" else "120"  # 기간 안 변경 1번, 종료일 뒤 1번
+        add("BR-PV01", d, f"{200 + i}.5", cap)
+        if d == "2024-05-08":
+            continue  # SB-PV01 행 누락
+        add("SB-PV01", d, "0" if d == "2024-05-09" else f"{400 + 2 * i}.25", "200")
+    for d in days("2024-05-08", "2024-05-19"):  # 주 중간에 첫 기록
+        add("BR-PV06", d, "30.125", "50")
+    for d in days("2024-05-13", "2024-05-19"):  # 종료일 뒤에만 기록(대상이 아니어야 함)
+        add("BR-PV07", d, "99999", "500")
+    weather = [
+        {
+            "ASOS지점": "235",
+            "일자": d,
+            "일사합_MJm2": "" if d == "2024-05-07" else "15.5",
+            "일사관측시간수": "6" if d == "2024-05-07" else "13",
+            "강수량_mm": "1.5",
+        }
+        for d in span
+    ]
+    smp_rows = [{"일자": d, "SMP지역": "육지", "SMP_주간평균_07to18": str(v)} for d, v in smp.items()]
+    integrated = []
+    for g in gen:
+        product = Decimal(g["발전량_kWh"]) * smp[g["일자"]]
+        integrated.append(
+            {
+                **g,
+                "SMP_주간평균_07to18": str(smp[g["일자"]]),
+                "추정정산액_원": str(product.quantize(Decimal(1), ROUND_HALF_EVEN)),
+            }
+        )
+    return facilities, gen, weather, smp_rows, integrated
+
+
+@pytest.fixture
+def report_dir(replay_files) -> Path:
+    """보고서 합성 제공 폴더: 설비 4기(BR-PV06은 주 중간 첫 기록, BR-PV07은 종료일 뒤에만), 행 누락·0 기록·용량 변경 포함."""
+    facilities, gen, weather, smp, integrated = _report_rows()
+    return replay_files(facilities, generation=gen, weather=weather, smp=smp, integrated=integrated)
