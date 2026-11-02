@@ -932,6 +932,15 @@ def monthly(
     return body
 
 
+def with_records(body):
+    """checks.records(기록 설비·일 / 기대 설비·일)를 설비별 기록일수 합으로 채운다. data 쪽에서 세고 화면은 더하지 않는다."""
+    ft = body["facility_table"]
+    rec = {"recorded": sum(r["days_recorded"] for r in ft), "expected": sum(r["days_expected"] for r in ft)}
+    c = body["checks"]
+    body["checks"] = {"note": c["note"], "records": rec, **{k: v for k, v in c.items() if k != "note"}}
+    return body
+
+
 def split(total_kwh, shares):  # 가짜 합계를 설비별로 나누고 소수 3자리로
     s = sum(shares.values())
     return {f: r3(total_kwh * w / s) for f, w in shares.items()}
@@ -1168,7 +1177,7 @@ def main() -> None:
         ("insufficient_weekly_fake.json", ins),
         ("monthly_2026_composition_fake.json", mon26),
     ):
-        (OUT / name).write_text(json.dumps(body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        (OUT / name).write_text(json.dumps(with_records(body), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("wrote", OUT / name)
 
 

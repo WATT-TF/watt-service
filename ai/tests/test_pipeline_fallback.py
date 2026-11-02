@@ -274,7 +274,7 @@ def test_refuse_plan_does_not_trigger_fallback(frames):
 def test_validation_failure_does_not_trigger_fallback(frames, monkeypatch):
     from watt_ai.core import pipeline
 
-    monkeypatch.setattr(pipeline, "summarize", lambda status, caveats: "합계는 9,999,999 kWh입니다.")
+    monkeypatch.setattr(pipeline, "summarize", lambda *_: "합계는 9,999,999 kWh입니다.")
     rules = FixedRules([gen()])
     with pytest.raises(PipelineError) as caught:
         run("F11", QUESTION, FakeLLM([gen()]), frames, fallback=rules)

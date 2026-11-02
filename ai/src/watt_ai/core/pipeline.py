@@ -218,7 +218,7 @@ def _build(
         "query_id": query_id,
         "question": question,
         "status": assembled.status,
-        "answer_summary": summarize(assembled.status, assembled.caveats),
+        "answer_summary": summarize(assembled, executed, judgement, frames),
         "figures": list(assembled.figures),
         "evidence": list(assembled.evidence),
         "data_caveats": list(assembled.caveats),
