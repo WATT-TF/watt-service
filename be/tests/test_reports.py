@@ -108,14 +108,20 @@ def test_replay_clock_builds_with_virtual_as_of_and_replay_alerts():
     assert (kwargs["alerts"].source, kwargs["alerts"].replay_generation) == ("replay", 3)
 
 
-def test_monthly_and_bad_section_are_rejected_before_any_event():
+def test_bad_section_is_rejected_before_any_event():
     store = FakeStore()
-    with pytest.raises(ReportFailure) as monthly:
-        service(store).create(weekly(kind="monthly"), ME, BASIS, NORMAL)
     with pytest.raises(ReportFailure) as section:
         service(store).create(weekly(sections=("daily", "summary")), ME, BASIS, NORMAL)
-    assert (monthly.value.status, section.value.status, section.value.code) == (501, 422, "section_invalid")
+    assert (section.value.status, section.value.code) == (422, "section_invalid")
     assert store.events == []
+
+
+def test_monthly_goes_to_body_function_like_weekly():
+    """월간도 같은 순서(시작 → 본문 → 검증 → 저장)로 만든다. 일별 절을 받을지는 data 가 정한다(월간은 버림)."""
+    store, build = FakeStore(), Builder()
+    service(store, build).create(weekly(kind="monthly"), ME, BASIS, NORMAL)
+    assert build.calls[0][0][0] == "monthly"
+    assert store.kinds() == [("started", None), ("validated", None), ("saved", None)]
 
 
 def test_request_error_from_data_closes_attempt_with_failed():
@@ -179,6 +185,17 @@ def test_real_body_function_passes_contract():
     service_.create(ReportRequest("weekly", date(2025, 4, 14), None), ME, BASIS, NORMAL)
     assert store.kinds() == [("started", None), ("validated", None), ("saved", None)]
     assert store.docs[0].body["period"]["start"] == "2025-04-14"
+
+
+@pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
+def test_real_monthly_body_passes_contract():
+    """월간 본문(P3-D04)도 그대로 계약 재검증·저장까지 간다. 일별 절을 요청해도 data 가 월간에서 뺀다."""
+    store = FakeStore()
+    ReportService(store, FakeAlerts()).create(ReportRequest("monthly", date(2025, 4, 1), None), ME, BASIS, NORMAL)
+    assert store.kinds() == [("started", None), ("validated", None), ("saved", None)]
+    body = store.docs[0].body
+    assert (body["kind"], body["period"]["start"], body["period"]["end"]) == ("monthly", "2025-04-01", "2025-04-30")
+    assert store.docs[0].report_kind == "monthly"
 
 
 def stored(body, number=5):
