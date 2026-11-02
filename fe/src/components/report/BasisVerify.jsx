@@ -35,7 +35,10 @@ const splitLabel = (check, label) => {
   const m = label.match(/^(.*?)\((.*)\)$/);
   return m ? [m[1], m[2]] : [label, DESC[check] ?? ""];
 };
-const detailText = (d) => (d == null ? "—" : d.reason ?? Object.entries(d).map(([k, v]) => `${k} ${v}`).join(" · "));
+// 값은 본문 그대로. 묶음(예: csv_hash 의 files {파일: ok})은 펼쳐 보이고, 0에 가까운 차이(1e-12 등)만 지수 표기로 줄인다.
+const detailValue = (v) => (v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${k} ${x}`).join(", ")
+  : typeof v === "number" && v !== 0 && Math.abs(v) < 1e-6 ? v.toExponential(2) : v);
+const detailText = (d) => (d == null ? "—" : d.reason ?? Object.entries(d).map(([k, v]) => `${k} ${detailValue(v)}`).join(" · "));
 
 function StatusCard({ icon, title, value, text }) {
   const Glyph = icon;

@@ -167,7 +167,7 @@ export async function scrapQuery(answer, scope) {
 // 운영보고서 만들기(D4, BE 전달 자료 2-1). 만들어지는 즉시 저장된다.
 // 요청 { report_kind, period_start, facility_ids?, sections } → 201 { document_id, attempt_id }.
 // facility_ids 를 빼면 be 가 "보고서 종료일까지 첫 기록이 확인된 설비"로 만든다. sections 는 ["daily","facility"]의 부분집합.
-// 경로가 없으면(404·405) not_connected 로 바꿔 화면이 "be 연결 뒤 제공"을 보인다. be 가 아직 못 만드는 종류는 501 not_implemented(지금 월간).
+// 경로가 없으면(404·405) not_connected 로 바꿔 화면이 "be 연결 뒤 제공"을 보인다. be 가 아직 못 만드는 종류는 501 not_implemented(#117 전의 월간).
 // 그 밖의 오류 코드·detail 은 그대로 넘긴다(report_check_failed 의 단계는 detail.check.stage).
 export async function createReport({ kind, periodStart, facilityIds = null, sections }) {
   const body = { report_kind: kind, period_start: periodStart, ...(facilityIds ? { facility_ids: facilityIds } : {}), sections };
@@ -236,16 +236,18 @@ export async function getReportEvents(id) {
 
 // PDF 출력(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
 // 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절).
-// 경로 없음(404 "Not Found"·405)·501 은 not_implemented. 보고서(report: true)의 404 not_found 는 문서 없음으로 둔다.
-// 스크랩은 be 출력(#100)이 보고서만 받아 404 not_found 가 와도 미구현으로 본다.
+// 404 not_found 는 문서 없음. 보고서(report: true)의 경로 없음(404 "Not Found"·405)·501(그 종류 템플릿 없음, 지금 월간)은 not_implemented.
+// 스크랩: be 가 출력하지 않는다(501 not_implemented, #100) → unsupported. 목업은 mock.
 export async function downloadPdf(id, title, { report = false } = {}) {
-  if (USE_MOCK) throw new ApiError(501, "not_implemented", "목업에는 PDF가 없어요");
+  if (USE_MOCK) throw new ApiError(501, "mock", "목업에는 PDF가 없어요");
   const res = await fetch(`/api/documents/${encodeURIComponent(id)}/export?format=pdf`);
   if (!res.ok) {
     const detail = (await res.json().catch(() => ({}))).detail ?? {};
     if (res.status === 401) notifyUnauthorized();
-    const missingDoc = report && res.status === 404 && detail.error_code === "not_found";
-    const code = missingDoc ? "not_found" : [404, 405, 501].includes(res.status) ? "not_implemented" : detail.error_code ?? "export_failed";
+    const missingDoc = res.status === 404 && detail.error_code === "not_found";
+    const unsupported = !report && res.status === 501;
+    const code = missingDoc ? "not_found" : unsupported ? "unsupported"
+      : [404, 405, 501].includes(res.status) ? "not_implemented" : detail.error_code ?? "export_failed";
     throw new ApiError(res.status, code, detail.message ?? res.statusText);
   }
   const url = URL.createObjectURL(await res.blob());
@@ -257,8 +259,10 @@ export async function downloadPdf(id, title, { report = false } = {}) {
 export const printPage = () => window.print();
 
 export const PDF_ERROR_TEXT = {
-  not_implemented: "PDF 내려받기는 be 연결 뒤 제공돼요. 지금은 브라우저 인쇄를 쓰세요.",
-  not_found: "보고서를 찾을 수 없어요. 목록에서 다시 열어 주세요.",
+  not_implemented: "이 보고서의 PDF 출력은 아직 준비 중이에요. 지금은 브라우저 인쇄를 쓰세요.",
+  unsupported: "스크랩은 PDF 출력을 지원하지 않아요. 브라우저 인쇄를 쓰세요.",
+  mock: "목업 화면에는 PDF가 없어요. 브라우저 인쇄를 쓰세요.",
+  not_found: "문서를 찾을 수 없어요. 목록에서 다시 열어 주세요.",
   export_failed: "PDF를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
 };
 
