@@ -1,4 +1,6 @@
-from watt_be.report_charts import COMPARE, CURRENT, bar_chart, nice_top, tick
+import pytest
+
+from watt_be.report_charts import COMPARE, CURRENT, bar_chart, line_chart, nice_top, tick
 
 
 def test_nice_top_and_tick():
@@ -22,3 +24,32 @@ def test_grouped_bars_label_only_current_and_mark_missing():
 def test_all_missing_does_not_divide_by_zero():
     chart = bar_chart(["a"], [None], ["—"])
     assert chart.bars == [] and chart.grid[0][2] == "1"
+
+
+def test_bar_labels_only_at_given_positions():
+    chart = bar_chart(["a", "b", "c"], [1.0, 2.0, 3.0], ["1", "2", "3"], label_at={0, 2})
+    assert [t.text for t in chart.texts if t.current] == ["1", "3"]
+
+
+def test_line_breaks_at_missing_and_aligns_with_bars():
+    labels, values = ["a", "b", "c", "d"], [None, 2.0, None, 4.0]
+    chart = line_chart(labels, values, ["—", "2", "—", "4"], label_at={3})
+    assert len(chart.lines) == 2 and [len(run) for run in chart.lines] == [1, 1]  # 빈 칸에서 끊는다(0으로 잇지 않음)
+    assert len(chart.dots) == 2 and [t.text for t in chart.texts if t.current] == ["4"]
+    assert chart.texts[-1].anchor == "end"  # 마지막 값 라벨은 오른쪽 끝 안쪽으로
+    bars = bar_chart(labels, values, ["—", "2", "—", "4"])
+    assert [b.x + b.w / 2 for b in bars.bars] == pytest.approx([x for x, _ in chart.dots], abs=0.2)
+    assert len(chart.grid) == 4  # 눈금 3칸
+
+
+def test_line_all_missing_does_not_divide_by_zero():
+    chart = line_chart(["a", "b"], [None, None], ["—", "—"])
+    assert chart.lines == [] and chart.dots == [] and chart.grid[0][2] == "1"
+
+
+@pytest.mark.parametrize("peak", [6398.3, 12315.3, 13314.6, 13095.5, 0.4, 99.0])  # 실제 13개월 최댓값(만 원) 포함
+def test_line_points_stay_under_top_grid_line(peak):
+    chart = line_chart(["a", "b", "c"], [peak / 2, peak, None], ["", "", ""])
+    top_line_y = chart.grid[0][0]  # 맨 위 눈금선
+    assert all(y >= top_line_y for _, y in chart.dots)
+    assert nice_top(peak * 1.15, steps=3) >= peak * 1.15

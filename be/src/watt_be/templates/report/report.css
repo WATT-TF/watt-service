@@ -49,5 +49,6 @@ svg.chart .v-cur { fill: #0f172a; font-weight: 600; }
 .legend { display: flex; gap: 4mm; font-size: var(--rpt-size-min); color: var(--rpt-text-muted); justify-content: flex-end; }
 .legend i { display: inline-block; width: 3mm; height: 3mm; margin-right: 1mm; vertical-align: middle; border-radius: .5mm; }
 .wide table { font-size: 9pt; } .wide th, .wide td { padding: 1mm .8mm; }
+.wide.tight th, .wide.tight td { padding: .45mm .8mm; line-height: 1.25; }  /* 월간 부록 C 13개월 표(4쪽에 한계·근거와 같이 들어가게) */
 .relation { font-size: 10.5pt; background: var(--rpt-surface); padding: 2mm 3mm; border-radius: 1.5mm; margin-top: 2mm; }
 @media print { html { background: #fff; } .sheet { margin: 0; padding: 0; box-shadow: none; width: auto; min-height: auto; } }

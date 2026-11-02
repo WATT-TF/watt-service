@@ -70,7 +70,10 @@
 <tr><td>기록 설비·일</td><td class="n">{{ c.records.recorded }} / {{ c.records.expected }}</td><td>설비·일(기록 / 기대)</td></tr>
 <tr><td>행 누락</td><td class="n">{{ c.missing_rows.facility_days }}</td><td>설비·일(보간하지 않음)</td></tr>
 <tr><td>발전량 0 기록</td><td class="n">{{ c.zero_records.facility_days }}</td><td>설비·일</td></tr>
-<tr><td>효율 저하일 탐지(원인 미확인)</td><td class="n">{% if c.low_efficiency.status == "not_applied" %}{{ chip("neutral", "미적용 · 기능 적용 전") }}{% else %}{{ c.low_efficiency.facility_days }}{% endif %}</td><td>설비·일</td></tr>
+{#- 효율 저하일: 상태 문구는 본문 label 의 "이름: " 뒤를 그대로(미적용 사유·판정 설비-일 수는 data 가 쓴다).
+    사유가 길 수 있어 줄바꿈되는 단위 칸에 둔다(칩·숫자 칸은 nowrap) -#}
+{%- set le = c.low_efficiency %}{% set le_text = le.label.partition(": ")[2] or le.label %}
+<tr><td>효율 저하일 탐지(원인 미확인)</td><td class="n">{% if le.status == "not_applied" %}{{ chip("neutral", "미적용") }}{% else %}{{ le.facility_days }}{% endif %}</td><td>설비·일 <span class="fine">({{ le_text }})</span></td></tr>
 <tr><td>용량 변경</td><td class="n">{{ c.capacity_changes.count }}</td><td>건(등록 기록값 변경)</td></tr></table>
 <div class="tnote">{{ c.note }}</div>
 {%- if view.alert_rows %}
@@ -101,6 +104,8 @@
 <svg class="chart" viewBox="0 0 {{ ch.width }} {{ ch.height }}" role="img">
 {%- for y, ty, label in ch.grid %}<line x1="60" x2="{{ ch.width - 4 }}" y1="{{ y }}" y2="{{ y }}" stroke="#e2e8f0"/><text x="54" y="{{ ty }}" text-anchor="end">{{ label }}</text>{% endfor -%}
 {%- for r in ch.bars %}<rect x="{{ r.x }}" y="{{ r.y }}" width="{{ r.w }}" height="{{ r.h }}" fill="{{ r.color }}" rx="1.5"/>{% endfor -%}
+{%- for run in ch.lines %}<polyline fill="none" stroke="#0052eb" stroke-width="2" points="{% for x, y in run %}{{ x }},{{ y }} {% endfor %}"/>{% endfor -%}
+{%- for x, y in ch.dots %}<circle cx="{{ x }}" cy="{{ y }}" r="2.6" fill="#fff" stroke="#0052eb" stroke-width="1.6"/>{% endfor -%}
 {%- for t in ch.texts %}<text{% if t.current %} class="v-cur"{% endif %} x="{{ t.x }}" y="{{ t.y }}" text-anchor="{{ t.anchor }}">{{ t.text }}</text>{% endfor -%}
 </svg>
 {%- endmacro %}
