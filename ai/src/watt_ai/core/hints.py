@@ -23,6 +23,10 @@ _HALF_SECOND = re.compile(r"하반기")
 _QUARTER = re.compile(r"([1-4])\s*분기")
 _MONTH_WORD = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])\s*월")
 GROUP_SUFFIX = "발전본부"  # 00 마스터 `발전본부` 값의 끝말. 떼면 줄임 이름(본부 나열 표현 인식용)
+_UNREGISTERED = "미등재"  # 00 마스터 `사업현황_사업명`에서 사업현황에 없는 설비 표시
+_COUNT = r"(\d+)\s*기(?![간상온준록여후])"
+_ANY_COUNT = re.compile(rf"(?<![\d가-힣#]){_COUNT}")
+_AFTER_GROUP = rf"\s*(?:화력)?\s*(?:태양광)?\s*{_COUNT}"
 
 
 def compact(value: str) -> str:
@@ -37,6 +41,7 @@ class FacilityAliases:
     aliases: Mapping[str, str]
     names: Mapping[str, str]
     groups: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # 발전본부 이름 → 소속 설비 ID(마스터 순서)
+    registered: frozenset[str] = frozenset()  # 사업현황에 등재된 설비 ID("N기" 해석용)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "aliases", MappingProxyType(dict(self.aliases)))
@@ -49,11 +54,13 @@ class FacilityScope:
     """질문이 가리키는 설비 범위. `groups`는 본부 이름 그대로(설비 펼침은 registry가 한다), `named`는 직접 지명한 설비 ID.
 
     `everything`: 모든 본부를 나란히 적었다(전체 설비 = 설비 인자 생략). 이때 다른 범위는 비운다.
+    `counted`: `named`에 "N기" 표현을 펼친 설비 ID가 들어 있다(설비끼리 비교하라는 뜻이 아니다).
     """
 
     named: tuple[str, ...] = ()
     groups: tuple[str, ...] = ()
     everything: bool = False
+    counted: bool = False
 
 
 def build_aliases(rows: Iterable[Mapping[str, str | None]]) -> FacilityAliases:
@@ -61,6 +68,7 @@ def build_aliases(rows: Iterable[Mapping[str, str | None]]) -> FacilityAliases:
     aliases: dict[str, str] = {}
     names: dict[str, str] = {}
     groups: dict[str, list[str]] = {}
+    registered: set[str] = set()
     for row in rows:
         facility_id = (row.get("설비ID") or "").strip()
         if not facility_id:
@@ -68,6 +76,9 @@ def build_aliases(rows: Iterable[Mapping[str, str | None]]) -> FacilityAliases:
         headquarters = (row.get("발전본부") or "").strip()
         if headquarters:
             groups.setdefault(headquarters, []).append(facility_id)
+        project = (row.get("사업현황_사업명") or "").strip()
+        if project and _UNREGISTERED not in project:
+            registered.add(facility_id)
         display = (row.get("사업현황_사업명") or row.get("발전설비명_원본") or facility_id).strip()
         names[facility_id] = display
         candidates = {
@@ -86,7 +97,7 @@ def build_aliases(rows: Iterable[Mapping[str, str | None]]) -> FacilityAliases:
             number = match.group(1)
             for candidate in (f"보령{number}", f"보령{number}호기", f"보령#{number}"):
                 aliases[compact(candidate)] = facility_id
-    return FacilityAliases(aliases, names, {k: tuple(v) for k, v in groups.items()})
+    return FacilityAliases(aliases, names, {k: tuple(v) for k, v in groups.items()}, frozenset(registered))
 
 
 def resolve_scope(question: str, table: FacilityAliases) -> FacilityScope:
@@ -95,14 +106,59 @@ def resolve_scope(question: str, table: FacilityAliases) -> FacilityScope:
 
     본부·전체 표현을 먼저 지워야 줄임 이름과 같은 설비 별칭(본부 이름과 같은 사업명)이 한 설비로 잡히지 않는다.
     """
-    text = compact(question)
-    everything = _all_groups(question, table)
+    counted, rest = _counted(unicodedata.normalize("NFKC", question), table)
+    everything = _all_groups(rest, table)
     if everything is not None:
-        return FacilityScope(everything=True)
+        return FacilityScope(counted, everything=not counted, counted=bool(counted))
+    text = compact(rest)
     groups = tuple(g for g in table.groups if compact(g) and compact(g) in text)
     for group in groups:
         text = text.replace(compact(group), " ")
-    return FacilityScope(_aliases_in(text, table), groups)
+    named = tuple(dict.fromkeys((*counted, *_aliases_in(text, table))))
+    return FacilityScope(named, groups, counted=bool(counted))
+
+
+def _counted(text: str, table: FacilityAliases) -> tuple[tuple[str, ...], str]:
+    """ "N기" 표현 → 설비 ID와 그 표현을 지운 문장(DEC-20261028-04 "N기" 해석). 개수가 맞지 않으면 해석하지 않는다."""
+    everyone = tuple(f for ids in table.groups.values() for f in ids)
+    found: list[str] = []
+    listed = _all_groups(text, table)
+    if listed is not None:
+        at = text.index(listed)
+        match = re.compile(_AFTER_GROUP).match(text, at + len(listed))
+        ids = _by_count(int(match.group(1)), everyone, table) if match else ()
+        if match and ids:
+            return ids, f"{text[:at]} {text[match.end() :]}"
+    for pattern, members in _group_counts(table):
+        for match in reversed(list(pattern.finditer(text))):
+            ids = _by_count(int(match.group(1)), members, table)
+            if ids:
+                found = [*ids, *found]
+                text = f"{text[: match.start()]} {text[match.end() :]}"
+    for match in reversed(list(_ANY_COUNT.finditer(text))):
+        ids = _by_count(int(match.group(1)), everyone, table)
+        if ids and not found:
+            found = list(ids)
+            text = f"{text[: match.start()]} {text[match.end() :]}"
+    return tuple(dict.fromkeys(found)), text
+
+
+def _group_counts(table: FacilityAliases) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
+    """본부 이름·줄임 이름 + "N기" 패턴과 소속 설비. 다른 이름의 일부(줄임 이름이 긴 이름의 끝)는 잡지 않는다."""
+    result = []
+    for group, members in table.groups.items():
+        short = group.removesuffix(GROUP_SUFFIX)
+        names = "|".join(re.escape(x) for x in dict.fromkeys((group, short)) if x)
+        result.append((re.compile(rf"(?<![가-힣])(?:{names}){_AFTER_GROUP}"), members))
+    return result
+
+
+def _by_count(count: int, members: tuple[str, ...], table: FacilityAliases) -> tuple[str, ...]:
+    """등재 설비 수와 같으면 등재 ID, 전체 수와 같으면 전체 ID, 둘 다 아니면 빈 값(마스터 순서)."""
+    registered = tuple(f for f in members if f in table.registered)
+    if count == len(registered):
+        return registered
+    return members if count == len(members) else ()
 
 
 def resolve_facilities(question: str, table: FacilityAliases) -> tuple[str, ...]:

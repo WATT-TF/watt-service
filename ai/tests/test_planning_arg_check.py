@@ -258,3 +258,28 @@ def test_refuse_for_equipment_part_temperature_is_respected(item):
 def test_air_temperature_question_is_still_flagged():
     hints = read_hints("2025년 8월 가람 #1 태양광 지역의 평균 온도는?", ALIASES)
     assert set(check_calls(hints, [REFUSE_ITEM], MASTER)) == {0}
+
+
+COUNT_ROWS = [
+    {"설비ID": "XB-PV01", "발전설비명_원본": "나래1", "사업현황_사업명": "나래 #1 태양광", "발전본부": "나래본부"},
+    {"설비ID": "XB-PV02", "발전설비명_원본": "나래2", "사업현황_사업명": "나래 #2 태양광", "발전본부": "나래본부"},
+]
+COUNT_MASTER = (
+    FacilityInfo("XB-PV01", "나래1", "나래 #1 태양광", "나래본부", "지상형"),
+    FacilityInfo("XB-PV02", "나래2", "나래 #2 태양광", "나래본부", "지상형"),
+)
+COUNT_QUESTION = "나래본부 태양광 2기의 2025년 발전량 합계"
+
+
+def test_unresolved_name_with_count_gets_the_exact_ids():
+    hints = read_hints(COUNT_QUESTION, build_aliases(COUNT_ROWS))
+    assert hints.scope.counted and set(hints.facility_ids) == {"XB-PV01", "XB-PV02"}
+    call = PlannedCall("get_generation", {"facility_ids": ["나래 2기"], "start_date": "2025-01", "end_date": "2025-12"})
+    issue = check_calls(hints, (call,), COUNT_MASTER)[0]
+    assert issue.code == "bad_arguments" and "XB-PV01" in issue.message and "XB-PV02" in issue.message
+
+
+def test_one_of_counted_facilities_is_pointed_out():
+    hints = read_hints(COUNT_QUESTION, build_aliases(COUNT_ROWS))
+    call = PlannedCall("get_generation", {"facility_ids": ["XB-PV02"], "start_date": "2025-01", "end_date": "2025-12"})
+    assert "XB-PV01" in check_calls(hints, (call,), COUNT_MASTER)[0].message

@@ -154,20 +154,23 @@ def _overlaps(period: Period, start: date, end: date) -> bool:
 
 
 def facility_unresolved(hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]) -> Issues:
-    """설비 인자를 펼칠 수 없는데(없는 이름) 질문에서 본부·전체 범위를 읽었으면 그 범위를 쓰라고 지적한다."""
+    """설비 인자를 펼칠 수 없는데(없는 이름) 질문에서 본부·전체·"N기" 범위를 읽었으면 그 범위를 쓰라고 지적한다."""
     scope = hints.scope
-    if not (scope.groups or scope.everything):
+    if not (scope.groups or scope.everything or scope.counted):
         return {}
     for index, call in enumerate(calls):
         given = call.args.get("facility_ids")
         if call.tool == REFUSE or not _accepts(call, "facility_ids") or not given:
             continue
         if isinstance(expand_facilities(given, master), ToolError):
-            return {index: ToolError("bad_arguments", _scope_message(scope, master), "facility_ids", scope.groups)}
+            allowed = scope.named if scope.counted else scope.groups
+            return {index: ToolError("bad_arguments", _scope_message(scope, master), "facility_ids", allowed)}
     return {}
 
 
 def _scope_message(scope: FacilityScope, master: Sequence[FacilityInfo]) -> str:
+    if scope.counted:
+        return f"facility_ids에 없는 이름이 있다. 질문의 설비 수에 맞는 설비ID {', '.join(scope.named)}를 모두 쓴다"
     if scope.everything:
         return "facility_ids에 없는 이름이 있다. 질문은 모든 본부의 전체 설비를 가리키므로 facility_ids를 생략한다"
     shown = ", ".join(f"{g}({', '.join(f.facility_id for f in master if f.headquarters == g)})" for g in scope.groups)
