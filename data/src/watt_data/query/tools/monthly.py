@@ -189,20 +189,19 @@ def _month_rows(
         ValueRow(label, r.value, unit, formula, None, r.period_start, r.period_end, None, r.observed_days)
         for label, r in ((LABEL_HIGH, high), (LABEL_LOW, low))
     )
-    return (*months, *extremes, *_period_rows(months, by_month, how, unit, formula)), tie
+    return (*months, *extremes, *_period_rows(months, by_month, how, unit, formula, window)), tie
 
 
 def _period_rows(
-    months: list[ValueRow], by_month: dict[str, Pairs], how: str, unit: str, formula: str
+    months: list[ValueRow], by_month: dict[str, Pairs], how: str, unit: str, formula: str, window: Period
 ) -> tuple[ValueRow, ...]:
-    """값이 있는 달이 둘 이상일 때 기간 전체 행(한 달이면 그 달 행과 같다). 범위는 값이 있는 첫 달~끝 달."""
+    """값이 있는 달이 둘 이상일 때 기간 전체 행(한 달이면 그 달 행과 같다). 범위는 계산 기간(기간 도구와 같다)."""
     if len(months) < 2:
         return ()
     values = [v for pairs in by_month.values() for _, v in pairs]
     days = sum(r.observed_days or 0 for r in months)
     label, whole = PERIOD_LABELS[how], formula.replace(" by 월", "")
-    start, end = months[0].period_start, months[-1].period_end
-    return (ValueRow(label, _aggregate(values, how), unit, whole, None, start, end, None, days),)
+    return (ValueRow(label, _aggregate(values, how), unit, whole, None, window.start, window.end, None, days),)
 
 
 def _aggregate(values: list[float], how: str) -> float:

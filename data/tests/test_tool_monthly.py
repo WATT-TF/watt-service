@@ -325,6 +325,14 @@ def test_one_month_has_no_period_row(make_frames, gen_row):
     assert _period(_call(make_frames(rows), metric="발전량", start_date="2025-01", end_date="2025-03")) == []
 
 
+def test_period_row_covers_the_requested_window_even_if_edge_months_are_empty(make_frames, gen_row):
+    rows = [gen_row("XA-PV01", "2025-02-02", "10"), gen_row("XA-PV01", "2025-03-05", "4")]
+    result = _call(make_frames(rows), metric="발전량", start_date="2025-01", end_date="2025-06")
+    row = _period(result)[0]
+    assert (str(row.period_start), str(row.period_end)) == ("2025-01-01", "2025-06-30")
+    assert (str(result.usage.start), str(result.usage.end)) == ("2025-01-01", "2025-06-30")
+
+
 def test_period_row_with_an_empty_month_is_still_partial(make_frames, gen_row):
     rows = [gen_row("XA-PV01", "2025-01-02", "10"), gen_row("XA-PV01", "2025-03-05", "4")]
     frames = make_frames(rows)
