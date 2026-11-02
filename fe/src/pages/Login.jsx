@@ -1,12 +1,14 @@
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/client.js";
 import logo from "../assets/watt-logo.png";
+import wordmark from "../assets/watt-wordmark-navy.png";
 import { safeNext, useAuth } from "../lib/auth.js";
 
-// LOGIN: 관리자가 만든 아이디로 로그인. 공용 상단바·하단바 없이 과제명 글자만 위쪽에 둔다.
+// LOGIN(11/02 시안): 상단바는 워드마크·서비스명만, 왼쪽 로고·문구, 오른쪽 로그인 폼, 아래 하단바. 계정은 관리자가 만든다.
+// 버튼은 늘 파랑이고, 칸이 비면 보내지 않고 빈 칸으로 옮긴다. 잠김(429)·보내는 중에만 누를 수 없다.
 export default function Login() {
   const { status, expired, login } = useAuth();
   const [params] = useSearchParams();
@@ -20,6 +22,8 @@ export default function Login() {
   const [error, setError] = useState(null); // wrong | server | null
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const idRef = useRef(null);
+  const pwRef = useRef(null);
 
   const lockLeft = Math.max(0, Math.ceil((lockedUntil - now) / 1000));
   useEffect(() => {
@@ -30,11 +34,13 @@ export default function Login() {
 
   if (status === "in" && !busy) return <Navigate to={next} replace />;
 
-  const canSubmit = loginId.trim() && password && !busy && lockLeft === 0;
+  const blocked = busy || lockLeft > 0;
 
   async function submit(event) {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (blocked) return;
+    if (!loginId.trim()) { idRef.current?.focus(); return; }
+    if (!password) { pwRef.current?.focus(); return; }
     setBusy(true);
     setError(null);
     try {
@@ -55,50 +61,64 @@ export default function Login() {
   }
 
   return (
-    <div className="login">
-      <div className="login__brand">
-        <img src={logo} alt="WATT" height="56" />
-        <p className="login__name">보령 태양광 근거형 질의응답 PoC</p>
-      </div>
-      <form className="poc-card login__card" onSubmit={submit} noValidate>
-        {expired && <p className="poc-note poc-body-sm" style={{ margin: 0 }}>로그인이 만료되었습니다. 다시 로그인해 주세요</p>}
-        <div style={{ display: "grid", gap: "var(--poc-space-1)" }}>
-          <h1 className="poc-heading" style={{ margin: 0 }}>로그인</h1>
-          <p className="poc-caption poc-muted" style={{ margin: 0 }}>관리자가 만든 아이디로 로그인합니다</p>
-        </div>
+    <div className="lg-page">
+      <header className="v4-top">
+        <span className="v4-top__brand">
+          <img src={wordmark} alt="WATT" height="19" />
+          <span className="v4-top__ver">V1</span>
+          <span className="v4-vdiv" aria-hidden="true" />
+          <span className="v4-top__service">보령 태양광 근거형 질의응답</span>
+        </span>
+      </header>
 
-        <label className="poc-field">
-          <span className="poc-label">아이디 <span className="poc-caption poc-muted">필수</span></span>
-          <input className="poc-input" value={loginId} onChange={(e) => setLoginId(e.target.value)} disabled={busy}
-            autoComplete="username" autoFocus placeholder="아이디 입력" />
-        </label>
+      <main className="lg-main">
+        <section className="lg-hero" aria-label="서비스 소개">
+          <img className="lg-hero__logo" src={logo} alt="WATT" />
+          <span className="v4-pill-mono">SOLAR DATA Q&amp;A · PoC</span>
+          <p className="lg-hero__copy">햇빛이 만든 깨끗한 전력, 그 하루를<br /><b>데이터로 정확하게 기록합니다.</b></p>
+        </section>
+        <span className="lg-div" aria-hidden="true" />
 
-        <div className="poc-field">
-          <label className="poc-label" htmlFor="login-password">비밀번호 <span className="poc-caption poc-muted">필수</span></label>
-          <div style={{ position: "relative" }}>
-            <input id="login-password" className="poc-input" type={show ? "text" : "password"} value={password}
-              onChange={(e) => setPassword(e.target.value)} disabled={busy} autoComplete="current-password"
-              style={{ paddingRight: 44 }} aria-invalid={error === "wrong"} />
-            <button type="button" className="login__eye" onClick={() => setShow((v) => !v)}
-              aria-label={show ? "비밀번호 숨기기" : "비밀번호 보이기"} aria-pressed={show}>
-              {show ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
-            </button>
+        <form className="lg-form" onSubmit={submit} noValidate>
+          {expired && <p className="lg-note" role="status">로그인이 만료되었습니다. 다시 로그인해 주세요</p>}
+          <div className="lg-form__head">
+            <h1>로그인</h1>
+            <p>업무 계정으로 로그인하세요.</p>
           </div>
-          {error === "wrong" && <Alert>아이디 또는 비밀번호가 맞지 않습니다</Alert>}
-          {lockLeft > 0 && <Alert>로그인 시도가 많아 잠시 막혔습니다. {lockLeft}초 뒤 다시 시도해 주세요</Alert>}
-          {error === "server" && <Alert>지금은 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요</Alert>}
-        </div>
 
-        <button type="submit" className="poc-btn poc-btn--primary" disabled={!canSubmit}>{busy ? "로그인 중…" : "로그인"}</button>
-      </form>
+          <label className="lg-field">
+            <span>아이디</span>
+            <input ref={idRef} className="lg-input" value={loginId} onChange={(e) => setLoginId(e.target.value)} disabled={busy}
+              autoComplete="username" autoFocus placeholder="아이디를 입력하세요." aria-required="true" />
+          </label>
+
+          <div className="lg-field">
+            <label htmlFor="login-password">비밀번호</label>
+            <div className="lg-pw">
+              <input ref={pwRef} id="login-password" className="lg-input" type={show ? "text" : "password"} value={password}
+                onChange={(e) => setPassword(e.target.value)} disabled={busy} autoComplete="current-password"
+                placeholder="비밀번호를 입력하세요." aria-required="true" aria-invalid={error === "wrong"} />
+              <button type="button" className="lg-eye" onClick={() => setShow((v) => !v)}
+                aria-label={show ? "비밀번호 숨기기" : "비밀번호 보이기"} aria-pressed={show}>
+                {show ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+              </button>
+            </div>
+            {error === "wrong" && <Alert>아이디 또는 비밀번호가 맞지 않습니다</Alert>}
+            {lockLeft > 0 && <Alert>로그인 시도가 많아 잠시 막혔습니다. {lockLeft}초 뒤 다시 시도해 주세요</Alert>}
+            {error === "server" && <Alert>지금은 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요</Alert>}
+          </div>
+
+          <button type="submit" className="lg-submit" disabled={blocked}>{busy ? "로그인 중…" : "로그인 →"}</button>
+        </form>
+      </main>
+
+      <footer className="v4-foot"><span>WATT V1 · 내부 업무 서비스.</span></footer>
     </div>
   );
 }
 
 function Alert({ children }) {
   return (
-    <span className="poc-error" role="alert" style={{ display: "flex", alignItems: "center", gap: "var(--poc-space-1)" }}>
-      <TriangleAlert size={14} aria-hidden="true" />{children}
-    </span>
+    <span className="lg-alert" role="alert"><TriangleAlert size={14} aria-hidden="true" />{children}</span>
   );
 }
