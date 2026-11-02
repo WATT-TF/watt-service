@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .block_reason import BlockReason
+
 LOG_VERSION = 1
 
 
@@ -28,6 +30,7 @@ class RunOutcome:
     answer: dict[str, Any] | None = None
     trace: dict[str, Any] | None = None
     llm_latency_ms: int | None = None
+    block_reason: BlockReason | None = None
 
 
 def build_record(outcome: RunOutcome, now: datetime) -> dict[str, Any]:
@@ -40,6 +43,7 @@ def build_record(outcome: RunOutcome, now: datetime) -> dict[str, Any]:
         "status": answer["status"] if answer else None,
         "exit_code": outcome.exit_code,
         "error_code": outcome.error_code,
+        "block_reason": outcome.block_reason.to_dict() if outcome.block_reason else None,
         "answer_file": f"{outcome.query_id}.json" if answer else None,
         "model": trace.get("model", "none"),
         "prompt_version": trace.get("prompt_version", "none"),
@@ -62,6 +66,8 @@ def append_record(output: Path, record: dict[str, Any]) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     fd = os.open(directory / "run.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
     try:
-        os.write(fd, line.encode("utf-8"))
+        os.write(
+            fd, line.encode("utf-8", "backslashreplace")
+        )  # 짝 없는 서로게이트(LLM 인자)도 JSON 이스케이프로 남긴다
     finally:
         os.close(fd)

@@ -37,6 +37,7 @@ from watt_data.query.judgement import CallRecord, Judgement, judge
 from .answers import validate_answer
 from .assembly import assemble
 from .attempts import Attempt, Trace
+from .block_reason import DROPPED_REQUEST
 from .execution import ExecutedCall, Runner, execute, feedback
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
@@ -54,10 +55,19 @@ class PipelineError(Exception):
     """답을 만들지 못함. `code`: tool_error · no_calls · not_implemented · plan_unavailable ·
     schema_invalid · not_traceable · caveats_invalid."""
 
-    def __init__(self, code: str, message: str, trace: Trace | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        trace: Trace | None = None,
+        kind: str | None = None,
+        rule_errors: tuple[str, ...] = (),
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.trace = trace or Trace()
+        self.kind = kind  # 같은 code 안에서 사유를 가르는 값(`block_reason`)
+        self.rule_errors = rule_errors  # 검증 실패 사유 원문. `block_reason`은 코드 부분만 쓴다
 
 
 @dataclass(frozen=True)
@@ -107,7 +117,7 @@ def run(
     try:
         _validate(answer, final.plan, judgement, frames)
     except PipelineError as error:
-        raise PipelineError(error.code, str(error), trace) from error
+        raise PipelineError(error.code, str(error), trace, rule_errors=error.rule_errors) from error
     return PipelineRun(answer, trace.attempts, judgement, trace)
 
 
@@ -180,7 +190,7 @@ def _fall_back(
     trace = Trace(tuple(attempts), reason, replacements, fallback_planned=True)
     _stop_if_not_implemented(attempts, trace)
     if failed and drops_request(earlier, plan.calls, frames.facilities):
-        raise PipelineError("tool_error", "예비 경로 계획이 앞 시도의 호출을 잇지 못한다", trace)
+        raise PipelineError("tool_error", "예비 경로 계획이 앞 시도의 호출을 잇지 못한다", trace, DROPPED_REQUEST)
     left = {r.failed_index for r in replacements if not r.replaced}
     kept = [item.record() for i, item in failed if i in left]
     return attempts[-1], [item.record() for item in executed] + kept, trace
@@ -261,6 +271,8 @@ def _validate(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: 
     if schema:
         raise PipelineError("schema_invalid", "; ".join(schema))
     if not checks["figures_traceable"]:
-        raise PipelineError("not_traceable", "; ".join(checks["rule_errors"]) or "source_ref 또는 요약 숫자 추적 실패")
+        message = "; ".join(checks["rule_errors"]) or "source_ref 또는 요약 숫자 추적 실패"
+        raise PipelineError("not_traceable", message, rule_errors=tuple(checks["rule_errors"]))
     if not checks["caveats_applied"]:
-        raise PipelineError("caveats_invalid", "; ".join(checks["rule_errors"]))
+        rules = tuple(checks["rule_errors"])
+        raise PipelineError("caveats_invalid", "; ".join(rules), rule_errors=rules)

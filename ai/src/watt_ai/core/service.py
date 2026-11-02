@@ -22,6 +22,7 @@ from typing import Any
 from watt_data.query.frames import Frames, load_frames
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
+from .block_reason import INTERNAL_ERROR, BlockReason, describe
 from .config import LLMSettings, llm_settings
 from .hints import outside, parse_period
 from .llm.client import OpenAIChatClient
@@ -57,10 +58,12 @@ class AnswerError(Exception):
         classification: str | None,
         exit_code: int,
         trace: dict[str, Any] | None = None,
+        block_reason: BlockReason | None = None,
     ) -> None:
         super().__init__(message)
         self.code, self.message, self.classification, self.exit_code = code, message, classification, exit_code
         self.trace = trace
+        self.block_reason = block_reason
         self.llm_latency_ms: int | None = None
 
 
@@ -121,7 +124,8 @@ def run_question(
     except PipelineError as error:
         code = ERROR_CODES.get(error.code, error.code)
         exit_code = EXIT_CODES.get(error.code, OTHER_ERROR[1])
-        raise AnswerError(code, str(error), classify(question), exit_code, error.trace.to_dict()) from error
+        reason = describe(error.code, error.trace, error.kind, error.rule_errors)
+        raise AnswerError(code, reason.text, classify(question), exit_code, error.trace.to_dict(), reason) from error
 
 
 def answer_run(
@@ -145,7 +149,7 @@ def answer_run(
         error.llm_latency_ms = timer.latency_ms if timer else None
         raise
     except Exception as exc:  # 예상하지 못한 실패도 stderr JSON 계약으로 낸다
-        error = AnswerError(OTHER_ERROR[0], str(exc), classify(question), OTHER_ERROR[1])
+        error = AnswerError(OTHER_ERROR[0], str(exc), classify(question), OTHER_ERROR[1], block_reason=INTERNAL_ERROR)
         error.llm_latency_ms = timer.latency_ms if timer else None
         raise error from exc
 
