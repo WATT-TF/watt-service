@@ -1,5 +1,6 @@
 /* 보관함·질문과 근거·검증로그(11/01 채택 화면). 색은 watt-tokens.css 의 --w- 변수만. 글자 12px 이상. */
 .w-page { flex: 1; width: 100%; padding: 36px 32px 48px; background: linear-gradient(180deg, var(--w-page-top) 0, var(--w-page) 280px); color: var(--w-text); display: grid; gap: 20px; align-content: start; justify-items: center; }
+.w-page { grid-template-columns: minmax(0, 1fr); } /* 내용 폭이 칸을 넓혀 좁은 화면에서 가로로 넘치지 않게 */
 .w-page > * { width: 100%; max-width: 1440px; }
 .w-page > .h-modal { width: auto; max-width: none; }
 .w-page--narrow > * { max-width: 1160px; }
@@ -165,3 +166,56 @@
 .w-bottom strong { color: var(--w-text); font-size: 14px; font-weight: 600; }
 .w-bottom > :last-child { text-align: right; }
 @media (max-width: 860px) { .w-bottom { grid-template-columns: 1fr; text-align: center; } .w-bottom > :last-child { text-align: center; } }
+
+/* 알림 조회(⑧)·알림 상세(⑨) */
+.w-tile__icon--partial { background: var(--w-st-partial-bg); color: var(--w-st-partial); }
+.w-chip--plain { background: var(--w-surface-sunken); color: var(--w-text); }
+.al-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; }
+.al-type { display: grid; gap: 6px; padding: 10px 20px; border: 0; border-left: 1px solid var(--w-line); background: none; color: var(--w-text); font: inherit; text-align: left; cursor: pointer; border-radius: 0; }
+.al-type:first-child { border-left: 0; }
+.al-type span { font-size: 15px; font-weight: 600; }
+.al-type strong { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.al-type strong small { font-size: 15px; font-weight: 500; color: var(--w-text-muted); margin-left: 2px; }
+.al-type:hover, .al-type.is-on { background: var(--w-primary-soft); }
+.al-type.is-on span { color: var(--w-primary); }
+.al-cols { grid-template-columns: 110px minmax(0, 1.2fr) minmax(0, 1fr) 90px 130px 110px; }
+.al-ongoing { display: block; font-style: normal; font-size: 12px; color: var(--w-warn-text); }
+.al-more { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 34px; padding: 0 12px; border: 1px solid var(--w-line-strong); border-radius: 8px; color: var(--w-primary); font-size: 14px; font-weight: 700; }
+.al-notes { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.al-notes ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--w-text-muted); }
+.al-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.al-head .w-head h1 { font-size: 30px; }
+.al-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 20px; align-items: start; }
+.al-main, .al-side { display: grid; gap: 20px; min-width: 0; }
+.al-fact { display: grid; gap: 4px; background: var(--w-warn-bg); }
+.al-fact small { font-size: 14px; color: var(--w-text-muted); }
+.al-kpi-text { font-size: 18px !important; }
+.al-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--w-line); border-radius: var(--w-radius-sm); overflow: hidden; }
+.al-tabs button { height: 44px; border: 0; border-left: 1px solid var(--w-line); background: var(--w-surface-sunken); color: var(--w-text); font: inherit; font-size: 15px; cursor: pointer; }
+.al-tabs button:first-child { border-left: 0; }
+.al-tabs button.is-on { background: var(--w-primary); color: var(--w-on-primary); font-weight: 700; }
+[role="tabpanel"] { display: grid; gap: 12px; }
+.al-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--w-line); border-radius: var(--w-radius-sm); }
+.al-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.al-table th { position: sticky; top: 0; background: var(--w-surface-sunken); color: var(--w-text-muted); font-weight: 600; text-align: center; }
+.al-table th, .al-table td { padding: 10px 12px; border-bottom: 1px solid var(--w-line); text-align: center; }
+.al-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.al-table tr.is-event td { background: var(--w-primary-soft); }
+.al-peers { text-align: left !important; display: grid; gap: 6px; }
+.al-peers span { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.al-vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+.al-vs__mark { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--w-surface-sunken); font-weight: 800; color: var(--w-text-muted); }
+.al-segbox { justify-items: center; text-align: center; }
+.al-segval b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.al-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.al-facts li { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border: 1px solid var(--w-line); border-radius: var(--w-radius-sm); }
+.al-facts svg { color: var(--w-primary); flex: none; }
+.al-facts div { display: grid; gap: 2px; }
+.al-facts span { font-size: 14px; color: var(--w-text-muted); }
+.al-limits { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--w-text-muted); }
+.al-ask { gap: 10px; }
+.al-ask .w-sub { display: flex; gap: 8px; align-items: center; color: var(--w-primary); }
+.al-ask p { margin: 0; }
+@media (max-width: 1100px) { .al-layout { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .al-cols { grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) 110px; } .al-cols > :nth-child(4), .al-cols > :nth-child(6) { display: none; } }
+@media (max-width: 720px) { .w-fgroup { padding: 0; } /* 위 .w-fgroup 덮어쓰기가 좁은 화면 규칙을 이겨 넘치던 것 */ .al-tabs { grid-auto-flow: row; } .al-vs { grid-template-columns: 1fr; } .al-type { border-left: 0; border-top: 1px solid var(--w-line); } }

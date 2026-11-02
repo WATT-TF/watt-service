@@ -7,6 +7,8 @@ import BottomBar from "./components/BottomBar.jsx";
 import TopBar from "./components/TopBar.jsx";
 import { DEFAULT_SCOPE } from "./lib/facilities.js";
 import { useDataStatus } from "./lib/hooks.js";
+import AlarmDetail from "./pages/AlarmDetail.jsx";
+import AlarmsList from "./pages/AlarmsList.jsx";
 import Answer from "./pages/Answer.jsx";
 import DocsList from "./pages/DocsList.jsx";
 import DocViewer from "./pages/DocViewer.jsx";
@@ -18,7 +20,6 @@ import LogsList from "./pages/LogsList.jsx";
 import Report from "./pages/Report.jsx";
 import ReportBasis from "./pages/ReportBasis.jsx";
 import Reports from "./pages/Reports.jsx";
-import Upcoming from "./pages/Upcoming.jsx";
 
 // 로그인한 뒤의 공용 틀: 상단바(COM_01) · 본문 · 하단바(COM_02). 데이터 상태는 여기서 한 번만 부른다.
 function Layout({ toast }) {
@@ -89,7 +90,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route element={layout}>
         <Route index element={<Home scope={scope} onScope={setScope} onAsk={ask} />} />
-        <Route path="alarms" element={<Upcoming kind="alarms" />} />
+        <Route path="alarms" element={<AlarmsList />} />
+        <Route path="alarms/:alarmId" element={<AlarmDetail />} />
         <Route path="reports" element={<Reports />} />
         <Route path="reports/:docId" element={<Report />} />
         <Route path="reports/:docId/basis" element={<ReportBasis />} />
