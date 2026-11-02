@@ -33,7 +33,7 @@ from .capacity_change import capacity_changed
 from .common import ToolResult, ValueRow
 from .compare import RATIO_UNIT, derivable
 from .frames import Frames
-from .tools.monthly import LABEL_HIGH, LABEL_LOW
+from .tools.monthly import LABEL_HIGH, LABEL_LOW, PERIOD_LABELS
 from .tools.monthly import SPEC as MONTHLY
 
 Reason = Literal["not_derivable", "months_differ", "invalid_value", "no_change"]
@@ -171,11 +171,11 @@ def _check_inputs(settlement: ToolResult, generation: ToolResult, smp: ToolResul
 
 
 def _months(result: ToolResult) -> Mapping[str, float]:
-    """달 행(`YYYY-MM`)의 값. 최고·최저 월 행과 값이 없는 행은 뺀다."""
+    """달 행(`YYYY-MM`)의 값. 최고·최저 월 행, 기간 전체 행과 값이 없는 행은 뺀다."""
     return {
         row.label: row.value
         for row in result.values
-        if row.label not in (LABEL_HIGH, LABEL_LOW) and row.value is not None
+        if row.label not in (LABEL_HIGH, LABEL_LOW, *PERIOD_LABELS.values()) and row.value is not None
     }
 
 

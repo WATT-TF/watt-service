@@ -31,6 +31,8 @@ from .availability import supported_span
 from .common import Members, ToolResult, ValueRow, difference, ratio
 from .frames import Frames
 from .selection import Period, overlap
+from .tools.monthly import PERIOD_LABELS
+from .tools.monthly import SPEC as MONTHLY_SPEC
 
 NOT_DERIVED_TOOLS = frozenset({"get_weather"})  # 결정 8
 RATIO_UNIT = "배"
@@ -38,6 +40,9 @@ NO_RATIO_UNITS = frozenset({"°C"})
 COUNT_UNIT = "일"
 
 Side = Literal["a", "b"]
+
+MONTHLY_TOOL = MONTHLY_SPEC.name
+MONTHLY_PERIOD_LABELS = tuple(PERIOD_LABELS.values())
 
 
 @dataclass(frozen=True)
@@ -107,12 +112,17 @@ def _short(span: tuple[date, date] | None, window: Period) -> bool:
 
 
 def representative(result: ToolResult) -> ValueRow | None:
-    """호출의 대표 값. 없으면 None(그 호출은 파생하지 않는다)."""
+    """호출의 대표 값. 없으면 None(그 호출은 파생하지 않는다). 여러 달 월별 시계열은 기간 전체 행이 있어도 대표 값이 없다."""
     span = (result.usage.start, result.usage.end)
+    skipped = frozenset(MONTHLY_PERIOD_LABELS) if result.tool == MONTHLY_TOOL else frozenset()
     candidates = [
         row
         for row in result.values
-        if row.value is not None and row.facility_id is None and row.rank is None and row.unit != COUNT_UNIT
+        if row.value is not None
+        and row.facility_id is None
+        and row.rank is None
+        and row.unit != COUNT_UNIT
+        and row.label not in skipped
     ]
     for row in candidates:
         if (row.period_start, row.period_end) == span:

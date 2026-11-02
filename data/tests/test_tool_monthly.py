@@ -14,8 +14,9 @@ from watt_data.paths import find_data_dir
 from watt_data.query import metrics as m
 from watt_data.query import registry
 from watt_data.query.common import ToolError, ToolResult
+from watt_data.query.compare import representative
 from watt_data.query.judgement import CallRecord, judge
-from watt_data.query.tools.monthly import LABEL_HIGH, LABEL_LOW, default_aggregation
+from watt_data.query.tools.monthly import LABEL_HIGH, LABEL_LOW, PERIOD_LABELS, default_aggregation
 
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 SMP_COL, RAIN, TEMP, SNOW = "SMP_주간평균_07to18", "강수량_mm", "평균기온_C", "적설최대_cm"
@@ -36,7 +37,11 @@ def _months(result):
 
 
 def _extremes(result):
-    return {v.label: (v.value, str(v.period_start)) for v in result.values if not MONTH.match(v.label)}
+    return {v.label: (v.value, str(v.period_start)) for v in result.values if v.label in (LABEL_HIGH, LABEL_LOW)}
+
+
+def _period(result):
+    return [v for v in result.values if v.label in PERIOD_LABELS.values()]
 
 
 def _util_row(facility_id, day, util, kwh="5"):
@@ -67,7 +72,7 @@ def test_more_than_twelve_months_are_not_truncated(make_frames, gen_row):
         start_date="2023-11",
         end_date="2025-02",
     )
-    assert len(_months(result)) == 16 and len(result.values) == 18  # 월 16 + 최고·최저
+    assert len(_months(result)) == 16 and len(result.values) == 19  # 월 16 + 최고·최저 + 기간 합계
 
 
 def test_generation_sums_all_facilities(make_frames, gen_row):
@@ -296,3 +301,70 @@ def test_matches_existing_monthly_function_and_period_tools():
     )
     assert month == pytest.approx(total.values[0].value, rel=1e-12)
     assert date(2025, 3, 1) == next(v.period_start for v in total.values)
+
+
+def test_period_row_sums_all_rows_and_is_last(make_frames, gen_row):
+    rows = [gen_row("XA-PV01", "2025-01-02", "10"), gen_row("XA-PV01", "2025-03-05", "4")]
+    result = _call(make_frames(rows), metric="발전량", start_date="2025-01", end_date="2025-03")
+    row = result.values[-1]
+    assert (row.label, row.value, row.observed_days) == ("기간 합계", 14.0, 2)
+    assert (str(row.period_start), str(row.period_end)) == ("2025-01-01", "2025-03-31")
+    assert "by 월" not in row.formula
+
+
+def test_period_mean_is_row_mean_not_mean_of_month_means(make_frames):
+    rows = [_util_row("XA-PV01", "2025-01-01", "0.1"), _util_row("XA-PV01", "2025-01-02", "0.1")]
+    rows += [_util_row("XA-PV01", "2025-02-01", "0.4")]
+    result = _call(make_frames(rows), metric="이용률", start_date="2025-01", end_date="2025-02")
+    assert _period(result)[0].label == "기간 평균"
+    assert _period(result)[0].value == pytest.approx(20.0)  # 월 평균의 평균이면 25.0
+
+
+def test_one_month_has_no_period_row(make_frames, gen_row):
+    rows = [gen_row("XA-PV01", "2025-01-02", "10")]
+    assert _period(_call(make_frames(rows), metric="발전량", start_date="2025-01", end_date="2025-03")) == []
+
+
+def test_period_row_covers_the_requested_window_even_if_edge_months_are_empty(make_frames, gen_row):
+    rows = [gen_row("XA-PV01", "2025-02-02", "10"), gen_row("XA-PV01", "2025-03-05", "4")]
+    result = _call(make_frames(rows), metric="발전량", start_date="2025-01", end_date="2025-06")
+    row = _period(result)[0]
+    assert (str(row.period_start), str(row.period_end)) == ("2025-01-01", "2025-06-30")
+    assert (str(result.usage.start), str(result.usage.end)) == ("2025-01-01", "2025-06-30")
+
+
+def test_period_row_with_an_empty_month_is_still_partial(make_frames, gen_row):
+    rows = [gen_row("XA-PV01", "2025-01-02", "10"), gen_row("XA-PV01", "2025-03-05", "4")]
+    frames = make_frames(rows)
+    args = {"metric": "발전량", "start_date": "2025-01", "end_date": "2025-03", "facility_ids": ["XA-PV01"]}
+    result = _call(frames, **args)
+    assert _period(result)[0].value == 14.0
+    verdict = judge([CallRecord("get_monthly_series", args, result)], frames)
+    assert verdict.status == "partial" and "missing_months" in verdict.calls[0].reasons
+
+
+def test_period_row_follows_explicit_aggregation_and_is_not_representative(make_frames, weather_row):
+    rows = [weather_row("2025-01-01", {TEMP: "2"}), weather_row("2025-02-01", {TEMP: "9"})]
+    result = _call(
+        make_frames([], weather_rows=rows),
+        metric="평균기온",
+        aggregation="max",
+        start_date="2025-01",
+        end_date="2025-02",
+    )
+    assert (_period(result)[0].label, _period(result)[0].value) == ("기간 최댓값", 9.0)
+    assert representative(result) is None
+
+
+@pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
+@pytest.mark.parametrize(
+    ("metric", "tool", "label"),
+    [("발전량", "get_generation", "기간 합계"), ("이용률", "get_capacity_factor", "기간 평균 이용률")],
+)
+def test_period_row_equals_period_tool(metric, tool, label):
+    from watt_data.query.frames import load_frames
+
+    frames = load_frames()
+    args = {"start_date": "2024-01", "end_date": "2024-12", "facility_ids": ["BR-PV03", "SB-PV01"]}
+    expected = next(v.value for v in registry.call(tool, args, frames).values if v.label == label)
+    assert _period(_call(frames, metric=metric, **args))[0].value == pytest.approx(expected, rel=1e-12)
