@@ -67,6 +67,7 @@
 <table><tr><th>구분</th><th class="n">결과</th><th>표시 단위</th></tr>
 <tr><td>{{ chip("warn", "확인 요청") }}</td><td class="n">{{ c.alerts.by_level["확인 요청"] }}</td><td>알림 건</td></tr>
 <tr><td>{{ chip("info", "정보") }}</td><td class="n">{{ c.alerts.by_level["정보"] }}</td><td>알림 건</td></tr>
+<tr><td>기록 설비·일</td><td class="n">{{ c.records.recorded }} / {{ c.records.expected }}</td><td>설비·일(기록 / 기대)</td></tr>
 <tr><td>행 누락</td><td class="n">{{ c.missing_rows.facility_days }}</td><td>설비·일(보간하지 않음)</td></tr>
 <tr><td>발전량 0 기록</td><td class="n">{{ c.zero_records.facility_days }}</td><td>설비·일</td></tr>
 <tr><td>효율 저하일 탐지(원인 미확인)</td><td class="n">{% if c.low_efficiency.status == "not_applied" %}{{ chip("neutral", "미적용 · 기능 적용 전") }}{% else %}{{ c.low_efficiency.facility_days }}{% endif %}</td><td>설비·일</td></tr>

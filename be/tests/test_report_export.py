@@ -22,6 +22,8 @@ def test_weekly_renders_display_values_on_three_sheets(name):
     assert body["title"].split(" [")[0] in html  # 본 제목, 꼬리표는 따로
     assert all(k["value"]["display"] in html for k in body["kpis"])
     assert all(r["generation"]["display"] in html for r in body["daily"])
+    records = body["checks"]["records"]
+    assert f'{records["recorded"]} / {records["expected"]}' in html  # 화면 ②와 같은 기록 설비·일
     assert body["sources"]["attribution"] in html and body["review_box"]["title"] in html
 
 
