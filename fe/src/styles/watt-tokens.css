@@ -20,6 +20,8 @@
   --w-chart: #1466db;
   --w-chart-fill: #1466db1f;
   --w-chart-grid: #e3e9f2;
+  --w-chart-compare: #b7c0cd;   /* 비교 기간 막대(BE 전달 자료 design/report_tokens.css) */
+  --w-chart-soft: #98c8fc;      /* 13개월 막대(당월 외)·전월 막대 */
 
   --w-ok: #16a34a;            /* 상태 점(면 전용) */
   --w-replay: #0052eb;
@@ -49,7 +51,7 @@
     --w-line: #26364c; --w-line-strong: #3a4d68;
     --w-text: #e8eef7; --w-text-muted: #a9b7c9; --w-text-subtle: #8b9bb0;
     --w-primary: #5b9bff; --w-primary-hover: #7eb0ff; --w-primary-soft: #14284a; --w-on-primary: #06152c;
-    --w-chart: #5b9bff; --w-chart-fill: #5b9bff26; --w-chart-grid: #233247;
+    --w-chart: #5b9bff; --w-chart-fill: #5b9bff26; --w-chart-grid: #233247; --w-chart-compare: #4b5a70; --w-chart-soft: #2f5b96;
     --w-replay: #5b9bff; --w-danger: #ff8a80; --w-warn-bg: #3a2a0e; --w-warn-text: #f5b754;
     --w-shadow: 0 1px 3px #00000080; --w-shadow-pop: 0 12px 32px -8px #000000b3;
     --w-st-ok-bg: #12351f; --w-st-ok: #86efac; --w-st-partial-bg: #3b2a0a; --w-st-partial: #fcd34d; --w-st-retry-bg: #172a4d; --w-st-retry: #93c5fd;
@@ -61,7 +63,7 @@
   --w-line: #26364c; --w-line-strong: #3a4d68;
   --w-text: #e8eef7; --w-text-muted: #a9b7c9; --w-text-subtle: #8b9bb0;
   --w-primary: #5b9bff; --w-primary-hover: #7eb0ff; --w-primary-soft: #14284a; --w-on-primary: #06152c;
-  --w-chart: #5b9bff; --w-chart-fill: #5b9bff26; --w-chart-grid: #233247;
+  --w-chart: #5b9bff; --w-chart-fill: #5b9bff26; --w-chart-grid: #233247; --w-chart-compare: #4b5a70; --w-chart-soft: #2f5b96;
   --w-replay: #5b9bff; --w-danger: #ff8a80; --w-warn-bg: #3a2a0e; --w-warn-text: #f5b754;
   --w-shadow: 0 1px 3px #00000080; --w-shadow-pop: 0 12px 32px -8px #000000b3;
   --w-st-ok-bg: #12351f; --w-st-ok: #86efac; --w-st-partial-bg: #3b2a0a; --w-st-partial: #fcd34d; --w-st-retry-bg: #172a4d; --w-st-retry: #93c5fd;

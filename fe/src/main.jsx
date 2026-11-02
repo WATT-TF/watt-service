@@ -5,6 +5,7 @@ import "./styles/pages.css";
 import "./styles/watt-tokens.css";
 import "./styles/home.css";
 import "./styles/pages-w.css";
+import "./styles/reports.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
