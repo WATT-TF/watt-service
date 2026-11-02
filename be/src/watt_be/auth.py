@@ -39,7 +39,7 @@ def login(
     login_id: str, password: str, auth: AuthSettings, store: UserStore | None, limiter: LoginLimiter
 ) -> tuple[User, str]:
     """맞으면 (사용자, 세션 쿠키 값). 없는 아이디와 틀린 비밀번호는 같은 오류·같은 시간으로 답한다."""
-    now = time.time()
+    now = time.monotonic()  # 잠김 계산은 벽시계 맞춤(뒤로·앞으로 감)에 흔들리지 않게. 세션 만료만 벽시계
     if wait := limiter.retry_after(login_id, now):
         raise replace(TOO_MANY, retry_after_s=wait)
     if store is None:
@@ -53,7 +53,7 @@ def login(
         limiter.record_failure(login_id, now)
         raise BAD_CREDENTIALS
     limiter.reset(login_id)
-    return credential.user, _issue(credential.user.id, credential.session_version, auth, now)
+    return credential.user, _issue(credential.user.id, credential.session_version, auth)
 
 
 def register(
@@ -64,7 +64,7 @@ def register(
     시도는 성공·실패 모두 client(접속 주소)별로 센다 — 아이디를 바꿔 가며 계정을 쌓지 못하게."""
     if auth.mode != "session":
         raise NO_SIGNUP
-    now = time.time()
+    now = time.monotonic()
     if wait := limiter.retry_after(client, now):
         raise replace(TOO_MANY_SIGNUPS, retry_after_s=wait)
     limiter.record_failure(client, now)
@@ -79,11 +79,11 @@ def register(
         raise STORE_DOWN from exc
     if credential is None:  # 방금 넣은 행이 안 보이면 저장소 문제다
         raise STORE_DOWN
-    return credential.user, _issue(credential.user.id, credential.session_version, auth, now)
+    return credential.user, _issue(credential.user.id, credential.session_version, auth)
 
 
-def _issue(user_id: int, version: int, auth: AuthSettings, now: float) -> str:
-    claims = sessions.SessionClaims(user_id, version, int(now + auth.session_hours * 3600))
+def _issue(user_id: int, version: int, auth: AuthSettings) -> str:
+    claims = sessions.SessionClaims(user_id, version, int(time.time() + auth.session_hours * 3600))
     return sessions.issue(claims, auth.session_secret)
 
 

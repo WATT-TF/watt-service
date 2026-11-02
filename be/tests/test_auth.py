@@ -1,4 +1,5 @@
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -88,6 +89,22 @@ def test_too_many_failures_are_blocked():
     with pytest.raises(AuthError) as err:
         login("syn-user", "syn-password", SESSION, users, limiter)
     assert err.value.status == 429 and 0 < err.value.retry_after_s <= 60
+
+
+def test_lock_does_not_grow_when_wall_clock_goes_back(monkeypatch):
+    wall = [1000.0]  # 부를 때마다 2초씩 뒤로 가는 벽시계(WSL 시계 맞춤 같은 경우)
+
+    def going_back():
+        wall[0] -= 2
+        return wall[0]
+
+    monkeypatch.setattr("watt_be.auth.time", SimpleNamespace(time=going_back, monotonic=time.monotonic))
+    limiter, users = LoginLimiter(max_failures=3), FakeUsers()
+    for _ in range(3):
+        _status(login, "syn-user", "nope-nope", SESSION, users, limiter)
+    with pytest.raises(AuthError) as err:
+        login("syn-user", "syn-password", SESSION, users, limiter)
+    assert 0 < err.value.retry_after_s <= 60
 
 
 def test_missing_tampered_or_foreign_cookie_is_401():
