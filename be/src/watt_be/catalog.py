@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Protocol
 
-from watt_data.db import repository
+from watt_data.db import home_summary, repository
 
 from .db import connect
 from .settings import DBSettings
@@ -21,6 +21,8 @@ from .settings import DBSettings
 LoadNotAvailable = repository.LoadNotAvailableError  # 서비스 적재가 없거나 검증·검토 전
 AlertNotFound = repository.AlertNotFoundError
 AlertFilterError = ValueError  # 데이터 쪽이 모르는 필터 키·값
+ReplayNotInitialized = home_summary.ReplayNotInitializedError  # 리플레이 시계 없음(reset 전)
+DashboardRequestError = home_summary.DashboardRequestError  # 공개 상한 뒤 날짜(code = out_of_range)
 BEFORE_AFTER_DAYS = 7  # 전후 비교 구간 일수(ALERT_API.md 기본값)
 MAX_COMPARE_DAYS = 31  # 데이터 쪽 비교 함수가 받는 최대 일수
 
@@ -73,6 +75,10 @@ class DataCatalog(Protocol):
 
     def alert_bundle(self, alert_id: str) -> AlertBundle:
         """상세 + 비교 3종. 없으면 AlertNotFound."""
+        ...
+
+    def dashboard_summary(self, mode: str, day: date | None) -> dict[str, Any]:
+        """홈 요약(전일 SMP·기상, 계약 모양 그대로). mode = replay | normal(비상 경로, 활성 적재본)."""
         ...
 
 
@@ -147,3 +153,8 @@ class PgDataCatalog:
                 repository.get_alert_period_comparison(conn, load_id, alert_id, span),
                 repository.get_alert_facility_comparison(conn, load_id, alert_id),
             )
+
+    def dashboard_summary(self, mode: str, day: date | None) -> dict[str, Any]:
+        with connect(self._db) as conn:
+            load_id = self._active(conn) if mode == "normal" else None
+            return home_summary.get_dashboard_summary(conn, mode=mode, day=day, load_id=load_id)

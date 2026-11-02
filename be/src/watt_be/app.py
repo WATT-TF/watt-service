@@ -25,7 +25,16 @@ from pydantic import BaseModel, Field
 
 from watt_contracts import SCHEMA_VERSION
 
-from . import auth, routes_alarms, routes_catalog, routes_documents, routes_logs, routes_queries, routes_reports
+from . import (
+    auth,
+    routes_alarms,
+    routes_catalog,
+    routes_dashboard,
+    routes_documents,
+    routes_logs,
+    routes_queries,
+    routes_reports,
+)
 from .api_common import (  # get_agent·get_current_user 는 테스트가 여기서 가져다 바꿔 끼운다
     ErrorBody,
     auth_http,
@@ -165,6 +174,7 @@ def create_app() -> FastAPI:
     app.include_router(routes_documents.router)
     app.include_router(routes_logs.router)
     app.include_router(routes_alarms.router)
+    app.include_router(routes_dashboard.router)
 
     @app.get("/api/health", tags=["system"])
     def health() -> dict[str, str]:
