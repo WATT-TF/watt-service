@@ -70,6 +70,8 @@ export default function WeeklyChecks({ body }) {
   const req = c.alerts.items.filter((x) => x.level === "확인 요청");
   const maxDay = Math.max(0, ...(body.daily ?? []).map((r) => r.generation.value ?? 0));
   const le = c.low_efficiency;
+  // 미적용 사유는 label에만 있다("이름: 미적용 · 사유" / "이름: 적용 · 판정 N설비·일"). be PDF처럼 이름 뒤만 보인다.
+  const leText = le.label.split(": ").slice(1).join(": ") || le.label;
   const smpPrev = body.smp.compare.find((x) => x.to === "prev_week")?.value;
 
   return (
@@ -115,10 +117,10 @@ export default function WeeklyChecks({ body }) {
               <div className="rw-mini__head">
                 <b>효율 저하일 탐지(원인 미확인)</b>
                 {le.status === "not_applied"
-                  ? <span className="rw-chip"><CircleMinus size={14} aria-hidden="true" />미적용 · 기능 적용 전</span>
-                  : <span className="rw-chip rw-chip--warn">{le.facility_days} 설비·일</span>}
+                  ? <span className="rw-chip"><CircleMinus size={14} aria-hidden="true" />미적용</span>
+                  : <span className={`rw-chip${le.facility_days ? " rw-chip--warn" : ""}`}>{le.facility_days} 설비·일</span>}
               </div>
-              <p className="rw-muted">{le.status === "not_applied" ? "효율 저하일 탐지 기능은 아직 적용 전입니다." : "원인은 제공 데이터로 확인할 수 없습니다."}</p>
+              <p className="rw-muted">{le.status === "not_applied" ? leText : `${leText} · 원인은 제공 데이터로 확인할 수 없습니다.`}</p>
             </div>
           </section>
           <section className="rw-box rw-mini">
