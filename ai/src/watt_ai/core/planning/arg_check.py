@@ -241,10 +241,7 @@ def check_calls(
 
 
 class HintCheck:
-    """흐름에 넣는 인자 검증(`PlanCheck`). 별칭표는 처음 부를 때 그 `Frames`의 00 마스터로 만든다.
-
-    `missing_counted`: 최종 계획을 실행한 뒤 "N기" 설비가 빠졌는지 본다. 재계획 지적과 달리 마지막 계획까지 본다.
-    """
+    """흐름에 넣는 인자 검증(`PlanCheck`). 별칭표는 처음 부를 때 그 `Frames`의 00 마스터로 만든다."""
 
     def __init__(self, aliases: FacilityAliases | None = None, rules: Sequence[Rule] = RULES) -> None:
         self._aliases, self._rules = aliases, tuple(rules)
@@ -256,12 +253,3 @@ class HintCheck:
 
     def __call__(self, question: str, plan: Plan, frames: Frames) -> Mapping[int, ToolError]:
         return check_calls(read_hints(question, self._table(frames)), plan.calls, frames.facilities, self._rules)
-
-    def missing_counted(self, question: str, used: Sequence[Sequence[str]], frames: Frames) -> tuple[str, ...]:
-        """ "N기"로 물은 설비 중 실행한 설비 호출 어디에도 없는 설비. 설비 호출이 없으면(기상·SMP·거부만) 빈 값이다."""
-        scope = resolve_scope(question, self._table(frames))
-        calls = [ids for ids in used if ids]
-        if not scope.counted or not calls:
-            return ()
-        covered = {facility for ids in calls for facility in ids}
-        return tuple(f for f in scope.named if f not in covered)

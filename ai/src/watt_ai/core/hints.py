@@ -24,7 +24,10 @@ _QUARTER = re.compile(r"([1-4])\s*분기")
 _MONTH_WORD = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])\s*월")
 GROUP_SUFFIX = "발전본부"  # 00 마스터 `발전본부` 값의 끝말. 떼면 줄임 이름(본부 나열 표현 인식용)
 _UNREGISTERED = "미등재"  # 00 마스터 `사업현황_사업명`에서 사업현황에 없는 설비 표시
-_COUNT = r"(\d+)\s*기(?![간상온준록여후])"
+# 뒤는 어절 끝이나 조사만 받는다("6기가와트시"·"3기간"은 설비 수가 아니다)
+_COUNT = r"(\d+)\s*기(?:의|는|은|이|가|을|를|와|과|도|로|만|에|중|에서|에는|에도|로는|까지|부터)?(?![가-힣])"
+_UNIT_MENTION = re.compile(r"#\s*(\d+)")
+_EXCLUDED = re.compile(r"\d+\s*기\S*\s*(?:제외|빼고|말고|이외|외에)")
 _ANY_COUNT = re.compile(rf"(?<![\d가-힣#]){_COUNT}")
 _AFTER_GROUP = rf"\s*(?:화력)?\s*(?:태양광)?\s*{_COUNT}"
 
@@ -54,7 +57,8 @@ class FacilityScope:
     """질문이 가리키는 설비 범위. `groups`는 본부 이름 그대로(설비 펼침은 registry가 한다), `named`는 직접 지명한 설비 ID.
 
     `everything`: 모든 본부를 나란히 적었다(전체 설비 = 설비 인자 생략). 이때 다른 범위는 비운다.
-    `counted`: `named`에 "N기" 표현을 펼친 설비 ID가 들어 있다(설비끼리 비교하라는 뜻이 아니다).
+    `counted`: `named`가 "N기" 표현을 펼친 설비 ID다(설비끼리 비교하라는 뜻이 아니다).
+    "N기 중 #3"처럼 개별 설비도 지명했거나 "N기를 제외한"이면 범위를 좁힌 말이라 개수로 펼치지 않는다.
     """
 
     named: tuple[str, ...] = ()
@@ -114,14 +118,38 @@ def resolve_scope(question: str, table: FacilityAliases) -> FacilityScope:
     groups = tuple(g for g in table.groups if compact(g) and compact(g) in text)
     for group in groups:
         text = text.replace(compact(group), " ")
-    named = tuple(dict.fromkeys((*counted, *_aliases_in(text, table))))
-    return FacilityScope(named, groups, counted=bool(counted))
+    units = {int(n) for n in _UNIT_MENTION.findall(rest)}
+    picked = tuple(f for f in counted if _unit_of(f, table) in units)
+    if picked:  # "N기 중 #3": 묶음 안의 특정 설비를 물었다
+        return FacilityScope(picked)
+    aliases = _aliases_in(text, table)
+    if counted and not aliases and not groups:
+        return FacilityScope(counted, counted=True)
+    if counted:  # 개별 설비·본부를 함께 말했다: 개수 표현은 범위를 정하지 않는다
+        return _scope_without_count(question, table)
+    return FacilityScope(aliases, groups)
+
+
+def _unit_of(facility_id: str, table: FacilityAliases) -> int | None:
+    match = _UNIT_MENTION.search(table.names.get(facility_id, ""))
+    return int(match.group(1)) if match else None
+
+
+def _scope_without_count(question: str, table: FacilityAliases) -> FacilityScope:
+    """개수 표현을 지운 문장의 범위. 지운 자리에 본부 줄임 이름이 남지 않게 표현 전체를 뺀다."""
+    _, rest = _counted(unicodedata.normalize("NFKC", question), table)
+    text = compact(rest)
+    groups = tuple(g for g in table.groups if compact(g) and compact(g) in text)
+    for group in groups:
+        text = text.replace(compact(group), " ")
+    return FacilityScope(_aliases_in(text, table), groups)
 
 
 def _counted(text: str, table: FacilityAliases) -> tuple[tuple[str, ...], str]:
     """ "N기" 표현 → 설비 ID와 그 표현을 지운 문장(DEC-20261028-04 "N기" 해석). 개수가 맞지 않으면 해석하지 않는다."""
+    if _EXCLUDED.search(text):
+        return (), text
     everyone = tuple(f for ids in table.groups.values() for f in ids)
-    found: list[str] = []
     listed = _all_groups(text, table)
     if listed is not None:
         at = text.index(listed)
@@ -129,18 +157,21 @@ def _counted(text: str, table: FacilityAliases) -> tuple[tuple[str, ...], str]:
         ids = _by_count(int(match.group(1)), everyone, table) if match else ()
         if match and ids:
             return ids, f"{text[:at]} {text[match.end() :]}"
+    found: list[str] = []
+    rest = text
     for pattern, members in _group_counts(table):
-        for match in reversed(list(pattern.finditer(text))):
+        for match in reversed(list(pattern.finditer(rest))):
             ids = _by_count(int(match.group(1)), members, table)
             if ids:
                 found = [*ids, *found]
-                text = f"{text[: match.start()]} {text[match.end() :]}"
-    for match in reversed(list(_ANY_COUNT.finditer(text))):
-        ids = _by_count(int(match.group(1)), everyone, table)
-        if ids and not found:
-            found = list(ids)
-            text = f"{text[: match.start()]} {text[match.end() :]}"
-    return tuple(dict.fromkeys(found)), text
+                rest = f"{rest[: match.start()]} {rest[match.end() :]}"
+    bare = [(m, ids) for m in _ANY_COUNT.finditer(rest) if (ids := _by_count(int(m.group(1)), everyone, table))]
+    if bare and (found or len(bare) > 1):  # "8기 중 6기"처럼 개수가 둘이면 어느 쪽인지 알 수 없다
+        return (), text
+    if bare:
+        match, ids = bare[0]
+        return ids, f"{rest[: match.start()]} {rest[match.end() :]}"
+    return tuple(dict.fromkeys(found)), rest
 
 
 def _group_counts(table: FacilityAliases) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:

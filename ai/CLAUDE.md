@@ -27,6 +27,7 @@ watt_ai/core/
 ├─ service.py        조립: Frames·계획기(LLM 주 + 규칙 예비)·인자 검증 → pipeline, PipelineError → 종료 코드
 ├─ pipeline.py       흐름 제어: 계획 → 실행 → 재계획 1회 → 예비 경로 1회 → 판정 → 조립 → 검증, 시도 기록(Trace)
 ├─ attempts.py       계획 시도 기록(Attempt·Trace, 추적 로그 재료)
+├─ count_check.py   실행 후 판정: 최종 계획이 "N기" 설비를 다 계산했는지(빠지면 차단)
 ├─ substitution.py   예비 경로 대체 판정: 규칙 호출이 오류 호출의 요청 부분(도구·지표·기간·설비)을 전부 대신하는지
 ├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
 ├─ planning/

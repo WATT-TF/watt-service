@@ -24,6 +24,7 @@ from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
 from .block_reason import INTERNAL_ERROR, SCOPE_INCOMPLETE, BlockReason, describe
 from .config import LLMSettings, llm_settings
+from .count_check import CountCheck
 from .hints import outside, parse_period
 from .llm.client import OpenAIChatClient
 from .pipeline import PipelineError, PipelineRun, run
@@ -119,7 +120,7 @@ def run_question(
     fallback: Planner | None,
     **options: Any,
 ) -> PipelineRun:
-    """흐름 실행 + 실패를 `AnswerError`로 바꾼다. `options`는 `pipeline.run`의 키워드 인자(runner·check·clock·now)."""
+    """흐름 실행 + 실패를 `AnswerError`로 바꾼다. `options`는 `pipeline.run`의 키워드 인자(runner·check·scope_gap·clock·now)."""
     try:
         return run(query_id, question, planner, frames, fallback=fallback, **options)
     except PipelineError as error:
@@ -144,10 +145,7 @@ def answer_run(
         if settings.enabled:
             planner = timer = TimedPlanner(planner)
         fallback = RulesPlanner.from_frames(frames)
-        check = HintCheck()
-        result = run_question(
-            query_id, question, frames, planner, fallback, check=check, scope_gap=check.missing_counted
-        )
+        result = run_question(query_id, question, frames, planner, fallback, check=HintCheck(), scope_gap=CountCheck())
         return AnswerRun(result.answer, result.trace.to_dict(), timer.latency_ms if timer else None)
     except AnswerError as error:
         error.llm_latency_ms = timer.latency_ms if timer else None

@@ -102,7 +102,8 @@ def _condition(args: Any) -> str:
     """조건 호출 표시. 등록된 지표·연산자와 유한한 숫자 임계값이 모두 맞을 때만 값을 옮긴다."""
     metric, operator, threshold = args.get("condition_metric"), args.get("operator"), args.get("threshold")
     number = isinstance(threshold, int | float) and not isinstance(threshold, bool) and math.isfinite(threshold)
-    if metric in m.METRICS and operator in m.OPERATORS and number:
+    known = isinstance(metric, str) and metric in m.METRICS and isinstance(operator, str) and operator in m.OPERATORS
+    if known and number:
         return f"조건({metric} {operator} {threshold})"
     return "조건"
 

@@ -122,7 +122,17 @@ def test_count_expression_follows_master(question, expected):
 
 
 @pytest.mark.parametrize(
-    "question", ["가람 7기 합계", "9기 합계", "2024년 2분기 가람발전본부 합계", "가람발전본부 20기온 조건"]
+    "question",
+    [
+        "가람 7기 합계",
+        "9기 합계",
+        "2024년 2분기 가람발전본부 합계",
+        "가람발전본부 20기온 조건",
+        "XA-PV01 발전량이 4기가와트시 넘는 달",
+        "2기간 합계",
+        "5기 중 4기 합계",
+        "가람 2기를 제외한 나래 발전량",
+    ],
 )
 def test_count_that_does_not_match_master_is_not_interpreted(question):
     assert not resolve_scope(question, COUNT_TABLE).counted
@@ -140,3 +150,17 @@ def test_short_name_inside_longer_word_is_not_a_group_count():
         {"설비ID": "XD-PV02", "사업현황_사업명": "새다람 #2", "발전본부": "새다람발전본부"},
     )
     assert set(resolve_scope("새다람 2기 합계", build_aliases(rows)).named) == {"XD-PV01", "XD-PV02"}
+
+
+def test_individual_facility_named_with_count_narrows_scope():
+    scope = resolve_scope("가람 2기 중 가람 #2의 합계", COUNT_TABLE)
+    assert not scope.counted and scope.named == ("XA-PV02",)
+
+
+def test_count_with_particle_is_read():
+    assert resolve_scope("4기가 낸 합계", COUNT_TABLE).counted
+
+
+def test_unit_number_inside_count_picks_that_facility():
+    scope = resolve_scope("가람 2기 중 #2의 합계", COUNT_TABLE)
+    assert not scope.counted and scope.named == ("XA-PV02",)

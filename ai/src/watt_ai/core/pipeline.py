@@ -33,7 +33,7 @@ from watt_contracts import schema_errors
 from watt_data.query import registry
 from watt_data.query.common import ToolError, ToolResult
 from watt_data.query.frames import Frames
-from watt_data.query.judgement import CallRecord, Judgement, judge
+from watt_data.query.judgement import FACILITIES, CallRecord, Judgement, judge
 
 from .answers import validate_answer
 from .assembly import assemble
@@ -55,7 +55,7 @@ ScopeGap = Callable[[str, Sequence[Sequence[str]], Frames], tuple[str, ...]]
 
 class PipelineError(Exception):
     """답을 만들지 못함. `code`: tool_error · no_calls · not_implemented · plan_unavailable ·
-    schema_invalid · not_traceable · caveats_invalid."""
+    schema_invalid · not_traceable · caveats_invalid · facility_scope_incomplete."""
 
     def __init__(
         self,
@@ -69,7 +69,9 @@ class PipelineError(Exception):
         self.code = code
         self.trace = trace or Trace()
         self.kind = kind  # 같은 code 안에서 사유를 가르는 값(`block_reason`)
-        self.rule_errors = rule_errors  # 검증 실패 사유 원문. `block_reason`은 코드 부분만 쓴다
+        self.rule_errors = (
+            rule_errors  # 검증 실패 사유 원문(설비 누락이면 빠진 설비 ID). `block_reason`이 코드 부분만 쓴다
+        )
 
 
 @dataclass(frozen=True)
@@ -111,15 +113,15 @@ def run(
         records = [item.record() for item in final.executed]
     else:
         final, records, trace = _fall_back(question, fallback, frames, runner, attempts, reason)
+    judgement = judge(records, frames)
+    if judgement.status is None:
+        code = "tool_error" if judgement.tool_errors else "no_calls"
+        raise PipelineError(code, f"계획 {len(trace.attempts)}회 뒤에도 status를 정할 수 없다({code})", trace)
     missing = scope_gap(question, _used_facilities(final), frames) if scope_gap else ()
     if missing:
         raise PipelineError(
             SCOPE_INCOMPLETE, f"질문의 설비 중 계산에서 빠짐: {', '.join(missing)}", trace, rule_errors=missing
         )
-    judgement = judge(records, frames)
-    if judgement.status is None:
-        code = "tool_error" if judgement.tool_errors else "no_calls"
-        raise PipelineError(code, f"계획 {len(trace.attempts)}회 뒤에도 status를 정할 수 없다({code})", trace)
     answer = _build(query_id, question, final.plan, final.executed, judgement, frames, generated_at)
     answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
     try:
@@ -130,8 +132,12 @@ def run(
 
 
 def _used_facilities(attempt: Attempt) -> list[tuple[str, ...]]:
-    """호출마다 도구가 펼친 설비 ID. 기상·SMP처럼 설비 값이 아닌 호출은 비어 있다."""
-    return [e.result.usage.facilities for e in attempt.executed if isinstance(e.result, ToolResult)]
+    """값을 계산한 호출마다 펼친 설비 ID. 기상·SMP처럼 설비 값이 아닌 호출은 비어 있고, 설비 목록 조회는 뺀다."""
+    return [
+        e.result.usage.facilities
+        for e in attempt.executed
+        if isinstance(e.result, ToolResult) and e.call.tool != FACILITIES
+    ]
 
 
 def _plan_and_execute(

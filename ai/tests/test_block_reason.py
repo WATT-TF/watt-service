@@ -72,3 +72,8 @@ def test_not_implemented_and_unknown_codes():
     trace = Trace((failed_attempt("get_generation", code="not_implemented"),))
     assert "get_generation" in describe("not_implemented", trace).text
     assert describe("모르는_코드", Trace()) is INTERNAL_ERROR
+
+
+def test_list_shaped_condition_argument_does_not_raise():
+    args = {"condition_metric": ["평균기온"], "operator": [">="], "threshold": 1}
+    assert describe("tool_error", Trace((failed_attempt(args=args),))).code == "condition_call_failed"

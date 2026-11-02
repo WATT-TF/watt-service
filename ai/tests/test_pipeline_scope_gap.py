@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 from watt_ai.core import service
+from watt_ai.core.count_check import CountCheck
 from watt_ai.core.pipeline import PipelineError, run
 from watt_ai.core.planning import Plan, PlannedCall
-from watt_ai.core.planning.arg_check import HintCheck
 
 
 def _fakes():
@@ -51,8 +51,7 @@ def _generation(ids):
 
 
 def _gap(frames, question, plan):
-    check = HintCheck()
-    return run("S", question, plan, frames, scope_gap=check.missing_counted)
+    return run("S", question, plan, frames, scope_gap=CountCheck())
 
 
 def test_one_of_counted_facilities_is_blocked(frames):
@@ -75,7 +74,6 @@ def test_without_count_is_not_checked(frames):
 
 def test_blocked_answer_has_exit_5_and_reason(frames):
     head, ids = _ids(frames)
-    check = HintCheck()
     with pytest.raises(service.AnswerError) as caught:
         service.run_question(
             "S",
@@ -83,7 +81,15 @@ def test_blocked_answer_has_exit_5_and_reason(frames):
             frames,
             Fixed(_generation(ids[:1])),
             None,
-            scope_gap=check.missing_counted,
+            scope_gap=CountCheck(),
         )
     error = caught.value
     assert error.exit_code == 5 and error.block_reason.code == "facility_scope_incomplete" and ids[1] in error.message
+
+
+def test_facility_list_call_does_not_count_as_computed(frames):
+    head, ids = _ids(frames)
+    plan = Fixed(PlannedCall("list_facilities", {}), _generation(ids[:1]))
+    with pytest.raises(PipelineError) as caught:
+        _gap(frames, f"{head} {len(ids)}기의 2025년 1월 발전량", plan)
+    assert caught.value.code == "facility_scope_incomplete"
