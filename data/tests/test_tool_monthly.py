@@ -325,6 +325,16 @@ def test_one_month_has_no_period_row(make_frames, gen_row):
     assert _period(_call(make_frames(rows), metric="발전량", start_date="2025-01", end_date="2025-03")) == []
 
 
+def test_period_row_with_an_empty_month_is_still_partial(make_frames, gen_row):
+    rows = [gen_row("XA-PV01", "2025-01-02", "10"), gen_row("XA-PV01", "2025-03-05", "4")]
+    frames = make_frames(rows)
+    args = {"metric": "발전량", "start_date": "2025-01", "end_date": "2025-03", "facility_ids": ["XA-PV01"]}
+    result = _call(frames, **args)
+    assert _period(result)[0].value == 14.0
+    verdict = judge([CallRecord("get_monthly_series", args, result)], frames)
+    assert verdict.status == "partial" and "missing_months" in verdict.calls[0].reasons
+
+
 def test_period_row_follows_explicit_aggregation_and_is_not_representative(make_frames, weather_row):
     rows = [weather_row("2025-01-01", {TEMP: "2"}), weather_row("2025-02-01", {TEMP: "9"})]
     result = _call(
