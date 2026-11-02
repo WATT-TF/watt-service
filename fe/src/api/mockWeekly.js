@@ -9,7 +9,7 @@ import {
 
 const dayMwh = (d) => sum(recorded(d).map((c) => c.mwh));
 
-export function weeklyBody({ start, ids, picked, sections, basis, isAuto, generatedAt }) {
+export function weeklyBody({ start, ids, picked, sections, basis, generatedAt }) {
   const end = addDays(start, 6);
   const prevStart = addDays(start, -7);
   const prevOk = prevStart >= DATA_MIN;

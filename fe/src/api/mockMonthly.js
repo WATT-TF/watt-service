@@ -20,7 +20,7 @@ function manwon(v) {
   return eok ? `약 ${eok}억 ${fmt(man % 10000, 0)}만 원` : `약 ${fmt(man, 0)}만 원`;
 }
 
-export function monthlyBody({ start, ids, picked, sections, basis, isAuto, generatedAt }) {
+export function monthlyBody({ start, ids, picked, sections, basis, generatedAt }) {
   const end = monthEnd(start);
   const year = Number(start.slice(0, 4));
   const pm = shiftStart("monthly", start, -1);
