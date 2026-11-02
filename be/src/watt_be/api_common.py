@@ -14,6 +14,7 @@ from .documents import DocumentStore
 from .history import HistoryStore
 from .logs import LogStore
 from .ports import AgentPort, ExtAgent, InProcessAgent
+from .replay_alarms import ReplayAlarmSource
 from .replay_clock import ReplayClock, ReplayClockSource, ReplayUnavailable
 from .report_store import ReportStore
 from .reports import ReportService
@@ -87,6 +88,10 @@ def get_logs(request: Request) -> LogStore | None:
 
 def get_replay_clock(request: Request) -> ReplayClockSource | None:
     return request.app.state.replay_clock
+
+
+def get_replay_alarms(request: Request) -> ReplayAlarmSource | None:
+    return request.app.state.replay_alarms
 
 
 def get_replay_state(

@@ -9,9 +9,11 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from watt_be.api_common import get_catalog, get_current_user  # noqa: E402
+from watt_be.api_common import get_catalog, get_clock, get_current_user, get_replay_alarms  # noqa: E402
 from watt_be.app import create_app  # noqa: E402
+from watt_be.basis import Clock  # noqa: E402
 from watt_be.catalog import AlertBundle, AlertNotFound, LatestDates, LoadNotAvailable  # noqa: E402
+from watt_be.replay_alarms import ReplayAlert, ReplayAlertDay  # noqa: E402
 from watt_be.users import User  # noqa: E402
 
 GEN = "2026-01-02T03:04:05+00:00"
@@ -131,3 +133,76 @@ def test_detail_and_not_found():
 def test_no_db_is_503_data_disabled():
     response = client(None).get("/api/alarms")
     assert response.status_code == 503 and response.json()["detail"]["error_code"] == "data_disabled"
+
+
+# 리플레이 모드: 출처가 replay 뷰(가짜 출처)로 바뀌고, 공개 상한은 리플레이 시계를 따른다
+REPLAY = Clock("replay", date(2025, 1, 11), date(2025, 1, 10), 3)
+
+
+def ralert(n, type_="ZERO_GEN", generation=3):
+    return ReplayAlert(generation, f"{type_}-XA-PV01-2025-01-{n:02d}", type_, "합성 유형", "확인 요청", "XA-PV01", "합성",
+                       date(2025, 1, n), date(2025, 1, n), 1, True, "합성 사실", None, "원인 미확인", {}, None, None,
+                       "replay_reset")  # fmt: skip
+
+
+class FakeReplay:
+    def __init__(self, rows, generation=3):
+        self.rows, self.generation = rows, generation
+
+    def alerts(self):
+        return self.rows
+
+    def alert_days(self, alert_id):
+        return [ReplayAlertDay(self.generation, date(2025, 1, 2), {"status": "zero", "generation_kwh": 0})]
+
+
+def replay_client(source, catalog=None):
+    c = client(catalog or FakeCatalog())
+    c.app.dependency_overrides[get_clock] = lambda: REPLAY
+    c.app.dependency_overrides[get_replay_alarms] = lambda: source
+    return c
+
+
+def test_replay_list_reads_replay_source_not_service_load():
+    catalog = FakeCatalog()
+    rows = [ralert(n) for n in (1, 2, 3)] + [ralert(4, "MISSING_ROW")]
+    body = replay_client(FakeReplay(rows), catalog).get("/api/alarms", params={"type": "ZERO_GEN", "size": 2}).json()
+    assert body["total"] == 3 and body["total_all"] == 4 and [a["id"] for a in body["items"]] == [
+        "ZERO_GEN-XA-PV01-2025-01-03", "ZERO_GEN-XA-PV01-2025-01-02"]  # fmt: skip
+    assert body["data_basis"]["mode"] == "replay" and body["data_basis"]["public_until"] == "2025-01-10"
+    assert body["data_scope"] == {"source": "replay", "cap_applied": True, "data_until": "2025-01-10",
+                                  "load_id": None, "replay_generation": 3}  # fmt: skip
+    assert catalog.calls == []  # 서비스 적재 알림은 읽지 않는다
+
+
+def test_replay_summary_and_type_check():
+    c = replay_client(FakeReplay([ralert(1), ralert(2, "MISSING_ROW")]))
+    body = c.get("/api/alarms/summary").json()
+    assert body["total"] == 2 and body["by_type"] == {"ZERO_GEN": 1, "MISSING_ROW": 1}
+    missing = c.get("/api/alarms/summary", params={"type": "SOURCE_MISMATCH"})
+    assert missing.status_code == 422 and "SOURCE_MISMATCH" in missing.json()["detail"]["message"]
+
+
+def test_replay_period_after_public_until_is_422():
+    response = replay_client(FakeReplay([ralert(1)])).get("/api/alarms", params={"end": "2025-01-11"})
+    assert response.status_code == 422 and response.json()["detail"]["error_code"] == "out_of_range"
+    assert "2025-01-10" in response.json()["detail"]["message"]
+
+
+def test_replay_detail_and_not_found():
+    c = replay_client(FakeReplay([ralert(1)]))
+    body = c.get("/api/alarms/ZERO_GEN-XA-PV01-2025-01-01").json()
+    assert body["alarm"]["detection_basis"] == "replay_reset" and body["daily"][0]["provided"]["status"] == "0값"
+    assert body["data_scope"]["source"] == "replay" and body["comparisons"]["before_after"] == {}
+    assert c.get("/api/alarms/ZERO_GEN-XA-PV01-2025-01-09").status_code == 404
+
+
+def test_replay_generation_changed_is_409():
+    c = replay_client(FakeReplay([ralert(1, generation=4)]))
+    response = c.get("/api/alarms")
+    assert response.status_code == 409 and response.json()["detail"]["error_code"] == "replay_generation_changed"
+
+
+def test_replay_without_source_is_503():
+    response = replay_client(None).get("/api/alarms/summary")
+    assert response.status_code == 503 and response.json()["detail"]["error_code"] == "replay_unavailable"

@@ -65,13 +65,8 @@ def data_basis(clock: Clock, latest: LatestDates | None) -> dict[str, Any]:
     }
 
 
-def normal_basis(latest: LatestDates | None) -> dict[str, Any]:
-    """일반 모드 data_basis(비상 경로·리플레이 출처를 아직 안 붙인 알림 화면)."""
-    return data_basis(NORMAL, latest)
-
-
 def current_basis(catalog: DataCatalog | None, clock: Clock = NORMAL) -> dict[str, Any]:
-    """문서를 만들 때 남길 data_basis. 지표별 날짜 조회가 실패해도 그 날짜만 비우고 문서 저장은 막지 않는다."""
+    """지금 시계의 data_basis(문서 저장·알림 화면). 지표별 날짜 조회가 실패해도 그 날짜만 비우고 막지 않는다."""
     latest = None
     if catalog is not None:
         try:
@@ -100,4 +95,15 @@ def db_scope(load_id: str) -> dict[str, Any]:
         "data_until": PUBLIC_UNTIL.isoformat(),
         "load_id": load_id,
         "replay_generation": None,
+    }
+
+
+def replay_scope(clock: Clock) -> dict[str, Any]:
+    """리플레이 뷰 조회의 data_scope. 현재 세대를 공개 상한까지 읽었다."""
+    return {
+        "source": "replay",
+        "cap_applied": True,
+        "data_until": clock.public_until.isoformat(),
+        "load_id": None,
+        "replay_generation": clock.replay_generation,
     }
