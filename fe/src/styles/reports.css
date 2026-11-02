@@ -195,10 +195,10 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-alert__head b { color: var(--w-primary-ink); font-size: 14px; font-weight: 700; }
 .rw-alert__head span { font-size: 13px; color: var(--w-text-muted); }
 .rw-alert__head em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--w-warn-text); }
-.rw-kv { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 13px; }
+.rw-kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; font-size: 13px; }
 .rw-kv dt { color: var(--w-text-muted); }
-.rw-kv dd { margin: 0; }
-.rw-kv--box { padding: 10px 12px; border-radius: var(--w-radius-sm); background: var(--w-surface-sunken); font-size: 13px; gap: 8px 24px; }
+.rw-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; } /* 긴 ID·판 문자열이 칸 밖으로 넘치지 않게 */
+.rw-kv--box { padding: 12px 14px; border-radius: var(--w-radius-sm); background: var(--w-surface-sunken); font-size: 13px; gap: 10px 20px; min-width: 0; }
 
 .rw-pager { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; color: var(--w-text-muted); font-variant-numeric: tabular-nums; }
 .rw-pager .h-iconbtn { width: 28px; height: 28px; }
@@ -327,6 +327,8 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rb-status em { white-space: normal; }
 .rb-table td { white-space: normal; }
 .rb-fields dd { font-family: var(--v4-font-mono); font-size: 12px; }
+.rb-lines { display: grid; gap: 2px; }
+.rb-inline { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .rb-hash { font-family: var(--v4-font-mono); font-size: 12px; word-break: break-all; white-space: normal !important; }
 .rb-events { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
 .rb-note span { line-height: 1.6; }

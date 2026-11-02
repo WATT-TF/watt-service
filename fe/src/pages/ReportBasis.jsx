@@ -44,9 +44,9 @@ function Sources({ body }) {
           <dt>자료 모드</dt><dd>{b.mode === "replay" ? "리플레이" : "일반"}</dd>
           <dt>자료 기준</dt><dd>~{b.data_until}</dd>
           <dt>본문 생성</dt><dd>{formatDateTime(b.generated_at)}</dd>
-          <dt>알림 근거</dt><dd>{a.source === "replay" ? `리플레이 세대 ${a.replay_generation ?? "—"}` : `적재 ${a.load_id ?? "—"}`} · 규칙 {a.rule_version}</dd>
+          <dt>알림 근거</dt><dd className="rb-lines">{a.source === "replay" ? <span>리플레이 세대 {a.replay_generation ?? "—"}</span> : <span className="rb-inline">적재 <Hash value={a.load_id} /></span>}<span>규칙 {a.rule_version}</span></dd>
           <dt>외부 데이터</dt><dd>{a.external_data ? "사용" : "사용 안 함"}</dd>
-          <dt>판</dt><dd>계산 {b.versions.calc} · 알림 규칙 {b.versions.alert_rule} · 본문 {b.versions.body_schema} · 템플릿 {b.versions.template}</dd>
+          <dt>판</dt><dd className="rb-lines"><span>계산 {b.versions.calc}</span><span>알림 규칙 {b.versions.alert_rule}</span><span>본문 {b.versions.body_schema}</span><span>템플릿 {b.versions.template}</span></dd>
           <dt>고유 키</dt><dd className="rb-hash"><Hash value={b.report_key} /></dd>
         </dl>
       </section>
