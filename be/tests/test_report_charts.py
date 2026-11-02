@@ -45,3 +45,11 @@ def test_line_breaks_at_missing_and_aligns_with_bars():
 def test_line_all_missing_does_not_divide_by_zero():
     chart = line_chart(["a", "b"], [None, None], ["—", "—"])
     assert chart.lines == [] and chart.dots == [] and chart.grid[0][2] == "1"
+
+
+@pytest.mark.parametrize("peak", [6398.3, 12315.3, 13314.6, 13095.5, 0.4, 99.0])  # 실제 13개월 최댓값(만 원) 포함
+def test_line_points_stay_under_top_grid_line(peak):
+    chart = line_chart(["a", "b", "c"], [peak / 2, peak, None], ["", "", ""])
+    top_line_y = chart.grid[0][0]  # 맨 위 눈금선
+    assert all(y >= top_line_y for _, y in chart.dots)
+    assert nice_top(peak * 1.15, steps=3) >= peak * 1.15

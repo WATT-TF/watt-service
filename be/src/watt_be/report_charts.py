@@ -45,11 +45,12 @@ class Chart:
     dots: list[tuple[float, float]] = field(default_factory=list)  # 꺾은선 점
 
 
-def nice_top(x: float) -> float:
-    """눈금 4칸이 깔끔한 수가 되도록 위 끝을 고른다(예: 0·300·600·900·1,200)."""
-    step = x / 4
+def nice_top(x: float, steps: int = 4) -> float:
+    """눈금 steps 칸이 깔끔한 수가 되도록 위 끝을 고른다(예: 4칸 0·300·600·900·1,200). 늘 x 이상.
+    칸 크기를 먼저 고르고 steps 배 한다(위 끝을 고른 뒤 줄이면 x 보다 작아질 수 있다)."""
+    step = x / steps
     p = 10 ** math.floor(math.log10(step))
-    return 4 * next(m * p for m in (1, 2, 2.5, 3, 4, 5, 6, 8, 10) if m * p >= step)
+    return steps * next(m * p for m in (1, 2, 2.5, 3, 4, 5, 6, 8, 10) if m * p >= step)
 
 
 def tick(value: float) -> str:
@@ -112,7 +113,7 @@ def line_chart(
 ) -> Chart:
     """꺾은선 그래프. 값이 없는 칸(None)은 점을 찍지 않고 선을 끊는다(0으로 잇지 않음). 눈금은 3칸."""
     present = [v for v in values if v is not None]
-    top = nice_top(max(present) * 1.15) * 3 / 4 if present and max(present) > 0 else 1.0
+    top = nice_top(max(present) * 1.15, steps=3) if present and max(present) > 0 else 1.0
     plot_h = height - BOTTOM_PAD - 24
     n = len(labels)
     group_w = (width - LEFT - 6) / n  # 막대 그래프와 같은 칸 가운데(위아래 그래프의 달이 같은 세로줄)
