@@ -62,6 +62,7 @@ class Trace:
                             "arguments": dict(e.call.args),
                             "ok": e.ok,
                             "error_code": None if e.ok else getattr(e.result, "code", None),
+                            "error_message": None if e.ok else getattr(e.result, "message", None),
                         }
                         for e in a.executed
                     ],

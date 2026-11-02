@@ -114,6 +114,7 @@ def test_tool_error_after_replan_is_replaced_by_rules_and_traced(frames):
         "arguments": dict(BAD_GEN.args),
         "ok": False,
         "error_code": "bad_arguments",
+        "error_message": "get_generation에 없는 인자: aggregation",
     }
 
 
@@ -385,3 +386,10 @@ def test_flagged_refuse_is_not_run_when_rules_answer(frames):
     refuse = PlannedCall("refuse", {"reason": "item_not_in_data"})
     result = run("F18", question, FakeLLM([refuse], []), frames, fallback=FixedRules([gen()]), check=HintCheck())
     assert [a.plan.source for a in result.attempts] == ["llm", "rules"] and result.replans == 0
+
+
+def test_trace_keeps_tool_error_message_and_success_has_none(frames):
+    result = run("F9", QUESTION, FakeLLM([BAD_GEN], [gen()]), frames, fallback=FixedRules([gen()]))
+    first, second = (p["calls"][0] for p in result.trace.to_dict()["plans"][:2])
+    assert first["error_message"] == "get_generation에 없는 인자: aggregation"
+    assert second["ok"] and second["error_message"] is None
