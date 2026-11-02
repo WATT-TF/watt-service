@@ -1,4 +1,4 @@
-"""`get_monthly_series` — 항목의 월별 값 전부(개수를 자르지 않음)와 최고·최저 월.
+"""`get_monthly_series` — 항목의 월별 값 전부(개수를 자르지 않음)와 최고·최저 월, 여러 달이면 기간 전체 값.
 
 계산 관례(제공 README_데이터사전):
 - 설비 항목은 집계가 고정이다. 발전량·추정정산액은 월 합계, 이용률은 그달 설비-일 행의 단순평균 × 100(용량 가중 없음).
@@ -9,6 +9,8 @@
 
 반환 형식(판정기 계약): 월 행 라벨은 `YYYY-MM`(월당 한 행), 최고·최저 월은 별도 라벨, 행 기간은 실제 계산 범위,
 `observed_days` = 그달 값이 있는 날 수. 최고·최저가 같으면 가장 이른 월을 고른다.
+값이 있는 달이 둘 이상이면 맨 뒤에 기간 전체 행을 더한다(DEC-20261102-01). 월 값을 다시 묶지 않고 같은 값 전부를 집계하므로
+이용률 평균은 월 평균의 평균이 아니다. 대표 값·기여 분석은 이 행을 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -58,6 +60,7 @@ FIXED = {GENERATION.name: "sum", UTILIZATION.name: "mean", SETTLEMENT.name: "sum
 # 명시한 집계는 그대로 쓴다(get_weather처럼 4가지 모두 허용)
 SUM_UNITS, MAX_UNITS = frozenset({"MJ/m2", "hr", "mm"}), frozenset({"cm"})
 LABEL_HIGH, LABEL_LOW = "최고 월", "최저 월"
+PERIOD_LABELS = {"sum": "기간 합계", "mean": "기간 평균", "max": "기간 최댓값", "min": "기간 최솟값"}
 NOTE_TIE = "같은 값인 달이 여럿이면 가장 이른 달을 골랐다"
 NOTE_NO_RECORD = "관측된 날만 값이 있는 항목이라 기록이 없는 달은 행을 만들지 않았다(영으로 채우지 않음)"
 
@@ -186,7 +189,20 @@ def _month_rows(
         ValueRow(label, r.value, unit, formula, None, r.period_start, r.period_end, None, r.observed_days)
         for label, r in ((LABEL_HIGH, high), (LABEL_LOW, low))
     )
-    return (*months, *extremes), tie
+    return (*months, *extremes, *_period_rows(months, by_month, how, unit, formula)), tie
+
+
+def _period_rows(
+    months: list[ValueRow], by_month: dict[str, Pairs], how: str, unit: str, formula: str
+) -> tuple[ValueRow, ...]:
+    """값이 있는 달이 둘 이상일 때 기간 전체 행(한 달이면 그 달 행과 같다). 범위는 값이 있는 첫 달~끝 달."""
+    if len(months) < 2:
+        return ()
+    values = [v for pairs in by_month.values() for _, v in pairs]
+    days = sum(r.observed_days or 0 for r in months)
+    label, whole = PERIOD_LABELS[how], formula.replace(" by 월", "")
+    start, end = months[0].period_start, months[-1].period_end
+    return (ValueRow(label, _aggregate(values, how), unit, whole, None, start, end, None, days),)
 
 
 def _aggregate(values: list[float], how: str) -> float:
