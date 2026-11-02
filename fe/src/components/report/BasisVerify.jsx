@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { IS_MOCK, PDF_ERROR_TEXT, downloadPdf, printPage } from "../../api/queries.js";
 import { formatDateTime } from "../../lib/dates.js";
+import { STAGE_LABEL, pdfExports, runLabel } from "../../lib/reportRun.js";
 
 // 검증 결과 칩: 색 + 아이콘 + 단어. 미실행·해당 없음은 정상 상태라 회색이고, "미실행"은 통과가 아니다.
 const RESULT = {
@@ -55,15 +56,15 @@ export default function BasisVerify({ doc, events }) {
   const list = events.data ?? [];
   const of = (type) => list.filter((e) => e.event === type);
   const saved = of("saved").at(-1);
-  const exported = of("exported");
-  const failed = of("failed").at(-1);
+  const exported = pdfExports(list); // PDF 성공만 센다(HTML 출력·실패 제외)
+  const failed = of("failed").at(-1); // be 는 이 문서를 저장한 시도와 이 문서의 출력만 준다 → 실제로는 출력 실패만 온다
   const gen = body.kpis.find((k) => k.key === "generation");
   const settle = body.kpis.find((k) => k.key === "settlement");
   const unknown = pending ? "be 연결 전" : events.status === "loading" ? "불러오는 중" : events.status === "error" ? "불러오지 못함" : null;
 
   function pdf() {
     setPdfError(null);
-    downloadPdf(doc.id, doc.title).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
+    downloadPdf(doc.id, doc.title, { report: true }).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
   }
 
   return (
@@ -102,13 +103,14 @@ export default function BasisVerify({ doc, events }) {
         </section>
 
         <section className="rw-box">
-          <h3 className="rw-title">오류 기록 필드</h3>
+          <h3 className="rw-title">최근 실행 실패</h3>
           <p className="rw-info"><Info size={16} aria-hidden="true" />
-            {unknown ? "실행 기록 API(be) 연결 뒤 실패 기록이 있으면 여기에 보여요." : failed ? "가장 최근 실패 기록입니다." : "검증 과정 중 오류가 있으면 아래 필드에 기록됩니다. 지금은 기록이 없습니다."}
+            {unknown ? "실행 기록 API(be) 연결 뒤 실패 기록이 있으면 여기에 보여요." : failed ? "이 보고서 실행 기록 중 가장 최근 실패입니다." : "이 보고서 실행 기록에 실패가 없습니다. 만들기에 실패한 시도는 문서가 생기지 않아 여기에 남지 않습니다."}
           </p>
           <dl className="rw-kv rw-kv--box rb-fields">
+            <dt>작업 종류</dt><dd>{failed ? runLabel(failed) : "—"}</dd>
             <dt>attempt_id</dt><dd>{failed?.attempt_id ?? "—"}</dd>
-            <dt>stage</dt><dd>{failed?.stage ?? "—"}</dd>
+            <dt>stage</dt><dd>{failed?.stage ? `${failed.stage}${STAGE_LABEL[failed.stage] ? ` (${STAGE_LABEL[failed.stage]})` : ""}` : "—"}</dd>
             <dt>error_code</dt><dd>{failed?.error_code ?? "—"}</dd>
             <dt>occurred_at</dt><dd>{failed ? formatDateTime(failed.occurred_at) : "—"}</dd>
             <dt>document_id</dt><dd>{failed ? doc.id : "—"}</dd>

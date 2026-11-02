@@ -76,7 +76,7 @@ export default function Report() {
 
   function pdf() {
     setPdfError(null);
-    downloadPdf(d.id, d.title).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
+    downloadPdf(d.id, d.title, { report: true }).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
   }
 
   return (

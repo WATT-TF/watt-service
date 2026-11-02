@@ -19,7 +19,7 @@ export default function DocPreview({ doc, onOpen, onAsk }) {
 
   async function pdf() {
     setPdfError(null);
-    try { await downloadPdf(d.id, d.title); } catch (e) { setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed); }
+    try { await downloadPdf(d.id, d.title, { report: d.format === "report" }); } catch (e) { setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed); }
   }
 
   return (

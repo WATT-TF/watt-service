@@ -68,7 +68,7 @@ export default function Reports() {
       </header>
 
       <div className="r-top">
-        <ReportCreate publicUntil={basis.publicUntil} ready={basis.loaded} onCreated={onCreated} />
+        <ReportCreate publicUntil={basis.publicUntil} ready={basis.loaded} onCreated={onCreated} onBasisStale={basis.refresh} />
         <Criteria replay={basis.replay} />
       </div>
 

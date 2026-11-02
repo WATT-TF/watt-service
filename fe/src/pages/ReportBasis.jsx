@@ -7,6 +7,7 @@ import BasisVerify from "../components/report/BasisVerify.jsx";
 import { periodShort } from "../components/report/reportText.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
+import { exportRuns } from "../lib/reportRun.js";
 
 const TABS = ["자료 출처", "계산내역", "검증결과", "출력이력"];
 const BASIS = { total: "총량", daily_mean: "일평균" };
@@ -107,14 +108,21 @@ function Exports({ events }) {
   if (events.error?.code === "not_implemented") return <p className="w-info"><Info size={18} aria-hidden="true" />출력 이력은 실행 기록 API(be)가 생기면 보여요.</p>;
   if (events.status === "loading") return <p className="w-loading">불러오는 중이에요.</p>;
   if (events.status === "error") return <p className="w-loading" role="alert">출력 이력을 불러오지 못했어요.</p>;
-  const rows = (events.data ?? []).filter((e) => e.event === "exported");
+  // 출력 완료와 출력 실패를 함께 보인다(실패를 숨기지 않음). 자동 생성은 출력이 아니라 여기 들지 않는다.
+  const rows = exportRuns(events.data ?? []);
   return (
     <section className="rw-box">
       <h3 className="rw-title">출력 이력 <small>{rows.length}건</small></h3>
       {rows.length === 0 ? <p className="rw-muted">출력 기록이 없습니다.</p> : (
         <table className="rw-table">
-          <thead><tr><th>출력 일시</th><th>형식</th><th>실행</th></tr></thead>
-          <tbody>{rows.map((e) => <tr key={e.occurred_at}><td className="c">{formatDateTime(e.occurred_at)}</td><td className="c">{e.detail?.format?.toUpperCase() ?? "—"}</td><td className="c">{{ manual: "수동", backfill: "자동" }[e.trigger] ?? e.trigger ?? "—"}</td></tr>)}</tbody>
+          <thead><tr><th>출력 일시</th><th>형식</th><th>결과</th></tr></thead>
+          <tbody>{rows.map((e) => (
+            <tr key={`${e.attempt_id}-${e.event}`}>
+              <td className="c">{formatDateTime(e.occurred_at)}</td>
+              <td className="c">{e.detail?.format?.toUpperCase() ?? "—"}</td>
+              <td className="c">{e.event === "exported" ? "출력 완료" : `실패 · ${e.error_code ?? "—"}`}</td>
+            </tr>
+          ))}</tbody>
         </table>
       )}
     </section>

@@ -166,7 +166,8 @@ export async function scrapQuery(answer, scope) {
 // 운영보고서 만들기(D4, BE 전달 자료 2-1). 만들어지는 즉시 저장된다.
 // 요청 { report_kind, period_start, facility_ids?, sections } → 201 { document_id, attempt_id }.
 // facility_ids 를 빼면 be 가 "보고서 종료일까지 첫 기록이 확인된 설비"로 만든다. sections 는 ["daily","facility"]의 부분집합.
-// be 에 아직 없으면(404·405·501) not_implemented 로 바꿔 화면이 "be 연결 뒤 제공"을 보인다.
+// 경로가 없으면(404·405) not_connected 로 바꿔 화면이 "be 연결 뒤 제공"을 보인다. be 가 아직 못 만드는 종류는 501 not_implemented(지금 월간).
+// 그 밖의 오류 코드·detail 은 그대로 넘긴다(report_check_failed 의 단계는 detail.check.stage).
 export async function createReport({ kind, periodStart, facilityIds = null, sections }) {
   const body = { report_kind: kind, period_start: periodStart, ...(facilityIds ? { facility_ids: facilityIds } : {}), sections };
   if (USE_MOCK) {
@@ -176,15 +177,16 @@ export async function createReport({ kind, periodStart, facilityIds = null, sect
   try {
     return await request("POST", "/documents/reports", { body });
   } catch (e) {
-    if (e instanceof ApiError && [404, 405, 501].includes(e.status)) throw new ApiError(e.status, "not_implemented", "보고서 만들기 API 준비 중");
+    if (e instanceof ApiError && [404, 405].includes(e.status)) throw new ApiError(e.status, "not_connected", "보고서 만들기 API 준비 중");
+    if (e instanceof ApiError && e.status === 501) throw new ApiError(501, "not_implemented", e.message, e.detail);
     throw e;
   }
 }
 
 // 운영보고서 목록(D1). 지금 be 는 format=report 로 거른다(category=report 는 아직 422).
 // report_kind 필터는 BE 전달 자료 2-1 요청이고 모르는 인자는 be 가 무시하므로, 받은 쪽에서도 한 번 더 거른다.
-// 화면의 대상기간·자료기준 칸(answer_scope·data_basis)이 목록 응답에 없으면 문서 상세(D2)로 채운다.
-// be 목록에 그 칸이 생기면 상세 호출은 저절로 건너뛴다.
+// 화면의 대상기간·자료기준 칸(answer_scope·data_basis, 상세와 같은 모양)은 목록 응답에 키가 있으면 값이 null 이어도 그대로 쓴다(null = 미기록).
+// 키가 없는 동안(be 목록 보완 전)만 문서 상세(D2)로 채운다. 상세도 못 읽으면 칸을 비운 채(undefined) 둔다.
 export async function listReports({ kind = "", q, page = 1 }) {
   const query = { scope: "all", format: "report", report_kind: kind || undefined, q, page, size: 10 };
   let res;
@@ -196,10 +198,10 @@ export async function listReports({ kind = "", q, page = 1 }) {
   }
   const rows = (res.items ?? []).filter((d) => !kind || d.report_kind === kind);
   const items = await Promise.all(rows.map(async (d) => {
-    if (d.answer_scope?.period && d.data_basis) return d;
+    if ("answer_scope" in d && "data_basis" in d) return d;
     const full = await getDocument(d.id).catch(() => null);
     if (!full) return d;
-    return { ...d, answer_scope: d.answer_scope ?? full.answer_scope ?? (full.body?.period ? { period: full.body.period } : null), data_basis: d.data_basis ?? full.data_basis ?? null };
+    return { ...d, answer_scope: full.answer_scope ?? null, data_basis: full.data_basis ?? null };
   }));
   return { ...res, items };
 }
@@ -233,13 +235,16 @@ export async function getReportEvents(id) {
 
 // PDF 출력(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
 // 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절).
-export async function downloadPdf(id, title) {
+// 경로 없음(404 "Not Found"·405)·501 은 not_implemented. 보고서(report: true)의 404 not_found 는 문서 없음으로 둔다.
+// 스크랩은 be 출력(#100)이 보고서만 받아 404 not_found 가 와도 미구현으로 본다.
+export async function downloadPdf(id, title, { report = false } = {}) {
   if (USE_MOCK) throw new ApiError(501, "not_implemented", "목업에는 PDF가 없어요");
   const res = await fetch(`/api/documents/${encodeURIComponent(id)}/export?format=pdf`);
   if (!res.ok) {
     const detail = (await res.json().catch(() => ({}))).detail ?? {};
     if (res.status === 401) notifyUnauthorized();
-    const code = [404, 405, 501].includes(res.status) ? "not_implemented" : detail.error_code ?? "export_failed";
+    const missingDoc = report && res.status === 404 && detail.error_code === "not_found";
+    const code = missingDoc ? "not_found" : [404, 405, 501].includes(res.status) ? "not_implemented" : detail.error_code ?? "export_failed";
     throw new ApiError(res.status, code, detail.message ?? res.statusText);
   }
   const url = URL.createObjectURL(await res.blob());
@@ -250,7 +255,11 @@ export async function downloadPdf(id, title) {
 
 export const printPage = () => window.print();
 
-export const PDF_ERROR_TEXT = { not_implemented: "PDF 내려받기는 be 연결 뒤 제공돼요. 지금은 브라우저 인쇄를 쓰세요.", export_failed: "PDF를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+export const PDF_ERROR_TEXT = {
+  not_implemented: "PDF 내려받기는 be 연결 뒤 제공돼요. 지금은 브라우저 인쇄를 쓰세요.",
+  not_found: "보고서를 찾을 수 없어요. 목록에서 다시 열어 주세요.",
+  export_failed: "PDF를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+};
 
 // 보관함 목록(D1). scope: all|mine|team, kind: ""(전체)|question|alarm|report → category·format 으로 바꾼다.
 const KIND_QUERY = { question: { category: "question", format: "scrap" }, alarm: { category: "alarm", format: "scrap" }, report: { format: "report" } };

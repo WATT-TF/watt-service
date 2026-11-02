@@ -194,18 +194,18 @@ export const mockDocs = {
     if (!doc) throw new ApiError(404, "not_found", "문서 없음");
     return doc;
   },
-  // 보고서 실행 기록(목업): 시작 → 저장 완료. 목업은 검증을 돌리지 않아 "검증 완료"를 남기지 않는다. 자동 주간 보고서는 PDF 출력 기록도 남긴다.
+  // 보고서 실행 기록(목업): 시작 → 저장 완료. 목업은 검증을 돌리지 않아 "검증 완료"를 남기지 않는다.
+  // be(#100)와 같이 생성 기록은 trigger manual·backfill 이고, 출력은 사용자가 PDF·HTML 을 받을 때만 trigger export 로 남는다.
+  // 자동 생성(backfill)은 출력이 아니어서 출력 기록이 없다. 목업은 PDF 를 만들지 않으므로 출력 기록도 남기지 않는다.
   events(id) {
     const doc = mockDocs.get(id);
     if (doc.format !== "report") return [];
     const at = (sec) => new Date(Date.parse(doc.created_at) + sec * 1000).toISOString();
     const base = { attempt_id: `mock-attempt-${doc.id}`, trigger: doc.is_auto ? "backfill" : "manual", stage: null, error_code: null, message: null, detail: null };
-    const out = [
+    return [
       { ...base, event: "started", occurred_at: at(-4) },
       { ...base, event: "saved", occurred_at: at(0) },
     ];
-    if (doc.is_auto && doc.report_kind === "weekly") out.push({ ...base, event: "exported", occurred_at: at(95), detail: { format: "pdf" } });
-    return out;
   },
   // D1: 범위(all·team·mine)·분류(category)·형식(format)·보고서 종류(report_kind)·생성 일시·제목 검색·10행 페이지.
   // 목업에는 작성자가 없어 mine 은 이 브라우저에서 만든 문서만, team·all 은 전체로 본다.

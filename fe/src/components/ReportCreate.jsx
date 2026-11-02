@@ -5,25 +5,13 @@ import { Link } from "react-router-dom";
 import { createReport, fetchFacilities } from "../api/queries.js";
 import { DATA_MAX, DATA_MIN, FACILITY_NAMES } from "../lib/facilities.js";
 import { useElapsed, useLoad } from "../lib/hooks.js";
+import { createErrorText } from "../lib/reportRun.js";
 import { REPORT_KINDS, SECTION_LABEL, comparePeriods, latestStart, periodOf, periodProblem, rangeLabel, reportKind, snapStart } from "../lib/reportPeriods.js";
 
 // 끌 수 있는 절(계약 optional_section). 일별실적은 주간만. 확인사항·계산근거는 늘 들어가서 잠근다(BE 전달 자료 2-2).
 const OPTIONAL = { weekly: ["daily", "facility"], monthly: ["facility"] };
 const LOCKED = ["확인사항", "계산근거"];
 
-const STAGE = { input_check: "입력 검사", row_check_04: "04 행별 대조", aggregate_check: "집계 연결 검사" };
-function errorText(e, publicUntil) {
-  switch (e?.code) {
-    case "not_implemented": return "보고서 만들기는 be 연결 뒤 제공돼요.";
-    case "period_invalid": return "기간이 맞지 않아요. 주간은 월요일 시작 7일, 월간은 1일 시작 달력 월이에요.";
-    case "period_incomplete": return `자료 기준(~${publicUntil})까지 끝나지 않은 기간이에요.`;
-    case "out_of_range": return `데이터 기간(${DATA_MIN} ~ ${DATA_MAX}) 또는 자료 기준 밖의 기간이에요.`;
-    case "report_check_failed": return `보고서 검증(${STAGE[e.detail?.stage] ?? e.detail?.stage ?? "단계 미상"})에서 멈춰 저장하지 않았어요.`;
-    case "storage_unavailable": return "보고서를 저장하지 못했어요. 잠시 뒤 다시 만들어 주세요.";
-    case "network_error": return "서버 응답이 없어요. 잠시 뒤 다시 시도해 주세요.";
-    default: return "보고서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.";
-  }
-}
 const PROBLEM_TEXT = {
   period_invalid: "주간은 월요일, 월간은 1일에 시작해요.",
   out_of_range: `데이터 기간(${DATA_MIN} ~ ${DATA_MAX}) 밖이에요.`,
@@ -44,7 +32,8 @@ function compareText(kind, start) {
 
 // 운영보고서 ① 보고서 생성(채택 시안 1_보고서생성_목록_v2). 종류 · 대상 기간(완결된 주·월) · 비교 기간 · 대상 설비 · 포함 내용.
 // 요청은 { report_kind, period_start, facility_ids?, sections } 그대로 보낸다. 숫자는 만들지 않는다.
-export default function ReportCreate({ publicUntil, ready, onCreated }) {
+// onBasisStale: 리플레이 세대가 바뀌어(409) 자료 기준을 다시 읽어야 할 때 부른다. 다시 만들기는 사용자가 누른다.
+export default function ReportCreate({ publicUntil, ready, onCreated, onBasisStale }) {
   const [kind, setKind] = useState("weekly");
   const [starts, setStarts] = useState({ weekly: null, monthly: null });
   const [picked, setPicked] = useState(null); // null = 전체(facility_ids 를 보내지 않음)
@@ -96,7 +85,8 @@ export default function ReportCreate({ publicUntil, ready, onCreated }) {
       setRun({ status: "done", id: res.document_id, text: `${rangeLabel(period)} ${k.name}` });
       onCreated(res.document_id);
     } catch (e) {
-      setRun({ status: "error", text: errorText(e, publicUntil) });
+      setRun({ status: "error", text: createErrorText(e, { kind, publicUntil }) });
+      if (e?.code === "replay_generation_changed") onBasisStale?.();
     }
   }
 

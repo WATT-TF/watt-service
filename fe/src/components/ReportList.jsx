@@ -11,9 +11,10 @@ import WPager from "./WPager.jsx";
 const TABS = [["", "전체"], ["weekly", "주간"], ["monthly", "월간"]];
 const KIND_DESC = { weekly: "주간 운영 현황 및 주요 이슈 요약", monthly: "월간 발전 실적 및 운영 종합 분석" };
 
-// "~2026-08-31 · 일반"
+// "~2026-08-31 · 일반". undefined = 목록·상세 둘 다 못 읽음, null·빈 값 = 저장 당시 기록 없음.
 function basisText(b) {
-  if (!b?.public_until) return "—";
+  if (b === undefined) return "—";
+  if (!b?.public_until) return "미기록";
   return `~${b.public_until} · ${b.mode === "replay" ? "리플레이" : "일반"}`;
 }
 
@@ -61,7 +62,7 @@ export default function ReportList({ query, onQuery, reloadKey, highlight }) {
                 <span className="r-kind__text"><strong>{reportKind(d.report_kind).name}</strong><small>{KIND_DESC[d.report_kind] ?? ""}</small></span>
               </span>
               <span role="cell" className="r-range">
-                {period ? rangeLabel(period) : "—"}
+                {period ? rangeLabel(period) : d.answer_scope === undefined ? "—" : "미기록"}
                 {prev && <small>(전주 {rangeLabel(prev)})</small>}
               </span>
               <span role="cell">{basisText(d.data_basis)}</span>
