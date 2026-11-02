@@ -9,7 +9,8 @@ DEC-20261027-03 "예비 경로 발동 조건"·DEC-20261028-04 보완 2: 성공 
     same_tool       같은 도구다. 다른 도구는 같은 질문을 다른 계산으로 답할 수 있어 대신한다고 보지 않는다 —
                     단 하나, 조건 요약의 조건 지표를 읽을 수 없을 때(조건이 요청 부분이 아니다)는 대상 지표를 기간 도구가 대신할 수 있다
     same_subject    지표·종류·조건 지표 인자(`SUBJECT_KEYS`)가 오류 호출에서 유효한 enum 값이면 같은 값이다.
-                    도구가 다르면 두 호출이 조회하는 지표(`subject_of`)가 같다
+                    도구가 다르면 두 호출이 조회하는 지표(`_period_subject`)가 같다
+    same_aggregation 도구가 다르면 오류 호출의 집계(유효한 enum 값일 때)가 규칙 호출 도구의 집계와 같다
     covers_period   오류 호출의 기간을 읽을 수 있으면 규칙 호출 기간이 그 기간을 포함한다
     covers_facility 오류 호출의 설비를 펼칠 수 있으면 규칙 호출 설비(생략 = 전체)가 그 설비를 모두 포함한다
 """
@@ -20,13 +21,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from watt_data.query import metrics as m
 from watt_data.query import registry
 from watt_data.query.common import ToolError
 from watt_data.query.selection import FacilityInfo, Period, expand_facilities, parse_period
 
 from .execution import ExecutedCall
 from .planning import PlannedCall
-from .planning.rules_plan import GENERATION, SETTLEMENT, SMP
 
 SUBJECT_KEYS = ("metric", "target_metric", "kind", "condition_metric")
 _ENUMS: dict[tuple[str, str], frozenset[Any]] = {
@@ -36,6 +37,9 @@ _ENUMS: dict[tuple[str, str], frozenset[Any]] = {
     if "enum" in spec
 }
 
+GENERATION = next(x.name for x in m.FACILITY_METRICS if x.column == "발전량_kWh")
+SETTLEMENT = next(x.name for x in m.FACILITY_METRICS if x.formula)
+SMP = m.SMP_METRIC.name
 # 기간 조회 도구 → 조회하는 지표. 문자열 = 도구가 그 지표만 다룬다, `metric` 인자 = 그 인자 값이 지표다
 _PERIOD_SUBJECT: dict[str, str] = {
     "get_generation": GENERATION,
@@ -43,6 +47,13 @@ _PERIOD_SUBJECT: dict[str, str] = {
     "get_smp": SMP,
 }
 _PERIOD_SUBJECT_ARG = ("get_weather", "get_capacity_factor")
+# 집계 인자가 없는 기간 도구가 값을 묶는 방식. get_weather는 `aggregation` 인자를 따른다
+_PERIOD_AGGREGATION = {
+    "get_generation": "sum",
+    "get_settlement": "sum",
+    "get_smp": "mean",
+    "get_capacity_factor": "mean",
+}
 # 조건 요약: 조건 지표를 읽을 수 없으면 조건은 요청 부분이 아니라 대상 지표의 기간 조회가 남는다
 _CONDITIONAL = "get_conditional_summary"
 
@@ -104,6 +115,13 @@ def same_subject(failed: PlannedCall, rule: PlannedCall, master: Sequence[Facili
     return True
 
 
+def same_aggregation(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+    asked = failed.args.get("aggregation")
+    if failed.tool == rule.tool or asked not in _ENUMS.get((failed.tool, "aggregation"), frozenset()):
+        return True
+    return asked == _PERIOD_AGGREGATION.get(rule.tool, rule.args.get("aggregation"))
+
+
 def covers_period(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
     asked = _period(failed.args)
     if asked is None:
@@ -120,7 +138,7 @@ def covers_facility(failed: PlannedCall, rule: PlannedCall, master: Sequence[Fac
     return given is not None and set(asked) <= set(given)
 
 
-CRITERIA: tuple[Criterion, ...] = (same_tool, same_subject, covers_period, covers_facility)
+CRITERIA: tuple[Criterion, ...] = (same_tool, same_subject, same_aggregation, covers_period, covers_facility)
 
 
 def substitute(

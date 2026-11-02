@@ -98,6 +98,24 @@ def test_unreadable_condition_still_needs_period_and_facility_cover():
     assert not got.replaced
 
 
+def test_unreadable_condition_replacement_needs_same_aggregation():
+    """다른 도구가 대신하면 집계가 같아야 한다 — 합계 도구가 최댓값 요청을 대신하지 않는다."""
+    (got,) = substitute([cond(condition_metric="발전량")], [rule("get_generation", **gen())], MASTER)
+    assert got.replaced  # cond()는 sum
+    asked = failed(
+        "get_conditional_summary", target_metric="발전량", aggregation="max", condition_metric="발전량", **gen()
+    )
+    (got,) = substitute([asked], [rule("get_generation", **gen())], MASTER)
+    assert not got.replaced
+    weather = failed(
+        "get_conditional_summary", target_metric="일사량", aggregation="max", condition_metric="x", **gen()
+    )
+    (got,) = substitute([weather], [rule("get_weather", metric="일사량", aggregation="max", **gen())], MASTER)
+    assert got.replaced
+    (got,) = substitute([weather], [rule("get_weather", metric="일사량", aggregation="sum", **gen())], MASTER)
+    assert not got.replaced
+
+
 def test_failed_rule_call_never_replaces():
     (got,) = substitute([failed("get_generation", **gen())], [rule("get_generation", ok=False, **gen())], MASTER)
     assert not got.replaced
