@@ -104,6 +104,18 @@ def test_bad_date_and_no_db():
     assert (response.status_code, response.json()["detail"]["error_code"]) == (503, "data_disabled")
 
 
+def test_weather_supplement_passes_through():
+    sup = {"id": "kma-asos235-2026-v1", "label": "기상청 API 보완(제공 데이터 아님)", "source": "API",
+           "rule": "02 규칙", "observed_hours": 23, "missing_hours": ["07"]}  # fmt: skip
+    result = summary()
+    fields = {k: {"value": 1.0, "reason": None} for k in ("avg_temp_c", "rain_mm")}
+    result["weather"] |= {"status": "ok", "reason": None, "fields": fields, "supplement": sup}
+    body = client(FakeCatalog(result), FakeReplay()).get("/api/dashboard/summary").json()
+    assert body["weather"]["supplement"] == sup and body["weather"]["status"] == "ok"
+    plain = client(FakeCatalog(), FakeReplay()).get("/api/dashboard/summary").json()
+    assert plain["weather"]["supplement"] is None  # data 가 칸을 안 줘도 null
+
+
 def test_contract_example_passes_response_model_unchanged():
     import json
     from pathlib import Path

@@ -136,6 +136,7 @@
 .v4-wx-data__temp { font-size: 32px; font-weight: 700; line-height: 1; }
 .v4-wx-data__temp span { font-size: 13px; color: var(--v4-ink-3); font-weight: 500; }
 .v4-wx-data__foot { margin-top: auto; font-size: 11px; color: var(--v4-ink-3); }
+.v4-wx-data__sup { margin-top: 4px; color: var(--v4-caution-ink); }
 
 /* 맨 아래 장식(햇살 → 패널 → 전기). 남는 높이가 있으면 하단바 바로 위로 내려간다 */
 .v4-solar { margin-top: auto; padding-top: 32px; display: flex; justify-content: center; }

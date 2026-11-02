@@ -325,7 +325,7 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 - `data_basis`, `requested_date`
 - `smp`: `status`, `date`, 주간평균, KPX 일가중평균, 전일 대비 차이, 최고·최저 값과 정산시간 배열(동률이면 전부), 24개 시간별 값, `source`
 - `weather`: `status`, `date`, 관측소, 마지막 제공일, 항목별 값 + 결측 사유, `source`
-- 자료 없음은 정상 상태 `no_data`로 준다. 예: 일반 모드 기상은 2026년이 제공되지 않아 늘 `no_data`이고, 마지막 제공일 2025-12-31을 함께 준다. 조회 실패는 오류로 구분한다. 한 카드가 `no_data`여도 다른 카드는 그대로 준다.
+- 자료 없음은 정상 상태 `no_data`로 준다. 2026년 기상은 제공 02에 없지만, 2026-01-01~2026-08-31은 기상청 API 보완값을 `status=ok` + `supplement`(출처·집계 규칙·관측 시간 수)로 준다(DEC-20261103-01). 제공 02 값이면 `supplement=null`. 보완 범위에도 없으면 `no_data` + `NO_WEATHER_2026`. `last_available`은 제공 02 기준이다(보완값은 셈하지 않음). 조회 실패는 오류로 구분한다. 한 카드가 `no_data`여도 다른 카드는 그대로 준다.
 - 전일 차이·최고·최저는 be/data가 계산하고 FE는 표시만 한다.
 
 **SMP 시간 표기(README 37행)**

@@ -43,6 +43,15 @@ function fakeSmp(date) {
   };
 }
 
+const MOCK_SUPPLEMENT = {
+  id: "kma-asos235-2026-v1",
+  label: "기상청 API 보완(제공 데이터 아님)",
+  source: "기상청 API허브 ASOS 보령(235) 시간자료",
+  rule: "제공 02와 같은 일 집계 규칙",
+  observed_hours: 24,
+  missing_hours: [],
+};
+
 export function mockDashboard(date) {
   const cur = fakeSmp(date);
   const prevDate = addDays(date, -1);
@@ -66,8 +75,9 @@ export function mockDashboard(date) {
       hourly: cur.hourly,
       source,
     },
-    weather: noWeather
-      ? { status: "no_data", date, station: "보령(235)", last_available: "2025-12-31", reason: "NO_WEATHER_2026", fields: null, source }
+    // 2026년(02 없음)은 be처럼 기상청 API 보완 카드(DEC-20261103-01). 값은 아래와 같은 가짜 값
+    weather: noWeather && date > "2026-08-31"
+      ? { status: "no_data", date, station: "보령(235)", last_available: "2025-12-31", reason: "NO_WEATHER_2026", fields: null, supplement: null, source }
       : {
           status: "ok",
           date,
@@ -82,6 +92,7 @@ export function mockDashboard(date) {
             sunshine_hr: { value: 8.2, reason: null },
             irradiance_mj: date < "2024-03-07" ? { value: null, reason: "before_observation" } : { value: 16.5, reason: null },
           },
+          supplement: noWeather ? MOCK_SUPPLEMENT : null,
           source,
         },
   };

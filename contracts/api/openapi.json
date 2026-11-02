@@ -3217,6 +3217,17 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "supplement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeatherSupplement"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "2026년 기상청 API 보완값이면 출처(DEC-20261103-01). 제공 02 값·자료 없음이면 null. 홈 카드 전용"
           }
         },
         "required": [
@@ -3262,6 +3273,59 @@
           "reason"
         ],
         "title": "WeatherField",
+        "type": "object"
+      },
+      "WeatherSupplement": {
+        "properties": {
+          "id": {
+            "description": "보완 자료 판(예: kma-asos235-2026-v1)",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "description": "화면 표시 글자. 제공 데이터가 아님을 밝힌다",
+            "title": "Label",
+            "type": "string"
+          },
+          "missing_hours": {
+            "description": "API 응답에 없던 시각(HH)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Hours",
+            "type": "array"
+          },
+          "observed_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그날 묶은 시간 수(24 미만이면 빠진 시간이 있음)",
+            "title": "Observed Hours"
+          },
+          "rule": {
+            "description": "일 집계 규칙(제공 02와 같은 규칙)",
+            "title": "Rule",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "source",
+          "rule",
+          "observed_hours",
+          "missing_hours"
+        ],
+        "title": "WeatherSupplement",
         "type": "object"
       },
       "watt_be__queries__Period": {

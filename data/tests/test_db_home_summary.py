@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 from datetime import date
 from decimal import Decimal
@@ -13,7 +14,9 @@ from pathlib import Path
 import pytest
 
 from watt_data.db import repository
-from watt_data.db.home_summary import sql
+from watt_data.db.home_summary import WEATHER_FIELDS, sql
+from watt_data.db.weather_supplement import FILE as SUPPLEMENT
+from watt_data.db.weather_supplement import SUPPLEMENT_ID
 
 D = date.fromisoformat
 CONTRACT = Path(__file__).resolve().parents[2] / "docs/guides/운영보고서_BE전달/contract/dashboard_summary_fake.json"
@@ -80,7 +83,7 @@ def summary(r, **kw):
 
 
 def test_same_shape_as_contract_example():
-    """계약 예시(가짜 값)와 키가 같다. 예시의 기상은 no_data라 기상 키는 no_data 경우로 맞춘다."""
+    """계약 예시(가짜 값)와 키가 같다. 예시의 기상은 2026년 API 보완 카드라 같은 경우로 맞춘다."""
     example = json.loads(CONTRACT.read_text(encoding="utf-8"))
     got = summary(row(weather=False, day="2026-03-02", public_until="2026-03-02", last="2025-12-31"))
     assert set(got) == set(example) - {"_note"}
@@ -89,7 +92,8 @@ def test_same_shape_as_contract_example():
     assert set(got["smp"]["prev"]) == set(example["smp"]["prev"])
     assert set(got["smp"]["source"]) == set(example["smp"]["source"])
     assert set(got["weather"]) == set(example["weather"])
-    assert got["weather"]["reason"] == "NO_WEATHER_2026" and got["weather"]["last_available"] == "2025-12-31"
+    assert set(got["weather"]["supplement"]) == set(example["weather"]["supplement"])
+    assert got["calc_version"] == example["calc_version"]
 
 
 def test_smp_card():
@@ -128,6 +132,56 @@ def test_weather_card_and_reasons():
 def test_weather_missing_row_before_2026_is_no_row():
     got = summary(row(weather=False))["weather"]
     assert (got["status"], got["reason"], got["fields"]) == ("no_data", "no_row", None)
+    assert got["supplement"] is None  # 2025년 이전은 보완하지 않는다
+
+
+def _supplement_rows() -> dict[str, dict]:
+    with SUPPLEMENT.open(encoding="utf-8", newline="") as f:
+        return {r["일자"]: r for r in csv.DictReader(f)}
+
+
+def test_supplement_file_covers_2026_to_data_end():
+    days = sorted(_supplement_rows())
+    assert (days[0], days[-1], len(days)) == ("2026-01-01", "2026-08-31", 243)  # 날짜 빠짐 없음
+    assert all(c in next(iter(_supplement_rows().values())) for _, c in WEATHER_FIELDS)
+
+
+def test_provided_row_has_no_supplement():
+    assert summary(row())["weather"]["supplement"] is None
+
+
+def test_2026_without_02_row_uses_api_supplement():
+    """02에 없는 2026년 날짜 = 보완값 그대로(파일 값과 같음) + 출처. 마지막 제공일은 제공 02 기준 그대로."""
+    got = summary(row(weather=False, day="2026-08-31", public_until="2026-08-31", last="2025-12-31"))["weather"]
+    src = _supplement_rows()["2026-08-31"]
+    assert (got["status"], got["reason"], got["last_available"]) == ("ok", None, "2025-12-31")
+    for key, column in WEATHER_FIELDS:
+        want = float(src[column]) if src[column] else None
+        assert got["fields"][key]["value"] == want, key
+    sup = got["supplement"]
+    assert sup["id"] == SUPPLEMENT_ID and "제공 데이터 아님" in sup["label"]
+    assert sup["observed_hours"] == int(src["관측시간수"])
+
+
+def test_supplement_reports_missing_hours():
+    day, src = next((d, r) for d, r in _supplement_rows().items() if r["API누락시각"])
+    got = summary(row(weather=False, day=day, public_until=day, last="2025-12-31"))["weather"]
+    assert got["supplement"]["missing_hours"] == src["API누락시각"].split(",")
+    assert got["supplement"]["observed_hours"] == int(src["관측시간수"]) < 24
+
+
+def test_2026_outside_supplement_stays_no_weather():
+    got = summary(row(weather=False, day="2026-09-01", public_until="2026-09-01", last="2025-12-31"))["weather"]
+    assert (got["status"], got["reason"], got["supplement"]) == ("no_data", "NO_WEATHER_2026", None)
+
+
+def test_supplement_stays_out_of_grading_and_reports():
+    """보완값은 홈 카드 전용: 채점 경로(query)·보고서(report)·알림 근거(evidence)는 읽지 않는다(DEC-20261103-01)."""
+    src = Path(__file__).resolve().parents[1] / "src/watt_data"
+    for area in ("query", "report", "evidence"):
+        for path in (src / area).rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            assert "weather_supplement" not in text and "weather_2026_api" not in text, path
 
 
 def test_default_date_is_public_until_and_later_date_rejected():

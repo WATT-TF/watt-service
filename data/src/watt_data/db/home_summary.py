@@ -9,6 +9,8 @@
 - SMP 시간은 정산시간 1~24(구간이 끝나는 시각, README 37행) 그대로 준다. 주간평균 = `SMP_주간평균_07to18`(06:00~18:00).
 - 전날 대비·최고·최저는 여기서 계산하고 화면은 표시만 한다. 값은 반올림하지 않는다(표시 반올림은 화면).
 - 기상값을 0으로 채우거나 다른 값으로 대신하지 않는다(README 35·36행). 일사가 없는 날은 관측 전/결측 사유를 준다.
+- 예외 하나: 2026년 날짜에 02 행이 없으면 기상청 API 보완값(`weather_supplement`, DEC-20261103-01)을 보이고
+  `supplement`에 출처를 적는다. 제공 02 행이 있는 날은 `supplement=null`. 보완값은 이 카드에만 쓴다.
 채점 경로 도구(`get_smp`·`get_weather`)는 쓰지도 바꾸지도 않는다(도구 선언 해시 유지).
 """
 
@@ -18,8 +20,9 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from .report_alerts import ReplayNotInitializedError
+from .weather_supplement import supplement_for, supplement_info
 
-CALC_VERSION = "dash-v1"
+CALC_VERSION = "dash-v2"  # v2: 2026년 기상 API 보완(weather.supplement)
 STATION = "보령"  # 기상청 ASOS 지점 235(보령), README 원천 표
 WEATHER_FIELDS = (  # 응답 키 ← 02 열(FE DataGlance와 같은 키)
     ("avg_temp_c", "평균기온_C"),
@@ -139,13 +142,31 @@ def _weather(row: tuple, day: date, source: dict) -> dict:
     if observed is None:
         from watt_data.query.caveats import WEATHER_MISSING_FROM  # 이유는 get_dashboard_summary 주석
 
+        sup = supplement_for(day) if day >= WEATHER_MISSING_FROM else None
+        if sup is not None:
+            return {
+                "status": "ok",
+                **card,
+                "reason": None,
+                "fields": _fields([sup.values[col] for _, col in WEATHER_FIELDS], sup.irradiance_hours, day),
+                "supplement": supplement_info(sup),
+            }
         reason = "NO_WEATHER_2026" if day >= WEATHER_MISSING_FROM else "no_row"
-        return {"status": "no_data", **card, "reason": reason, "fields": None}
-    fields = {
+        return {"status": "no_data", **card, "reason": reason, "fields": None, "supplement": None}
+    return {
+        "status": "ok",
+        **card,
+        "reason": None,
+        "fields": _fields(values, irradiance_hours, day),
+        "supplement": None,
+    }
+
+
+def _fields(values, irradiance_hours: int | None, day: date) -> dict:
+    return {
         key: {"value": _f(value), "reason": _field_reason(key, value, irradiance_hours, day)}
         for (key, _), value in zip(WEATHER_FIELDS, values, strict=True)
     }
-    return {"status": "ok", **card, "reason": None, "fields": fields}
 
 
 def get_dashboard_summary(
