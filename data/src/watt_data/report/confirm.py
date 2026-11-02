@@ -3,7 +3,7 @@
 - 알림: 서로 다른 알림 ID 수(등급별). 종료일 기준으로 다시 센 목록(`alerts.alert_items`).
 - 행 누락·0 기록: 설비×날짜 수. 알림(MISSING_ROW·ZERO_GEN)과 겹친다.
 - 저조일: 합계 하위 3일, 순위이며 이상 판정이 아니다.
-- 효율 저하일 탐지(원인 미확인): 후보 설비-일 수. 기간에 일사 값이 하나도 없으면 미적용(0건과 구분).
+- 효율 저하일 탐지(원인 미확인): 후보 설비-일 수. 판정한 날이 없으면 미적용 + 사유(0건과 구분, `efficiency_status`).
 - 용량 기록값 변경: 01 용량이 직전 기록과 다른 날. 사유는 판단하지 않는다.
 """
 
@@ -12,8 +12,9 @@ from __future__ import annotations
 from . import display as dp
 from .aggregate import Totals
 from .alerts import AlertSnapshot, alert_items, by_level, low_efficiency_days
+from .efficiency_status import judge_period, low_efficiency_section
 from .facilities import capacity_changes
-from .wording import CHECK_NOTE, LOW_EFF_NAME, LOW_EFF_NOT_APPLIED
+from .wording import CHECK_NOTE
 
 
 def _facility_days(pairs) -> dict:
@@ -26,16 +27,8 @@ def _facility_days(pairs) -> dict:
 def checks(index, states, cur: Totals, lows, snapshot: AlertSnapshot, weather) -> tuple[dict, list[dict]]:
     ids = [s.facility_id for s in states]
     items = alert_items(snapshot, ids, cur.window)
-    has_irradiance = any(weather.get(d) and weather[d].irradiance is not None for d in cur.window.dates())
-    if has_irradiance:
-        n = low_efficiency_days(snapshot, ids, cur.window)
-        low_eff = {"status": "applied", "label": f"{LOW_EFF_NAME}: 적용", "facility_days": n}
-    else:
-        low_eff = {
-            "status": "not_applied",
-            "label": f"{LOW_EFF_NAME}: {LOW_EFF_NOT_APPLIED['no_irradiance']}",
-            "facility_days": None,
-        }
+    judged = judge_period(index, states, cur.window, weather)
+    low_eff = low_efficiency_section(judged, low_efficiency_days(snapshot, ids, cur.window))
     changes = capacity_changes(index, states, cur.window)
     section = {
         "note": CHECK_NOTE,

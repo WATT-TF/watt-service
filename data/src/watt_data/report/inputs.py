@@ -52,6 +52,7 @@ class WeatherRecord:
     irradiance: Decimal | None
     irradiance_hours: int
     precipitation: Decimal | None
+    cloud: Decimal | None = None  # 평균전운량(효율 저하일 판정의 맑은 날 조건)
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,7 @@ def _weather(row: dict[str, str]) -> WeatherRecord:
         irradiance=_dec(row.get("일사합_MJm2")),
         irradiance_hours=int(hours) if hours is not None else 0,
         precipitation=_dec(row.get("강수량_mm")),
+        cloud=_dec(row.get("평균전운량")),
     )
 
 

@@ -69,7 +69,17 @@ NO_CAUSE = "원인은 제공 데이터에서 확인할 수 없습니다."
 
 # 효율 저하일(11 3절 대체 표현). 미적용과 0건을 구분한다(v2 2-5)
 LOW_EFF_NAME = "효율 저하일 탐지(원인 미확인)"
-LOW_EFF_NOT_APPLIED = {"no_irradiance": "미적용 · 이 기간 일사 자료 없음"}
+# 판정하지 못한 사유(evidence.low_efficiency 사유 코드) → 표시 문구
+LOW_EFF_REASONS = {
+    "no_weather": "기상 자료 없음",
+    "not_clear_day": "맑은 날(전운량 2 이하·강수 0) 없음",
+    "no_irradiance": "일사 자료 없음",
+    "no_capacity": "설비용량 기록 없음",
+    "zero_generation": "발전량 0 기록만 있음",
+    "generation_missing": "발전량 값 없음",
+    "few_comparison_days": "직전 60일 맑은 날 비교일 부족",
+    "baseline_nonpositive": "비교 기준값 없음",
+}
 
 # 알림 유형 표시 이름과 등급. SOURCE_MISMATCH(일별 실적 API 대조)는 외부 데이터라 받지 않는다(어채은 결정 11/01)
 ALERT_TYPES = {
