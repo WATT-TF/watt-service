@@ -43,6 +43,7 @@ watt_ai/core/
 ├─ execution.py      ToolCall → watt_data.query 레지스트리 실행
 ├─ assembly.py       ToolResult 병합 → 06 답(figures·evidence·status)
 ├─ derived.py        파생 차·비율 figure(같은 종류 호출 정확히 2개, 계산은 data 순수 함수)
+├─ contribution.py   기여 분석 figure(월별 시계열 정산액·발전량·SMP 각 1개, 계산은 data 순수 함수)
 ├─ figures.py        figure 한 줄 타입
 ├─ summary.py        템플릿 3문장 요약(status별 문장 구성)
 ├─ summary_basis.py  요약의 계산 기준 절(산식·누락/포함 설비·조건·관측 기준·도구 안내)
