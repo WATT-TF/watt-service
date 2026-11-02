@@ -27,8 +27,10 @@ watt_ai/core/
 ├─ service.py        조립: Frames·계획기(LLM 주 + 규칙 예비)·인자 검증 → pipeline, PipelineError → 종료 코드
 ├─ pipeline.py       흐름 제어: 계획 → 실행 → 재계획 1회 → 예비 경로 1회 → 판정 → 조립 → 검증, 시도 기록(Trace)
 ├─ attempts.py       계획 시도 기록(Attempt·Trace, 추적 로그 재료)
+├─ count_check.py   실행 후 판정: 최종 계획이 "N기" 설비를 다 계산했는지(빠지면 차단)
 ├─ substitution.py   예비 경로 대체 판정: 규칙 호출이 오류 호출의 요청 부분(도구·지표·기간·설비)을 전부 대신하는지
-├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
+├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, "N기" 해석
+├─ hints_period.py   결정론적 헬퍼: 기간 파싱
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
 │  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan
@@ -53,6 +55,7 @@ watt_ai/core/
 ├─ trace.py          요약 숫자 추적(계산 수치 반올림 일치·기간/설비는 요청 인자·evidence·데이터 기간)
 ├─ caveat_check.py   caveat 일관성(status·figures와 모순, 판정기 caveat와 일치)
 ├─ validation_context.py  요청 인자·Frames에서 추적 재료(TraceContext) 조립
+├─ block_reason.py  답을 내지 못한 사유(코드·문장, stderr·로그 공용). 예외 원문은 넣지 않는다
 ├─ runlog.py         logs/ JSONL(문항당 1줄, `<output>/logs/run.jsonl`). `cli`에서만 부른다
 ├─ config.py         환경변수
 └─ prompts/          plan_v1.md 등(버전 관리)

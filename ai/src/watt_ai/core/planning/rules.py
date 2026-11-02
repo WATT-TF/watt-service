@@ -179,7 +179,7 @@ class QueryPlanner:
             "grouping": _first(GROUPINGS, text),
             "comparison": (
                 "facility"
-                if len(facilities) + len(area.groups) > 1 or FACILITY_COMPARISON.search(text)
+                if (not area.counted and len(facilities) + len(area.groups) > 1) or FACILITY_COMPARISON.search(text)
                 else "weather_condition"
                 if WEATHER_COMPARISON.search(text)
                 else None

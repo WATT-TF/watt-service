@@ -5,7 +5,7 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
 
     facility_not_covered  질문에 나온 설비가 어느 설비 호출(펼친 뒤)에도 들어 있지 않다
     period_not_overlapping 질문에 날짜가 있는데 기간 호출이 하나도 그 기간과 겹치지 않는다
-    facility_unresolved    설비 인자를 펼칠 수 없는데 질문에 본부·전체 범위가 있다(그 범위를 쓰라고 안내)
+    facility_unresolved    설비 인자를 펼칠 수 없는데 질문에 본부·전체·"N기" 범위가 있다(그 범위를 쓰라고 안내)
 
 계획이 `refuse`만이면 위 규칙 대신 `REFUSE_RULES`만 본다(DEC-20261101-02). `refuse`와 조회가 섞인 계획은 보지 않는다.
 
@@ -154,20 +154,23 @@ def _overlaps(period: Period, start: date, end: date) -> bool:
 
 
 def facility_unresolved(hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]) -> Issues:
-    """설비 인자를 펼칠 수 없는데(없는 이름) 질문에서 본부·전체 범위를 읽었으면 그 범위를 쓰라고 지적한다."""
+    """설비 인자를 펼칠 수 없는데(없는 이름) 질문에서 본부·전체·"N기" 범위를 읽었으면 그 범위를 쓰라고 지적한다."""
     scope = hints.scope
-    if not (scope.groups or scope.everything):
+    if not (scope.groups or scope.everything or scope.counted):
         return {}
     for index, call in enumerate(calls):
         given = call.args.get("facility_ids")
         if call.tool == REFUSE or not _accepts(call, "facility_ids") or not given:
             continue
         if isinstance(expand_facilities(given, master), ToolError):
-            return {index: ToolError("bad_arguments", _scope_message(scope, master), "facility_ids", scope.groups)}
+            allowed = scope.named if scope.counted else scope.groups
+            return {index: ToolError("bad_arguments", _scope_message(scope, master), "facility_ids", allowed)}
     return {}
 
 
 def _scope_message(scope: FacilityScope, master: Sequence[FacilityInfo]) -> str:
+    if scope.counted:
+        return f"facility_ids에 없는 이름이 있다. 질문의 설비 수에 맞는 설비ID {', '.join(scope.named)}를 모두 쓴다"
     if scope.everything:
         return "facility_ids에 없는 이름이 있다. 질문은 모든 본부의 전체 설비를 가리키므로 facility_ids를 생략한다"
     shown = ", ".join(f"{g}({', '.join(f.facility_id for f in master if f.headquarters == g)})" for g in scope.groups)
@@ -243,7 +246,10 @@ class HintCheck:
     def __init__(self, aliases: FacilityAliases | None = None, rules: Sequence[Rule] = RULES) -> None:
         self._aliases, self._rules = aliases, tuple(rules)
 
-    def __call__(self, question: str, plan: Plan, frames: Frames) -> Mapping[int, ToolError]:
+    def _table(self, frames: Frames) -> FacilityAliases:
         if self._aliases is None:
             self._aliases = build_aliases(frames.master)
-        return check_calls(read_hints(question, self._aliases), plan.calls, frames.facilities, self._rules)
+        return self._aliases
+
+    def __call__(self, question: str, plan: Plan, frames: Frames) -> Mapping[int, ToolError]:
+        return check_calls(read_hints(question, self._table(frames)), plan.calls, frames.facilities, self._rules)

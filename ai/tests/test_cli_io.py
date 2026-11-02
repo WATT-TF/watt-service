@@ -8,6 +8,7 @@ import sys
 import pytest
 
 from watt_ai.core import cli
+from watt_ai.core.block_reason import INTERNAL_ERROR, BlockReason
 from watt_ai.core.service import AnswerError, AnswerRun
 
 ANSWER = {
@@ -126,3 +127,30 @@ def test_unexpected_log_error_keeps_exit_code(monkeypatch, tmp_path, capfdbinary
     monkeypatch.setattr(cli, "append_record", broken)
     assert main(monkeypatch, tmp_path, lambda q, text: dict(ANSWER)) == 0
     assert json.loads(capfdbinary.readouterr().err.decode("utf-8"))["error_code"] == "log_write_failed"
+
+
+def test_failure_log_carries_block_reason_and_stderr_uses_its_text(monkeypatch, tmp_path, capfdbinary):
+    reason = BlockReason("no_plan", "합성 사유")
+
+    def fail(query_id, question):
+        raise AnswerError("no_calls", reason.text, "in_scope", 8, block_reason=reason)
+
+    assert main(monkeypatch, tmp_path, fail) == 8
+    assert log_lines(tmp_path)[0]["block_reason"] == {"code": "no_plan", "text": "합성 사유"}
+    assert json.loads(capfdbinary.readouterr().err.decode("utf-8"))["message"] == "합성 사유"
+
+
+def test_internal_error_text_has_no_exception_message(monkeypatch, tmp_path):
+    def fail(query_id, question):
+        raise AnswerError("other_error", "/비밀/경로/파일.csv", "in_scope", 7, block_reason=INTERNAL_ERROR)
+
+    assert main(monkeypatch, tmp_path, fail) == 7
+    assert "/비밀" not in (tmp_path / "out" / "logs" / "run.jsonl").read_text(encoding="utf-8")
+
+
+def test_lone_surrogate_in_message_keeps_stderr_json_and_exit_code(monkeypatch, tmp_path, capfdbinary):
+    def fail(query_id, question):
+        raise AnswerError("other_error", "합성 \ud800", "in_scope", 7)
+
+    assert main(monkeypatch, tmp_path, fail) == 7
+    assert json.loads(capfdbinary.readouterr().err.decode("utf-8"))["error_code"] == "other_error"

@@ -14,6 +14,7 @@
   지적한 `refuse` 뒤 재계획이 계획을 못 내면 규칙 예비 경로를 먼저 쓰고, 그 계획도 비면 지적한 `refuse`를 그대로 실행한다.
 - 빈 규칙 계획: 앞 단계 도구 오류가 남아 있으면 `tool_error`(6), 실패한 호출이 없을 때만 `no_calls`(8).
 - 도구 오류가 남으면 status를 낼 수 없다(판정기 계약 v2.2). 오류를 지우고 일부만 답하지 않는다(L5).
+- 최종 계획을 실행한 설비가 질문의 "N기" 설비를 다 덮지 못하면 일부 설비 합계를 답으로 내지 않고 차단한다(`scope_gap`).
 - 조립한 답이 검증(06 스키마·source_ref·요약 숫자 추적·caveat 일관성)을 못 넘으면 재계획 없이 차단한다.
 - 인자 검증(`check`)은 재계획 기회가 남은 LLM 계획에만 적용한다. 지적된 호출은 실행하지 않고 재계획에 넘긴다.
 - `validation`은 실측이다. `meta.retry_count`는 06 출력 스키마 재시도 수라 0이고, 계획 재시도 수는 `PipelineRun`에 남긴다(L4).
@@ -30,13 +31,14 @@ from typing import Any
 
 from watt_contracts import schema_errors
 from watt_data.query import registry
-from watt_data.query.common import ToolError
+from watt_data.query.common import ToolError, ToolResult
 from watt_data.query.frames import Frames
-from watt_data.query.judgement import CallRecord, Judgement, judge
+from watt_data.query.judgement import FACILITIES, CallRecord, Judgement, judge
 
 from .answers import validate_answer
 from .assembly import assemble
 from .attempts import Attempt, Trace
+from .block_reason import DROPPED_REQUEST, SCOPE_INCOMPLETE
 from .execution import ExecutedCall, Runner, execute, feedback
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
@@ -48,16 +50,28 @@ MAX_PLANS = 2
 NOT_IMPLEMENTED = "not_implemented"
 REFUSE = "refuse"
 PlanCheck = Callable[[str, Plan, Frames], Mapping[int, ToolError]]
+ScopeGap = Callable[[str, Sequence[Sequence[str]], Frames], tuple[str, ...]]
 
 
 class PipelineError(Exception):
     """답을 만들지 못함. `code`: tool_error · no_calls · not_implemented · plan_unavailable ·
-    schema_invalid · not_traceable · caveats_invalid."""
+    schema_invalid · not_traceable · caveats_invalid · facility_scope_incomplete."""
 
-    def __init__(self, code: str, message: str, trace: Trace | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        trace: Trace | None = None,
+        kind: str | None = None,
+        rule_errors: tuple[str, ...] = (),
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.trace = trace or Trace()
+        self.kind = kind  # 같은 code 안에서 사유를 가르는 값(`block_reason`)
+        self.rule_errors = (
+            rule_errors  # 검증 실패 사유 원문(설비 누락이면 빠진 설비 ID). `block_reason`이 코드 부분만 쓴다
+        )
 
 
 @dataclass(frozen=True)
@@ -85,6 +99,7 @@ def run(
     fallback: Planner | None = None,
     runner: Runner = registry.call,
     check: PlanCheck | None = None,
+    scope_gap: ScopeGap | None = None,
     clock: Callable[[], float] = time.perf_counter,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> PipelineRun:
@@ -102,13 +117,27 @@ def run(
     if judgement.status is None:
         code = "tool_error" if judgement.tool_errors else "no_calls"
         raise PipelineError(code, f"계획 {len(trace.attempts)}회 뒤에도 status를 정할 수 없다({code})", trace)
+    missing = scope_gap(question, _used_facilities(final), frames) if scope_gap else ()
+    if missing:
+        raise PipelineError(
+            SCOPE_INCOMPLETE, f"질문의 설비 중 계산에서 빠짐: {', '.join(missing)}", trace, rule_errors=missing
+        )
     answer = _build(query_id, question, final.plan, final.executed, judgement, frames, generated_at)
     answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
     try:
         _validate(answer, final.plan, judgement, frames)
     except PipelineError as error:
-        raise PipelineError(error.code, str(error), trace) from error
+        raise PipelineError(error.code, str(error), trace, rule_errors=error.rule_errors) from error
     return PipelineRun(answer, trace.attempts, judgement, trace)
+
+
+def _used_facilities(attempt: Attempt) -> list[tuple[str, ...]]:
+    """값을 계산한 호출마다 펼친 설비 ID. 기상·SMP처럼 설비 값이 아닌 호출은 비어 있고, 설비 목록 조회는 뺀다."""
+    return [
+        e.result.usage.facilities
+        for e in attempt.executed
+        if isinstance(e.result, ToolResult) and e.call.tool != FACILITIES
+    ]
 
 
 def _plan_and_execute(
@@ -180,7 +209,7 @@ def _fall_back(
     trace = Trace(tuple(attempts), reason, replacements, fallback_planned=True)
     _stop_if_not_implemented(attempts, trace)
     if failed and drops_request(earlier, plan.calls, frames.facilities):
-        raise PipelineError("tool_error", "예비 경로 계획이 앞 시도의 호출을 잇지 못한다", trace)
+        raise PipelineError("tool_error", "예비 경로 계획이 앞 시도의 호출을 잇지 못한다", trace, DROPPED_REQUEST)
     left = {r.failed_index for r in replacements if not r.replaced}
     kept = [item.record() for i, item in failed if i in left]
     return attempts[-1], [item.record() for item in executed] + kept, trace
@@ -261,6 +290,8 @@ def _validate(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: 
     if schema:
         raise PipelineError("schema_invalid", "; ".join(schema))
     if not checks["figures_traceable"]:
-        raise PipelineError("not_traceable", "; ".join(checks["rule_errors"]) or "source_ref 또는 요약 숫자 추적 실패")
+        message = "; ".join(checks["rule_errors"]) or "source_ref 또는 요약 숫자 추적 실패"
+        raise PipelineError("not_traceable", message, rule_errors=tuple(checks["rule_errors"]))
     if not checks["caveats_applied"]:
-        raise PipelineError("caveats_invalid", "; ".join(checks["rule_errors"]))
+        rules = tuple(checks["rule_errors"])
+        raise PipelineError("caveats_invalid", "; ".join(rules), rule_errors=rules)

@@ -82,3 +82,99 @@ def test_month_numbers_counts_bare_months():
     assert month_numbers("2025년 6월과 7월 비교") == {6, 7}
     assert month_numbers("2024년 6월 15일 하루") == {6}
     assert month_numbers("2024년 한 해") == frozenset()
+
+
+COUNT_ROWS = (
+    *ROWS[:2],
+    {
+        "설비ID": "XA-PV03",
+        "사업현황_사업명": "(사업현황 미등재)",
+        "발전설비명_원본": "가람별관",
+        "발전본부": "가람발전본부",
+    },
+    ROWS[2],
+    {"설비ID": "XB-PV02", "사업현황_사업명": "나래 #2 태양광", "발전설비명_원본": "나래2", "발전본부": "나래발전본부"},
+)
+COUNT_TABLE = build_aliases(COUNT_ROWS)
+GARAM_REGISTERED = ("XA-PV01", "XA-PV02")
+GARAM_ALL = (*GARAM_REGISTERED, "XA-PV03")
+NARAE = ("XB-PV01", "XB-PV02")
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("가람발전본부 태양광 2기의 합계", GARAM_REGISTERED),
+        ("가람 2기 합계", GARAM_REGISTERED),
+        ("가람 3기 합계", GARAM_ALL),
+        ("가람화력태양광 2기 합계", GARAM_REGISTERED),
+        ("나래 태양광 2기의 정산액", NARAE),  # 줄임 이름과 같은 사업명 한 설비로 읽지 않는다
+        ("가람·나래 4기 중 최고", (*GARAM_REGISTERED, *NARAE)),
+        ("4기 중 최고", (*GARAM_REGISTERED, *NARAE)),
+        ("5기 합계", (*GARAM_ALL, *NARAE)),
+        ("가람 2기와 나래 2기를 비교", (*GARAM_REGISTERED, *NARAE)),
+    ],
+)
+def test_count_expression_follows_master(question, expected):
+    scope = resolve_scope(question, COUNT_TABLE)
+    assert scope.counted and set(scope.named) == set(expected) and len(scope.named) == len(expected)
+    assert scope.groups == () and not scope.everything
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "가람 7기 합계",
+        "9기 합계",
+        "2024년 2분기 가람발전본부 합계",
+        "가람발전본부 20기온 조건",
+        "XA-PV01 발전량이 4기가와트시 넘는 달",
+        "XA-PV01 발전량이 4기가Wh 넘는 달",
+        "XA-PV01 발전량이 4기가 넘는 달",
+        "2기간 합계",
+        "5기 중 4기 합계",
+        "가람 2기를 제외한 나래 발전량",
+    ],
+)
+def test_count_that_does_not_match_master_is_not_interpreted(question):
+    assert not resolve_scope(question, COUNT_TABLE).counted
+
+
+def test_without_count_keeps_group_and_all_groups_behaviour():
+    assert resolve_scope("가람발전본부 태양광 합계", COUNT_TABLE).groups == ("가람발전본부",)
+    assert resolve_scope("가람·나래 합계", COUNT_TABLE).everything
+
+
+def test_short_name_inside_longer_word_is_not_a_group_count():
+    rows = (
+        {"설비ID": "XC-PV01", "사업현황_사업명": "다람 #1", "발전본부": "다람발전본부"},
+        {"설비ID": "XD-PV01", "사업현황_사업명": "새다람 #1", "발전본부": "새다람발전본부"},
+        {"설비ID": "XD-PV02", "사업현황_사업명": "새다람 #2", "발전본부": "새다람발전본부"},
+    )
+    assert set(resolve_scope("새다람 2기 합계", build_aliases(rows)).named) == {"XD-PV01", "XD-PV02"}
+
+
+def test_individual_facility_named_with_count_narrows_scope():
+    scope = resolve_scope("가람 2기 중 가람 #2의 합계", COUNT_TABLE)
+    assert not scope.counted and scope.named == ("XA-PV02",)
+
+
+def test_count_with_particle_is_read():
+    assert resolve_scope("4기는 낸 합계", COUNT_TABLE).counted
+
+
+def test_unit_number_inside_count_picks_that_facility():
+    scope = resolve_scope("가람 2기 중 #2의 합계", COUNT_TABLE)
+    assert not scope.counted and scope.named == ("XA-PV02",)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["가람 2기 중 수상형 발전량", "가람 2기 가운데 최고", "5기 중 최고", "가람 2기 외 설비", "가람 2기 뺀 나머지"],
+)
+def test_words_that_may_narrow_are_not_whole(question):
+    assert not resolve_scope(question, COUNT_TABLE).whole
+
+
+def test_plain_count_is_whole():
+    assert resolve_scope("나래 태양광 2기의 정산액", COUNT_TABLE).whole
