@@ -16,7 +16,7 @@ from watt_data.query.availability import supported_span
 from watt_data.query.common import ToolError, ToolResult
 from watt_data.query.frames import Frames
 from watt_data.query.records import Refusal
-from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START, parse_period
+from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START, named_facilities, parse_period
 
 from .execution import ExecutedCall
 from .summary_format import korean_date
@@ -44,7 +44,7 @@ def refusal_alternative(executed: Sequence[ExecutedCall], evidence: Sequence[Map
     if refusal is not None and refusal.reason == ITEM_NOT_IN_DATA:
         return _items_sentence(refusal)
     return (
-        _facility_sentence(executed, frames)
+        _facility_sentence(executed, evidence, frames)
         or _metric_sentence(executed, evidence, frames)
         or _span_sentence("제공 데이터", SUPPORTED_START, SUPPORTED_END)
     )
@@ -83,15 +83,22 @@ def _items_sentence(refusal: Refusal) -> str:
     return f"제공 데이터에서는 {'·'.join([*names, _FACILITY_INFO])} 항목을 조회할 수 있습니다."
 
 
-def _facility_sentence(executed: Sequence[ExecutedCall], frames: Frames) -> str | None:
-    """요청 기간이 공통 지원 기간 안인데 지명 설비의 데이터 기간 밖이면 그 설비 기간을 안내한다."""
+def _facility_sentence(
+    executed: Sequence[ExecutedCall], evidence: Sequence[Mapping[str, Any]], frames: Frames
+) -> str | None:
+    """요청 기간이 공통 지원 기간 안인데 지명 설비의 데이터 기간 밖이면 그 설비 기간을 안내한다.
+
+    그 설비가 이 답의 evidence에 있을 때만 인용한다(숫자 추적 기준). 기상·SMP 조회는 설비를 쓰지 않아 해당하지 않는다.
+    """
+    filters = " ".join(e["filter"] for e in evidence if isinstance(e.get("filter"), str))
     for item in executed:
         requested, facilities = _requested(item), item.call.args.get("facility_ids")
         if _outside(requested, (SUPPORTED_START, SUPPORTED_END)) or not isinstance(facilities, list):
             continue
-        for facility in facilities:
+        named = named_facilities(facilities, frames.facilities)  # LLM은 ID 대신 설비명을 쓰기도 한다
+        for facility in () if isinstance(named, ToolError) else named:
             span = frames.facility_periods.get(facility)
-            if span and _outside(requested, span):
+            if span and facility in filters and _outside(requested, span):
                 return _span_sentence(f"{facility} 데이터", *span)
     return None
 
