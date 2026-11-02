@@ -69,7 +69,9 @@ def assemble(executed: Sequence[ExecutedCall], judgement: Judgement, frames: Fra
     analysis_figures, analysis = contribution_figures(executed, offsets, frames)
     figures += analysis_figures
     evidence = tuple(e.to_dict() for r in tool_results for e in r.evidence)
-    return Assembled(judgement.status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats, analysis)
+    # 기여를 다 나누지 못하면 answered를 partial로 낮추기만 한다(DEC-20261031-01 결정 6)
+    status = "partial" if analysis and analysis.reason and judgement.status == "answered" else judgement.status
+    return Assembled(status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats, analysis)
 
 
 def call_figures(result: ToolResult, offset: int) -> list[Figure]:

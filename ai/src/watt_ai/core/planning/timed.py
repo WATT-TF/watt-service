@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Sequence
 
-from .base import Plan, Planner, ToolFeedback
+from .base import FollowUpPlanner, Plan, Planner, RankedCall, ToolFeedback
 
 
 class TimedPlanner:
@@ -17,6 +17,16 @@ class TimedPlanner:
         started = self._clock()
         try:
             return self._inner.plan(question, feedback)
+        finally:
+            self._elapsed = (self._elapsed or 0.0) + self._clock() - started
+
+    def follow_up(self, question: str, ranked: Sequence[RankedCall], feedback: Sequence[ToolFeedback] = ()) -> Plan:
+        """감싼 계획기가 후속 계획을 못 내면 빈 계획이다."""
+        if not isinstance(self._inner, FollowUpPlanner):
+            return Plan((), "llm")
+        started = self._clock()
+        try:
+            return self._inner.follow_up(question, ranked, feedback)
         finally:
             self._elapsed = (self._elapsed or 0.0) + self._clock() - started
 
