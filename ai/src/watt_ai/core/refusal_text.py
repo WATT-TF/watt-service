@@ -16,7 +16,7 @@ from watt_data.query.availability import supported_span
 from watt_data.query.common import ToolError, ToolResult
 from watt_data.query.frames import Frames
 from watt_data.query.records import Refusal
-from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START, parse_period
+from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START, named_facilities, parse_period
 
 from .execution import ExecutedCall
 from .summary_format import korean_date
@@ -89,7 +89,8 @@ def _facility_sentence(executed: Sequence[ExecutedCall], frames: Frames) -> str 
         requested, facilities = _requested(item), item.call.args.get("facility_ids")
         if _outside(requested, (SUPPORTED_START, SUPPORTED_END)) or not isinstance(facilities, list):
             continue
-        for facility in facilities:
+        named = named_facilities(facilities, frames.facilities)  # LLM은 ID 대신 설비명을 쓰기도 한다
+        for facility in () if isinstance(named, ToolError) else named:
             span = frames.facility_periods.get(facility)
             if span and _outside(requested, span):
                 return _span_sentence(f"{facility} 데이터", *span)
