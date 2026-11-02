@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import uuid
 from datetime import UTC, datetime
@@ -239,7 +240,12 @@ def main() -> int:
             handle.flush()
             os.fsync(handle.fileno())
         _publish_no_replace(Path(temp_name), report_path)
-        report_path.with_suffix(".run.jsonl").write_bytes(run_log)  # 제출 로그와 같은 형식(리포트 해시에는 넣지 않는다)
+        try:
+            report_path.with_suffix(".run.jsonl").write_bytes(
+                run_log
+            )  # 제출 로그와 같은 형식(리포트 해시에 넣지 않는다)
+        except OSError as exc:
+            print(f"cannot write run log: {exc}", file=sys.stderr)
     except FileExistsError:
         return 4
     finally:

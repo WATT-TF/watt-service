@@ -117,3 +117,12 @@ def test_malformed_answer_for_log_keeps_exit_code(monkeypatch, tmp_path, capfdbi
     assert main(monkeypatch, tmp_path, lambda q, text: {"query_id": "q-1", "status": "answered"}) == 0
     assert (tmp_path / "out" / "q-1.json").exists()
     assert json.loads(capfdbinary.readouterr().err.decode("utf-8"))["error_code"] == "log_write_failed"
+
+
+def test_unexpected_log_error_keeps_exit_code(monkeypatch, tmp_path, capfdbinary):
+    def broken(output, record):
+        raise RecursionError("합성 중첩")
+
+    monkeypatch.setattr(cli, "append_record", broken)
+    assert main(monkeypatch, tmp_path, lambda q, text: dict(ANSWER)) == 0
+    assert json.loads(capfdbinary.readouterr().err.decode("utf-8"))["error_code"] == "log_write_failed"

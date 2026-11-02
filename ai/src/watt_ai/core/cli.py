@@ -103,7 +103,7 @@ def write_log(output: Path, outcome: RunOutcome) -> None:
     """기록 실패는 답·종료 코드를 바꾸지 않고 stderr에 한 줄만 남긴다. 실패 경로의 stderr 마지막 줄은 그대로 오류 JSON이다."""
     try:
         append_record(output, build_record(outcome, datetime.now(UTC)))
-    except (OSError, LookupError, TypeError, ValueError) as exc:
+    except Exception as exc:  # 로그 때문에 이미 낸 답이 실패로 바뀌면 안 된다
         emit_error("log_write_failed", str(exc), outcome.query_id, None, 0)
 
 
