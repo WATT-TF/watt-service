@@ -49,7 +49,7 @@ function KpiCard({ kpi, comparisons, kind }) {
   return (
     <div className={`rv-kpi${kpi.key === "alerts" ? " rv-kpi--warn" : ""}`}>
       <div className="rv-kpi__head">
-        <span className="rv-kpi__icon"><Icon size={20} aria-hidden="true" /></span>
+        <span className="rv-kpi__icon"><Icon size={16} aria-hidden="true" /></span>
         <span><b>{both ? `${kpi.label} / ${kpi.secondary.label}` : kpi.label}</b>{kpi.label_note && <small>{kpi.label_note}</small>}</span>
       </div>
       {both
@@ -106,10 +106,10 @@ export default function Report() {
           <div className="rv-head__side">
             {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
             <div className="rv-actions">
-              <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={() => navigate(`/reports/${encodeURIComponent(d.id)}/basis`)}><FileText size={18} aria-hidden="true" />계산 · 검증 근거</button>
-              <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={18} aria-hidden="true" />브라우저 인쇄</button>
-              <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={18} aria-hidden="true" />PDF 내려받기</button>
-              <button type="button" className="h-btn h-btn--plain" disabled><FileX2 size={18} aria-hidden="true" />한글(HWPX) 추후 제공</button>
+              <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={() => navigate(`/reports/${encodeURIComponent(d.id)}/basis`)}><FileText size={16} aria-hidden="true" />계산 · 검증 근거</button>
+              <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />브라우저 인쇄</button>
+              <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
+              <button type="button" className="h-btn h-btn--plain" disabled><FileX2 size={16} aria-hidden="true" />한글(HWPX) 추후 제공</button>
             </div>
             {pdfError && <span className="r-status r-status--warn" role="alert">{pdfError}</span>}
           </div>
@@ -135,7 +135,7 @@ export default function Report() {
         </section>
       )}
 
-      {d && !v1 && <p className="w-info" role="status"><Info size={18} aria-hidden="true" />이전 보고서 형식(#78 월간)이라 이 화면에서 본문을 그리지 않아요. 새로 만든 보고서부터 보여요.</p>}
+      {d && !v1 && <p className="w-info" role="status"><Info size={16} aria-hidden="true" />이전 보고서 형식(#78 월간)이라 이 화면에서 본문을 그리지 않아요. 새로 만든 보고서부터 보여요.</p>}
     </div>
   );
 }

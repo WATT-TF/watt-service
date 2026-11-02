@@ -5,21 +5,24 @@ import { lastCompleteMonth, monthGrid, periodLabel, recentDays } from "../lib/da
 import { useDismiss } from "../lib/hooks.js";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+const NO_PERIOD = { start: null, end: null };
+const monthOf = (day) => ({ y: Number(day.slice(0, 4)), m: Number(day.slice(5, 7)) });
 
 // 조회 조건 · 기간. 빠른 선택은 공개 상한(자료 기준) 기준이다. 상한 뒤·데이터 하한 앞 날짜는 고를 수 없다.
-export default function PeriodPicker({ value, min, max, onApply }) {
+// value 가 null 이면 미지정(메인). trigger({ open, toggle }) 를 주면 기본 버튼 대신 그것을 그린다.
+export default function PeriodPicker({ value, min, max, onApply, trigger }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useState(value ?? NO_PERIOD);
   const [quick, setQuick] = useState(null);
-  const [view, setView] = useState(() => ({ y: Number(value.end.slice(0, 4)), m: Number(value.end.slice(5, 7)) }));
+  const [view, setView] = useState(() => monthOf(value?.end ?? max));
   const box = useRef(null);
   useDismiss(box, open, () => setOpen(false));
 
   function toggleOpen() {
     if (!open) {
-      setDraft(value);
+      setDraft(value ?? NO_PERIOD);
       setQuick(null);
-      setView({ y: Number(value.end.slice(0, 4)), m: Number(value.end.slice(5, 7)) });
+      setView(monthOf(value?.end ?? max));
     }
     setOpen(!open);
   }
@@ -29,7 +32,7 @@ export default function PeriodPicker({ value, min, max, onApply }) {
     if (key === "custom") { setDraft({ start: draft.start, end: null }); return; }
     const next = key === "week" ? recentDays(max, 7, min) : lastCompleteMonth(max, min);
     setDraft(next);
-    setView({ y: Number(next.end.slice(0, 4)), m: Number(next.end.slice(5, 7)) });
+    setView(monthOf(next.end));
   }
 
   function pickDay(day) {
@@ -47,11 +50,13 @@ export default function PeriodPicker({ value, min, max, onApply }) {
 
   return (
     <div className="h-pop" ref={box}>
-      <button type="button" className={`h-select h-select--date${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggleOpen}>
-        <CalendarDays size={18} aria-hidden="true" className="h-icon-accent" />
-        <span>{periodLabel(value)}</span>
-        {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-      </button>
+      {trigger ? trigger({ open, toggle: toggleOpen }) : (
+        <button type="button" className={`h-select h-select--date${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggleOpen}>
+          <CalendarDays size={16} aria-hidden="true" className="h-icon-accent" />
+          <span>{periodLabel(value)}</span>
+          {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+        </button>
+      )}
       {open && (
         <div className="h-panel h-panel--date" role="dialog" aria-label="조회 기간">
           <p className="h-panel__title">조회 기간</p>
@@ -69,9 +74,9 @@ export default function PeriodPicker({ value, min, max, onApply }) {
           </div>
           <div className="h-cal">
             <div className="h-cal__head">
-              <button type="button" className="h-iconbtn" aria-label="이전 달" disabled={!canPrev} onClick={() => step(-1)}><ChevronLeft size={18} /></button>
+              <button type="button" className="h-iconbtn" aria-label="이전 달" disabled={!canPrev} onClick={() => step(-1)}><ChevronLeft size={16} /></button>
               <strong>{view.y}년 {view.m}월</strong>
-              <button type="button" className="h-iconbtn" aria-label="다음 달" disabled={!canNext} onClick={() => step(1)}><ChevronRight size={18} /></button>
+              <button type="button" className="h-iconbtn" aria-label="다음 달" disabled={!canNext} onClick={() => step(1)}><ChevronRight size={16} /></button>
             </div>
             <div className="h-cal__grid" role="grid">
               {WEEK.map((w) => <span key={w} className="h-cal__dow" role="columnheader">{w}</span>)}

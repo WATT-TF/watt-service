@@ -33,7 +33,7 @@ export default function FacilityPicker({ list, selected, onApply }) {
     <div className="h-pop" ref={box}>
       <button type="button" className={`h-select${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={toggleOpen}>
         <span>{label}</span>
-        {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+        {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
       </button>
       {open && (
         <div className="h-panel h-panel--fac" role="dialog" aria-label="설비 선택">

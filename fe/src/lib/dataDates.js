@@ -54,17 +54,33 @@ export function periodLabel({ start, end }) {
   return start.slice(0, 4) === end.slice(0, 4) ? `${s}–${end.slice(5).replace("-", ".")}` : `${s}–${end.replaceAll("-", ".")}`;
 }
 
-// SMP 시간 열은 구간이 끝나는 시각(README 37행: "07시" = 06:00~07:00).
-// [19] → "19시(18:00~19:00)", [2,3,4,5,6] → "02~06시(01:00~06:00)". 떨어진 시각은 쉼표로 잇는다.
-export function settleHoursLabel(hours = []) {
-  const sorted = [...new Set(hours)].sort((a, b) => a - b);
+// 메인 조회 조건 칩: "2026-10-01 – 10-31"(같은 해) / "2025-12-29 – 2026-01-04" / 하루면 그날만
+export function periodDashLabel({ start, end }) {
+  if (start === end) return start;
+  return start.slice(0, 4) === end.slice(0, 4) ? `${start} – ${end.slice(5)}` : `${start} – ${end}`;
+}
+
+// 이어진 시각끼리 묶는다: [2,3,4,6] → [[2,4],[6,6]]
+function hourRuns(hours) {
   const runs = [];
-  for (const h of sorted) {
+  for (const h of [...new Set(hours)].sort((a, b) => a - b)) {
     const last = runs[runs.length - 1];
     if (last && h === last[1] + 1) last[1] = h;
     else runs.push([h, h]);
   }
-  return runs
+  return runs;
+}
+
+// SMP 시간 열은 구간이 끝나는 시각(README 37행: "07시" = 06:00~07:00).
+// [19] → "19시(18:00~19:00)", [2,3,4,5,6] → "02~06시(01:00~06:00)". 떨어진 시각은 쉼표로 잇는다.
+export function settleHoursLabel(hours = []) {
+  return hourRuns(hours)
     .map(([a, b]) => (a === b ? `${pad(a)}시(${pad(a - 1)}:00~${pad(a)}:00)` : `${pad(a)}~${pad(b)}시(${pad(a - 1)}:00~${pad(b)}:00)`))
     .join(", ");
+}
+
+// 메인 카드 칸 제목용 짧은 표기: [17] → "17시", [2,3,4,5,6] → "02~06시", [3,5] → "03·05시"
+export function settleHoursShort(hours = []) {
+  const runs = hourRuns(hours);
+  return runs.length ? `${runs.map(([a, b]) => (a === b ? pad(a) : `${pad(a)}~${pad(b)}`)).join("·")}시` : "";
 }

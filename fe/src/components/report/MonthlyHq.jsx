@@ -9,7 +9,7 @@ function Card({ icon, label, value, note }) {
   const Glyph = icon;
   return (
     <div className="rm-card">
-      <span className="r-circle"><Glyph size={24} aria-hidden="true" /></span>
+      <span className="r-circle"><Glyph size={18} aria-hidden="true" /></span>
       <div><span>{label}</span><strong>{value?.display ?? "—"} <small>{value?.value == null ? "" : value.display_unit}</small></strong>{note && <em>{note}</em>}</div>
     </div>
   );
@@ -73,7 +73,7 @@ export default function MonthlyHq({ body, onAppendix }) {
         <section className="rw-box">
           <h3 className="rw-title">비교 기준 및 참고 사항</h3>
           <div className="rm-basis">
-            <Info size={22} aria-hidden="true" className="rw-accent" />
+            <Info size={18} aria-hidden="true" className="rw-accent" />
             <ul>
               <li>{commonN ? `전월 비교는 공통 설비 ${commonN}기 관측 합계 기준입니다.` : `비교는 동일 ${n}기 관측 합계 기준입니다.`}</li>
               <li>당월 {body.period.days}일·전월 {C.prev_month?.days ?? "—"}일(달력 일수)입니다.</li>
@@ -87,14 +87,14 @@ export default function MonthlyHq({ body, onAppendix }) {
           <h3 className="rw-title">확인사항</h3>
           <div className="rm-checks">
             <button type="button" onClick={onAppendix}>
-              <TriangleAlert size={22} aria-hidden="true" className="rw-warn" /><b>확인 요청</b>
+              <TriangleAlert size={18} aria-hidden="true" className="rw-warn" /><b>확인 요청</b>
               <span><strong>{lv["확인 요청"]}건</strong><small>{reqSub || "없음"}</small></span>
-              <ChevronRight size={18} aria-hidden="true" />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
             <button type="button" onClick={onAppendix}>
-              <Info size={22} aria-hidden="true" className="rw-accent" /><b>정보 알림</b>
+              <Info size={18} aria-hidden="true" className="rw-accent" /><b>정보 알림</b>
               <span><strong>{lv["정보"]}건</strong><small>{infoSub || "없음"}</small></span>
-              <ChevronRight size={18} aria-hidden="true" />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
           <p className="rw-muted">{c.note}</p>
@@ -103,13 +103,13 @@ export default function MonthlyHq({ body, onAppendix }) {
 
       <div className="rw-grid rm-grid--foot rm-grid--gap">
         <section className="rw-box rm-review">
-          <span className="rw-mini__icon"><FileText size={20} aria-hidden="true" /></span>
+          <span className="rw-mini__icon"><FileText size={16} aria-hidden="true" /></span>
           <b>결재 요청</b>
           <div className="rm-review__blank" aria-label="인쇄용 검토란(입력 불가)">인쇄용 검토란</div>
           <p className="rw-muted"><UserRound size={16} aria-hidden="true" className="rw-accent" /> 담당자 검토 전<br />{body.review_box.title.replace(/^.*?\(/, "(")}</p>
         </section>
         <section className="rw-box rm-notice">
-          <span className="rw-mini__icon"><Database size={20} aria-hidden="true" /></span>
+          <span className="rw-mini__icon"><Database size={16} aria-hidden="true" /></span>
           <div>
             <b>자료 출처 및 산출 근거</b>
             <ul>

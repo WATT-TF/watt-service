@@ -12,6 +12,13 @@ import { exportRuns } from "../lib/reportRun.js";
 const TABS = ["자료 출처", "계산내역", "검증결과", "출력이력"];
 const BASIS = { total: "총량", daily_mean: "일평균" };
 
+// 해시·고유 키 같은 긴 원문은 앞 12자만 보이고 전체는 펼쳐 본다(값은 본문 그대로).
+function Hash({ value }) {
+  if (!value) return "—";
+  if (value.length <= 16) return <span className="w-code">{value}</span>;
+  return <details className="w-more"><summary className="w-code">{value.slice(0, 12)}…</summary><span>{value}</span></details>;
+}
+
 function Sources({ body }) {
   const b = body.basis;
   const a = b.alerts;
@@ -24,7 +31,7 @@ function Sources({ body }) {
             <thead><tr><th>파일</th><th>쓰임</th><th>SHA-256</th></tr></thead>
             <tbody>
               {body.sources.files.map((f) => (
-                <tr key={f.file}><td>{f.file}</td><td>{f.use}</td><td className="rb-hash">{b.calc_files[f.file] ?? "—"}</td></tr>
+                <tr key={f.file}><td>{f.file}</td><td>{f.use}</td><td className="rb-hash"><Hash value={b.calc_files[f.file]} /></td></tr>
               ))}
             </tbody>
           </table>
@@ -40,7 +47,7 @@ function Sources({ body }) {
           <dt>알림 근거</dt><dd>{a.source === "replay" ? `리플레이 세대 ${a.replay_generation ?? "—"}` : `적재 ${a.load_id ?? "—"}`} · 규칙 {a.rule_version}</dd>
           <dt>외부 데이터</dt><dd>{a.external_data ? "사용" : "사용 안 함"}</dd>
           <dt>판</dt><dd>계산 {b.versions.calc} · 알림 규칙 {b.versions.alert_rule} · 본문 {b.versions.body_schema} · 템플릿 {b.versions.template}</dd>
-          <dt>고유 키</dt><dd className="rb-hash">{b.report_key}</dd>
+          <dt>고유 키</dt><dd className="rb-hash"><Hash value={b.report_key} /></dd>
         </dl>
       </section>
     </div>
@@ -105,7 +112,7 @@ function Calc({ body }) {
 }
 
 function Exports({ events }) {
-  if (events.error?.code === "not_implemented") return <p className="w-info"><Info size={18} aria-hidden="true" />출력 이력은 실행 기록 API(be)가 생기면 보여요.</p>;
+  if (events.error?.code === "not_implemented") return <p className="w-info"><Info size={16} aria-hidden="true" />출력 이력은 실행 기록 API(be)가 생기면 보여요.</p>;
   if (events.status === "loading") return <p className="w-loading">불러오는 중이에요.</p>;
   if (events.status === "error") return <p className="w-loading" role="alert">출력 이력을 불러오지 못했어요.</p>;
   // 출력 완료와 출력 실패를 함께 보인다(실패를 숨기지 않음). 자동 생성은 출력이 아니라 여기 들지 않는다.
@@ -162,7 +169,7 @@ export default function ReportBasis() {
           </div>
         </header>
       )}
-      {d && !v1 && <p className="w-info"><Info size={18} aria-hidden="true" />이전 보고서 형식이라 계산·검증 근거가 없어요.</p>}
+      {d && !v1 && <p className="w-info"><Info size={16} aria-hidden="true" />이전 보고서 형식이라 계산·검증 근거가 없어요.</p>}
       {d && v1 && (
         <section className="w-card rv-body">
           {events.error?.code === "not_implemented" && (

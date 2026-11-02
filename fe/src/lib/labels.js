@@ -66,6 +66,15 @@ export function formatRaw(value) {
   return Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 20 });
 }
 
+// 답변 수치 표시(팀 규칙: 소수점 3자리). 정수는 그대로, 소수는 3자리로 맞춘다. 원본 값은 바꾸지 않고
+// 화면 글자만 바꾸므로 원본은 title 등으로 함께 보인다(formatRaw).
+export function formatFigure(value) {
+  if (value == null) return "–";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return Number.isInteger(n) ? n.toLocaleString("ko-KR") : n.toLocaleString("ko-KR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+}
+
 // "2025-02-01" → "2025.02.01"
 export function formatDate(iso) {
   return iso ? String(iso).slice(0, 10).replaceAll("-", ".") : "";

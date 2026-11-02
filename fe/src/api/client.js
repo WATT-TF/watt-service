@@ -62,12 +62,14 @@ export async function request(method, path, { body, signal, query } = {}) {
 }
 
 // 질문(Q1). /api/queries 가 아직 없으면(404·405) /api/ask 로 보낸다(handoff B-14).
-// scope 는 d_search·answer 에서 한 질문만: { facility_ids, period: { start, end } }. /api/ask 는 scope 를 무시한다.
+// scope 는 한 질문만: { facility_ids, period: { start, end } }. 메인은 설비만·기간만 보낼 수 있어서 기간이 없으면 period 를 뺀다
+// (be QueryScope: facility_ids 비우면 전체 설비, period 는 선택). /api/ask 는 scope 를 무시한다.
 export async function ask(question, queryId, scope, signal, references) {
+  const period = scope?.start && scope?.end ? { period: { start: scope.start, end: scope.end } } : {};
   const body = {
     question,
     ...(queryId ? { query_id: queryId } : {}),
-    ...(scope && !references?.length ? { scope: { facility_ids: scope.facilityIds, period: { start: scope.start, end: scope.end } } } : {}),
+    ...(scope && !references?.length ? { scope: { facility_ids: scope.facilityIds, ...period } } : {}),
     ...(references?.length ? { references } : {}), // 최대 3건, scope 와 함께 보내면 422(be queries.py)
   };
   try {

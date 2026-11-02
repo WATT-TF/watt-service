@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, ChevronRight, CircleAlert, Database, Info } from "lucide-react";
+import { CalendarDays, ChevronRight, Info } from "lucide-react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK, getAlarmSummary, listAlarms } from "../api/queries.js";
@@ -22,16 +22,6 @@ function readQuery(p) {
   };
 }
 const toParams = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => v && !(k === "page" && v === 1)).map(([k, v]) => [k, String(v)]));
-
-function Tile({ icon, tone, title, value, unit, sub }) {
-  const Icon = icon;
-  return (
-    <div className="w-tile">
-      <span className={`w-tile__icon${tone ? ` w-tile__icon--${tone}` : ""}`}><Icon size={24} aria-hidden="true" /></span>
-      <div><span>{title}</span><strong>{value} {unit && <small>{unit}</small>}</strong>{sub && <em>{sub}</em>}</div>
-    </div>
-  );
-}
 
 // ⑧ 알림 조회. 제공 데이터 점검 결과이며 원인은 판정하지 않는다. 처리 상태·담당자·읽음은 없다(be 1차 범위).
 // 유형 목록은 적재에서 읽고(A1 전체 요약), 외부 API 대조 알림은 빼고 보낸다(lib/alarms.js).
@@ -65,38 +55,33 @@ export default function AlarmsList() {
         <p>제공 데이터 점검 결과 · 원인 미확인</p>
       </header>
 
-      <div className="w-tiles">
-        <Tile icon={BarChart3} title="전체" value={empty ? 0 : dash(s?.total)} unit="건" />
-        <Tile icon={CircleAlert} tone="partial" title="확인 요청" value={empty ? 0 : dash(s ? s.by_level["확인 요청"] ?? 0 : null)} unit="건" />
-        <Tile icon={Info} tone="neutral" title="정보" value={empty ? 0 : dash(s ? s.by_level["정보"] ?? 0 : null)} unit="건" sub="확인이 필요한 건수가 아닙니다" />
-        <Tile icon={Database} title="알림 많은 설비" value={s?.top_facility ? s.top_facility.facility_id : "—"}
-          unit={s?.top_facility ? `${s.top_facility.count}건` : null} sub="건수 순이며 성능 평가가 아닙니다" />
-      </div>
-      {loadError && <p className="w-info w-info--warn" role="alert"><Info size={20} aria-hidden="true" /> 알림 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다. <button type="button" className="h-link" onClick={() => { catalog.reload(); summary.reload(); }}>다시 불러오기</button></p>}
-
-      {types && types.length > 0 && (
-        <section className="w-card">
-          <div className="w-card__title"><h2>알림 유형별 현황</h2></div>
-          <div className="al-types">
-            {types.map((t) => (
-              <button key={t} type="button" className={`al-type${pickType === t ? " is-on" : ""}`} aria-pressed={pickType === t}
-                onClick={() => apply({ type: pickType === t ? "" : t })}>
-                <span>{typeLabel(t)}</span><strong>{dash(s?.by_type?.[t] ?? (s ? 0 : null))}<small>건</small></strong>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      <section className="w-card w-stats-card" aria-label="알림 요약">
+        <dl className="w-stats">
+          <div><dt>전체</dt><dd>{empty ? 0 : dash(s?.total)}<small>건</small></dd></div>
+          <div><dt>확인 요청</dt><dd>{empty ? 0 : dash(s ? s.by_level["확인 요청"] ?? 0 : null)}<small>건</small></dd></div>
+          <div><dt>정보</dt><dd>{empty ? 0 : dash(s ? s.by_level["정보"] ?? 0 : null)}<small>건</small></dd><em>확인이 필요한 건수가 아닙니다</em></div>
+          <div><dt>알림 많은 설비</dt><dd>{s?.top_facility ? s.top_facility.facility_id : "—"}{s?.top_facility && <small>{s.top_facility.count}건</small>}</dd><em>건수 순이며 성능 평가가 아닙니다</em></div>
+        </dl>
+      </section>
+      {loadError && <p className="w-info w-info--warn" role="alert"><Info size={16} aria-hidden="true" /> 알림 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다. <button type="button" className="h-link" onClick={() => { catalog.reload(); summary.reload(); }}>다시 불러오기</button></p>}
 
       <section className="w-card">
-        <div className="w-filters">
-          <label className="w-fgroup">
+        {types && types.length > 0 && (
+          <div className="w-fgroup al-typerow">
             <span>알림 유형</span>
-            <select className="w-select" value={pickType} onChange={(e) => apply({ type: e.target.value })} disabled={!ready}>
-              <option value="">전체</option>
-              {(types ?? []).map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
-            </select>
-          </label>
+            <div className="w-seg">
+              <button type="button" className={`w-seg__btn${pickType ? "" : " is-on"}`} aria-pressed={!pickType} onClick={() => apply({ type: "" })}>
+                전체 <b>{dash(s?.total)}</b>
+              </button>
+              {types.map((t) => (
+                <button key={t} type="button" className={`w-seg__btn${pickType === t ? " is-on" : ""}`} aria-pressed={pickType === t} onClick={() => apply({ type: pickType === t ? "" : t })}>
+                  {typeLabel(t)} <b>{dash(s?.by_type?.[t] ?? (s ? 0 : null))}</b>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="w-filters">
           <label className="w-fgroup">
             <span>알림 레벨</span>
             <select className="w-select" value={query.level} onChange={(e) => apply({ level: e.target.value })}>
@@ -113,7 +98,7 @@ export default function AlarmsList() {
           </label>
           <div className="w-fgroup w-fgroup--grow">
             <span>발생 기간</span>
-            <label className="w-daterange"><CalendarDays size={18} aria-hidden="true" />
+            <label className="w-daterange"><CalendarDays size={16} aria-hidden="true" />
               <input type="date" aria-label="발생 기간 시작" value={query.start} max={basis.publicUntil} onChange={(e) => apply({ start: e.target.value })} />~
               <input type="date" aria-label="발생 기간 끝" value={query.end} max={basis.publicUntil} onChange={(e) => apply({ end: e.target.value })} />
             </label>
@@ -141,30 +126,20 @@ export default function AlarmsList() {
               <span role="cell" className="w-num">{periodText(a.period)}{!a.end_confirmed && <em className="al-ongoing">진행 중(다음 날 미공개)</em>}</span>
               <span role="cell" className="w-num">{a.affected_days == null ? "—" : `${formatRaw(a.affected_days)}일`}</span>
               <span role="cell"><LevelChip level={a.level} /></span>
-              <span role="cell" className="al-more">상세보기 <ChevronRight size={16} aria-hidden="true" /></span>
+              <span role="cell" className="al-more">상세 <ChevronRight size={14} aria-hidden="true" /></span>
             </button>
           ))}
         </div>
         {list.data && items.length > 0 && <div className="w-tablefoot"><span className="h-muted">총 {list.data.total}건</span><WPager page={query.page} total={list.data.total} onPage={(page) => setParams(toParams({ ...query, page }))} /></div>}
       </section>
 
-      <section className="w-card al-notes">
-        <div>
-          <p className="w-sub"><Info size={18} aria-hidden="true" /> 알림 관련 안내</p>
-          <ul>
-            <li>알림 건수와 영향 일수는 다릅니다.</li>
-            <li>행이 없는 날을 0으로 채우지 않습니다.</li>
-            <li>원인은 제공 데이터로 판정하지 않습니다.</li>
-          </ul>
-        </div>
-        <div>
-          <p className="w-sub"><Info size={18} aria-hidden="true" /> 화면 표시 기준</p>
-          <ul>
-            <li>제공 데이터 점검 결과만 보입니다. 외부 API 대조 알림은 표시하지 않습니다.</li>
-            <li>{basis.replay ? "리플레이 알림은 be 연결 뒤 제공됩니다. 지금은 고정 근거 기준입니다." : "일반 모드: 근거 생성 시각 기준 · 리플레이 알림은 연결 후 제공"}</li>
-          </ul>
-        </div>
-      </section>
+      <ul className="al-notes" aria-label="알림 안내">
+        <li>알림 건수와 영향 일수는 다릅니다.</li>
+        <li>행이 없는 날을 0으로 채우지 않습니다.</li>
+        <li>원인은 제공 데이터로 판정하지 않습니다.</li>
+        <li>제공 데이터 점검 결과만 보입니다. 외부 API 대조 알림은 표시하지 않습니다.</li>
+        <li>{basis.replay ? "리플레이 알림은 be 연결 뒤 제공됩니다. 지금은 고정 근거 기준입니다." : "일반 모드: 근거 생성 시각 기준 · 리플레이 알림은 연결 후 제공"}</li>
+      </ul>
     </div>
   );
 }
