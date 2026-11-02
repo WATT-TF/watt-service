@@ -1056,6 +1056,10 @@
   },
   "checks": {
     "note": "각 항목은 서로 겹칠 수 있어 합산하지 않습니다.",
+    "records": {
+      "recorded": 179,
+      "expected": 180
+    },
     "alerts": {
       "by_level": {
         "확인 요청": 1,

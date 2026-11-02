@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from watt_ai.core.planning.scope_vocab import UNSUPPORTED_ITEMS as SCOPE_UNSUPPORTED_ITEMS
+
 from .vocab import Vocabulary
 
 # get_weather (metric, aggregation, 표현)
@@ -106,26 +108,7 @@ CONDITIONAL_TARGET: tuple[tuple[str, str, str], ...] = (
 )
 
 # 제공 데이터에 없는 항목 (refuse: item_not_in_data)
-UNSUPPORTED_ITEMS: tuple[str, ...] = (
-    "인버터 효율",
-    "인버터 고장 이력",
-    "설비 고장 횟수",
-    "패널 표면 온도",
-    "모듈 오염도",
-    "REC 가격",
-    "REC 수익",
-    "실제 정산 금액",
-    "유지보수 비용",
-    "송전 손실률",
-    "탄소 감축량",
-    "미세먼지 농도",
-    "풍력 발전량",
-    "제주 SMP",
-    "전력 수요량",
-    "출력 제한 횟수",
-    "모듈 교체 일정",
-    "운영 인력 현황",
-)
+UNSUPPORTED_ITEMS = SCOPE_UNSUPPORTED_ITEMS  # 범위 밖 어휘 한 곳(core.planning.scope_vocab)
 
 
 def check_lexicon(vocab: Vocabulary) -> list[str]:

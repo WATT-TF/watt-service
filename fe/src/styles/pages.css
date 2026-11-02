@@ -50,8 +50,6 @@
 .answer-sec { display: grid; gap: var(--poc-space-3); }
 .doc-foot { display: grid; gap: var(--poc-space-1); padding-top: var(--poc-space-3); border-top: 1px solid var(--poc-line); font-size: var(--poc-caption-size); color: var(--poc-ink-muted); }
 .collapse-bar { display: flex; flex-direction: row; align-items: center; gap: var(--poc-space-4); }
-.report__sec { display: grid; gap: var(--poc-space-3); }
-.report__total td { font-weight: 700; background: var(--poc-surface-sunken); }
 
 /* 검증 로그 */
 .page--wide { max-width: 1200px; }

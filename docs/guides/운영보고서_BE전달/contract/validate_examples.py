@@ -122,6 +122,15 @@ def check(body) -> list[str]:
         a["level"] == "정보" for a in items
     ):
         errs.append("알림 등급별 수 ≠ 알림 목록")
+    rec = body["checks"]["records"]
+    if rec["recorded"] != sum(r["days_recorded"] for r in body["facility_table"]) or rec["expected"] != sum(
+        r["days_expected"] for r in body["facility_table"]
+    ):
+        errs.append("기록 설비·일(checks.records) ≠ 설비별 기록일수 합")
+    if rec["expected"] - rec["recorded"] != body["checks"]["missing_rows"]["facility_days"]:
+        errs.append("기대 − 기록 설비·일 ≠ 행 누락 설비·일")
+    if body["checks"]["zero_records"]["facility_days"] > rec["recorded"]:
+        errs.append("0 기록 설비·일 > 기록 설비·일(0 기록은 기록에 포함)")
     if kpi(body, "alerts")["value"]["value"] != lv["확인 요청"]:
         errs.append("KPI 확인 요청 ≠ 알림 목록")
     if body["kind"] == "weekly":
@@ -149,8 +158,13 @@ def check(body) -> list[str]:
             errs.append("13개월 추이 마지막 달 ≠ 당월")
         sc = body["settlement_change"]
         r = {k: sc["ratios"][k]["value"] for k in ("settlement", "generation", "unit_price")}
-        # 전월을 비교할 수 없으면(데이터 첫 달 등) 비율은 "비교 불가"(값 없음)라 산술 관계를 대조하지 않는다
-        if None not in r.values() and abs(r["settlement"] - r["generation"] * r["unit_price"]) > 1e-9:
+        pm_ok = next(c for c in body["comparisons"] if c["key"] == "prev_month")["available"]
+        if None in r.values():  # 전월 자료가 없는 달(첫 달 등)은 비율을 모두 비우고 사유를 둔다
+            if pm_ok or any(v is not None for v in r.values()):
+                errs.append("추정 정산액 비율이 비었는데 전월 비교가 가능하거나 일부만 비었음")
+        elif not pm_ok:
+            errs.append("전월 비교 불가인데 추정 정산액 비율이 있음")
+        elif abs(r["settlement"] - r["generation"] * r["unit_price"]) > 1e-9:
             errs.append("추정 정산액 비 ≠ 발전량 비 × 추정 정산단가 비")
         cur = next(x for x in sc["rows"] if x["key"] == "current")
         price = cur["unit_price"]["value"]

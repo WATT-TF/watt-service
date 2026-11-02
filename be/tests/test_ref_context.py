@@ -23,7 +23,20 @@ def test_line_format():
 
 
 def test_from_alert():
-    assert from_alert(ALERT) == RefContext("알림 발전량 0 기록", ("XA-PV01",), "2025-01-05", "2025-01-07")
+    # 유형 이름은 넣지 않고, 지표 없이 물을 때만 지표 이름을 붙인다
+    assert from_alert(ALERT) == RefContext("알림 발전량", ("XA-PV01",), "2025-01-05", "2025-01-07")
+    assert from_alert(ALERT, "이 기간 왜 떨어졌는지 확인해줘").label == "알림 발전량"
+
+
+def test_from_alert_keeps_metric_named_in_question():
+    # 줄의 "발전량"이 질문의 다른 지표를 덮어쓰지 않게(규칙 해석기는 지표 표의 첫 줄인 발전량을 먼저 잡는다)
+    for question in ("이 기간 이용률 알려줘", "이 기간 추정 정산액 알려줘", "이 기간 smp 평균"):
+        assert from_alert(ALERT, question).label == "알림", question
+    # 발전량을 물으면 그대로 붙인다(빼면 확장 계획기가 "발전량이 왜 떨어졌는지"를 거부했다, 11/02 Mistral 실측)
+    assert from_alert(ALERT, "발전량이 왜 떨어졌는지 알려줘").label == "알림 발전량"
+    alarm_scrap = doc(category="alarm", body=ALERT)
+    assert from_document(alarm_scrap, question="이용률 알려줘").label == "스크랩(알림)"
+    assert from_document(alarm_scrap, question="왜 떨어졌어?").label == "스크랩(알림) 발전량"
 
 
 def test_question_scrap_uses_figures_not_title():
@@ -70,7 +83,7 @@ def test_question_scrap_takes_facilities_from_saved_scope():
 
 def test_alarm_scrap_and_other_documents():
     assert from_document(doc(category="alarm", body=ALERT)) == RefContext(
-        "스크랩(알림) 발전량 0 기록", ("XA-PV01",), "2025-01-05", "2025-01-07"
+        "스크랩(알림) 발전량", ("XA-PV01",), "2025-01-05", "2025-01-07"
     )
     smp = doc(category="smp", format="report", source={"start": "2025-03-01", "end": "2025-03-31"})
     assert from_document(smp) == RefContext("보고서", (), "2025-03-01", "2025-03-31")
@@ -116,7 +129,7 @@ def test_agent_question_uses_contexts_by_position():
     )
     text = agent_question(body, {0: from_alert(ALERT)})
     assert text.splitlines() == [
-        "[참고] 알림 발전량 0 기록 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
+        "[참고] 알림 발전량 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
         "[참고] 스크랩 doc_9",  # 원본을 못 읽은 문서는 ID 만
         "합성 질의",
     ]

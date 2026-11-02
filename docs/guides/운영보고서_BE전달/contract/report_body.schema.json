@@ -311,9 +311,14 @@
     },
     "checks": {
       "type": "object", "additionalProperties": false,
-      "required": ["note", "alerts", "missing_rows", "zero_records", "low_days", "low_efficiency", "capacity_changes"],
+      "required": ["note", "records", "alerts", "missing_rows", "zero_records", "low_days", "low_efficiency", "capacity_changes"],
       "properties": {
         "note": {"const": "각 항목은 서로 겹칠 수 있어 합산하지 않습니다."},
+        "records": {
+          "type": "object", "additionalProperties": false, "required": ["recorded", "expected"],
+          "description": "기간 안 발전량 기록 현황(설비·일, data가 계산하고 화면은 표시만). recorded = 중복을 제거한 유효 설비×날짜 행 수(발전량 0 행 포함). expected = 대상 설비마다 기간 안에서 첫 기록일 이후 날짜 수의 합(첫 기록 전 날짜는 넣지 않음). 누락 = expected − recorded = missing_rows.facility_days(행이 없는 기대 설비·일, 보간하지 않음). 0 기록 = zero_records.facility_days(recorded 에 포함). 기간 중 용량 변경은 셈에 영향 없음. 대상 설비인데 기간 내내 행이 없으면 그 날짜는 모두 누락. facility_table 의 days_recorded·days_expected 합과 같다. 화면 ②·⑥ '기록 설비·일 n / m'",
+          "properties": {"recorded": {"type": "integer", "minimum": 0}, "expected": {"type": "integer", "minimum": 0}}
+        },
         "alerts": {
           "type": "object", "additionalProperties": false, "required": ["by_level", "items"],
           "properties": {

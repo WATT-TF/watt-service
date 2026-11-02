@@ -162,6 +162,20 @@ bash $D/run_pg16_check.sh infra/db/app_schema.sql infra/db/app_privilege_check.s
   - 값이 없으면 `value: null` + `display`("—"·"관측 전"·"결측"·"미제공"·"비교 불가") + `reason`.
 - **비교:** `comparisons[]`가 기간·일수·가능 여부·사유·공통 설비를 가진다. KPI 비교는 `current`(비교에 쓴 이번 값)와 `facility_basis`(all·common)를 함께 둔다. 2026-04 이후 전년 비교는 공통 설비 기준이다(예시 4번).
 - **알림:** `checks.alerts.items[].type`에 `SOURCE_MISMATCH`가 들어오면 스키마가 거부한다. `basis.alerts.external_data`는 `false` 고정이다.
+- **기록 현황(11/02 보완):** `checks.records` = `{recorded, expected}`(설비·일). 화면 ②·⑥의 "기록 설비·일 41 / 42"용이며, data가 계산하고 화면은 표시만 한다.
+
+  | 값 | 기준 |
+  |---|---|
+  | 기록 설비·일 `recorded` | 중복을 제거한 유효 설비×날짜 행 수(발전량 0 행 포함) |
+  | 기대 설비·일 `expected` | 대상 설비마다 기간 안에서 첫 기록일 이후 날짜 수의 합 |
+  | 누락 설비·일 | 기대 중 행이 없는 수 = `expected − recorded` = `missing_rows.facility_days`(보간하지 않음) |
+  | 0 기록 설비·일 | 행은 있고 발전량이 0인 수 = `zero_records.facility_days`(`recorded`에 포함) |
+
+  - 신규 설비의 첫 기록 전 날짜는 기대에 넣지 않는다(예: BR-PV06·07은 2026-04-01부터).
+  - 기간 중 용량 변경은 셈에 영향이 없다(용량은 `capacity`·`capacity_record_date`가 따로 맡는다).
+  - 대상 설비인데 기간 내내 행이 없으면 그 날짜는 모두 누락이다.
+  - `facility_table`의 `days_recorded`·`days_expected` 합과 같다. 검증기는 설비별 합, `expected − recorded = 행 누락`, `0 기록 ≤ 기록`을 확인한다.
+- **첫 달 월간:** 전월 자료가 없으면 `settlement_change.ratios` 세 값은 모두 `value: null`(비교 불가 + 사유)이고 `relation_text`에 사유를 쓴다. 검증기는 전월 비교 가능 여부와 비율이 비었는지가 서로 맞는지 확인한다.
 - **한계:** caveat는 적용 조건을 판정해 해당하는 것만 넣는다(README 42행). 기상을 쓰지 않는 월간에는 `NO_WEATHER_2026`을 넣지 않는다.
 - **고정 문구:** 출처 문구(11 가이드라인 권장 문구)와 확인사항 안내("합산하지 않습니다")는 `const`로 고정했다.
 

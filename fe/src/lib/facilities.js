@@ -16,8 +16,6 @@ export const ALL_FACILITY_IDS = FACILITIES.map((f) => f.id);
 export const DATA_MIN = "2023-11-01";
 export const DATA_MAX = "2026-08-31";
 export const DEFAULT_PERIOD = { start: "2026-08-01", end: "2026-08-31" };
-export const MONTH_MIN = "2023-11";
-export const MONTH_MAX = "2026-08";
 
 export const DEFAULT_SCOPE = { facilityIds: ALL_FACILITY_IDS, ...DEFAULT_PERIOD };
 
