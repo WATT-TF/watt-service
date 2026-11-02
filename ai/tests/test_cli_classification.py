@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -24,23 +25,21 @@ def run_batch(tmp_path: Path, record: bytes) -> tuple[subprocess.CompletedProces
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env={k: v for k, v in os.environ.items() if not k.startswith("LLM_")},
     )
     return proc, output_path
 
 
-def test_in_scope_and_ambiguous_questions_are_not_implemented_without_output(tmp_path):
-    for question in ("2024년 발전량을 알려줘", "최근 발전량을 알려줘"):
-        record = json.dumps({"query_id": "inside-1", "question": question}, ensure_ascii=False).encode() + b"\n"
-        proc, output = run_batch(tmp_path, record)
-
-        assert proc.returncode == 3
-        assert json.loads(proc.stderr) == {
-            "error_code": "not_implemented",
-            "message": "해당 범위의 답변 기능이 아직 구현되지 않았습니다.",
-            "query_id": "inside-1",
-            "classification": "in_scope" if question.startswith("2024") else "ambiguous",
-        }
-        assert not output.exists()
+def test_question_without_period_has_no_calls_and_no_output(tmp_path, monkeypatch):
+    """기간을 읽을 수 없는 질문: LLM 미설정 → 규칙 예비 경로가 빈 계획 → 종료 코드 8(실패한 호출 없음)."""
+    record = (
+        json.dumps({"query_id": "inside-1", "question": "최근 발전량을 알려줘"}, ensure_ascii=False).encode() + b"\n"
+    )
+    proc, output = run_batch(tmp_path, record)
+    assert proc.returncode == 8
+    error = json.loads(proc.stderr)
+    assert (error["error_code"], error["query_id"], error["classification"]) == ("no_calls", "inside-1", "ambiguous")
+    assert not output.exists()
 
 
 def test_malformed_missing_boundary_and_multiline_inputs_are_invalid_without_output(tmp_path):

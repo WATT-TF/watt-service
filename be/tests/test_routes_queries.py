@@ -191,7 +191,7 @@ def test_references_are_sent_as_conditions_and_recorded():
     response = TestClient(app).post("/api/queries", json={"question": "합성 질의", "references": refs})
     assert response.status_code == 200
     assert agent.questions[0].splitlines() == [
-        "[참고] 알림 합성 유형 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
+        "[참고] 알림 발전량 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",  # 유형 이름 대신 지표 이름
         "[참고] 스크랩 · 설비 XB-PV02 · 기간 2025-02-01~2025-02-28",
         "[참고] 알림 missing",
         "합성 질의",

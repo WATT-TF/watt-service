@@ -53,11 +53,20 @@
 - **기간:** 주간은 월요일 시작 7일, 월간은 1일 시작 달력 월. 끝나지 않은 기간, 데이터 기간(2023-11-01~2026-08-31) 밖, 공개 상한 밖이면 **422**.
 - **설비:** `facility_ids`를 생략하면 "보고서 종료일까지 첫 기록이 확인된 설비"다(v2 2-6). 일부 설비 선택은 v2.1 9-8 결정 전까지 받는다. 고른 설비는 고유 키에 들어간다.
 - **절:** 끌 수 있는 것은 일별실적(주간)·설비별실적뿐이다. 요약 3문장, 머리(기간·자료 기준), 확인사항, 계산근거, 한계, 출처는 늘 들어간다(화면에서 "필수" 잠금, 계약 `sections.always`).
-- **본문 생성:** be는 data 함수를 부른다(질문 경로를 거치지 않음). 제안 시그니처는 아래와 같고, data(어채은)가 `watt_data.report`로 제공한다.
+- **본문 생성:** be는 data 함수를 부른다(질문 경로를 거치지 않음). data(어채은)가 `watt_data.report`로 제공한다(주간 P3-D03, 월간 P3-D04).
   ```python
+  from watt_data.report import AlertDay, AlertSnapshot, ReportCheckFailed, ReportRequestError, build_report_body
+
   build_report_body(kind, period_start, facility_ids=None, sections=("daily", "facility"),
-                    mode="normal", as_of=None) -> dict   # 계약 v1.0 본문. 검증 실패면 ReportCheckFailed(stage, error_code, detail)
+                    mode="normal", as_of=None, *, alerts: AlertSnapshot,
+                    generated_at=None) -> dict   # 계약 v1.0 본문. 검증 실패면 ReportCheckFailed(stage, error_code, detail)
   ```
+  - **처음 제안과 달라진 점(11/02):** `alerts`(키워드 인자)를 더했다. 알림은 DB에 있으므로 be가 한 요청 안에서 읽어 넘긴다
+    (`AlertSnapshot(source, load_id, replay_generation, rule_version, days=(AlertDay(alert_id, type, facility_id, day), …))`,
+    리플레이는 `replay.v_alert_days`). data 함수는 DB에 붙지 않는다. 읽기 함수는 P3-D05에서 `watt_data.db.repository`에 더한다.
+  - `mode="replay"`면 `as_of`(가상 기준일)가 필요하고 공개 상한은 `as_of - 1`이다. 알림 출처도 `replay`여야 한다.
+  - 검증 3단계(입력 검사·04 행별 대조·집계 연결)는 함수 안에서 돈다. 통과하면 `verification`에 결과가 들어 있고,
+    걸리면 본문 없이 `ReportCheckFailed`가 난다. `duplicate_key`는 `not_run`으로 두니 be가 저장할 때 채운다.
 - **검증 → 저장:** be는 계약 스키마로 다시 검증하고 아래 순서로 저장한다(v2.1 2-2).
   1. 시작 이벤트(`started`)를 따로 커밋한다.
   2. data 검증 3단계를 거친다:
@@ -81,6 +90,7 @@
 | 상황 | 응답 | 실행 기록 |
 |---|---|---|
 | 기간 잘못됨·끝나지 않음·범위 밖 | 422 `period_invalid` / `period_incomplete` / `out_of_range` | 기록하지 않음(요청 검증) |
+| 종료일까지 기록 없는 설비·끌 수 없는 절 | 422 `facility_invalid` / `section_invalid` (11/02 추가) | 기록하지 않음(요청 검증, `ReportRequestError.code`) |
 | data 검증 실패 | 422 `report_check_failed` + `{stage, error_code}` | `failed`(stage = input_check · row_check_04 · aggregate_check) |
 | 저장 실패 | 503 `storage_unavailable` | `failed`(stage = save) |
 | HTML·PDF 출력 실패 | 500 `export_failed` | `failed`(stage = export_html · export_pdf). 저장된 본문은 그대로 둔다 |

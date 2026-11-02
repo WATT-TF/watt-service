@@ -62,7 +62,7 @@ class Settings:
     planner: str  # "rule": 규칙 기반 core(LLM 없음) | "llm": 확장 LLM 계획기(ExtAgent, 1단계 계획 실패면 규칙 기반)
     ext_llm: ExtLLMSettings
     ext_planner: PlannerLLMSettings  # ExtAgent 가 쓰는 EXT_LLM_* 전체(온도·제한 시간·EXTRA_BODY 포함)
-    plan_prompt_version: str  # EXT_PLAN_PROMPT_VERSION(비우면 devcore 기본 plan_v0). 모델의 학습 판과 같아야 한다
+    plan_prompt_version: str  # EXT_PLAN_PROMPT_VERSION(비우면 devcore 기본 plan_v2). 모델의 학습 판과 같아야 한다
     db: DBSettings
     auth: AuthSettings
 

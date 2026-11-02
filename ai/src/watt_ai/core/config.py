@@ -10,7 +10,7 @@
 
 평가자는 LLM_BASE_URL·LLM_MODEL·LLM_API_KEY·LLM_TEMPERATURE 4개만 넘길 수 있으므로,
 역할별 값이 모두 비어 있어도 LLM_MODEL 하나로 동작해야 한다.
-현재 답 생성은 결정론적 계산만 쓰므로 LLM 설정이 비어 있어도 동작한다.
+LLM_BASE_URL·LLM_MODEL이 비면 도구 계획은 예비 경로(규칙 해석기)로 간다(`service.UnconfiguredPlanner`).
 """
 
 from __future__ import annotations
