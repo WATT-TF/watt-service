@@ -8,7 +8,7 @@
   재계획 횟수는 흐름(`pipeline.MAX_PLANS`)이 정한다 — DEC-20261031-01 결정 4(도구 오류 재계획 1회).
 - 계획을 낼 수 없으면 `PlanUnavailable(reason)`을 낸다. `reason`은 DEC-20261027-03 "예비 경로 발동 조건"의
   `fallback_reason`이다: connection · timeout · bad_response(`LLMError.reason` 그대로) · empty_plan(도구 호출 0개).
-  규칙 해석기로 넘기는 연결은 흐름(P1-A04)이 한다.
+  규칙 해석기로 넘기는 연결은 흐름(`pipeline`)이 한다.
 """
 
 from __future__ import annotations
