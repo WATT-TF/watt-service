@@ -26,6 +26,7 @@ from .assembly import Assembled
 from .execution import ExecutedCall
 from .refusal_text import refusal_alternative, refusal_reason
 from .summary_basis import basis_clauses, formula_clause
+from .summary_contribution import CAPACITY_NOTE, conclusion_sentence, reason_sentence
 from .summary_format import korean_period, quantity
 
 MAX_SUMMARY_CHARS = 600  # 06 스키마 answer_summary 상한
@@ -66,8 +67,17 @@ _ENDING = "입니다."
 _MORE_FIGURES = " 등이며 나머지는 수치 항목에 있습니다."
 
 
-def summarize(assembled: Assembled, executed: Sequence[ExecutedCall], judgement: Judgement, frames: Frames) -> str:
+def summarize(
+    assembled: Assembled,
+    executed: Sequence[ExecutedCall],
+    judgement: Judgement,
+    frames: Frames,
+    clauses: Sequence[str] = (),
+) -> str:
+    """`clauses`: 흐름이 더하는 계산 기준 문구(후속 단계의 경계 동률)."""
     status, figures, caveats = assembled.status, assembled.figures, assembled.caveats
+    analysis = assembled.contribution
+    capacity = [CAPACITY_NOTE] if analysis and analysis.capacity_changed and analysis.values else []
     if status == "refused":
         notes = [_CAVEAT[c] for c in caveats if c != "OUT_OF_SCOPE"]  # 범위 밖은 사유 문장이 이미 말한다
         alternative = refusal_alternative(executed, assembled.evidence, frames)
@@ -75,10 +85,13 @@ def summarize(assembled: Assembled, executed: Sequence[ExecutedCall], judgement:
     if status == "partial":
         gaps = _gap_caveats(judgement)
         limits = [_CAVEAT[c] for c in caveats if c not in gaps]
-        rest = (_gap(gaps), _limits([*limits, *basis_clauses(executed)]))
+        gap = _gap(gaps) if gaps else reason_sentence(analysis) or _GAP_DEFAULT
+        rest = (gap, _limits([*limits, *capacity, *clauses, *basis_clauses(executed)]))
     else:
-        basis = basis_clauses(executed, first=formula_clause(figures))
-        rest = ("; ".join(basis) + "." if basis else "", _limits([_CAVEAT[c] for c in caveats]))
+        conclusion = conclusion_sentence(analysis)
+        basis = [*basis_clauses(executed, first=formula_clause(figures)), *clauses]
+        second = conclusion or ("; ".join(basis) + "." if basis else "")
+        rest = (second, _limits([*(_CAVEAT[c] for c in caveats), *capacity]))
     room = MAX_SUMMARY_CHARS - len(_join(*rest)) - 1
     return _join(_result(figures, executed, status, room), *rest)
 
@@ -119,7 +132,9 @@ def _result(figures: Sequence[Mapping[str, Any]], executed: Sequence[ExecutedCal
     text = ", ".join(parts)
     if len(prefix) + len(text) + len(_ENDING) <= room:
         return f"{prefix}{text}{_ENDING}"
-    return f"{prefix}{', '.join(_ends_within(parts, room - len(prefix) - len(_MORE_FIGURES)))}{_MORE_FIGURES}"
+    # 다 못 쓰면 일수(계산 근거)를 먼저 수치 항목으로 미뤄 물은 값을 남긴다
+    values = [p for p, f in zip(parts, figures, strict=True) if f["unit"] != DAY_UNIT] or parts
+    return f"{prefix}{', '.join(_ends_within(values, room - len(prefix) - len(_MORE_FIGURES)))}{_MORE_FIGURES}"
 
 
 def _ends_within(parts: Sequence[str], room: int) -> list[str]:

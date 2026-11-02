@@ -47,7 +47,7 @@ METRICS = (
     ("utilization", r"이용률|가동률|발전\s*효율"),
     ("irradiance", r"일사량|태양복사"),
     ("sunshine", r"일조"),
-    ("precipitation", r"강수|비가|강우"),
+    ("precipitation", r"강수|(?<!설)비가|강우"),
     ("temperature", r"기온|온도"),
     ("weather", r"기상|날씨"),
     ("smp", r"SMP|전력시장가격|시장가격"),

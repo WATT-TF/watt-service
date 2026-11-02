@@ -105,9 +105,9 @@ def test_answer_with_unknown_top_level_field_fails_schema(frames):
 
 def test_validation_failure_blocks_without_replanning(frames, monkeypatch):
     """검증 실패는 계획 문제가 아니다: 재계획 없이 차단하고 사유를 남긴다."""
-    from watt_ai.core import pipeline
+    from watt_ai.core import finalize
 
-    monkeypatch.setattr(pipeline, "summarize", lambda *_: "합계는 9,999,999 kWh입니다.")
+    monkeypatch.setattr(finalize, "summarize", lambda *_: "합계는 9,999,999 kWh입니다.")
     planner = Scripted([gen("2025-01", "2025-01")])
     with pytest.raises(PipelineError) as caught:
         run("Q9", "합성 질문", planner, frames)
@@ -117,15 +117,15 @@ def test_validation_failure_blocks_without_replanning(frames, monkeypatch):
 
 
 def test_caveat_mismatch_with_judgement_blocks(frames, monkeypatch):
-    from watt_ai.core import pipeline
+    from watt_ai.core import finalize
 
-    real = pipeline.assemble
+    real = finalize.assemble
 
     def drop_caveats(executed, judgement, frames_):
         got = real(executed, judgement, frames_)
         return got.__class__(got.status, got.figures, got.evidence, ("NO_WEATHER_2026",))
 
-    monkeypatch.setattr(pipeline, "assemble", drop_caveats)
+    monkeypatch.setattr(finalize, "assemble", drop_caveats)
     with pytest.raises(PipelineError) as caught:
         run("Q10", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames)
     assert caught.value.code == "caveats_invalid"

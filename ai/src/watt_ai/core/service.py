@@ -31,6 +31,7 @@ from .pipeline import PipelineError, PipelineRun, run
 from .planning import Plan, Planner, ToolFeedback
 from .planning.arg_check import HintCheck
 from .planning.llm import LLMPlanner, PlanUnavailable
+from .planning.metric_cover import question_metrics, uncalled_metrics
 from .planning.rules_plan import RulesPlanner
 from .planning.timed import TimedPlanner
 from .planning.tool_defs import tool_definitions
@@ -105,6 +106,11 @@ def facility_rows(frames: Frames) -> list[FacilityRow]:
     ]
 
 
+def missing_metrics(question: str, plan: Plan) -> tuple[str, ...]:
+    """질문이 말한 지표 중 계획이 다루지 않은 것(후속 계획 후보를 가른다)."""
+    return uncalled_metrics(question_metrics(question), plan.calls)
+
+
 def llm_planner(frames: Frames, settings: LLMSettings) -> Planner:
     if not settings.enabled:
         return UnconfiguredPlanner()
@@ -145,7 +151,16 @@ def answer_run(
         if settings.enabled:
             planner = timer = TimedPlanner(planner)
         fallback = RulesPlanner.from_frames(frames)
-        result = run_question(query_id, question, frames, planner, fallback, check=HintCheck(), scope_gap=CountCheck())
+        result = run_question(
+            query_id,
+            question,
+            frames,
+            planner,
+            fallback,
+            check=HintCheck(),
+            scope_gap=CountCheck(),
+            missing=missing_metrics,
+        )
         return AnswerRun(result.answer, result.trace.to_dict(), timer.latency_ms if timer else None)
     except AnswerError as error:
         error.llm_latency_ms = timer.latency_ms if timer else None

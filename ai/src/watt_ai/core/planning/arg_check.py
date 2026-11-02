@@ -6,6 +6,8 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
     facility_not_covered  질문에 나온 설비가 어느 설비 호출(펼친 뒤)에도 들어 있지 않다
     period_not_overlapping 질문에 날짜가 있는데 기간 호출이 하나도 그 기간과 겹치지 않는다
     facility_unresolved    설비 인자를 펼칠 수 없는데 질문에 본부·전체·"N기" 범위가 있다(그 범위를 쓰라고 안내)
+    rank_condition_partial 순위 호출의 조건 인자가 일부만 있다(순위로 날을 고른 뒤 다른 항목을 구하는 순서를 안내)
+    metric_not_called      질문이 말한 지표를 어느 호출도 다루지 않는다. 순위 호출이 있으면 후속 단계(`followup`)가 맡으므로 보지 않는다
 
 계획이 `refuse`만이면 위 규칙 대신 `REFUSE_RULES`만 본다(DEC-20261101-02). `refuse`와 조회가 섞인 계획은 보지 않는다.
 
@@ -51,12 +53,15 @@ from ..hints import (
 )
 from ..hints import parse_period as parse_question_period
 from .base import Plan, PlannedCall
+from .metric_cover import uncalled_metrics
 from .rules import GROUPINGS, METRICS, OPERATIONS
 from .rules_plan import METRIC_LABELS
 from .scope_vocab import out_of_scope
 
 REFUSE = "refuse"
 MONTHLY = "get_monthly_series"
+RANKING = "get_daily_ranking"
+_CONDITION_ARGS = ("condition_metric", "operator", "threshold")
 PERIOD_TOOLS = ("get_generation", "get_capacity_factor", "get_settlement", "get_weather", "get_smp")
 # 월별 값을 묻는 어휘: 규칙 해석기의 월·계절 묶음·추이 어휘 + 최고/최저 달을 묻는 표현
 MONTHLY_WORDS = re.compile(
@@ -191,10 +196,39 @@ def monthly_without_monthly_words(
     return {i: ToolError("bad_arguments", message, "metric") for i, c in enumerate(calls) if c.tool == MONTHLY}
 
 
+def rank_condition_partial(
+    hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]
+) -> Issues:
+    message = (
+        "조건 인자는 condition_metric·operator·threshold를 모두 주거나 모두 뺀다. 기준값이 질문에 없고 어떤 항목의 "
+        f"상위·하위 날을 고르는 것이면 조건 인자를 빼고 그 항목을 metric에 넣어 {RANKING}만 낸다. 다른 항목은 다음 단계에서 구한다"
+    )
+    return {
+        i: ToolError("bad_arguments", message, "condition_metric")
+        for i, c in enumerate(calls)
+        if c.tool == RANKING and 0 < sum(c.args.get(a) is not None for a in _CONDITION_ARGS) < len(_CONDITION_ARGS)
+    }
+
+
+def metric_not_called(hints: QuestionHints, calls: Sequence[PlannedCall], master: Sequence[FacilityInfo]) -> Issues:
+    if not calls or any(c.tool == RANKING for c in calls):
+        return {}
+    missing = uncalled_metrics(hints.metrics, calls)
+    if not missing:
+        return {}
+    message = (
+        f"질문에 나온 항목 {', '.join(missing)}을 다루는 호출이 없다. 앞 호출에 더해 그 항목의 호출도 같은 기간·설비로 낸다. "
+        f"최고·최저인 날의 다른 값을 묻는 질문이면 날짜를 정하는 {RANKING}만 먼저 낸다"
+    )
+    return {0: ToolError("bad_arguments", message, "metric", missing)}
+
+
 RULES: tuple[Rule, ...] = (
     facility_unresolved,
     facility_not_covered,
     period_not_overlapping,
+    rank_condition_partial,
+    metric_not_called,
 )
 
 

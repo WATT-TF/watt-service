@@ -39,11 +39,13 @@ class Trace:
     fallback_reason: str | None = None
     replacements: tuple[Replacement, ...] = ()
     fallback_planned: bool = False  # 예비 경로 계획이 `attempts` 끝에 들어 있는지
+    follow_ups: int = 0  # `attempts` 끝에 든 결과 기반 후속 계획 수(DEC-20261031-01)
+    follow_up_failed: str | None = None  # 후속 단계 실패 사유. 실패하면 1단계 결과로 partial을 낸다
 
     @property
     def replans(self) -> int:
-        """주 계획기의 재계획 수(예비 경로 계획은 세지 않는다)."""
-        return max(0, len(self.attempts) - 1 - int(self.fallback_planned))
+        """주 계획기의 재계획 수(예비 경로 계획, 후속 단계의 첫 계획은 세지 않는다)."""
+        return max(0, len(self.attempts) - 1 - int(self.fallback_planned) - min(self.follow_ups, 1))
 
     def to_dict(self) -> dict[str, Any]:
         """추적 로그용(DEC-20261027-03 `logs/` 명세의 plans·replans·fallback_reason + 대체 관계)."""
@@ -71,4 +73,6 @@ class Trace:
             ],
             "replans": self.replans,
             "replacements": [r.to_dict() for r in self.replacements],
+            "follow_ups": self.follow_ups,
+            "follow_up_failed": self.follow_up_failed,
         }

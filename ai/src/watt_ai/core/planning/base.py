@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 
 from watt_data.query.judgement import Purpose
 
@@ -47,3 +47,26 @@ class ToolFeedback:
 
 class Planner(Protocol):
     def plan(self, question: str, feedback: Sequence[ToolFeedback] = ()) -> Plan: ...
+
+
+@dataclass(frozen=True)
+class RankRow:
+    """순위 결과 한 행. `value`는 반올림하지 않은 값 그대로다(DEC-20261031-01 결정 2)."""
+
+    date: str
+    value: float
+
+
+@dataclass(frozen=True)
+class RankedCall:
+    """후속 계획에 넘기는 1단계 순위 호출과 결과."""
+
+    args: Mapping[str, Any]
+    rows: tuple[RankRow, ...]
+
+
+@runtime_checkable
+class FollowUpPlanner(Protocol):
+    """결과 기반 후속 계획을 낼 수 있는 계획기. 계획이 비면 호출을 내지 못한 것이다(흐름이 partial로 낮춘다)."""
+
+    def follow_up(self, question: str, ranked: Sequence[RankedCall], feedback: Sequence[ToolFeedback] = ()) -> Plan: ...

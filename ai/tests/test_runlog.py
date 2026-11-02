@@ -10,6 +10,8 @@ from watt_ai.core.runlog import RunOutcome, append_record, build_record
 
 NOW = datetime(2026, 1, 2, 3, 4, 5, 678000, tzinfo=UTC)
 FIELDS = {
+    "follow_ups",
+    "follow_up_failed",
     "log_version",
     "ts",
     "query_id",
