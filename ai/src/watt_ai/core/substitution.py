@@ -4,15 +4,19 @@ DEC-20261027-03 "예비 경로 발동 조건"·DEC-20261028-04 보완 2: 성공 
 대신하지 못한 오류 호출은 판정기 입력에 남아 status가 None이 되고 흐름이 차단한다(종료 코드 6). 판정은 순수 함수다.
 
 오류 호출의 "요청 부분" = 그 호출 인자 중 **읽을 수 있는 것**. 오류의 원인인 잘못된 인자는 요청으로 보지 않는다.
+단 조건 인자는 잘못 적혀도 요청이다(`keeps_condition`). 조건을 뺀 값은 요청의 일부만 대신한다.
 규칙 호출 하나가 오류 호출 하나를 대신하려면 아래를 모두 만족한다(규칙 하나 = 함수 하나, `CRITERIA`).
 
     same_tool       같은 도구다. 다른 도구는 같은 질문을 다른 계산으로 답할 수 있어 대신한다고 보지 않는다 —
-                    단 하나, 조건 요약의 조건 지표를 읽을 수 없을 때(조건이 요청 부분이 아니다)는 대상 지표를 기간 도구가 대신할 수 있다
+                    단 하나, 조건 요약의 조건이 아무 날도 거르지 않을 때(`_vacuous_condition`)만 대상 지표를 기간 도구가 대신할 수 있다.
+                    진짜 조건을 잘못 적은 호출은 조건 없는 값으로 대신하지 않는다(D07 계약 2절: 일부만 대신하면 오류 호출을 남긴다)
     same_subject    지표·종류·조건 지표 인자(`SUBJECT_KEYS`)가 오류 호출에서 유효한 enum 값이면 같은 값이다.
                     도구가 다르면 두 호출이 조회하는 지표(`_period_subject`)가 같다
-    same_aggregation 도구가 다르면 오류 호출의 집계(유효한 enum 값일 때)가 규칙 호출 도구의 집계와 같다
-    covers_period   오류 호출의 기간을 읽을 수 있으면 규칙 호출 기간이 그 기간을 포함한다
-    covers_facility 오류 호출의 설비를 펼칠 수 있으면 규칙 호출 설비(생략 = 전체)가 그 설비를 모두 포함한다
+    same_aggregation 도구가 다르면 오류 호출의 집계가 유효한 enum 값이고 규칙 호출 도구의 집계와 같다
+    keeps_condition 거르지 않는 조건이 아니면 오류 호출의 조건 인자(`CONDITION_KEYS`) 중 유효한 값은 그대로,
+                    잘못 적힌 값은 유효한 값으로 규칙 호출에 있다. 조건을 빼면 대신하지 못한다
+    same_period     오류 호출의 기간을 읽을 수 있으면 규칙 호출 기간과 같다. 도구가 다르면 읽을 수 있어야 한다
+    same_facility   오류 호출의 설비를 펼칠 수 있으면 규칙 호출 설비(생략 = 전체)와 같다. 도구가 다르면 읽을 수 있어야 한다
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from .execution import ExecutedCall
 from .planning import PlannedCall
 
 SUBJECT_KEYS = ("metric", "target_metric", "kind", "condition_metric")
+CONDITION_KEYS = ("condition_metric", "operator", "threshold")
 _ENUMS: dict[tuple[str, str], frozenset[Any]] = {
     (d["function"]["name"], key): frozenset(spec["enum"])
     for d in registry.declarations()
@@ -54,7 +59,7 @@ _PERIOD_AGGREGATION = {
     "get_smp": "mean",
     "get_capacity_factor": "mean",
 }
-# 조건 요약: 조건 지표를 읽을 수 없으면 조건은 요청 부분이 아니라 대상 지표의 기간 조회가 남는다
+# 조건 요약: 조건이 아무 날도 거르지 않으면 대상 지표의 기간 조회만 남는다
 _CONDITIONAL = "get_conditional_summary"
 
 Criterion = Callable[[PlannedCall, PlannedCall, Sequence[FacilityInfo]], bool]
@@ -82,12 +87,24 @@ class Replacement:
         }
 
 
-def _unconditioned(call: PlannedCall) -> bool:
-    """조건 지표를 읽을 수 없는 조건 요약(조건 없이 대상 지표만 남은 요청)."""
+def _vacuous_condition(call: PlannedCall) -> bool:
+    """음수가 없는 대상 지표 자신을 음수 초과·이상으로 거는 조건 요약. 모든 날이 통과해 아무것도 거르지 않는다."""
+    args = call.args
+    threshold = args.get("threshold")
     return (
         call.tool == _CONDITIONAL
-        and call.args.get("condition_metric") not in _ENUMS[(_CONDITIONAL, "condition_metric")]
+        and args.get("condition_metric") == args.get("target_metric")
+        and args.get("target_metric") in m.NON_NEGATIVE_METRICS
+        and args.get("operator") in (">", ">=")
+        and isinstance(threshold, (int, float))
+        and not isinstance(threshold, bool)
+        and threshold < 0
     )
+
+
+def _per_facility(call: PlannedCall) -> bool:
+    metric = m.METRICS.get(str(call.args.get("target_metric")))
+    return metric is None or metric.per_facility
 
 
 def _target(call: PlannedCall) -> str | None:
@@ -102,11 +119,11 @@ def _period_subject(call: PlannedCall) -> str | None:
 
 
 def same_tool(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
-    return failed.tool == rule.tool or _unconditioned(failed)
+    return failed.tool == rule.tool or _vacuous_condition(failed)
 
 
 def same_subject(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
-    if failed.tool != rule.tool:  # 조건 없는 조건 요약 → 대상 지표를 조회하는 기간 도구
+    if failed.tool != rule.tool:  # 거르지 않는 조건의 조건 요약 → 대상 지표를 조회하는 기간 도구
         return _target(failed) is not None and _target(failed) == _period_subject(rule)
     for key in SUBJECT_KEYS:
         value = failed.args.get(key)
@@ -117,28 +134,76 @@ def same_subject(failed: PlannedCall, rule: PlannedCall, master: Sequence[Facili
 
 def same_aggregation(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
     asked = failed.args.get("aggregation")
-    if failed.tool == rule.tool or asked not in _ENUMS.get((failed.tool, "aggregation"), frozenset()):
+    if failed.tool == rule.tool:
         return True
-    return asked == _PERIOD_AGGREGATION.get(rule.tool, rule.args.get("aggregation"))
+    return asked in _ENUMS.get((failed.tool, "aggregation"), frozenset()) and asked == _PERIOD_AGGREGATION.get(
+        rule.tool, rule.args.get("aggregation")
+    )
 
 
-def covers_period(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
-    asked = _period(failed.args)
+def _conditioned(call: PlannedCall) -> bool:
+    """사용자 조건이 걸린 호출(거르지 않는 조건은 요청이 아니다)."""
+    return any(call.args.get(key) is not None for key in CONDITION_KEYS) and not _vacuous_condition(call)
+
+
+def _valid_condition_value(call: PlannedCall, key: str) -> bool:
+    value = call.args.get(key)
+    if key == "threshold":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return value in _ENUMS.get((call.tool, key), frozenset())
+
+
+def _continues_condition(failed: PlannedCall, rule: PlannedCall) -> bool:
+    """유효한 조건 값은 그대로, 잘못 적힌 값은 유효한 값으로 바꾼 호출만 조건을 잇는다."""
+    return all(
+        rule.args.get(key) == failed.args.get(key)
+        if _valid_condition_value(failed, key)
+        else _valid_condition_value(rule, key)
+        for key in CONDITION_KEYS
+    )
+
+
+def keeps_condition(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+    return not _conditioned(failed) or _continues_condition(failed, rule)
+
+
+def same_period(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+    asked, given = _period(failed.args), _period(rule.args)
     if asked is None:
-        return True
-    given = _period(rule.args)
-    return given is not None and given.start <= asked.start and asked.end <= given.end
+        return failed.tool == rule.tool
+    return given is not None and (asked.start, asked.end) == (given.start, given.end)
 
 
-def covers_facility(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+def same_facility(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+    if failed.tool != rule.tool and not _per_facility(failed):
+        return True  # SMP·기상은 설비로 나뉘지 않는다
     asked = _expand(failed.args.get("facility_ids"), master)  # 생략 = 전체 설비 요청
     if asked is None:
-        return True
+        return failed.tool == rule.tool
     given = _expand(rule.args.get("facility_ids"), master)
-    return given is not None and set(asked) <= set(given)
+    return given is not None and set(asked) == set(given)
 
 
-CRITERIA: tuple[Criterion, ...] = (same_tool, same_subject, same_aggregation, covers_period, covers_facility)
+CRITERIA: tuple[Criterion, ...] = (
+    same_tool,
+    same_subject,
+    same_aggregation,
+    keeps_condition,
+    same_period,
+    same_facility,
+)
+
+
+def drops_request(
+    previous: Sequence[ExecutedCall], rules: Sequence[PlannedCall], master: Sequence[FacilityInfo]
+) -> bool:
+    """앞 시도에서 실행한 호출(성공·오류 모두) 중 규칙 계획이 잇지 못하는 것이 있는지.
+
+    집계는 보지 않는다. 오류 호출의 집계는 `substitute`가 이미 본다. 여기서 달라지는 것은 성공한 거르지 않는 조건 요약 →
+    기간 도구 하나뿐이고, 그 호출은 사라지지 않고 기간 조회로 이어진다.
+    """
+    criteria = tuple(c for c in CRITERIA if c is not same_aggregation)
+    return any(not any(all(c(item.call, rule, master) for c in criteria) for rule in rules) for item in previous)
 
 
 def substitute(

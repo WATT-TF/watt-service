@@ -84,6 +84,8 @@ SMP_KINDS = {
     "최대": "SMP_최대",
     "최소": "SMP_최소",
 }
+# 제공 데이터(01·03·04)에 음수가 없는 지표(`test_query_metrics_non_negative`가 원본으로 확인). 기온처럼 음수가 나오는 지표는 넣지 않는다
+NON_NEGATIVE_METRICS = ("발전량", "이용률", "추정정산액", "적설", "SMP")
 AGGREGATIONS = ("sum", "mean", "max", "min")
 OPERATORS = (">=", ">", "<=", "<")
 ORDERS = ("top", "bottom")

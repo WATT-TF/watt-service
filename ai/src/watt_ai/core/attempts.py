@@ -21,6 +21,11 @@ class Attempt:
         return tuple((i, e) for i, e in enumerate(self.executed) if not e.ok)
 
     @property
+    def ran(self) -> tuple[ExecutedCall, ...]:
+        """`rejected`를 뺀 호출."""
+        return tuple(e for i, e in enumerate(self.executed) if i not in self.rejected)
+
+    @property
     def tool_errors(self) -> tuple[tuple[int, ExecutedCall], ...]:
         """실제 도구 오류만. 인자 검증 지적은 차단 사유가 아니다(지적만으로 차단하지 않는다)."""
         return tuple((i, e) for i, e in self.errors if i not in self.rejected)

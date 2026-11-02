@@ -8,6 +8,8 @@
 - 도구 오류 뒤 예비 경로: 규칙 계획이 오류 호출의 요청 부분을 전부 대신하지 않으면(`substitution`) 그 오류 호출을
   판정기 입력에 남긴다 → status None → `PipelineError("tool_error")`(종료 코드 6). 대체 관계는 `replacements`에 남긴다.
   답은 규칙 계획만으로 만든다(앞 LLM 계획의 성공 호출은 섞지 않는다 — 계획 출처 `rules` 하나).
+  도구 오류가 남은 채 규칙 계획이 앞 시도들에서 실행한 호출을 잇지 못하면(`drops_request`) 그 요청이 사라지므로 차단한다.
+- 재계획이 도구 오류 없이 끝나도 앞 시도의 오류 호출을 전부 대신하지 못하면 예비 경로로 간다(같은 대체 기준).
 - 인자 검증 지적(`Attempt.rejected`)은 앞 단계 도구 오류로 세지 않는다(지적만으로 차단하지 않는다).
   지적한 `refuse` 뒤 재계획이 계획을 못 내면 규칙 예비 경로를 먼저 쓰고, 그 계획도 비면 지적한 `refuse`를 그대로 실행한다.
 - 빈 규칙 계획: 앞 단계 도구 오류가 남아 있으면 `tool_error`(6), 실패한 호출이 없을 때만 `no_calls`(8).
@@ -21,7 +23,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -38,7 +40,7 @@ from .attempts import Attempt, Trace
 from .execution import ExecutedCall, Runner, execute, feedback
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
-from .substitution import substitute
+from .substitution import drops_request, substitute
 from .summary import summarize
 from .validation_context import build_context
 
@@ -128,8 +130,20 @@ def _plan_and_execute(
         _stop_if_not_implemented(attempts)
         hints = feedback(executed)
         if not hints:
-            return None
+            return "tool_error" if _replan_left_errors(attempts, frames) else None
     return "tool_error"
+
+
+def _open_errors(attempts: Sequence[Attempt]) -> tuple[tuple[int, ExecutedCall], ...]:
+    """남은 도구 오류: 오류가 있는 마지막 시도의 호출들."""
+    return next((a.tool_errors for a in reversed(attempts) if a.tool_errors), ())
+
+
+def _replan_left_errors(attempts: Sequence[Attempt], frames: Frames) -> bool:
+    """재계획이 도구 오류 없이 끝났어도 앞 시도의 오류 호출을 전부 대신하지 못했는지(D07 2절)."""
+    if len(attempts) < 2:
+        return False
+    return not all(r.replaced for r in substitute(attempts[-2].tool_errors, attempts[-1].executed, frames.facilities))
 
 
 def _fall_back(
@@ -141,7 +155,7 @@ def _fall_back(
     reason: str,
 ) -> tuple[Attempt, list[CallRecord], Trace]:
     """예비 경로 1회. 판정기 입력 = 규칙 계획 호출 + 대신하지 못한 앞 단계 오류 호출."""
-    failed = attempts[-1].tool_errors if attempts else ()
+    failed = _open_errors(attempts)
     if fallback is None:
         restored = None if failed else _restore_refuse(frames, runner, attempts, reason)
         if restored:
@@ -159,11 +173,14 @@ def _fall_back(
         trace = Trace(tuple(attempts), reason)
         code = "tool_error" if failed else "no_calls"
         raise PipelineError(code, f"예비 경로 계획이 비었다(앞 단계 도구 오류 {len(failed)}건)", trace)
+    earlier = [item for attempt in attempts for item in attempt.ran if all(item is not e for _, e in failed)]
     executed = execute(plan, frames, runner)
     attempts.append(Attempt(plan, executed))
     replacements = substitute(failed, executed, frames.facilities)
     trace = Trace(tuple(attempts), reason, replacements, fallback_planned=True)
     _stop_if_not_implemented(attempts, trace)
+    if failed and drops_request(earlier, plan.calls, frames.facilities):
+        raise PipelineError("tool_error", "예비 경로 계획이 앞 시도의 호출을 잇지 못한다", trace)
     left = {r.failed_index for r in replacements if not r.replaced}
     kept = [item.record() for i, item in failed if i in left]
     return attempts[-1], [item.record() for item in executed] + kept, trace
