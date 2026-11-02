@@ -1,6 +1,7 @@
 """`build_report_body` — be가 부르는 진입점(BE 전달 자료 2-2절). 계약 v1.0 본문 JSON을 만든다.
 
-흐름: 요청 검사(기간·공개 상한·절·설비) → 제공 자료를 **보고서 종료일로 자름** → 주간 칸 계산 → 머리·근거·한계 조립.
+흐름: 요청 검사(기간·공개 상한·절·설비) → 제공 자료를 **보고서 종료일로 자름** → 입력 검사·04 행별 대조 →
+주간/월간 칸 계산 → 머리·근거·한계 조립 → 집계 연결 검사. 걸리면 `ReportCheckFailed`로 본문 없이 멈춘다.
 질문 경로(규칙 해석기·LLM)를 거치지 않는다. 채점 도구·선언은 바꾸지 않는다.
 
 시그니처는 2-2절 제안에 `alerts`(알림 출처와 알림-날짜 행)를 더했다. DB는 호출 쪽이 읽어 넘긴다(순수 함수 유지).
@@ -8,49 +9,31 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .aggregate import smp_index, totals
 from .alerts import AlertSnapshot
 from .confirm import checks
+from .envelope import KST, TEMPLATE_VERSION, Request, header, place, verification
 from .errors import ReportRequestError
 from .facilities import first_days, gen_index, report_facilities
+from .facility_table import facility_rows
 from .inputs import ReportData, load_report_data
 from .limits import Usage, calc_files, footnotes, limits, sources
-from .period import DATA_END, Window, check_reportable, prev_week, weekly_window
+from .monthly_body import monthly_body
+from .period import DATA_END, Window, check_reportable, monthly_window, prev_week, weekly_window
 from .reconcile import aggregate_check
 from .summary import weekly_sentences
-from .verify import Scope, csv_hash, future_data_block, input_check, row_check_04
+from .verify import Scope, input_check, row_check_04
 from .weather import irradiance_status, partial_weather_days, weather_index
-from .weekly import daily_rows, facility_rows, kpis, low_days, smp_section, week_compare
+from .weekly import daily_rows, kpis, low_days, smp_section, week_compare
 from .wording import ATTRIBUTION, LOW_DAYS_NOTE, REVIEW_BOX_TITLE
 
-SCHEMA_VERSION = "1.0"
-CALC_VERSION = "report-calc-1.0"
-TEMPLATE_VERSION = "report-tpl-0.1"
 OPTIONAL_SECTIONS = ("daily", "facility")
-ALWAYS = ["summary", "header_basis", "checks", "basis_detail", "limits", "sources"]
-KST = timezone(timedelta(hours=9))
-
-
-def report_key(kind: str, period_start: str, facility_ids, sections, files: dict, alerts: dict, versions: dict) -> str:
-    """자동 보고서 고유 키(정렬 JSON의 sha256). 계약 `validate_examples.py`의 `report_key()`와 같은 항목·방식."""
-    key = {
-        "report_kind": kind,
-        "period_start": period_start,
-        "facility_ids": sorted(set(facility_ids)),
-        "sections": sorted(set(sections)),
-        "calc_file_sha256": dict(sorted(files.items())),
-        "alert_load_id": alerts["load_id"],
-        "replay_generation": alerts["replay_generation"],
-        "versions": {k: versions[k] for k in ("calc", "alert_rule", "body_schema")},
-    }
-    canon = json.dumps(key, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+APPLICABLE = {"weekly": ("daily", "facility"), "monthly": ("facility",)}  # 월간에는 일별실적 절이 없다
+WINDOWS = {"weekly": weekly_window, "monthly": monthly_window}
 
 
 def _as_date(value: date | str) -> date:
@@ -72,11 +55,12 @@ def _data_until(mode: str, as_of: date | str | None) -> date:
     raise ValueError(f"mode는 normal|replay: {mode!r}")
 
 
-def _sections(requested: Sequence[str], applicable: Sequence[str]) -> list[str]:
-    bad = [s for s in requested if s not in applicable]
+def _sections(kind: str, requested: Sequence[str]) -> list[str]:
+    """끌 수 있는 절만 받는다. 월간에 `daily`가 오면 해당 없는 절이라 뺀다(be 기본값이 두 절을 함께 보낸다)."""
+    bad = [s for s in requested if s not in OPTIONAL_SECTIONS]
     if bad:
-        raise ReportRequestError("section_invalid", f"끌 수 있는 절은 {list(applicable)}뿐입니다: {bad}")
-    return [s for s in applicable if s in set(requested)]
+        raise ReportRequestError("section_invalid", f"끌 수 있는 절은 {list(OPTIONAL_SECTIONS)}뿐입니다: {bad}")
+    return [s for s in APPLICABLE[kind] if s in set(requested)]
 
 
 def build_report_body(
@@ -92,26 +76,29 @@ def build_report_body(
     data_dir: Path | None = None,
     template_version: str = TEMPLATE_VERSION,
 ) -> dict:
-    if kind == "monthly":
-        raise NotImplementedError("월간 본문은 아직 없다(다음 작업에서 더한다)")
-    if kind != "weekly":
+    if kind not in WINDOWS:
         raise ReportRequestError("period_invalid", f"보고서 종류는 weekly|monthly: {kind!r}")
     if (mode == "replay") != (alerts.source == "replay"):
         raise ValueError("알림 출처가 모드와 다르다(리플레이 = replay, 비상 경로 = monitoring)")
-    window = weekly_window(_as_date(period_start))
+    window = WINDOWS[kind](_as_date(period_start))
     data_until = _data_until(mode, as_of)
     check_reportable(window, data_until)
-    chosen = _sections(sections, OPTIONAL_SECTIONS)
-    data = load_report_data(data_dir).cut(window.end)
-    made_at = (generated_at or datetime.now(KST)).isoformat(timespec="seconds")
-    return weekly_body(data, window, facility_ids, chosen, mode, data_until, alerts, made_at, template_version)
-
-
-def _title(window: Window, hqs: set[str]) -> str:
-    place = "·".join(h for h in ("보령", "신보령") if h in hqs)
-    return (
-        f"{place} 태양광 주간 운영보고서 — {window.start.strftime('%Y.%m.%d')}(월)~{window.end.strftime('%m.%d')}(일)"
+    req = Request(
+        kind=kind,
+        window=window,
+        chosen=_sections(kind, sections),
+        applicable=APPLICABLE[kind],
+        mode=mode,
+        data_until=data_until,
+        alerts=alerts,
+        generated_at=(generated_at or datetime.now(KST)).isoformat(timespec="seconds"),
+        template_version=template_version,
     )
+    data = load_report_data(data_dir).cut(window.end)
+    if data.until != window.end:
+        raise ValueError("본문은 종료일로 자른 자료만 받는다")
+    states = report_facilities(data, facility_ids)
+    return (weekly_body if kind == "weekly" else monthly_body)(data, req, states)
 
 
 def _irradiance_note(weather, window: Window) -> str | None:
@@ -126,29 +113,9 @@ def _irradiance_note(weather, window: Window) -> str | None:
     return notes[0] if notes else None
 
 
-DUPLICATE_KEY = {
-    "check": "duplicate_key",
-    "label": "동시 생성 중복(고유 키)",
-    "result": "not_run",
-    "detail": {"reason": "be 저장 단계에서 판정"},
-}
-
-
-def weekly_body(
-    data: ReportData,
-    window: Window,
-    facility_ids: Sequence[str] | None,
-    chosen: list[str],
-    mode: str,
-    data_until: date,
-    alerts: AlertSnapshot,
-    generated_at: str,
-    template_version: str,
-) -> dict:
+def weekly_body(data: ReportData, req: Request, states) -> dict:
     """종료일로 자른 `data`만으로 주간 본문을 만든다."""
-    if data.until != window.end:
-        raise ValueError("주간 본문은 종료일로 자른 자료만 받는다")
-    states = report_facilities(data, facility_ids)
+    window = req.window
     ids = [s.facility_id for s in states]
     first = {s.facility_id: s.first_day for s in states}
     comparison = prev_week(window)
@@ -159,8 +126,8 @@ def weekly_body(
     cur = totals(index, smp, states, window)
     wc = week_compare(index, smp, states, comparison)
     lows = low_days(cur)
-    check_section, items = checks(index, states, cur, lows, alerts, weather)
-    weather_shown = "daily" in chosen
+    check_section, items = checks(index, states, cur, lows, req.alerts, weather)
+    weather_shown = "daily" in req.chosen
     partial = partial_weather_days(weather, window.dates()) if weather_shown else []
     previous = wc.previous
     usage = Usage(
@@ -173,45 +140,16 @@ def weekly_body(
         irradiance_shown=weather_shown,
     )
     files = calc_files(data, weather_shown)
-    alert_basis = alerts.basis()
-    versions = {
-        "calc": CALC_VERSION,
-        "alert_rule": alerts.rule_version,
-        "body_schema": SCHEMA_VERSION,
-        "template": template_version,
-    }
-    start = window.start.isoformat()
     note = _irradiance_note(weather, window) if weather_shown else None
+    title = f"{place(states)} 태양광 주간 운영보고서 — {window.start:%Y.%m.%d}(월)~{window.end:%m.%d}(일)"
     body = {
-        "schema_version": SCHEMA_VERSION,
-        "kind": "weekly",
-        "title": _title(window, {s.hq for s in states}),
-        "period": {"start": start, "end": window.end.isoformat(), "days": window.days},
+        **header(req, states, files),
+        "title": title,
         "comparisons": [wc.entry()],
-        "facilities": {
-            "rule": "first_record_on_or_before_end",
-            "ids": ids,
-            "count": len(ids),
-            "label": f"{len(ids)}기(종료일까지 기록 확인)",
-        },
-        "sections": {
-            "included": chosen,
-            "excluded": [s for s in OPTIONAL_SECTIONS if s not in chosen],
-            "always": list(ALWAYS),
-        },
-        "basis": {
-            "mode": mode,
-            "data_until": data_until.isoformat(),
-            "generated_at": generated_at,
-            "calc_files": files,
-            "alerts": alert_basis,
-            "versions": versions,
-            "report_key": report_key("weekly", start, ids, chosen, files, alert_basis, versions),
-        },
         "summary_sentences": weekly_sentences(window, cur.generation_kwh, cur.settlement_won, wc, items, note),
         "kpis": kpis(cur, wc, check_section["alerts"]["by_level"]),
         "daily": daily_rows(index, states, cur, weather, lows),
-        "facility_table": facility_rows(index, states, window, wc),
+        "facility_table": facility_rows(index, states, window, wc.comparison.window if wc.available else None, "전주"),
         "hq_table": None,
         "trend_13m": None,
         "settlement_change": None,
@@ -225,11 +163,7 @@ def weekly_body(
     }
     compare = (wc.comparison.window, wc.current.facility_ids) if wc.available and wc.current else None
     current_missing = Scope(tuple(ids), first, (window,), window.end).missing(data)
-    body["verification"] = [
-        *checked,
-        aggregate_check(body, data, window, compare, current_missing),
-        csv_hash(data, list(files)),
-        future_data_block(data, window.end, data_until),
-        dict(DUPLICATE_KEY),
-    ]
+    body["verification"] = verification(
+        checked, aggregate_check(body, data, window, compare, current_missing), data, req, files
+    )
     return body

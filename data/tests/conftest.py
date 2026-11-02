@@ -208,3 +208,70 @@ def report_dir(replay_files) -> Path:
     """보고서 합성 제공 폴더: 설비 4기(BR-PV06은 주 중간 첫 기록, BR-PV07은 종료일 뒤에만), 행 누락·0 기록·용량 변경 포함."""
     facilities, gen, weather, smp, integrated = _report_rows()
     return replay_files(facilities, generation=gen, weather=weather, smp=smp, integrated=integrated)
+
+
+# ---------- 운영보고서 월간 합성 제공 폴더(2023-11-01~2025-06-30, 값은 모두 지어낸 값) ----------
+def _monthly_rows():
+    from datetime import date, timedelta
+    from decimal import ROUND_HALF_EVEN, Decimal
+
+    start, end = date(2023, 11, 1), date(2025, 6, 30)
+    span = [start + timedelta(i) for i in range((end - start).days + 1)]
+    facilities = [
+        {"설비ID": "BR-PV01", "발전설비명_원본": "가1", "사업현황_사업명": "가 #1 태양광", "발전본부": "보령발전본부"},
+        {
+            "설비ID": "BR-PV06",
+            "발전설비명_원본": "가6원본",
+            "사업현황_사업명": "(사업현황 미등재)",
+            "발전본부": "보령발전본부",
+        },
+        {"설비ID": "SB-PV01", "발전설비명_원본": "나1", "사업현황_사업명": "나 태양광", "발전본부": "신보령발전본부"},
+    ]
+    smp = {d: Decimal(100) + Decimal(d.toordinal() % 7) * Decimal("1.5") for d in span}
+    gen = []
+
+    def add(fid, d, kwh, cap):
+        util = (kwh / Decimal(cap) / 24).quantize(Decimal("0.0001"))
+        gen.append(
+            {
+                "설비ID": fid,
+                "일자": d.isoformat(),
+                "설비용량_kW": cap,
+                "발전량_kWh": str(kwh),
+                "이용률": str(util),
+                "단위보정": "N",
+                "발전량_원본_kWh": str(kwh),
+                "발전량_이상플래그": "0또는결측" if kwh == 0 else "",
+            }
+        )
+
+    for d in span:
+        add("BR-PV01", d, Decimal(100) + d.day + Decimal(d.month) / 2, "100" if d < date(2025, 4, 1) else "110")
+        if d == date(2025, 3, 10):
+            continue  # SB-PV01 행 누락
+        add("SB-PV01", d, Decimal(0) if d == date(2025, 3, 11) else Decimal(200) + d.day * Decimal("2.25"), "300")
+        if d >= date(2025, 3, 15):
+            add("BR-PV06", d, Decimal("10.125"), "40")  # 2025-03 중간에 첫 기록
+    weather = [
+        {"ASOS지점": "235", "일자": d.isoformat(), "일사합_MJm2": "12.5", "일사관측시간수": "12", "강수량_mm": "0"}
+        for d in span
+    ]
+    smp_rows = [{"일자": d.isoformat(), "SMP지역": "육지", "SMP_주간평균_07to18": str(v)} for d, v in smp.items()]
+    integrated = [
+        {
+            **g,
+            "SMP_주간평균_07to18": str(smp[date.fromisoformat(g["일자"])]),
+            "추정정산액_원": str(
+                (Decimal(g["발전량_kWh"]) * smp[date.fromisoformat(g["일자"])]).quantize(Decimal(1), ROUND_HALF_EVEN)
+            ),
+        }
+        for g in gen
+    ]
+    return facilities, gen, weather, smp_rows, integrated
+
+
+@pytest.fixture
+def report_month_dir(replay_files) -> Path:
+    """월간 합성 폴더: 설비 3기(BR-PV06은 2025-03-15 첫 기록), SB-PV01 2025-03-10 행 누락·03-11 0 기록, BR-PV01 2025-04 용량 변경."""
+    facilities, gen, weather, smp, integrated = _monthly_rows()
+    return replay_files(facilities, generation=gen, weather=weather, smp=smp, integrated=integrated)

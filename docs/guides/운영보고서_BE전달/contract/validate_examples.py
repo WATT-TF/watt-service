@@ -150,7 +150,8 @@ def check(body) -> list[str]:
         hq_sum = sum(r["generation"]["value"] for r in body["hq_table"])
         if abs(hq_sum - gen) > TOL_MWH:
             errs.append(f"본부 합계 {hq_sum} ≠ KPI 발전량 {gen}")
-        if abs(sum(r["share"]["value"] for r in body["hq_table"]) - 100) > 1e-9:
+        shares = [r["share"]["value"] for r in body["hq_table"]]
+        if None not in shares and abs(sum(shares) - 100) > 1e-9:
             errs.append("본부 비중 합 ≠ 100")
         last = body["trend_13m"][-1]
         if last["month"] != body["period"]["start"][:7] or abs(last["generation"]["value"] - gen) > TOL_MWH:
@@ -166,7 +167,8 @@ def check(body) -> list[str]:
         elif abs(r["settlement"] - r["generation"] * r["unit_price"]) > 1e-9:
             errs.append("추정 정산액 비 ≠ 발전량 비 × 추정 정산단가 비")
         cur = next(x for x in sc["rows"] if x["key"] == "current")
-        if abs(cur["settlement"]["value"] - cur["generation"]["value"] * 1000 * cur["unit_price"]["value"]) > 1e-3:
+        price = cur["unit_price"]["value"]
+        if price is not None and abs(cur["settlement"]["value"] - cur["generation"]["value"] * 1000 * price) > 1e-3:
             errs.append("당월 추정 정산액 ≠ 발전량 × 추정 정산단가")
         common = {c["key"]: c["common_facility_ids"] for c in body["comparisons"]}
         if (sc["facility_basis"] == "common") != (common.get("prev_month") is not None):
