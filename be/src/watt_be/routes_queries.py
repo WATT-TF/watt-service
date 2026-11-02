@@ -111,12 +111,12 @@ def _contexts(
     for n, ref in enumerate(body.references or []):
         try:
             if ref.type == "alarm" and catalog is not None and ref.id:
-                out[n] = ref_context.from_alert(catalog.alert_detail(ref.id)[1])
+                out[n] = ref_context.from_alert(catalog.alert_detail(ref.id)[1], body.question)
             elif ref.type in ("report", "scrap") and docs is not None:
                 number = parse_doc_id(ref.id or "")
                 doc = docs.get(number) if number is not None else None
                 if doc is not None:
-                    out[n] = ref_context.from_document(doc, scopes_of(store, ref_context.query_ids(doc)))
+                    out[n] = ref_context.from_document(doc, scopes_of(store, ref_context.query_ids(doc)), body.question)
         except AlertNotFound:
             continue
         except Exception:
