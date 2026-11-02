@@ -5,7 +5,7 @@ REPLAY_TEST_READONLY_URL(watt_readonly), REPLAY_TEST_ADMIN_URL(관리자), WATT_
 시험은 순서대로 한 DB 상태를 이어 쓴다(test_01 → test_09). replay_schema.sql 을 적용한 빈 replay 스키마에서 시작한다.
 확인: 초기화 전 거부, reset·advance 결과, 같은 목표 재실행 중복 0, 뒤로 가기 거부, 실패한 날 롤백과 이어 하기,
 잠금 사용 중 거부, 파일 해시 다름 거부, watt_app·watt_readonly 뷰 읽기 성공·원본 표 읽기·쓰기 거부, 미래 날짜 노출 0,
-알림 ID·감지 시각 유지, 새 세대 분리, 끝까지 진행한 알림 = 근거표 알림 4유형.
+알림 ID·감지 시각 유지, 새 세대 분리, 끝까지 진행한 알림 = 근거표 알림 5유형(효율 저하일은 detail까지).
 """
 
 import json
@@ -196,6 +196,12 @@ class ReplayDbTest(unittest.TestCase):
             for a in json.loads(ALERTS_JSON.read_text(encoding="utf-8"))
             if a["유형코드"] != "SOURCE_MISMATCH"
         }
+        low_eff = {
+            a["알림ID"]: a["detail"]
+            for a in json.loads(ALERTS_JSON.read_text(encoding="utf-8"))
+            if a["유형코드"] == "LOW_EFFICIENCY"
+        }
+        self.assertEqual(len(low_eff), 10)
         for generation in (2, 3):  # 하루씩 진행한 세대 · 한 번에 채운 세대
             with self.subTest(generation=generation):
                 rows = self.q(
@@ -205,3 +211,8 @@ class ReplayDbTest(unittest.TestCase):
                     (generation,),
                 )
                 self.assertEqual({r[0]: (r[1], r[2], r[3], list(r[4])) for r in rows}, static)
+                details = dict(
+                    self.q("SELECT alert_id, detail FROM replay.alerts WHERE generation = %s AND type = 'LOW_EFFICIENCY'",
+                           (generation,))
+                )  # fmt: skip
+                self.assertEqual(details, low_eff)

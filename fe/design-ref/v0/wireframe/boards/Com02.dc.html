@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>COM_02 공용 하단바</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#3D35E0}a:hover{color:#2A23A8}
+</style>
+</helmet>
+<div style="width: 1440px; height: 520px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="width: 30px; height: 30px; border-radius: 6px; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">COM_02</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">공용 하단바</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">모든 화면 하단에 공통으로 표시되는 영역입니다.<br>화면 자료가 어느 날짜까지인지 확인할 수 있습니다.</p>
+</header>
+
+<div style="background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; height: 64px; box-sizing: border-box; padding: 0 28px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #3F4450">
+<span style="position: relative; display: inline-flex; align-items: center; gap: 14px; color: #5B616E"><span style="position: absolute; z-index: 2; top: -16px; left: -16px; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 10px; background: #FFFFFF; border: 2px solid {{accent}}; color: {{accent}}; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>자료 기준 [YYYY-MM-DD] <span style="color: #1F5FBF; font-weight: 700">[· 모의 수집]</span></span>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION · DATA</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">INTERACTION 없음 (보기 전용)</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450"><strong style="color: {{accent}}">DATA ①</strong> 공개 상한 (D-1) = 기준일 − 1 (일반: 2026-08-31 · 리플레이: 가상 기준일 − 1). 자료가 아니라 기준일(시계)로 정함. 지표별 마지막 자료일은 따로 있음 (예: 날씨 2025-12-31). 일반 상태는 세 자료를 한 번에 적재하므로 한 줄로 표시. 출처별 시각은 실제 수집이 붙을 때 다시 정함. 빠진 날 안내는 SMPV · 문서 · LOGS 화면에서 함</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450"><strong style="color: {{accent}}">리플레이일 때만</strong> 날짜 뒤에 <b>"· 모의 수집"</b> 글자를 붙임 (예: 자료 기준 2026-09-14 · 모의 수집). 상단바 색 점만으로 구분하지 않도록 글자로도 보여 줌 (가이드 "리플레이 화면에는 모의 수집과 가상 기준일 표시"). 문서 머리의 "· 모의 수집"과 같은 말</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":520}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#3D35E0' };
+}
+}
+</script>
+</body>
+</html>

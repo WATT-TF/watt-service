@@ -1,0 +1,69 @@
+/* WATT 화면 색 토큰 (11/01 채택 화면). 에임위드 키트(tokens.css)는 고치지 않고, 새 화면은 이 파일의 --w- 변수를 쓴다.
+   보고서 PDF 토큰(be 전달 자료 design/report_tokens.css)과 같은 값을 쓴다. 키트 색(청록)은 쓰지 않는다.
+   대비는 흰 바탕 기준. 글자색은 4.5:1 이상만 쓴다. */
+:root {
+  --w-page: #f3f6fb;
+  --w-page-top: #eaf1fc;
+  --w-surface: #ffffff;
+  --w-surface-sunken: #f5f8fd;
+  --w-line: #d5dde8;
+  --w-line-strong: #b9c4d3;
+
+  --w-text: #0f172a;          /* 17.9:1 */
+  --w-text-muted: #475569;    /* 7.6:1 */
+  --w-text-subtle: #64748b;   /* 4.8:1 — 이보다 연한 글자 금지 */
+
+  --w-primary: #0052eb;       /* 6.16:1 */
+  --w-primary-hover: #0043c2;
+  --w-primary-soft: #ebf2fe;
+  --w-on-primary: #ffffff;
+  --w-chart: #1466db;
+  --w-chart-fill: #1466db1f;
+  --w-chart-grid: #e3e9f2;
+
+  --w-ok: #16a34a;            /* 상태 점(면 전용) */
+  --w-replay: #0052eb;
+  --w-danger: #b91c1c;        /* 5.9:1 */
+  --w-warn-bg: #fef3d4;
+  --w-warn-text: #b45309;     /* 4.54:1 */
+
+  /* 상태 칩(색 + 아이콘 + 단어). 거절(refused)은 정상 동작이라 회색 */
+  --w-st-ok-bg: #dcfce7; --w-st-ok: #166534;
+  --w-st-partial-bg: #fef3c7; --w-st-partial: #92400e;
+  --w-st-retry-bg: #dbeafe; --w-st-retry: #1e40af;
+  --w-st-neutral-bg: #eef1f5; --w-st-neutral: #334155;
+  --w-st-blocked-bg: #ffedd5; --w-st-blocked: #9a3412;
+  --w-st-failed-bg: #f3e8ff; --w-st-failed: #6b21a8;
+  --w-series-2: #94a3b8;
+  --w-series-3: #f59e0b;
+  --w-shadow: 0 1px 2px #0f172a0f, 0 4px 16px -4px #0f172a14;
+  --w-shadow-pop: 0 12px 32px -8px #0f172a33;
+  --w-radius: 12px;
+  --w-radius-sm: 8px;
+  --w-focus: 0 0 0 3px #0052eb40;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --w-page: #0b1320; --w-page-top: #0f1b2e; --w-surface: #131e2e; --w-surface-sunken: #0f1826;
+    --w-line: #26364c; --w-line-strong: #3a4d68;
+    --w-text: #e8eef7; --w-text-muted: #a9b7c9; --w-text-subtle: #8b9bb0;
+    --w-primary: #5b9bff; --w-primary-hover: #7eb0ff; --w-primary-soft: #14284a; --w-on-primary: #06152c;
+    --w-chart: #5b9bff; --w-chart-fill: #5b9bff26; --w-chart-grid: #233247;
+    --w-replay: #5b9bff; --w-danger: #ff8a80; --w-warn-bg: #3a2a0e; --w-warn-text: #f5b754;
+    --w-shadow: 0 1px 3px #00000080; --w-shadow-pop: 0 12px 32px -8px #000000b3;
+    --w-st-ok-bg: #12351f; --w-st-ok: #86efac; --w-st-partial-bg: #3b2a0a; --w-st-partial: #fcd34d; --w-st-retry-bg: #172a4d; --w-st-retry: #93c5fd;
+    --w-st-neutral-bg: #1e293b; --w-st-neutral: #cbd5e1; --w-st-blocked-bg: #3a1f0d; --w-st-blocked: #fdba74; --w-st-failed-bg: #2e1a45; --w-st-failed: #d8b4fe; --w-series-2: #64748b;
+  }
+}
+:root[data-theme="dark"] {
+  --w-page: #0b1320; --w-page-top: #0f1b2e; --w-surface: #131e2e; --w-surface-sunken: #0f1826;
+  --w-line: #26364c; --w-line-strong: #3a4d68;
+  --w-text: #e8eef7; --w-text-muted: #a9b7c9; --w-text-subtle: #8b9bb0;
+  --w-primary: #5b9bff; --w-primary-hover: #7eb0ff; --w-primary-soft: #14284a; --w-on-primary: #06152c;
+  --w-chart: #5b9bff; --w-chart-fill: #5b9bff26; --w-chart-grid: #233247;
+  --w-replay: #5b9bff; --w-danger: #ff8a80; --w-warn-bg: #3a2a0e; --w-warn-text: #f5b754;
+  --w-shadow: 0 1px 3px #00000080; --w-shadow-pop: 0 12px 32px -8px #000000b3;
+  --w-st-ok-bg: #12351f; --w-st-ok: #86efac; --w-st-partial-bg: #3b2a0a; --w-st-partial: #fcd34d; --w-st-retry-bg: #172a4d; --w-st-retry: #93c5fd;
+    --w-st-neutral-bg: #1e293b; --w-st-neutral: #cbd5e1; --w-st-blocked-bg: #3a1f0d; --w-st-blocked: #fdba74; --w-st-failed-bg: #2e1a45; --w-st-failed: #d8b4fe; --w-series-2: #64748b;
+}

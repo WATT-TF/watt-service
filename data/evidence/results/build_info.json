@@ -1,6 +1,6 @@
 {
-  "build_id": "20261021T063836Z-3672598b",
-  "generated_at": "2026-10-21T06:38:36.136907+00:00",
+  "build_id": "20261101T063421Z-7853ca3c",
+  "generated_at": "2026-11-01T06:34:21.208745+00:00",
   "inputs": {
     "00_설비마스터.csv": {
       "path": "/mnt/c/Users/Admin/Downloads/교육생 PoC용 자료_에임위드 (1)/교육생 PoC용 자료/00_설비마스터.csv",
@@ -9,6 +9,10 @@
     "01_보령태양광_발전량_일별.csv": {
       "path": "/mnt/c/Users/Admin/Downloads/교육생 PoC용 자료_에임위드 (1)/교육생 PoC용 자료/01_보령태양광_발전량_일별.csv",
       "sha256": "673aec62c0452862af9d3ced8130b37c398f9a0ee0e60ae0ed55b519b67d7c7f"
+    },
+    "02_보령ASOS_일별집계.csv": {
+      "path": "/mnt/c/Users/Admin/Downloads/교육생 PoC용 자료_에임위드 (1)/교육생 PoC용 자료/02_보령ASOS_일별집계.csv",
+      "sha256": "63724f57027a84eef62f21c2fbfa1cc00793b00a2a55a9fcbacd4304fb4b4fe9"
     }
   },
   "files": {
@@ -138,6 +142,27 @@
     "ZERO_GEN": 14,
     "SOURCE_MISMATCH": 10,
     "CAPACITY_CHANGE": 5,
-    "UNIT_CORRECTED": 6
+    "UNIT_CORRECTED": 6,
+    "LOW_EFFICIENCY": 10
+  },
+  "low_efficiency": {
+    "rule_version": "v1",
+    "file": "low_efficiency_status.jsonl",
+    "rows": 6506,
+    "status": {
+      "candidate": 11,
+      "not_candidate": 749,
+      "not_judged": 5746
+    },
+    "reasons": {
+      "no_weather": 1764,
+      "not_clear_day": 3746,
+      "no_irradiance": 132,
+      "no_capacity": 0,
+      "zero_generation": 2,
+      "generation_missing": 0,
+      "few_comparison_days": 102,
+      "baseline_nonpositive": 0
+    }
   }
 }

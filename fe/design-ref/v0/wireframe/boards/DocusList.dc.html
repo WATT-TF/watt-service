@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DOCUS list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1B1D22}a:hover{color:#3D35E0}
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1960px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">DOCUS</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">list · 보관함 목록</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">질문에서 저장한 스크랩과 생성된 보고서를 한곳에서 관리하는 화면입니다.<br>문서를 검색·조회하고 필요한 항목을 열어 볼 수 있습니다.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start">
+
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">GLOBAL COMPONENT</h2>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">NOTE · 동작 설명</h2>
+<sc-for list="{{notes}}" as="nt" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{nt.n}}</span><span>{{nt.t}}</span></div>
+</sc-for>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">LEGEND</h2>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F4450">인터랙션 ①~⑰은 위 INTERACTION 목록에 정리했습니다.</p>
+</section>
+</aside>
+
+<div style="align-self: start; background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 52px; background: #E9EBEF; border-bottom: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+
+<div style="padding: 32px 40px; display: flex; flex-direction: column; gap: 24px; position: relative">
+<span style="position: absolute; top: 12px; right: 12px; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">17</span>
+
+<section style="border: 1px solid #C3C8D0; border-radius: 10px; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid #E2E5EA"><h3 style="margin: 0; font-size: 18px; font-weight: 700">보관함</h3><span style="width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span></div>
+
+<div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<span style="width: 64px; font-size: 13px; color: #3F4450">보관형식</span>
+<div style="display: flex; gap: 12px">
+<sc-for list="{{formats}}" as="k" hint-placeholder-count="3">
+<span class="rel"><button type="button" style="{{k.style}}">{{k.label}}</button><span class="ob" aria-hidden="true">{{k.n}}</span></span>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 16px"><span style="flex: none; width: 64px; font-size: 13px; color: #3F4450">조회 기간</span><span style="flex: none; font-size: 13px; color: #5B616E">(전일 기준)</span><span class="rel" style="flex: none"><span style="display: inline-flex; border: 1px solid #8A909C; border-radius: 6px; overflow: hidden; font-size: 13px; white-space: nowrap"><span style="height: 34px; padding: 0 14px; display: flex; align-items: center; background: #FFFFFF; color: #1B1D22;">전일</span><span style="height: 34px; padding: 0 14px; display: flex; align-items: center; background: #FFFFFF; color: #1B1D22; border-left: 1px solid #8A909C;">최근 1주</span><span style="height: 34px; padding: 0 14px; display: flex; align-items: center; background: #FFFFFF; color: #1B1D22; border-left: 1px solid #8A909C;">최근 1달</span><span style="height: 34px; padding: 0 14px; display: flex; align-items: center; background: #FFFFFF; color: #1B1D22; border-left: 1px solid #8A909C;">최근 분기</span></span><span class="ob" aria-hidden="true">1</span></span><span style="width: 4px"></span><span class="rel"><span style="width: 160px; height: 36px; box-sizing: border-box; border: 1px solid #8A909C; border-radius: 6px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px">2024.12.25<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span><span class="ob" aria-hidden="true">5</span><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">1</span></span><span style="color: #5B616E">~</span><span class="rel"><span style="width: 160px; height: 36px; box-sizing: border-box; border: 1px solid #8A909C; border-radius: 6px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px">2026.12.25<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span><span class="ob" aria-hidden="true">6</span><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}">2</span></span></div>
+<div style="display: flex; justify-content: flex-end; gap: 16px; margin-top: -4px">
+<span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">초기화</button><span class="ob" aria-hidden="true">7</span></span>
+<span class="rel"><button type="button" style="height: 34px; padding: 0 16px; border: none; border-radius: 6px; background: #1B1D22; font: inherit; font-size: 13px; font-weight: 500; color: #FFFFFF">조회 적용</button><span class="ob" aria-hidden="true">8</span></span>
+</div>
+</section>
+
+<section style="border: 1px solid #C3C8D0; border-radius: 10px; padding: 8px 24px 16px; display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 160px; align-items: center; height: 44px; border-bottom: 1px solid #8A909C; font-size: 13px; font-weight: 700; color: #3F4450">
+<span>구분</span><span>제목</span><span>생성 일자</span>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) 160px; align-items: center; height: 44px; border-bottom: 1px solid #E2E5EA; font-size: 13px">
+<sc-if value="{{r.filled}}" hint-placeholder-val="{{true}}">
+<span><span class="rel">{{r.kind}}<sc-if value="{{r.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -16px">3</span></sc-if></span></span>
+<span style="min-width: 0; padding-right: 16px"><span class="rel" style="max-width: 100%"><a href="#" style="text-decoration: underline; text-underline-offset: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.title}}</a><sc-if value="{{r.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -16px">4</span><span class="ob r" aria-hidden="true">9</span></sc-if></span></span>
+<span style="color: #3F4450"><span class="rel">{{r.date}}<sc-if value="{{r.first}}" hint-placeholder-val="{{false}}"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: -16px">5</span></sc-if></span></span>
+</sc-if>
+</div>
+</sc-for>
+<div style="display: flex; align-items: center; justify-content: flex-end; padding-top: 18px">
+<nav aria-label="페이지" style="display: flex; align-items: center; gap: 6px">
+<span class="rel"><button type="button" aria-label="가장 최신 페이지" style="width: 30px; height: 30px; border: 1px solid #C3C8D0; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px">«</button><span class="ob" aria-hidden="true">10</span></span>
+<span class="rel"><button type="button" aria-label="이전 페이지" style="width: 30px; height: 30px; border: 1px solid #C3C8D0; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px">‹</button><span class="ob" aria-hidden="true">11</span></span>
+<span class="rel" style="gap: 6px">
+<sc-for list="{{pages}}" as="p" hint-placeholder-count="5">
+<button type="button" style="{{p.style}}">{{p.n}}</button>
+</sc-for>
+<span class="ob" aria-hidden="true">12</span>
+</span>
+<span class="rel"><button type="button" aria-label="다음 페이지" style="width: 30px; height: 30px; border: 1px solid #C3C8D0; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px">›</button><span class="ob" aria-hidden="true">13</span></span>
+<span class="rel"><button type="button" aria-label="가장 과거 페이지" style="width: 30px; height: 30px; border: 1px solid #C3C8D0; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px">»</button><span class="ob" aria-hidden="true">14</span></span>
+</nav>
+</div>
+<div style="display: flex; gap: 16px; padding-top: 12px; font-size: 12px; color: #5B616E">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">B</span></span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">C</span></span>
+</div>
+</section>
+
+<div style="display: flex; justify-content: center">
+<label class="rel" style="width: 100%; max-width: 480px; height: 44px; box-sizing: border-box; border: 1px solid #8A909C; border-radius: 6px; padding: 0 6px 0 14px; align-items: center; gap: 8px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden">문서 제목 검색</span>
+<input type="text" placeholder="문서 제목으로 검색" style="flex: 1; border: none; font: inherit; font-size: 13px; color: #1B1D22; background: transparent">
+<span class="rel"><button type="button" style="height: 32px; padding: 0 16px; border: none; border-radius: 6px; background: #1B1D22; font: inherit; font-size: 13px; font-weight: 500; color: #FFFFFF">검색</button><span class="ob" aria-hidden="true">16</span></span>
+<span class="ob" aria-hidden="true">15</span>
+<span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; left: 40%">6</span>
+</label>
+</div>
+</div>
+
+<div style="height: 52px; background: #E9EBEF; border-top: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 32px">
+<sc-for list="{{interactions}}" as="it" hint-placeholder-count="28">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{it.n}}</span><span>{{it.t}}</span></div>
+</sc-for>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 32px; font-size: 14px">
+<sc-for list="{{data}}" as="d" hint-placeholder-count="7">
+<span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 11px; border: 2px solid {{accent}}; color: {{accent}}; box-sizing: border-box; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{d.n}}</span>{{d.t}}</span>
+</sc-for>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">구분(질문 · 현황 · 알림 · SMP, V0 문서는 질문에서 만든 것뿐) · 보기 [내 문서]/[팀 문서] · 작성자 열 · 에이전트 자동 보고서 · 참고자료로 쓰이는 문서 경고(COM_03 C). 로그인해도 V0 보관함은 사용자 구분 없이 모두 같은 공용 보관함을 봄. 문서 삭제 기능 전부(왼쪽 체크박스 · 오른쪽 삭제 X · 선택 삭제 · 선택 잠금 · 삭제 팝업 [COM_03]) 삭제 → 보관된 문서는 지우지 않고 계속 쌓임</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":1960}}'>
+class Component extends DCLogic {
+renderVals() {
+var on = 'height: 32px; padding: 0 14px; border: 1px solid #1B1D22; border-radius: 16px; background: #1B1D22; font: inherit; font-size: 13px; font-weight: 500; color: #FFFFFF';
+var off = 'height: 32px; padding: 0 14px; border: 1px solid #A3A8B2; border-radius: 16px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22';
+function chips(list) { return list.map(function (c, i) { return { n: c[0], label: c[1], style: i === 0 ? on : off }; }); }
+var rowsData = [
+['질문 스크랩', '신보령화력태양광 2024-12-12 ~ 12-17 발전 이력', '2026-07-05 15:40'],
+['월간 보고서', '보령본부 2025년 6월 월간 보고서', '2026-07-01 09:10'],
+['질문 스크랩', '보령 #3태양광 2025년 9월 발전량', '2026-06-01 13:40'],
+['월간 보고서', '신보령 2024년 12월 월간 보고서', '2026-05-01 13:40'],
+['질문 스크랩', '신보령화력태양광 2024-12-12 ~ 12-17 발전량 행 누락 확인', '2026-04-01 13:40']
+];
+var rows = rowsData.map(function (r, i) { return { filled: true, first: i === 0, kind: r[0], title: r[1], date: r[2], auto: false, del: true }; });
+rows.push({ filled: false, first: false }, { filled: false, first: false }, { filled: false, first: false }, { filled: false, first: false }, { filled: false, first: false });
+var pOn = 'width: 30px; height: 30px; border: 1px solid #1B1D22; border-radius: 6px; background: #1B1D22; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 700';
+var pOff = 'width: 30px; height: 30px; border: 1px solid #C3C8D0; border-radius: 6px; background: #FFFFFF; color: #1B1D22; font: inherit; font-size: 13px';
+return {
+accent: this.props.accent ?? '#3D35E0',
+formats: chips([['2','전체'],['3','스크랩'],['4','보고서']]),
+rows: rows,
+pages: [1,2,3,4,5].map(function (n) { return { n: String(n), style: n === 1 ? pOn : pOff }; }),
+notes: [
+{ n: 'A', t: '구분·보관형식은 선택되면 시각적으로 강조되고, 전체를 제외하면 중복 선택 가능' },
+{ n: 'B', t: '한 페이지에 10행씩 보여 줌' },
+{ n: 'C', t: '페이지 번호는 최대 5개까지만 나열' }
+],
+interactions: [
+{ n: '1', t: '(전일 기준) [전일] [최근 1주] [최근 1달] [최근 분기] → 조회 기간 ⑤~⑥ (문서 생성 일시 기준)에 시작일 · 끝일이 채워지고 버튼이 진하게 · 기준은 오늘 날짜 (서버 날짜) · 선택 없음이 기본' },
+{ n: '2', t: '문서 형식 전체 선택' },
+{ n: '3', t: '스크랩 형식 선택' },
+{ n: '4', t: '보고서 형식 선택' },
+{ n: '5', t: '데이트 피커 · 데이터 시작일 지정' },
+{ n: '6', t: '데이트 피커 · 데이터 종료일 지정' },
+{ n: '7', t: '②~⑥ 선택값 초기화 (②가 선택된 상태로)' },
+{ n: '8', t: '②~⑥ 선택값으로 다시 조회' },
+{ n: '9', t: '해당 행 상세 페이지로 이동해 문서 열람' },
+{ n: '10', t: '가장 최신 페이지로 이동' },
+{ n: '11', t: '현재 기준 한 페이지 최신 쪽으로 이동' },
+{ n: '12', t: '원하는 페이지로 이동' },
+{ n: '13', t: '현재 기준 한 페이지 과거 쪽으로 이동' },
+{ n: '14', t: '가장 과거 페이지로 이동' },
+{ n: '15', t: '현재 조회 범위 안 문서를 대상으로 재검색할 내용⑥ 입력' },
+{ n: '16', t: '⑥ 내용으로 문서 제목 재검색' },
+{ n: '17', t: '화면 상하 스크롤' }
+],
+data: [
+{ n: '1', t: '참고할 데이터 시작일 (데이트 피커 또는 기본값)' },
+{ n: '2', t: '참고할 데이터 종료일 (데이트 피커 또는 기본값)' },
+{ n: '3', t: '해당 행 문서의 구분 (질문 스크랩 · 월간 보고서)' },
+{ n: '4', t: '해당 행 문서의 제목' },
+{ n: '5', t: '해당 행 문서의 생성일' },
+{ n: '6', t: '⑯으로 재검색할 내용' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

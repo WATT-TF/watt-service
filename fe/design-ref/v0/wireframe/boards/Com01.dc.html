@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>COM_01 공용 상단바</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1B1D22}a:hover{color:#3D35E0}
+
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 960px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="width: 30px; height: 30px; border-radius: 6px; background: {{accent}}; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">COM_01</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">공용 상단바</span>
+</div>
+<p style="margin: 0; max-width: 720px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">모든 화면에서 공통으로 사용하는 상단 메뉴입니다.<br>과제명(글자만, 로고·제품명 없음)과 서비스 메뉴(질문하기 · 보관함 · 검증로그)로 이동하고, 로그아웃하거나 데이터 상태 불빛을 확인할 수 있습니다.</p>
+</header>
+
+<div style="background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; height: 72px; box-sizing: border-box; padding: 0 28px; display: flex; align-items: center; gap: 36px">
+<a href="#" style="position: relative; text-decoration: none; display: flex; align-items: center; gap: 8px">
+<span class="ob" aria-hidden="true" style="top: -8px; left: -14px">1</span>
+<span style="font-size: 18px; font-weight: 800; letter-spacing: -0.3px; color: #1B1D22">보령 태양광 근거형 질의응답 PoC</span>
+</a>
+<nav aria-label="서비스 메뉴" style="display: flex; align-items: center; gap: 28px; flex: 1">
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="6">
+<a href="#" style="position: relative; text-decoration: none; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; color: #1B1D22">
+<span class="ob" aria-hidden="true" style="top: -14px; left: -14px">{{m.n}}</span>
+{{m.label}}
+
+</a>
+</sc-for>
+</nav>
+<span class="rel"><button type="button" style="height: 36px; padding: 0 16px; border: 1px solid #8A909C; border-radius: 8px; background: #FFFFFF; color: #1B1D22; font: inherit; font-size: 14px; font-weight: 600">로그아웃</button><span class="ob" aria-hidden="true" style="top: -12px; left: -10px">5</span></span>
+<span class="rel" style="margin-right: -12px"><span role="img" aria-label="데이터 상태: 일반" title="데이터 상태: 일반" style="width: 30px; height: 30px; border-radius: 15px; background: #E8F3EC; display: inline-flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 6px; background: #1E8A4C; box-shadow: 0 0 0 3px rgba(30,138,76,.18)"></span></span><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; top: auto; bottom: -14px; right: -12px">1</span></span>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">STATE · ① 데이터 상태 불빛 (오른쪽 끝 · 색 점 + 툴팁)</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700"><span style="width: 30px; height: 30px; border-radius: 15px; background: #E8F3EC; display: inline-flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 6px; background: #1E8A4C"></span></span>초록 · 일반</span><span style="font-size: 13px; line-height: 1.6; color: #3F4450">제공 데이터를 정상으로 읽는 중. 화면 값은 2026-08-31까지 (내부 기준일 2026-09-01, 전날까지 규칙)</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700"><span style="width: 30px; height: 30px; border-radius: 15px; background: #E8EEFB; display: inline-flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 6px; background: #1F5FBF"></span></span>파랑 · 리플레이</span><span style="font-size: 13px; line-height: 1.6; color: #3F4450">리플레이(모의 수집)가 켜진 상태. 화면 값은 가상 기준일 전날까지</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700"><span style="width: 30px; height: 30px; border-radius: 15px; background: #FDF3F3; display: inline-flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 6px; background: #C62828"></span></span>빨강 · 연결 안 됨</span><span style="font-size: 13px; line-height: 1.6; color: #3F4450">프론트가 판정. 데이터 API가 네트워크 오류 · 시간 초과 · 서버 오류(5xx)면 빨강 (health가 성공이어도 빨강 우선). 빈 결과(자료 없음)는 빨강이 아님</span></div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F4450">상단바에는 색 점 (클릭 · 안내 창 없음, 보기 전용) · 마우스를 올리면 "데이터 상태: 일반 / 리플레이(모의 수집) / 연결 안 됨" 툴팁 (화면 읽기용 이름표와 같은 글자) · 리플레이 글자 표시는 [COM_02] 하단바 "· 모의 수집" · 리플레이 진행은 데이터 쪽 리플레이 CLI가 맡음 · 화면을 열어 두는 동안 1분마다 연결 확인 (be에 짧은 확인용 API 요청) · 함수 · 필드 이름은 화면에 나오지 않고 날짜만 표시</p>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px">
+<sc-for list="{{interactions}}" as="it" hint-placeholder-count="10">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{it.n}}</span><span>{{it.t}}</span></div>
+</sc-for>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid {{accent}}; color: {{accent}}; box-sizing: border-box; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>데이터 상태 (일반 · 리플레이 · 연결 안 됨) · 색 점 + 툴팁, 리플레이 글자는 하단바</span>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">메뉴의 발전소 현황 · 알림함(미확인 알림 수) · SMP 현황 · 사용자 정보 표시와 로그아웃 팝업(로그아웃은 버튼 하나로 대체, 이름 · 소속은 표시하지 않음). 데이터 상태 불빛 3개(일반 · 리플레이 · 연결 안 됨)는 그대로<!--</p-->
+</p></section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+accent: this.props.accent ?? '#3D35E0',
+menu: [
+{ n: '2', label: '질문하기', count: '' },
+{ n: '3', label: '보관함', count: '' },
+{ n: '4', label: '검증로그', count: '' }
+],
+interactions: [
+{ n: '1', t: '클릭 시 메인 화면으로 이동' },
+{ n: '2', t: '클릭 시 [QUESTIONS] 화면으로 이동' },
+{ n: '3', t: '클릭 시 [DOCUS] 보관함 화면으로 이동' },
+{ n: '4', t: '클릭 시 [LOGS] 검증로그 화면으로 이동' },
+{ n: '5', t: '[로그아웃] 클릭 시 로그아웃(POST /api/auth/logout)하고 [LOGIN] 화면으로 이동. 확인 팝업 없이 바로 처리' }
+]
+};
+}
+}
+</script>
+</body>
+</html>
