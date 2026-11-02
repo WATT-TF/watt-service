@@ -67,6 +67,55 @@ def test_invalid_argument_is_not_part_of_the_request():
     assert got.replaced
 
 
+def cond(**extra):
+    return failed("get_conditional_summary", target_metric="발전량", aggregation="sum", **gen(), **extra)
+
+
+def test_conditional_summary_with_unreadable_condition_is_replaced_by_period_tool_of_target():
+    """조건 지표가 enum 밖이면 조건은 요청이 아니다 → 대상 지표의 기간 도구가 대신한다."""
+    (got,) = substitute([cond(condition_metric="발전량")], [rule("get_generation", **gen())], MASTER)
+    assert got.replaced and got.by == (0,)
+    (got,) = substitute([cond(condition_metric="없는지표")], [rule("get_settlement", **gen())], MASTER)
+    assert not got.replaced  # 다른 지표
+
+
+def test_conditional_summary_with_readable_condition_needs_same_tool():
+    (got,) = substitute([cond(condition_metric="일사량")], [rule("get_generation", **gen())], MASTER)
+    assert not got.replaced
+
+
+def test_unreadable_condition_not_replaced_by_ranking_or_series():
+    for tool in ("get_daily_ranking", "get_monthly_series"):
+        (got,) = substitute([cond(condition_metric="발전량")], [rule(tool, metric="발전량", **gen())], MASTER)
+        assert not got.replaced
+
+
+def test_unreadable_condition_still_needs_period_and_facility_cover():
+    asked = cond(condition_metric="발전량")
+    (got,) = substitute([asked], [rule("get_generation", **gen(end="2025-01-15"))], MASTER)
+    assert not got.replaced
+    (got,) = substitute([asked], [rule("get_generation", **gen(facility_ids=["AA-X01"]))], MASTER)
+    assert not got.replaced
+
+
+def test_unreadable_condition_replacement_needs_same_aggregation():
+    """다른 도구가 대신하면 집계가 같아야 한다 — 합계 도구가 최댓값 요청을 대신하지 않는다."""
+    (got,) = substitute([cond(condition_metric="발전량")], [rule("get_generation", **gen())], MASTER)
+    assert got.replaced  # cond()는 sum
+    asked = failed(
+        "get_conditional_summary", target_metric="발전량", aggregation="max", condition_metric="발전량", **gen()
+    )
+    (got,) = substitute([asked], [rule("get_generation", **gen())], MASTER)
+    assert not got.replaced
+    weather = failed(
+        "get_conditional_summary", target_metric="일사량", aggregation="max", condition_metric="x", **gen()
+    )
+    (got,) = substitute([weather], [rule("get_weather", metric="일사량", aggregation="max", **gen())], MASTER)
+    assert got.replaced
+    (got,) = substitute([weather], [rule("get_weather", metric="일사량", aggregation="sum", **gen())], MASTER)
+    assert not got.replaced
+
+
 def test_failed_rule_call_never_replaces():
     (got,) = substitute([failed("get_generation", **gen())], [rule("get_generation", ok=False, **gen())], MASTER)
     assert not got.replaced
