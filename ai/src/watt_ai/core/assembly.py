@@ -13,6 +13,8 @@
 - 일수 0은 그대로 넣는다. 0이면 빼도 되는 일수는 `DROPPABLE_ZERO_DAYS`(unknown·outside_span)뿐이다.
 - status·caveat는 판정기(`watt_data.query.judgement`) 결과를 그대로 쓴다.
 - 기여 분석(DEC-20261031-01 결정 6)이 발동하면 figure를 파생 figure 뒤에 붙이고 결과를 `contribution`에 남긴다.
+  기여 figure는 지우지 않는다. 설비·기간이 null이라 키가 사실상 (값·단위)뿐이어서, 한 달 기간(비 3개가 모두 1)이나
+  두 몫이 50·50일 때 뜻이 다른 figure가 빠진다. 도구 figure는 기간이 있어 겹치지 않는다.
 """
 
 from __future__ import annotations
@@ -65,7 +67,7 @@ def assemble(executed: Sequence[ExecutedCall], judgement: Judgement, frames: Fra
         figures += _count_figures(result, offsets[index])
     figures += _first_seen(derived_figures(executed, offsets, frames), seen)
     analysis_figures, analysis = contribution_figures(executed, offsets, frames)
-    figures += _first_seen(analysis_figures, seen)
+    figures += analysis_figures
     evidence = tuple(e.to_dict() for r in tool_results for e in r.evidence)
     return Assembled(judgement.status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats, analysis)
 

@@ -144,6 +144,19 @@ def test_assemble_appends_the_figures_and_keeps_the_analysis(frames):
     assert [f["name"] for f in tail] == [r.label for r in assembled.contribution.values]
 
 
+def test_assemble_keeps_equal_valued_figures_of_a_one_month_window(frames):
+    """한 달 기간은 `no_change`: 비 3개가 모두 1, 가중 SMP 그 달 = 기간. 값이 같아도 7개 모두 남는다."""
+    august = {"start_date": "2024-08-01", "end_date": "2024-08-31"}
+    executed = [_monthly(frames, metric, window=august) for metric in ("추정정산액", "발전량", "SMP")]
+    assembled = assemble(executed, fx.judgement(), frames)
+    analysis = assembled.contribution
+    assert analysis is not None and analysis.reason == "no_change"
+    assert len(analysis.values) == len(ANALYSIS_UNITS) - 2
+    tail = assembled.figures[-len(analysis.values) :]
+    assert [f["name"] for f in tail] == [r.label for r in analysis.values]
+    assert [f["value"] for f in tail if f["unit"] == "배"] == [1.0, 1.0, 1.0]
+
+
 def test_assemble_without_the_trigger_has_no_analysis(frames):
     executed = _three(frames)[:2]
     assembled = assemble(executed, fx.judgement(), frames)
