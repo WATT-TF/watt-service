@@ -192,7 +192,7 @@ export function monthlyBody({ start, ids, picked, sections, basis, generatedAt }
       missing_rows: { facility_days: ev.missing.length, items: ev.missing },
       zero_records: { facility_days: ev.zeros.length, items: ev.zeros },
       low_days: [],
-      low_efficiency: { status: "not_applied", label: "효율 저하일 탐지(원인 미확인): 미적용 · 기능 적용 전", facility_days: null },
+      low_efficiency: { status: "not_applied", label: "효율 저하일 탐지(원인 미확인): 미적용 · 목업은 판정하지 않음", facility_days: null },
       capacity_changes: { count: 0, items: [] },
     },
     limits: { caveats: codes.map((code) => ({ code, text: CAVEAT[code] })), fixed: FIXED_LIMITS, partial_weather_days: [] },
