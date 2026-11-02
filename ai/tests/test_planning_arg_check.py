@@ -10,6 +10,7 @@ from watt_ai.core.hints import PeriodHint, build_aliases
 from watt_ai.core.planning import PlannedCall
 from watt_ai.core.planning.arg_check import (
     RULES,
+    HintCheck,
     QuestionHints,
     check_calls,
     facility_not_covered,
@@ -283,3 +284,14 @@ def test_one_of_counted_facilities_is_pointed_out():
     hints = read_hints(COUNT_QUESTION, build_aliases(COUNT_ROWS))
     call = PlannedCall("get_generation", {"facility_ids": ["XB-PV02"], "start_date": "2025-01", "end_date": "2025-12"})
     assert "XB-PV01" in check_calls(hints, (call,), COUNT_MASTER)[0].message
+
+
+def test_missing_counted_ignores_calls_without_facilities():
+    from types import SimpleNamespace
+
+    frames = SimpleNamespace(master=COUNT_ROWS)
+    check = HintCheck()
+    assert check.missing_counted(COUNT_QUESTION, [("XB-PV02",), ()], frames) == ("XB-PV01",)
+    assert check.missing_counted(COUNT_QUESTION, [("XB-PV01", "XB-PV02"), ()], frames) == ()
+    assert check.missing_counted(COUNT_QUESTION, [(), ()], frames) == ()  # 설비 호출이 없으면 보지 않는다
+    assert check.missing_counted("나래 태양광 발전량", [("XB-PV02",)], frames) == ()

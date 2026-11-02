@@ -5,7 +5,7 @@
 실패는 `AnswerError`로 내고 `exit_code`·`code`는 run_batch 종료 코드·stderr JSON 계약을 따른다.
 
     3 not_implemented        구현되지 않은 도구 호출(바로 차단)
-    5 schema_invalid 등      06 스키마·숫자 추적·caveat 일관성 실패(재계획 없이 차단)
+    5 schema_invalid 등      06 스키마·숫자 추적·caveat 일관성 실패, "N기" 설비 누락(재계획 없이 차단)
     6 tool_error_exhausted   재계획·예비 경로 뒤에도 도구 오류(또는 대신하지 못한 오류 호출)가 남음
     7 other_error            예상하지 못한 예외
     8 no_calls               실패한 호출 없이 계획이 빔
@@ -22,7 +22,7 @@ from typing import Any
 from watt_data.query.frames import Frames, load_frames
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
-from .block_reason import INTERNAL_ERROR, BlockReason, describe
+from .block_reason import INTERNAL_ERROR, SCOPE_INCOMPLETE, BlockReason, describe
 from .config import LLMSettings, llm_settings
 from .hints import outside, parse_period
 from .llm.client import OpenAIChatClient
@@ -40,6 +40,7 @@ EXIT_CODES = {
     "schema_invalid": 5,
     "not_traceable": 5,
     "caveats_invalid": 5,
+    SCOPE_INCOMPLETE: 5,
     "tool_error": 6,
     "plan_unavailable": 7,
     "no_calls": 8,
@@ -143,7 +144,10 @@ def answer_run(
         if settings.enabled:
             planner = timer = TimedPlanner(planner)
         fallback = RulesPlanner.from_frames(frames)
-        result = run_question(query_id, question, frames, planner, fallback, check=HintCheck())
+        check = HintCheck()
+        result = run_question(
+            query_id, question, frames, planner, fallback, check=check, scope_gap=check.missing_counted
+        )
         return AnswerRun(result.answer, result.trace.to_dict(), timer.latency_ms if timer else None)
     except AnswerError as error:
         error.llm_latency_ms = timer.latency_ms if timer else None

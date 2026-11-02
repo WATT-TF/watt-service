@@ -31,6 +31,7 @@ _VALIDATION = {
     "caveats_invalid": "한계 표시 일관성",
 }
 DROPPED_REQUEST = "request_dropped"
+SCOPE_INCOMPLETE = "facility_scope_incomplete"
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,10 @@ def describe(code: str, trace: Trace, kind: str | None = None, rule_errors: tupl
         text = f"답이 {_VALIDATION[code]} 검증을 통과하지 못해 출력하지 않았습니다"
         codes = ", ".join(dict.fromkeys(error.split(":", 1)[0] for error in rule_errors))
         return BlockReason("validation_failed", f"{text}({codes})." if codes else f"{text}.")
+    if code == SCOPE_INCOMPLETE:
+        missing = ", ".join(rule_errors)
+        text = f"질문의 설비 수를 모두 계산하지 못해(빠진 설비: {missing}) 일부 설비 값을 답으로 내지 않았습니다."
+        return BlockReason(SCOPE_INCOMPLETE, text)
     if code == "not_implemented":
         missing = [c for c in _failed_calls(trace) if getattr(c.result, "code", None) == "not_implemented"]
         tool = _tool_name(missing[0]) if missing else "요청한"
