@@ -111,12 +111,19 @@ def create_report(
     return {"document_id": build.doc_id(created.document_id), "attempt_id": str(created.attempt_id)}
 
 
-def _report(docs: DocumentStore | None, document_id: str) -> StoredDocument:
+def _document(docs: DocumentStore | None, document_id: str) -> StoredDocument:
     if docs is None:
         raise http_error(503, "history_disabled", "DB 설정 없음")
     number = build.parse_doc_id(document_id)
     doc = docs.get(number) if number is not None else None
-    if doc is None or doc.format != "report":
+    if doc is None:
+        raise http_error(404, "not_found", "문서 없음")
+    return doc
+
+
+def _report(docs: DocumentStore | None, document_id: str) -> StoredDocument:
+    doc = _document(docs, document_id)
+    if doc.format != "report":
         raise http_error(404, "not_found", "보고서 없음")
     return doc
 
@@ -132,7 +139,9 @@ def export_report(
     user: Annotated[User, Depends(get_current_user)],
     fmt: Annotated[Literal["html", "pdf"], Query(alias="format")] = "pdf",
 ) -> Response:
-    doc = _report(docs, document_id)
+    doc = _document(docs, document_id)
+    if doc.format != "report":
+        raise http_error(501, "not_implemented", "스크랩은 출력을 지원하지 않습니다(보고서만)")
     if service is None:
         raise http_error(503, "history_disabled", "DB 설정 없음")
     try:

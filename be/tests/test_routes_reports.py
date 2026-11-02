@@ -159,6 +159,8 @@ def test_export_html_is_inline_and_default_is_pdf():
 def test_export_errors():
     c = client(FakeService())
     assert c.get("/api/documents/doc_3/export", params={"format": "hwpx"}).status_code == 422
-    assert c.get("/api/documents/doc_4/export").status_code == 404  # 스크랩
+    scrap = c.get("/api/documents/doc_4/export")  # 문서는 있지만 출력은 보고서만
+    assert (scrap.status_code, scrap.json()["detail"]["error_code"]) == (501, "not_implemented")
+    assert c.get("/api/documents/doc_9/export").status_code == 404
     failed = client(FakeService(ReportFailure(500, "export_failed", "출력 실패"))).get("/api/documents/doc_3/export")
     assert (failed.status_code, failed.json()["detail"]["error_code"]) == (500, "export_failed")
