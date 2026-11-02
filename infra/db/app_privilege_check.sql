@@ -1,9 +1,10 @@
 -- app 표 권한 점검(관리자). make db-app-schema 끝과 make smoke 에서 실행한다. app 표가 아직 없으면 건너뛴다.
 -- 책임 소재 제한이 풀렸는지 본다: db-init 을 다시 돌리거나 손으로 GRANT 해서 생길 수 있다.
---   watt_app: qa_history·report_events 추가·조회만, documents 추가·조회와 deleted_at 열 수정만, users 조회만
+--   watt_app: qa_history·report_events 추가·조회만, documents 추가·조회와 deleted_at 열 수정만,
+--             users 조회와 공개 가입 열(login_id·name·team·password_hash) 추가만
 --   watt_readonly: 조회만, users 비밀번호 해시는 못 봄
 --   그 밖의 app 표·뷰: 두 계정 모두 조회까지만. 쓰기가 필요한 새 표는 app_schema.sql 과 이 파일에 표마다 적는다
---   공통: 열 단위 부여(INSERT·UPDATE·REFERENCES)도 쓰기로 본다(documents.deleted_at UPDATE 하나만 예외),
+--   공통: 열 단위 부여(INSERT·UPDATE·REFERENCES)도 쓰기로 본다(documents.deleted_at UPDATE·users 가입 열 INSERT 만 예외),
 --         시퀀스 UPDATE 없음, 스키마 app CREATE 없음,
 --         app 의 기본 권한(ALTER DEFAULT PRIVILEGES)으로 두 계정에 자동 부여되는 것 없음(새 표가 처음부터 쓰기 가능해지지 않게)
 DO $$
@@ -12,6 +13,7 @@ DECLARE
   role_name text;
   allowed text[];
   allowed_update_cols text[];
+  allowed_insert_cols text[];
   priv text;
   c record;
   col record;
@@ -25,6 +27,12 @@ BEGIN
           AND has_table_privilege('watt_app', 'app.users', 'SELECT')) THEN
     problems := problems || 'watt_app: qa_history 추가·조회 또는 users 조회 권한 없음'::text;
   END IF;
+  -- 공개 가입(P3-B05): 가입 열 넷은 추가할 수 있어야 한다
+  FOREACH priv IN ARRAY ARRAY['login_id', 'name', 'team', 'password_hash'] LOOP
+    IF NOT has_column_privilege('watt_app', 'app.users', priv, 'INSERT') THEN
+      problems := problems || format('watt_app: users.%s 추가(공개 가입) 권한 없음', priv);
+    END IF;
+  END LOOP;
   -- documents 가 아직 없는 DB(이 표가 들어가기 전 db-app-schema)는 건너뛴다. 있으면 추가·조회와 삭제 표시(deleted_at)가 있어야 한다
   IF to_regclass('app.documents') IS NOT NULL
      AND NOT (has_table_privilege('watt_app', 'app.documents', 'SELECT')
@@ -55,6 +63,8 @@ BEGIN
       END IF;
       allowed := CASE WHEN role_name = 'watt_app' AND c.relname IN ('qa_history', 'documents', 'report_events') THEN ARRAY['INSERT'] ELSE '{}' END;
       allowed_update_cols := CASE WHEN role_name = 'watt_app' AND c.relname = 'documents' THEN ARRAY['deleted_at'] ELSE '{}' END;
+      allowed_insert_cols := CASE WHEN role_name = 'watt_app' AND c.relname = 'users'
+                                  THEN ARRAY['login_id', 'name', 'team', 'password_hash'] ELSE '{}' END;
       FOREACH priv IN ARRAY ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'] LOOP
         CONTINUE WHEN priv = ANY (allowed);
         IF has_table_privilege(role_name, c.oid, priv) THEN
@@ -68,6 +78,16 @@ BEGIN
                       ORDER BY a.attnum
           LOOP
             problems := problems || format('%s: app.%s.%s 열 UPDATE 가능', role_name, c.relname, col.attname);
+          END LOOP;
+        ELSIF priv = 'INSERT' AND cardinality(allowed_insert_cols) > 0 THEN
+          -- 표 단위 INSERT 는 위에서 걸렸다. 열 단위는 가입 열 말고는 하나도 없어야 한다(active·session_version·id 등)
+          FOR col IN SELECT a.attname FROM pg_attribute a
+                      WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                        AND a.attname <> ALL (allowed_insert_cols)
+                        AND has_column_privilege(role_name, c.oid, a.attnum, 'INSERT')
+                      ORDER BY a.attnum
+          LOOP
+            problems := problems || format('%s: app.%s.%s 열 INSERT 가능', role_name, c.relname, col.attname);
           END LOOP;
         ELSIF priv IN ('INSERT', 'UPDATE', 'REFERENCES') AND has_any_column_privilege(role_name, c.oid, priv) THEN
           problems := problems || format('%s: app.%s 열 단위 %s 가능', role_name, c.relname, priv);

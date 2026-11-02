@@ -80,6 +80,13 @@ export async function login(loginId, password) {
   return request("POST", "/auth/login", { body: { login_id: loginId, password } });
 }
 
+// 공개 가입(P3-B05). 성공하면 바로 로그인(세션 쿠키)되고 { login_id, name, team } 을 돌려준다.
+// 409 login_taken(같은 아이디) · 422 bad_request(형식) · 429 too_many_attempts · 404 signup_unavailable(dev 모드).
+export async function register({ loginId, name, team, password }) {
+  if (USE_MOCK) return mockAuth.register(loginId, name, team, password);
+  return request("POST", "/auth/register", { body: { login_id: loginId, name, team: team || null, password } });
+}
+
 export async function logout() {
   if (USE_MOCK) return mockAuth.logout();
   return request("POST", "/auth/logout");

@@ -32,6 +32,13 @@
 .lg-submit { margin-top: 10px; height: 58px; border-radius: 29px; background: var(--v4-primary); color: #fff; font-size: 18px; font-weight: 600; }
 .lg-submit:hover:not(:disabled) { background: var(--v4-primary-hover); }
 .lg-submit:disabled { opacity: .6; cursor: not-allowed; }
+.lg-switch { margin: 0; text-align: center; font-size: 15px; color: var(--v4-ink-2); }
+.lg-switch a { color: var(--v4-primary); font-weight: 600; text-decoration: none; }
+.lg-switch a:hover { text-decoration: underline; }
+/* 회원가입: 칸이 많아 간격을 줄이고, 칸 아래 규칙 안내를 둔다 */
+.lg-form--signup { gap: 16px; }
+.lg-hint { font-size: 13px; color: var(--v4-ink-3); }
+.lg-optional { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--v4-ink-3); }
 
 @media (max-width: 900px) {
   .lg-main { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 40px 16px; justify-items: center; }
