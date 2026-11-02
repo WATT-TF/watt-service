@@ -30,6 +30,13 @@ export const mockAuth = {
     storage.set(me);
     return me;
   },
+  async register(loginId, name, team) {
+    await sleep(600);
+    if (loginId === "taken") throw new ApiError(409, "login_taken", "이미 쓰는 아이디입니다");
+    const me = { login_id: loginId, name, team: team || null };
+    storage.set(me);
+    return me;
+  },
   async logout() {
     await sleep(200);
     storage.set(null);
@@ -344,5 +351,22 @@ export const mockLogs = {
     const log = logs.find((l) => l.query_id === queryId);
     if (!log) throw new ApiError(404, "not_found", "로그 없음");
     return log;
+  },
+};
+
+// 질의 결과 다시 읽기(GET /queries/{id}). 이 탭에서 물은 것만 남는다(시드 로그는 답 원본이 없어 404).
+const QUERIES_KEY = "watt_mock_queries";
+export const mockQueries = {
+  save(result) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(QUERIES_KEY)) ?? {};
+      sessionStorage.setItem(QUERIES_KEY, JSON.stringify({ ...saved, [result.queryId]: result }));
+    } catch { /* 저장 못 하면 새로고침 뒤 다시 읽지 못함 */ }
+  },
+  get(queryId) {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(QUERIES_KEY))?.[queryId] ?? null; } catch { /* 없음으로 처리 */ }
+    if (!saved) throw new ApiError(404, "not_found", "질의 기록 없음");
+    return saved;
   },
 };

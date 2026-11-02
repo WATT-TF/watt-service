@@ -129,7 +129,7 @@ CREATE INDEX IF NOT EXISTS report_events_attempt_idx  ON app.report_events (atte
 CREATE INDEX IF NOT EXISTS report_events_document_idx ON app.report_events (document_id);
 CREATE INDEX IF NOT EXISTS report_events_time_idx     ON app.report_events (occurred_at DESC);
 
--- 책임 소재: 서비스 계정은 이력을 고치거나 지울 수 없고, 사용자 목록을 바꿀 수 없다.
+-- 책임 소재: 서비스 계정은 이력을 고치거나 지울 수 없고, 사용자는 공개 가입으로 새로 넣기만 한다(P3-B05).
 -- 먼저 모두 거두고 필요한 것만 다시 준다(반복 실행해도 결과가 같다)
 -- 예전 db-init 이 app 에 남긴 기본 권한도 거둔다. db-init 을 다시 돌리지 않는 DB(공용 watt_poc)도 여기서 정리된다.
 -- 남아 있으면 이 파일을 거치지 않은 새 app 표가 처음부터 watt_app 수정·삭제 가능해진다
@@ -140,6 +140,9 @@ REVOKE ALL ON app.qa_history, app.users, app.documents, app.report_events FROM w
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA app FROM watt_app, watt_readonly;
 GRANT SELECT, INSERT ON app.qa_history TO watt_app;
 GRANT SELECT ON app.users TO watt_app;
+-- 공개 가입: 새 행의 아이디·이름·소속·비밀번호 해시만. active·session_version 은 표 기본값이라
+-- 앱이 막힌 사용자를 되살리거나 남의 이름·세션을 바꿀 수 없다(수정·삭제는 관리자 make user-add·user-disable)
+GRANT INSERT (login_id, name, team, password_hash) ON app.users TO watt_app;
 -- 문서는 추가·조회와 삭제 표시(deleted_at 열)만. 제목·본문 등 다른 열은 고칠 수 없다
 GRANT SELECT, INSERT ON app.documents TO watt_app;
 GRANT UPDATE (deleted_at) ON app.documents TO watt_app;
@@ -149,7 +152,7 @@ GRANT SELECT ON app.qa_history, app.documents, app.report_events TO watt_readonl
 -- 읽기 전용 계정(조회·분석용)에는 비밀번호 해시를 보이지 않는다
 GRANT SELECT (id, login_id, name, team, session_version, active, created_at) ON app.users TO watt_readonly;
 
-COMMENT ON TABLE app.users IS '확장 경로 사용자(잠정). 비밀번호는 scrypt 해시만, 관리는 make user-add·user-disable';
+COMMENT ON TABLE app.users IS '확장 경로 사용자(잠정). 비밀번호는 scrypt 해시만. 공개 가입(api, 추가만)과 관리 make user-add·user-disable';
 COMMENT ON TABLE app.qa_history IS '/api/ask 질의·답 이력(잠정, P3-B01). 한 행 = 요청 한 번. 추가만 가능';
 COMMENT ON TABLE app.documents IS '스크랩·보고서(잠정, P3-B01·B02). 추가만, 삭제는 deleted_at 표시';
 COMMENT ON TABLE app.report_events IS '운영보고서 생성·출력 실행 기록(P3-B02). 추가만. 질문 이력과 분리';

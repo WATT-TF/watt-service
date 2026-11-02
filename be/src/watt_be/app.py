@@ -4,8 +4,8 @@
 
 응답 본문은 06 답변 스키마 그대로다(검증은 ai 쪽에서 끝난 상태로 온다).
 질의는 모두 DB app.qa_history 에 누가 물었는지와 함께 남기고, 이력 id는 응답 헤더 X-Watt-History-Id 로 준다.
-누가 물었는지는 로그인(POST /api/auth/login) 뒤 서명된 세션 쿠키로 확인한다(auth.py). 회원가입은 없고
-계정은 관리자가 make user-add 로 만든다.
+누가 물었는지는 로그인(POST /api/auth/login) 뒤 서명된 세션 쿠키로 확인한다(auth.py, routes_auth.py).
+계정은 공개 가입(POST /api/auth/register)이나 관리자 make user-add 로 만든다.
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ from pydantic import BaseModel, Field
 from watt_contracts import SCHEMA_VERSION
 
 from . import (
-    auth,
     routes_alarms,
+    routes_auth,
     routes_catalog,
     routes_dashboard,
     routes_documents,
@@ -37,14 +37,12 @@ from . import (
 )
 from .api_common import (  # get_agent·get_current_user 는 테스트가 여기서 가져다 바꿔 끼운다
     ErrorBody,
-    auth_http,
     get_agent,
     get_current_user,
     get_settings,
     get_store,
     get_user_store,
 )
-from .auth import AuthError
 from .catalog import PgDataCatalog
 from .deps import check_db, check_ext_llm
 from .documents import PgDocumentStore
@@ -56,7 +54,6 @@ from .replay_clock import PgReplayClock
 from .report_alerts import PgReportAlerts
 from .report_store import PgReportStore
 from .reports import ReportService
-from .sessions import COOKIE_NAME
 from .settings import Settings, check_startup, load_settings
 from .users import PgUserStore, User, UserStore
 
@@ -92,21 +89,6 @@ class HistoryItem(BaseModel):
 
 class HistoryDetail(HistoryItem):
     answer: dict[str, Any] | None = Field(description="06 답 전체")
-
-
-class Me(BaseModel):
-    login_id: str
-    name: str
-    team: str | None
-
-
-class LoginRequest(BaseModel):
-    login_id: str = Field(min_length=1, max_length=64)
-    password: str = Field(min_length=1, max_length=256)
-
-
-def _me(user: User) -> dict[str, Any]:
-    return {"login_id": user.login_id, "name": user.name, "team": user.team}
 
 
 def _item(row: StoredRecord) -> dict[str, Any]:
@@ -160,6 +142,7 @@ def create_app() -> FastAPI:
     app.state.reports = (ReportService(app.state.report_store, PgReportAlerts(settings.db))
                          if app.state.report_store is not None else None)  # fmt: skip
     app.state.limiter = LoginLimiter()
+    app.state.signup_limiter = LoginLimiter(max_failures=10)  # 공개 가입: 접속 주소별 분당 10회
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
@@ -168,6 +151,7 @@ def create_app() -> FastAPI:
         expose_headers=[HISTORY_HEADER],
     )
     app.add_exception_handler(RequestValidationError, _bad_request)
+    app.include_router(routes_auth.router)
     app.include_router(routes_queries.router)
     app.include_router(routes_catalog.router)
     app.include_router(routes_reports.router)
@@ -189,49 +173,6 @@ def create_app() -> FastAPI:
         checks = {"db": check_db(store), "users": check_db(users), "ext_llm": check_ext_llm(settings.ext_llm)}
         ok = all(c["status"] == "ok" for c in checks.values())
         return {"status": "ok" if ok else "degraded", "auth_mode": settings.auth.mode, **checks}
-
-    @app.post(
-        "/api/auth/login",
-        tags=["auth"],
-        response_model=Me,
-        responses={code: {"model": ErrorBody} for code in (401, 429, 503)},
-        summary="로그인. 맞으면 세션 쿠키(httpOnly)를 준다",
-    )
-    def login_route(
-        body: LoginRequest,
-        request: Request,
-        response: Response,
-        settings: Annotated[Settings, Depends(get_settings)],
-        users: Annotated[UserStore | None, Depends(get_user_store)],
-    ) -> dict[str, Any]:
-        try:
-            user, token = auth.login(body.login_id, body.password, settings.auth, users, request.app.state.limiter)
-        except AuthError as exc:
-            raise auth_http(exc) from exc
-        response.set_cookie(
-            COOKIE_NAME,
-            token,
-            max_age=int(settings.auth.session_hours * 3600),
-            httponly=True,
-            secure=settings.auth.cookie_secure,
-            samesite="strict",
-            path="/",
-        )
-        return _me(user)
-
-    @app.post("/api/auth/logout", tags=["auth"], status_code=204, summary="로그아웃(세션 쿠키 지움)")
-    def logout_route(response: Response) -> None:
-        response.delete_cookie(COOKIE_NAME, path="/")
-
-    @app.get(
-        "/api/me",
-        tags=["auth"],
-        response_model=Me,
-        responses={401: {"model": ErrorBody}},
-        summary="지금 로그인한 사용자(상단바 이름·소속). 401이면 로그인 화면으로",
-    )
-    def me(user: Annotated[User, Depends(get_current_user)]) -> dict[str, Any]:
-        return _me(user)
 
     @app.post(
         "/api/ask",
