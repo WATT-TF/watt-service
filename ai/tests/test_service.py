@@ -138,3 +138,22 @@ def test_answer_error_carries_llm_time_none_when_llm_is_off(frames):
             "S1", "가나태양광 발전량을 알려 주세요", frames_loader=lambda: frames, settings_loader=lambda: OFF
         )
     assert caught.value.code == "no_calls" and caught.value.llm_latency_ms is None
+
+
+def test_blocked_answer_carries_readable_reason(frames):
+    with pytest.raises(service.AnswerError) as caught:
+        service.answer_run(
+            "S1", "가나태양광 발전량을 알려 주세요", frames_loader=lambda: frames, settings_loader=lambda: OFF
+        )
+    error = caught.value
+    assert error.block_reason.code == "no_plan" and error.message == error.block_reason.text
+    assert error.message.startswith("계획 모델에 연결하지 못했고")
+
+
+def test_unexpected_failure_reason_hides_exception_text():
+    def broken():
+        raise RuntimeError("/비밀/경로")
+
+    with pytest.raises(service.AnswerError) as caught:
+        service.answer_run("S1", "합성 질문", frames_loader=broken, settings_loader=lambda: OFF)
+    assert "/비밀" not in caught.value.block_reason.text and "/비밀" in caught.value.message

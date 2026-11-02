@@ -53,6 +53,7 @@ watt_ai/core/
 ├─ trace.py          요약 숫자 추적(계산 수치 반올림 일치·기간/설비는 요청 인자·evidence·데이터 기간)
 ├─ caveat_check.py   caveat 일관성(status·figures와 모순, 판정기 caveat와 일치)
 ├─ validation_context.py  요청 인자·Frames에서 추적 재료(TraceContext) 조립
+├─ block_reason.py  답을 내지 못한 사유(코드·문장, stderr·로그 공용). 예외 원문은 넣지 않는다
 ├─ runlog.py         logs/ JSONL(문항당 1줄, `<output>/logs/run.jsonl`). `cli`에서만 부른다
 ├─ config.py         환경변수
 └─ prompts/          plan_v1.md 등(버전 관리)

@@ -37,6 +37,7 @@ from watt_data.query.judgement import CallRecord, Judgement, judge
 from .answers import validate_answer
 from .assembly import assemble
 from .attempts import Attempt, Trace
+from .block_reason import DROPPED_REQUEST
 from .execution import ExecutedCall, Runner, execute, feedback
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
@@ -54,10 +55,11 @@ class PipelineError(Exception):
     """답을 만들지 못함. `code`: tool_error · no_calls · not_implemented · plan_unavailable ·
     schema_invalid · not_traceable · caveats_invalid."""
 
-    def __init__(self, code: str, message: str, trace: Trace | None = None) -> None:
+    def __init__(self, code: str, message: str, trace: Trace | None = None, kind: str | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.trace = trace or Trace()
+        self.kind = kind  # 같은 code 안에서 사유를 가르는 값(`block_reason`)
 
 
 @dataclass(frozen=True)
@@ -180,7 +182,7 @@ def _fall_back(
     trace = Trace(tuple(attempts), reason, replacements, fallback_planned=True)
     _stop_if_not_implemented(attempts, trace)
     if failed and drops_request(earlier, plan.calls, frames.facilities):
-        raise PipelineError("tool_error", "예비 경로 계획이 앞 시도의 호출을 잇지 못한다", trace)
+        raise PipelineError("tool_error", "예비 경로 계획이 앞 시도의 호출을 잇지 못한다", trace, DROPPED_REQUEST)
     left = {r.failed_index for r in replacements if not r.replaced}
     kept = [item.record() for i, item in failed if i in left]
     return attempts[-1], [item.record() for item in executed] + kept, trace

@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .block_reason import OUTPUT_CONFLICT, WRITE_FAILED
 from .runlog import RunOutcome, append_record, build_record
 from .service import AnswerError, answer, answer_run, classify
 
@@ -126,17 +127,26 @@ def main() -> int:
     try:
         built = answer_run(query_id, question)
     except AnswerError as exc:
-        write_log(output, outcome(exc.exit_code, exc.code, trace=exc.trace, llm_latency_ms=exc.llm_latency_ms))
+        write_log(
+            output,
+            outcome(
+                exc.exit_code,
+                exc.code,
+                trace=exc.trace,
+                llm_latency_ms=exc.llm_latency_ms,
+                block_reason=exc.block_reason,
+            ),
+        )
         return emit_error(exc.code, exc.message, query_id, exc.classification, exc.exit_code)
     classification = classify(question, built.answer.get("status"))
     materials = {"trace": built.trace, "llm_latency_ms": built.llm_latency_ms}
     try:
         publish_answer(output, built.answer)
     except RuntimeError:
-        write_log(output, outcome(4, "output_conflict", **materials))
+        write_log(output, outcome(4, "output_conflict", block_reason=OUTPUT_CONFLICT, **materials))
         return emit_error("output_conflict", "output file already exists", query_id, classification, 4)
     except Exception as exc:
-        write_log(output, outcome(7, "unexpected_error", **materials))
+        write_log(output, outcome(7, "unexpected_error", block_reason=WRITE_FAILED, **materials))
         return emit_error("unexpected_error", str(exc), query_id, classification, 7)
     write_log(output, outcome(0, answer=built.answer, **materials))
     return 0

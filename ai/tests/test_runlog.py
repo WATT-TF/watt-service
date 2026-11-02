@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+from watt_ai.core.block_reason import OUTPUT_CONFLICT
 from watt_ai.core.runlog import RunOutcome, append_record, build_record
 
 NOW = datetime(2026, 1, 2, 3, 4, 5, 678000, tzinfo=UTC)
@@ -16,6 +17,7 @@ FIELDS = {
     "status",
     "exit_code",
     "error_code",
+    "block_reason",
     "answer_file",
     "model",
     "prompt_version",
@@ -87,3 +89,9 @@ def test_append_adds_one_utf8_line_per_record(tmp_path):
     append_record(output, {"question": "둘째"})
     raw = (output / "logs" / "run.jsonl").read_bytes().decode("utf-8")
     assert raw == '{"question":"첫째"}\n{"question":"둘째"}\n'
+
+
+def test_block_reason_is_recorded_and_null_on_success():
+    assert build_record(RunOutcome("q", "합성", 0, 1, answer=ANSWER, trace=TRACE), NOW)["block_reason"] is None
+    record = build_record(RunOutcome("q", "합성", 4, 1, "output_conflict", block_reason=OUTPUT_CONFLICT), NOW)
+    assert record["block_reason"] == OUTPUT_CONFLICT.to_dict()

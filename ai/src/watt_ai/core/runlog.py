@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .block_reason import BlockReason
+
 LOG_VERSION = 1
 
 
@@ -28,6 +30,7 @@ class RunOutcome:
     answer: dict[str, Any] | None = None
     trace: dict[str, Any] | None = None
     llm_latency_ms: int | None = None
+    block_reason: BlockReason | None = None
 
 
 def build_record(outcome: RunOutcome, now: datetime) -> dict[str, Any]:
@@ -40,6 +43,7 @@ def build_record(outcome: RunOutcome, now: datetime) -> dict[str, Any]:
         "status": answer["status"] if answer else None,
         "exit_code": outcome.exit_code,
         "error_code": outcome.error_code,
+        "block_reason": outcome.block_reason.to_dict() if outcome.block_reason else None,
         "answer_file": f"{outcome.query_id}.json" if answer else None,
         "model": trace.get("model", "none"),
         "prompt_version": trace.get("prompt_version", "none"),
