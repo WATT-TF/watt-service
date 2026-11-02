@@ -39,7 +39,7 @@ def test_question_without_period_has_no_calls_and_no_output(tmp_path, monkeypatc
     assert proc.returncode == 8
     error = json.loads(proc.stderr)
     assert (error["error_code"], error["query_id"], error["classification"]) == ("no_calls", "inside-1", "ambiguous")
-    assert not output.exists()
+    assert [path.name for path in output.iterdir()] == ["logs"]  # 답 파일 없음, 로그 1줄만
 
 
 def test_malformed_missing_boundary_and_multiline_inputs_are_invalid_without_output(tmp_path):

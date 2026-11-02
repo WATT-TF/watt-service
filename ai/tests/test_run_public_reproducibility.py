@@ -111,3 +111,12 @@ def test_report_publication_works_in_pytest_sandbox(tmp_path: Path):
     proc = _run(report_path)
     assert proc.returncode == 0, proc.stderr
     assert json.loads(report_path.read_text(encoding="utf-8"))["completed"] is True
+
+
+def test_collect_logs_joins_item_logs_in_input_order(tmp_path: Path):
+    for query_id in ("b", "a"):
+        directory = tmp_path / "outputs" / query_id / "logs"
+        directory.mkdir(parents=True)
+        (directory / "run.jsonl").write_bytes(f'{{"query_id":"{query_id}"}}\n'.encode())
+    records = [{"query_id": "b"}, {"query_id": "timed-out"}, {"query_id": "a"}]
+    assert run_public_answers._collect_logs(tmp_path, records) == b'{"query_id":"b"}\n{"query_id":"a"}\n'
