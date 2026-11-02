@@ -38,13 +38,14 @@ export function facilityText(ids, allIds = ALL_FACILITY_IDS) {
   return ids.join(", ");
 }
 
-export function fillPreset(template, scope) {
-  return template.replaceAll("[설비]", facilityText(scope.facilityIds)).replaceAll("[기간]", `${scope.start} ~ ${scope.end}`);
+export function fillPreset(template, scope, allIds = ALL_FACILITY_IDS) {
+  return template.replaceAll("[설비]", facilityText(scope.facilityIds, allIds)).replaceAll("[기간]", `${scope.start} ~ ${scope.end}`);
 }
 
-export function periodError(scope) {
+// max: 공개 상한(리플레이면 시계 기준일 − 1). 없으면 제공 자료 끝날.
+export function periodError(scope, max = DATA_MAX) {
   if (!scope.start || !scope.end) return "조회 기간을 선택해 주세요.";
   if (scope.start > scope.end) return "시작일이 종료일보다 늦어요.";
-  if (scope.start < DATA_MIN || scope.end > DATA_MAX) return `조회 가능 기간은 ${DATA_MIN} ~ ${DATA_MAX} 이에요.`;
+  if (scope.start < DATA_MIN || scope.end > max) return `조회 가능 기간은 ${DATA_MIN} ~ ${max} 이에요.`;
   return null;
 }
