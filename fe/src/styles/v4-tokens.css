@@ -4,7 +4,7 @@
   --v4-font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
   --v4-font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 
-  --v4-surface-page: #F4F7FB;
+  --v4-surface-page: #FFFFFF; /* 11/03 화면 바탕 전체 흰색(이전 #F4F7FB) */
   --v4-surface: #FFFFFF;
   --v4-surface-sub: #F5F7F9;
   --v4-surface-skeleton: #EDEFF2;
