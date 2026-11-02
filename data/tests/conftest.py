@@ -253,7 +253,14 @@ def _monthly_rows():
         if d >= date(2025, 3, 15):
             add("BR-PV06", d, Decimal("10.125"), "40")  # 2025-03 중간에 첫 기록
     weather = [
-        {"ASOS지점": "235", "일자": d.isoformat(), "일사합_MJm2": "12.5", "일사관측시간수": "12", "강수량_mm": "0"}
+        {
+            "ASOS지점": "235",
+            "일자": d.isoformat(),
+            "일사합_MJm2": "12.5",
+            "일사관측시간수": "12",
+            "강수량_mm": "0",
+            "평균전운량": "1.0" if d >= date(2024, 3, 1) else "",  # 전운량은 2024-03부터(효율 저하일 판정 시작 시험)
+        }
         for d in span
     ]
     smp_rows = [{"일자": d.isoformat(), "SMP지역": "육지", "SMP_주간평균_07to18": str(v)} for d, v in smp.items()]
