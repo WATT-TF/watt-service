@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from watt_contracts import UNITS
+
 # 설비 ID 모양. 마스터에 없는 ID도 한 덩어리로 잡아 "없는 설비"로 보고한다(ID 속 숫자를 계산 수치로 오인하지 않게)
 FACILITY_SHAPE = r"[A-Z]{2,}-[A-Z]+\d+"
 TRAILING_DIGITS = re.compile(r"(\d+)$")
@@ -36,6 +38,10 @@ COMPARED_AFTER = re.compile(r"\s*\S*?\s*(?:이상|이하|초과|미만|넘|보�
 COMPARED_BEFORE = re.compile(r"(?:>=|<=|>|<|≥|≤)\s*$")
 DISPLAY_NUMBER = re.compile(r"#\s*$")
 DAY_UNIT = "일"
+# 숫자가 든 단위(`MJ/m2`)의 숫자는 수치가 아니다. 값 뒤에 붙은 단위만 지운다
+DIGIT_UNITS = re.compile(
+    r"(?<=[\d\s])(?:" + "|".join(re.escape(u) for u in UNITS if any(c.isdigit() for c in u)) + r")(?![A-Za-z0-9])"
+)
 
 
 @dataclass(frozen=True)
@@ -148,7 +154,7 @@ def untraced_numbers(answer: Mapping[str, Any], context: TraceContext | None = N
 
     rest, untraced = _take_dates(summary, own, bounds)
     untraced += [f for f in pattern.findall(rest) if f not in facilities]
-    rest = pattern.sub(" ", rest)
+    rest = DIGIT_UNITS.sub(" ", pattern.sub(" ", rest))
     for m in NUMBER.finditer(rest):
         text, scale, suffix = m.group(1), m.group(2), m.group(3) or ""
         value, decimals = _number(text)
