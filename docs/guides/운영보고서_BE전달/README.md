@@ -63,8 +63,20 @@
   ```
   - **처음 제안과 달라진 점(11/02):** `alerts`(키워드 인자)를 더했다. 알림은 DB에 있으므로 be가 한 요청 안에서 읽어 넘긴다
     (`AlertSnapshot(source, load_id, replay_generation, rule_version, days=(AlertDay(alert_id, type, facility_id, day), …))`,
-    리플레이는 `replay.v_alert_days`). data 함수는 DB에 붙지 않는다. 읽기 함수는 P3-D05에서 `watt_data.db.repository`에 더한다.
-  - `mode="replay"`면 `as_of`(가상 기준일)가 필요하고 공개 상한은 `as_of - 1`이다. 알림 출처도 `replay`여야 한다.
+    리플레이는 `replay.v_alert_days`). `build_report_body`는 DB에 붙지 않는다.
+  - **리플레이 알림 읽기(P3-D05):** `repository.get_replay_report_alerts(conn)` → `ReplayReportAlerts(as_of_date, public_until, snapshot)`.
+    `v_clock`·`v_alert_days`·`v_alerts`를 SQL 문 하나로 읽어 세대·공개 상한이 섞이지 않는다(watt_app으로 읽을 수 있음).
+    리플레이 초기화 전이면 `ReplayNotInitializedError`(503). 사용 예:
+    ```python
+    got = repository.get_replay_report_alerts(conn)
+    body = build_report_body("weekly", period_start, mode="replay", as_of=got.as_of_date, alerts=got.snapshot)
+    ```
+  - **비상 경로(off):** be가 `monitoring.alert_dates` + `monitoring.alerts.유형코드`로 `AlertDay`를 만들고 `SOURCE_MISMATCH`를 뺀다.
+    `AlertSnapshot("monitoring", load_id, None, ALERT_RULE_VERSION, days)`. 효율 저하일이 들어간 #63 이후 적재본에서만 쓴다
+    (그 전 적재본이면 효율 저하일이 "적용 · 0건"으로 잘못 나온다). 판별은
+    `repository.monitoring_load_supports_report(require_load(...)[1])`가 거짓이면 503으로 돌려준다.
+  - `rule_version`은 `watt_data.report.ALERT_RULE_VERSION`(`alert-rule-1.0`)을 쓴다. 적재 `build_id`는 쓰지 않는다.
+  - `mode="replay"`면 `as_of`(가상 기준일)가 필요하고 공개 상한은 `as_of - 1`이다. `public_until`을 넘기지 않는다. 알림 출처도 `replay`여야 한다.
   - 검증 3단계(입력 검사·04 행별 대조·집계 연결)는 함수 안에서 돈다. 통과하면 `verification`에 결과가 들어 있고,
     걸리면 본문 없이 `ReportCheckFailed`가 난다. `duplicate_key`는 `not_run`으로 두니 be가 저장할 때 채운다.
 - **검증 → 저장:** be는 계약 스키마로 다시 검증하고 아래 순서로 저장한다(v2.1 2-2).
@@ -150,6 +162,20 @@ bash $D/run_pg16_check.sh infra/db/app_schema.sql infra/db/app_privilege_check.s
   - 값이 없으면 `value: null` + `display`("—"·"관측 전"·"결측"·"미제공"·"비교 불가") + `reason`.
 - **비교:** `comparisons[]`가 기간·일수·가능 여부·사유·공통 설비를 가진다. KPI 비교는 `current`(비교에 쓴 이번 값)와 `facility_basis`(all·common)를 함께 둔다. 2026-04 이후 전년 비교는 공통 설비 기준이다(예시 4번).
 - **알림:** `checks.alerts.items[].type`에 `SOURCE_MISMATCH`가 들어오면 스키마가 거부한다. `basis.alerts.external_data`는 `false` 고정이다.
+- **기록 현황(11/02 보완):** `checks.records` = `{recorded, expected}`(설비·일). 화면 ②·⑥의 "기록 설비·일 41 / 42"용이며, data가 계산하고 화면은 표시만 한다.
+
+  | 값 | 기준 |
+  |---|---|
+  | 기록 설비·일 `recorded` | 중복을 제거한 유효 설비×날짜 행 수(발전량 0 행 포함) |
+  | 기대 설비·일 `expected` | 대상 설비마다 기간 안에서 첫 기록일 이후 날짜 수의 합 |
+  | 누락 설비·일 | 기대 중 행이 없는 수 = `expected − recorded` = `missing_rows.facility_days`(보간하지 않음) |
+  | 0 기록 설비·일 | 행은 있고 발전량이 0인 수 = `zero_records.facility_days`(`recorded`에 포함) |
+
+  - 신규 설비의 첫 기록 전 날짜는 기대에 넣지 않는다(예: BR-PV06·07은 2026-04-01부터).
+  - 기간 중 용량 변경은 셈에 영향이 없다(용량은 `capacity`·`capacity_record_date`가 따로 맡는다).
+  - 대상 설비인데 기간 내내 행이 없으면 그 날짜는 모두 누락이다.
+  - `facility_table`의 `days_recorded`·`days_expected` 합과 같다. 검증기는 설비별 합, `expected − recorded = 행 누락`, `0 기록 ≤ 기록`을 확인한다.
+- **첫 달 월간:** 전월 자료가 없으면 `settlement_change.ratios` 세 값은 모두 `value: null`(비교 불가 + 사유)이고 `relation_text`에 사유를 쓴다. 검증기는 전월 비교 가능 여부와 비율이 비었는지가 서로 맞는지 확인한다.
 - **한계:** caveat는 적용 조건을 판정해 해당하는 것만 넣는다(README 42행). 기상을 쓰지 않는 월간에는 `NO_WEATHER_2026`을 넣지 않는다.
 - **고정 문구:** 출처 문구(11 가이드라인 권장 문구)와 확인사항 안내("합산하지 않습니다")는 `const`로 고정했다.
 
