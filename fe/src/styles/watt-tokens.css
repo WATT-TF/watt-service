@@ -2,8 +2,8 @@
    보고서 PDF 인쇄 토큰(be 전달 자료 design/report_tokens.css)은 따로 확인한다(앱 화면과 값이 다를 수 있음).
    대비는 흰 바탕 기준. 글자색은 4.5:1 이상만 쓴다. 홈이 밝은 화면만 있어 다른 화면도 밝은 화면만 쓴다. */
 :root {
-  --w-page: #f4f7fb;          /* 홈 바탕과 같다. 그라데이션 없음 */
-  --w-page-top: #f4f7fb;
+  --w-page: #ffffff;          /* 홈 바탕과 같다(11/03 흰색, 이전 #f4f7fb). 그라데이션 없음 */
+  --w-page-top: #ffffff;
   --w-surface: #ffffff;
   --w-surface-sunken: #f5f7f9;
   --w-line: #e2e5e9;
