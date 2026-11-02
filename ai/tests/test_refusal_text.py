@@ -32,6 +32,7 @@ LATE_FACILITY = SimpleNamespace(
     facility_periods={"AA-PV09": (date(2026, 4, 1), SUPPORTED_END)},
     facilities=(FacilityInfo("AA-PV09", "가나태양광", "가나사업", "다라본부", "지상"),),
 )
+FACILITY_EVIDENCE = ({"filter": "설비ID in [AA-PV09] and 2024-01-01<=일자<=2024-01-31"},)
 
 
 def call(start: str, end: str, facilities=("AA-PV09",)) -> ExecutedCall:
@@ -62,18 +63,24 @@ def test_item_alternative_uses_only_categories_with_data():
 
 
 def test_facility_period_comes_before_common_period():
-    text = refusal_alternative([call("2024-01", "2024-01")], (), LATE_FACILITY)
+    text = refusal_alternative([call("2024-01", "2024-01")], FACILITY_EVIDENCE, LATE_FACILITY)
     assert text.startswith("AA-PV09 데이터는 2026년 4월 1일부터")
 
 
 def test_facility_named_by_name_gets_its_data_period():
-    text = refusal_alternative([call("2024-01", "2024-01", ("가나태양광",))], (), LATE_FACILITY)
+    text = refusal_alternative([call("2024-01", "2024-01", ("가나태양광",))], FACILITY_EVIDENCE, LATE_FACILITY)
     assert text.startswith("AA-PV09 데이터는 2026년 4월 1일부터")
+
+
+def test_facility_not_in_evidence_is_not_cited():
+    weather_only = ({"filter": "2024-01-01<=일자<=2024-01-31"},)
+    text = refusal_alternative([call("2024-01", "2024-01")], weather_only, LATE_FACILITY)
+    assert text.startswith("제공 데이터는 2023년 11월 1일부터")
 
 
 def test_group_or_unknown_name_gets_common_period():
     for name in ("다라본부", "없는 설비"):
-        text = refusal_alternative([call("2024-01", "2024-01", (name,))], (), LATE_FACILITY)
+        text = refusal_alternative([call("2024-01", "2024-01", (name,))], FACILITY_EVIDENCE, LATE_FACILITY)
         assert text.startswith("제공 데이터는 2023년 11월 1일부터")
 
 
