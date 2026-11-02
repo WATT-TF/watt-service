@@ -25,3 +25,19 @@ export function periodShort(kind, p) {
   const s = p.start.replaceAll("-", ".");
   return p.start.slice(0, 4) === p.end.slice(0, 4) ? `${s} - ${md(p.end)}` : `${s} - ${p.end.replaceAll("-", ".")}`;
 }
+
+// 제공 파일 번호 → 공개 기관(README 원천 표, 11 가이드라인 기관명). 04는 01·02·03을 합친 표라 따로 적지 않는다.
+const AGENCY = { "00": "한국중부발전", "01": "한국중부발전", "02": "기상청", "03": "한국전력거래소" };
+
+// 보고용 문구(용어집 3절 가정 사용자의 "경영진 보고용 수치 준비"): 요약 3문장 + 자료 기준·출처 + 유의사항.
+// 본문 문장을 잇기만 한다(숫자를 만들지 않음). 유의사항(limits.caveats)은 빼는 선택지를 두지 않는다(v2.1 9-5).
+export function briefText(body, kind, name, basis) {
+  const nos = body.sources.files.map((f) => f.file.slice(0, 2));
+  const agencies = [...new Set(nos.map((n) => AGENCY[n]).filter(Boolean))];
+  return [
+    `[${name}] ${periodShort(kind, body.period)} · 대상 설비 ${body.facilities.label}`,
+    ...body.summary_sentences.map((s, i) => `${i + 1}. ${s}`),
+    `자료 기준 ${basis.until ?? "—"}(${basis.mode === "replay" ? "리플레이" : "일반"}) · 출처 제공 데이터 ${nos.join("·")}(${agencies.join("·")} 공개 데이터 기반)`,
+    ...body.limits.caveats.map((c) => `※ ${c.text}`),
+  ].join("\n");
+}

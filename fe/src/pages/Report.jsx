@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ChartColumn, ChevronLeft, Database, FileText, FileX2, Info, Percent, Printer, TriangleAlert } from "lucide-react";
+import { Bell, CalendarDays, ChartColumn, ChevronLeft, ClipboardCopy, Database, FileText, FileX2, Info, Percent, Printer, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -6,9 +6,10 @@ import { IS_MOCK, PDF_ERROR_TEXT, downloadPdf, getDocument, printPage } from "..
 import MonthlyHq from "../components/report/MonthlyHq.jsx";
 import ReportAppendix from "../components/report/ReportAppendix.jsx";
 import MonthlySummary from "../components/report/MonthlySummary.jsx";
+import ReportBrief from "../components/report/ReportBrief.jsx";
 import WeeklyChecks from "../components/report/WeeklyChecks.jsx";
 import WeeklySummary from "../components/report/WeeklySummary.jsx";
-import { periodShort } from "../components/report/reportText.js";
+import { briefText, periodShort } from "../components/report/reportText.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
 import { reportKind } from "../lib/reportPeriods.js";
@@ -68,6 +69,7 @@ export default function Report() {
   const doc = useLoad(() => getDocument(docId), docId);
   const [tab, setTab] = useState(0);
   const [pdfError, setPdfError] = useState(null);
+  const [brief, setBrief] = useState(false);
   const d = doc.data;
   const body = d?.body;
   const v1 = typeof body?.schema_version === "string" && body.schema_version.startsWith("1.");
@@ -107,6 +109,7 @@ export default function Report() {
             {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
             <div className="rv-actions">
               <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={() => navigate(`/reports/${encodeURIComponent(d.id)}/basis`)}><FileText size={16} aria-hidden="true" />계산 · 검증 근거</button>
+              <button type="button" className="h-btn h-btn--outline" disabled={!v1} aria-expanded={brief} onClick={() => setBrief(!brief)}><ClipboardCopy size={16} aria-hidden="true" />보고용 문구</button>
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />브라우저 인쇄</button>
               <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
               <button type="button" className="h-btn h-btn--plain" disabled><FileX2 size={16} aria-hidden="true" />한글(HWPX) 추후 제공</button>
@@ -115,6 +118,8 @@ export default function Report() {
           </div>
         </header>
       )}
+
+      {d && v1 && brief && <ReportBrief text={briefText(body, kind, reportKind(d.report_kind).name, basis)} />}
 
       {d && v1 && tab === 0 && ( // 지표 카드는 첫 탭에서만(시안 ③은 확인사항 4칸 요약을 따로 둔다)
         <div className="rv-kpis">{(body.kpis ?? []).map((k) => <KpiCard key={k.key} kpi={k} comparisons={body.comparisons ?? []} kind={kind} />)}</div>

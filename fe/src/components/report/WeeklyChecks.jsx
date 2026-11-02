@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, CircleCheck, CircleMinus, FileSearch, FileTe
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { CapacityChip, CapacityNote } from "./CapacityChange.jsx";
 import Excluded from "./Excluded.jsx";
 import { alertDate, factText, md } from "./reportText.js";
 
@@ -87,25 +88,28 @@ export default function WeeklyChecks({ body }) {
           <p className="rw-muted">※ {c.note}</p>
           <h3 className="rw-title">설비별 실적</h3>
           {body.sections.included.includes("facility") ? (
-            <div className="rw-tablewrap">
-              <table className="rw-table">
-                <thead>
-                  <tr><th>설비</th><th>기록용량 (kW)</th><th>기록일</th><th>발전량 (MWh)</th><th>평균 이용률 (%)<small>설비-일 단순평균</small></th><th>기록일수</th></tr>
-                </thead>
-                <tbody>
-                  {body.facility_table.map((r) => (
-                    <tr key={r.facility_id}>
-                      <td title={r.name}>{r.facility_id}</td>
-                      <td className="n">{r.capacity.display}</td>
-                      <td className="n">{md(r.capacity_record_date)}</td>
-                      <td className="n">{r.generation.display}</td>
-                      <td className={`n${r.capacity_factor.value == null ? " rw-na" : ""}`}>{r.capacity_factor.display}</td>
-                      <td className="n">{r.days_recorded} / {r.days_expected}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="rw-tablewrap">
+                <table className="rw-table">
+                  <thead>
+                    <tr><th>설비</th><th>기록용량 (kW)</th><th>기록일</th><th>발전량 (MWh)</th><th>평균 이용률 (%)<small>설비-일 단순평균</small></th><th>기록일수</th></tr>
+                  </thead>
+                  <tbody>
+                    {body.facility_table.map((r) => (
+                      <tr key={r.facility_id}>
+                        <td title={r.name}>{r.facility_id}</td>
+                        <td className="n">{r.capacity.display}<CapacityChip changes={c.capacity_changes.items} facilityId={r.facility_id} /></td>
+                        <td className="n">{md(r.capacity_record_date)}</td>
+                        <td className="n">{r.generation.display}</td>
+                        <td className={`n${r.capacity_factor.value == null ? " rw-na" : ""}`}>{r.capacity_factor.display}</td>
+                        <td className="n">{r.days_recorded} / {r.days_expected}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <CapacityNote changes={c.capacity_changes.items} />
+            </>
           ) : <Excluded name="설비별실적" />}
         </section>
 
