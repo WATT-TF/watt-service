@@ -1,7 +1,7 @@
 /* 메인(MAIN v4 시안 components.css). 색은 v4-tokens.css 의 --v4- 변수만 쓴다.
    기본 모양 지우기는 :where() 로 낮춰서 안에 뜨는 기간 선택·편집 창(h- 클래스)의 모양을 덮지 않는다. */
 
-.v4-main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 88px 32px 72px; background: var(--v4-surface-page); color: var(--v4-ink); font-family: var(--v4-font-sans); line-height: normal; letter-spacing: normal; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.v4-main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 88px 32px 16px; background: var(--v4-surface-page); color: var(--v4-ink); font-family: var(--v4-font-sans); line-height: normal; letter-spacing: normal; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 :where(.v4-main, .qa-page) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :where(.v4-main, .qa-page) button:disabled { cursor: not-allowed; }
 .v4-main :focus-visible { outline: 2px solid var(--v4-primary); outline-offset: 2px; box-shadow: none; }
@@ -26,7 +26,7 @@
 
 /* 로고 + 문구 */
 .v4-hero { display: flex; align-items: center; gap: 28px; }
-.v4-hero__logo { height: 104px; width: auto; display: block; }
+.v4-hero__logo { height: 73px; width: auto; display: block; } /* 시안 104px의 70% */
 .v4-hero__div { width: 1px; height: 76px; background: var(--v4-line); }
 .v4-hero__copy { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .v4-pill-mono { height: 24px; padding: 0 10px; border: 1px solid var(--v4-line-strong); border-radius: 12px; font: 600 10px/22px var(--v4-font-mono); color: var(--v4-ink-2); letter-spacing: .08em; }
@@ -137,6 +137,15 @@
 .v4-wx-data__temp span { font-size: 13px; color: var(--v4-ink-3); font-weight: 500; }
 .v4-wx-data__foot { margin-top: auto; font-size: 11px; color: var(--v4-ink-3); }
 
+/* 맨 아래 장식(햇살 → 패널 → 전기). 남는 높이가 있으면 하단바 바로 위로 내려간다 */
+.v4-solar { margin-top: auto; padding-top: 32px; display: flex; justify-content: center; }
+.v4-solar svg { display: block; width: 88px; height: 54px; }
+.v4-solar__light { animation: v4-sunlight 3s ease-in-out infinite; }
+.v4-solar__current { stroke-dasharray: 3 16; animation: v4-current 2.4s linear infinite; }
+@keyframes v4-sunlight { 0%, 100% { opacity: .3; } 50% { opacity: .9; } }
+@keyframes v4-current { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -19; } }
+@media (prefers-reduced-motion: reduce) { .v4-solar__light, .v4-solar__current { animation: none; } }
+
 .v4-skel { background: var(--v4-surface-skeleton); border-radius: var(--v4-r-sm); }
 .v4-badge-mock { height: 20px; padding: 0 8px; border-radius: var(--v4-r-chip); border: 1px dashed var(--v4-caution); color: var(--v4-caution-ink); font-size: 11px; font-weight: 600; line-height: 18px; }
 .v4-retry { margin-top: 4px; height: 30px; padding: 0 14px; border: 1px solid var(--v4-line-strong); border-radius: var(--v4-r-sm); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
@@ -150,7 +159,7 @@
 @media (max-width: 720px) {
   .v4-hero { flex-direction: column; gap: 16px; }
   .v4-hero__div { display: none; }
-  .v4-hero__logo { height: 72px; }
+  .v4-hero__logo { height: 50px; }
   .v4-search { height: 60px; padding-left: 18px; }
   .v4-search__submit { height: 44px; padding: 0 18px; }
   .v4-dropdown { width: calc(100% - 8px); }
