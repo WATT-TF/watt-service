@@ -20,6 +20,14 @@ from typing import Literal
 from .period import Window
 from .wording import ALERT_TYPES
 
+# 보고서가 받는 알림 규칙의 버전(AlertSnapshot.rule_version). 알림 5유형(효율 저하일 규칙 v1 포함), 외부 데이터 대조 없음.
+# 리플레이·비상 경로(monitoring) 모두 같은 판정 함수를 쓰므로 하나만 둔다. 알림 판정 규칙이 바뀌면 올린다.
+# 적재 build_id는 쓰지 않는다: 비상 경로는 load_id가 고유 키에 이미 있고, 리플레이에는 build_id가 없다.
+# 이 값은 알림을 "읽는" 코드의 상수다. 규칙을 올릴 때는 리플레이 reset과 근거 재생성·재적재를 함께 해야
+# 옛 알림에 새 버전이 붙지 않는다. 비상 경로 적재본이 이 규칙으로 만들어졌는지는
+# watt_data.db.repository.monitoring_load_supports_report()로 확인한다.
+ALERT_RULE_VERSION = "alert-rule-1.0"
+
 
 @dataclass(frozen=True)
 class AlertDay:
