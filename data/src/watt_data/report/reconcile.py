@@ -99,6 +99,13 @@ def aggregate_check(
     ledger.match("kpis.capacity_factor", cf, _value(kpi["capacity_factor"]["value"]), "ratio")
     ledger.count("kpis.missing_rows", expected_missing, _value(kpi["missing_rows"]["value"]))
     ledger.count("checks.missing_rows", expected_missing, body["checks"]["missing_rows"]["facility_days"])
+    records = body["checks"]["records"]
+    ledger.count(
+        "checks.records.recorded", sum(r["days_recorded"] for r in body["facility_table"]), records["recorded"]
+    )
+    ledger.count(
+        "checks.records.expected", sum(r["days_expected"] for r in body["facility_table"]), records["expected"]
+    )
 
     table = {row["facility_id"]: row for row in body["facility_table"]}
     ledger.count("facility_table.ids", len(ids), len(table))
