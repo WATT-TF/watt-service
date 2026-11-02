@@ -6,6 +6,7 @@ import uuid
 from dataclasses import replace
 from datetime import date
 
+import psycopg
 import pytest
 
 from watt_be.basis import NORMAL
@@ -54,7 +55,7 @@ def test_save_with_event_is_one_transaction(db):
 
     bad_tag = f"syn-{uuid.uuid4()}"
     broken = ReportEvent(uuid.uuid4(), "saved", "manual", "weekly", report_key="not-a-sha", user_id=user.id)
-    with pytest.raises(Exception):  # noqa: B017 — 실행 기록 CHECK 위반(psycopg 오류)
+    with pytest.raises(psycopg.Error):  # 실행 기록 CHECK 위반
         store.save(report_doc(user, bad_tag), broken)
     assert docs.list(DocumentFilter(user.id, user.team, q=bad_tag)).total == 0  # 문서도 되돌려졌다
 
