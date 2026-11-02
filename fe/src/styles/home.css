@@ -185,9 +185,6 @@
 .h-stats small { font-size: 13px; font-weight: 500; color: var(--w-text-muted); }
 .h-stats em { font-style: normal; font-size: 13px; color: var(--w-text-muted); }
 
-.h-upcoming { padding: 32px; display: grid; gap: 8px; max-width: 720px; }
-.h-upcoming h1 { margin: 0; font-size: 26px; }
-.h-upcoming p { margin: 0; }
 
 @media (max-width: 1100px) {
   .w-top { grid-template-columns: 1fr auto; }
