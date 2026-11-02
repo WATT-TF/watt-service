@@ -37,7 +37,7 @@ def _contract_checker():
 
 
 def schema_errors(doc) -> list[str]:
-    """계약 스키마 오류 + 계약 검증기 오류(P3-D03 완료 조건: validate_examples.py 기준)."""
+    """계약 스키마 오류 + 계약 검증기 오류(완료 조건: validate_examples.py 기준)."""
     validator = jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
     errors = [f"{list(e.path)}: {e.message}" for e in validator.iter_errors(doc)]
     return errors or _contract_checker()(doc)
@@ -98,6 +98,20 @@ def test_missing_and_zero_counted_separately(report_dir):
     assert doc["checks"]["zero_records"]["items"] == [{"facility_id": "SB-PV01", "date": "2024-05-09"}]
     daily = {d["date"]: d for d in doc["daily"]}
     assert "missing_row" in daily["2024-05-08"]["flags"] and "zero_record" in daily["2024-05-09"]["flags"]
+
+
+def test_records_are_facility_days(report_dir):
+    """기록 설비·일 = 행 수(0 기록 포함), 기대 = 첫 기록일 이후 날짜 수 합 = 기록 + 행 누락(계약 checks.records)."""
+    doc = body(report_dir)
+    rec, table = doc["checks"]["records"], doc["facility_table"]
+    assert rec == {
+        "recorded": sum(r["days_recorded"] for r in table),
+        "expected": sum(r["days_expected"] for r in table),
+    }
+    assert rec["expected"] - rec["recorded"] == doc["checks"]["missing_rows"]["facility_days"]
+    assert doc["checks"]["zero_records"]["facility_days"] <= rec["recorded"]
+    assert sum(d["facilities_recorded"] for d in doc["daily"]) == rec["recorded"]
+    assert sum(d["facilities_expected"] for d in doc["daily"]) == rec["expected"]
 
 
 def test_capacity_change_inside_period_only(report_dir):
