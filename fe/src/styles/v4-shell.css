@@ -42,20 +42,16 @@
 .v4-top__sub a:hover { background: var(--v4-surface-sub); color: var(--v4-topbar-ink); }
 .v4-top__sub a.is-on { background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 600; }
 
-/* 키트 클래스 화면(로그인·상세 검색·문서 보기): 홈과 같은 색·모서리·높이로 키트 변수만 이 화면들 안에서 바꾼다 */
-.login, .page {
+/* 키트 클래스 화면(상세 검색·문서 보기): 홈과 같은 색·모서리·높이로 키트 변수만 이 화면들 안에서 바꾼다 */
+.page {
   --poc-accent: var(--v4-primary); --poc-accent-hover: var(--v4-primary-hover); --poc-accent-soft: var(--v4-primary-weak); --poc-on-accent: #fff;
   --poc-surface: var(--v4-surface-page); --poc-surface-raised: var(--v4-surface); --poc-surface-sunken: var(--v4-surface-sub);
   --poc-border: var(--v4-line-strong); --poc-line: var(--v4-line); --poc-ink: var(--v4-ink); --poc-ink-muted: var(--v4-ink-2);
   --poc-radius-md: var(--v4-r-sm); --poc-radius-lg: var(--v4-r-card); --poc-shadow-sm: none;
   --poc-control-md: 38px; --poc-control-sm: 32px; --poc-label-size: 14px; --poc-body-size: 14px; --poc-body-lh: 22px;
 }
-.login { background: var(--v4-surface-page); }
 .page { font-size: 14px; line-height: 1.55; letter-spacing: normal; }
-.login__brand { display: grid; justify-items: center; gap: 10px; }
-.login__brand img { display: block; height: 56px; width: auto; }
-.login__name { margin: 0; font-size: 15px; font-weight: 600; color: var(--v4-topbar-ink); }
- { .v4-top__service, .v4-top__brand .v4-vdiv { display: none; } }
+@media (max-width: 1240px) { .v4-top__service, .v4-top__brand .v4-vdiv { display: none; } }
 @media (max-width: 980px) {
   .v4-top { height: auto; flex-wrap: wrap; padding: 8px 16px 0; gap: 8px 16px; }
   .v4-top__nav { order: 3; width: 100%; height: 48px; overflow-x: auto; }

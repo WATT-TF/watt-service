@@ -10,9 +10,6 @@
 .toast { position: fixed; left: 50%; bottom: var(--poc-space-6); transform: translateX(-50%); padding: var(--poc-space-3) var(--poc-space-6); border-radius: var(--poc-radius-md); background: var(--poc-ink); color: var(--poc-surface-raised); font-size: var(--poc-body-sm-size); box-shadow: var(--poc-shadow-sm); z-index: 10; }
 @media (max-width: 720px) { .q-row { grid-template-columns: 1fr; } }
 @media print { .poc-header, footer.poc-caption, .toast, button { display: none !important; } }
-.login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--poc-space-6); padding: var(--poc-space-6) var(--poc-space-4); background: var(--poc-surface); }
-.login__card { width: 100%; max-width: 400px; }
-.login__eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: var(--poc-radius-sm); background: transparent; color: var(--poc-ink-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .top-menu { text-decoration: none; }
 .top-menu.is-active { color: var(--poc-accent); background: var(--poc-accent-soft); }
 
