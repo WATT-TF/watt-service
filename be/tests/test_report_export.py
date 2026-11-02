@@ -29,6 +29,23 @@ def test_weekly_renders_display_values_on_three_sheets(name):
     assert body["sources"]["attribution"] in html and body["review_box"]["title"] in html
 
 
+@pytest.mark.parametrize(
+    ("low_efficiency", "shown"),
+    [
+        ({"status": "not_applied", "label": "효율 저하일 탐지(원인 미확인): 미적용 · 기상 자료 없음", "facility_days": None},
+         "미적용 · 기상 자료 없음"),
+        ({"status": "applied", "label": "효율 저하일 탐지(원인 미확인): 적용 · 판정 12설비·일", "facility_days": 0},
+         "적용 · 판정 12설비·일"),
+    ],
+)  # fmt: skip
+def test_low_efficiency_shows_data_label_not_fixed_text(low_efficiency, shown):
+    """미적용 사유는 데이터(기상 없음·비교일 부족)일 수 있어 고정 문구("기능 적용 전")를 쓰지 않는다."""
+    body = example("weekly_fake")
+    body["checks"]["low_efficiency"] = low_efficiency
+    html = render_html(body)
+    assert shown in html and "기능 적용 전" not in html
+
+
 def test_text_is_escaped():
     body = example("weekly_fake")
     body["summary_sentences"][0] = "<script>alert(1)</script>"
