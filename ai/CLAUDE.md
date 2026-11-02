@@ -33,6 +33,7 @@ watt_ai/core/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
 │  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan
 │  ├─ arg_check.py   LLM 계획 인자 검증(힌트와 어긋난 설비·기간·본부 범위, 힌트와 어긋난 refuse만 계획). 재계획 기회가 남은 LLM 계획에만, 지적만으로 차단하지 않음
+│  ├─ timed.py       계획 LLM 호출 시간 측정 감싸개(`llm_latency_ms`)
 │  ├─ tool_defs.py   LLM 도구 정의 = registry.declarations() 복사본(구현된 도구만)
 │  ├─ rules.py       규칙 해석기(예비 경로, 이전 planner.py)
 │  ├─ scope_vocab.py 범위 밖 어휘 한 곳(규칙 해석기·인자 검증·학습 데이터 생성 공용)
@@ -51,7 +52,7 @@ watt_ai/core/
 ├─ trace.py          요약 숫자 추적(계산 수치 반올림 일치·기간/설비는 요청 인자·evidence·데이터 기간)
 ├─ caveat_check.py   caveat 일관성(status·figures와 모순, 판정기 caveat와 일치)
 ├─ validation_context.py  요청 인자·Frames에서 추적 재료(TraceContext) 조립
-├─ runlog.py         logs/ JSONL
+├─ runlog.py         logs/ JSONL(문항당 1줄, `<output>/logs/run.jsonl`). `cli`에서만 부른다
 ├─ config.py         환경변수
 └─ prompts/          plan_v1.md 등(버전 관리)
 ```
@@ -61,7 +62,7 @@ watt_ai/core/
 - **core는 숫자를 만들지 않는다.** 숫자는 `watt_data.query` 결과에서만 온다. LLM이 쓴 문장 속 숫자는 `figures`에 있는 값이어야 한다(`answers.py`가 검사).
 - **질의 문구·ID 분기 금지.** 설비명은 00 설비마스터에서, 기간·지표 어휘는 일반 규칙으로 해석한다. 특정 공개 질문에 맞춘 정규식·예외 처리를 넣지 않는다.
 - LLM 호출은 `config.py`가 읽은 환경변수로만 한다. 프롬프트는 버전을 붙여 `core/prompts/`에 두고 `meta.prompt_version`에 기록한다.
-- 채점 경로를 바꾸면 `uv run python -m watt_ai.eval.run_public --report out/public.json`으로 공개 20건을 돌려 분포를 PR에 적는다.
+- 채점 경로를 바꾸면 `uv run python -m watt_ai.eval.run_public --report out/public.json`으로 공개 20건을 돌려 분포를 PR에 적는다. 문항별 로그는 리포트 옆 `out/public.run.jsonl`에 모인다.
 - 공개 질문 원문·정답을 테스트 기대값으로 쓰지 않는다. 테스트는 합성 질의(패러프레이즈)와 독립 계산으로 만든다. `eval/leakage.py`가 검사한다.
 
 ## 작업 절차

@@ -1,6 +1,7 @@
 """채점 경로 조립: 제공 데이터·계획기(LLM 주 경로 + 규칙 예비 경로)·인자 검증을 묶어 질문 하나에 답 하나를 만든다.
 
-`answer(query_id, question)`이 진입점이다(`cli`와 백엔드 `InProcessAgent`가 같은 함수를 쓴다). 파일을 쓰지 않는다.
+`answer(query_id, question)`이 진입점이다(백엔드 `InProcessAgent`). `cli`는 추적 로그 재료까지 받는 `answer_run`을 쓴다.
+파일을 쓰지 않는다.
 실패는 `AnswerError`로 내고 `exit_code`·`code`는 run_batch 종료 코드·stderr JSON 계약을 따른다.
 
     3 not_implemented        구현되지 않은 도구 호출(바로 차단)
@@ -15,6 +16,7 @@ LLM 설정(`LLM_BASE_URL`·`LLM_MODEL`)이 비면 주 계획기는 접속 실패
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from watt_data.query.frames import Frames, load_frames
@@ -28,6 +30,7 @@ from .planning import Plan, Planner, ToolFeedback
 from .planning.arg_check import HintCheck
 from .planning.llm import LLMPlanner, PlanUnavailable
 from .planning.rules_plan import RulesPlanner
+from .planning.timed import TimedPlanner
 from .planning.tool_defs import tool_definitions
 from .prompts import FacilityRow, plan_prompt
 
@@ -58,6 +61,16 @@ class AnswerError(Exception):
         super().__init__(message)
         self.code, self.message, self.classification, self.exit_code = code, message, classification, exit_code
         self.trace = trace
+        self.llm_latency_ms: int | None = None
+
+
+@dataclass(frozen=True)
+class AnswerRun:
+    """답 + 추적 로그 재료. `llm_latency_ms`: 계획 LLM 호출 시간 합, LLM을 부르지 않았으면 None."""
+
+    answer: dict[str, Any]
+    trace: dict[str, Any]
+    llm_latency_ms: int | None
 
 
 class UnconfiguredPlanner:
@@ -111,6 +124,32 @@ def run_question(
         raise AnswerError(code, str(error), classify(question), exit_code, error.trace.to_dict()) from error
 
 
+def answer_run(
+    query_id: str,
+    question: str,
+    *,
+    frames_loader: Callable[[], Frames] = load_frames,
+    settings_loader: Callable[[], LLMSettings] = llm_settings,
+) -> AnswerRun:
+    """질문 하나에 06 스키마 답과 추적 로그 재료(파일 입출력 없음). 실패하면 `AnswerError`."""
+    timer: TimedPlanner | None = None
+    try:
+        frames, settings = frames_loader(), settings_loader()
+        planner = llm_planner(frames, settings)
+        if settings.enabled:
+            planner = timer = TimedPlanner(planner)
+        fallback = RulesPlanner.from_frames(frames)
+        result = run_question(query_id, question, frames, planner, fallback, check=HintCheck())
+        return AnswerRun(result.answer, result.trace.to_dict(), timer.latency_ms if timer else None)
+    except AnswerError as error:
+        error.llm_latency_ms = timer.latency_ms if timer else None
+        raise
+    except Exception as exc:  # 예상하지 못한 실패도 stderr JSON 계약으로 낸다
+        error = AnswerError(OTHER_ERROR[0], str(exc), classify(question), OTHER_ERROR[1])
+        error.llm_latency_ms = timer.latency_ms if timer else None
+        raise error from exc
+
+
 def answer(
     query_id: str,
     question: str,
@@ -119,11 +158,4 @@ def answer(
     settings_loader: Callable[[], LLMSettings] = llm_settings,
 ) -> dict[str, Any]:
     """질문 하나에 06 스키마 답(파일 입출력 없음). 실패하면 `AnswerError`."""
-    try:
-        frames = frames_loader()
-        planner, fallback = llm_planner(frames, settings_loader()), RulesPlanner.from_frames(frames)
-        return run_question(query_id, question, frames, planner, fallback, check=HintCheck()).answer
-    except AnswerError:
-        raise
-    except Exception as exc:  # 예상하지 못한 실패도 stderr JSON 계약으로 낸다
-        raise AnswerError(OTHER_ERROR[0], str(exc), classify(question), OTHER_ERROR[1]) from exc
+    return answer_run(query_id, question, frames_loader=frames_loader, settings_loader=settings_loader).answer

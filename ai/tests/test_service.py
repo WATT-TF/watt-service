@@ -103,3 +103,38 @@ def test_facility_rows_skip_facilities_without_data(tmp_path):
 )
 def test_classification_label(question, status, expected):
     assert service.classify(question, status) == expected
+
+
+def test_answer_run_returns_log_materials_without_llm(frames):
+    run = service.answer_run(
+        "S1",
+        "가나태양광의 2025년 1월 발전량 합계를 보여 주세요",
+        frames_loader=lambda: frames,
+        settings_loader=lambda: OFF,
+    )
+    assert run.answer["status"] == "answered"
+    assert (run.trace["plan_source"], run.trace["model"], run.trace["fallback_reason"]) == (
+        "rules",
+        "none",
+        "connection",
+    )
+    assert run.llm_latency_ms is None  # LLM을 부르지 않았다
+
+
+def test_answer_run_counts_a_failed_llm_call_as_llm_time(frames):
+    run = service.answer_run(
+        "S1",
+        "가나태양광의 2025년 1월 발전량 합계를 보여 주세요",
+        frames_loader=lambda: frames,
+        settings_loader=lambda: ON,
+    )
+    assert run.trace["plan_source"] == "rules" and run.trace["fallback_reason"] == "connection"
+    assert run.llm_latency_ms is not None and run.llm_latency_ms >= 0
+
+
+def test_answer_error_carries_llm_time_none_when_llm_is_off(frames):
+    with pytest.raises(service.AnswerError) as caught:
+        service.answer_run(
+            "S1", "가나태양광 발전량을 알려 주세요", frames_loader=lambda: frames, settings_loader=lambda: OFF
+        )
+    assert caught.value.code == "no_calls" and caught.value.llm_latency_ms is None

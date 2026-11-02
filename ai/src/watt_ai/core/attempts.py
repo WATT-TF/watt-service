@@ -47,8 +47,11 @@ class Trace:
 
     def to_dict(self) -> dict[str, Any]:
         """추적 로그용(DEC-20261027-03 `logs/` 명세의 plans·replans·fallback_reason + 대체 관계)."""
+        final = self.attempts[-1].plan if self.attempts else None
         return {
-            "plan_source": self.attempts[-1].plan.source if self.attempts else None,
+            "plan_source": final.source if final else None,
+            "model": final.model if final else "none",
+            "prompt_version": final.prompt_version if final else "none",
             "fallback_reason": self.fallback_reason,
             "plans": [
                 {
