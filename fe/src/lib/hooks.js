@@ -7,10 +7,12 @@ import { ALL_FACILITY_IDS, DATA_MIN } from "./facilities.js";
 
 // 상단바 색 점·하단바 자료 기준(COM_01·COM_02). 1분마다 ST1 을 부르고,
 // 어느 API 든 응답 없음·5xx 면 빨강(마지막 응답 기준).
-// 결과 { status: normal|replay|offline, mode, publicUntil, asOfDate, latestDataDates, replayGeneration, loaded, replay }
+// 결과 { status: normal|replay|offline, mode, publicUntil, asOfDate, latestDataDates, replayGeneration, loaded, replay, refresh }
+// refresh(): 1분을 기다리지 않고 바로 다시 읽는다(리플레이 세대가 바뀌었다는 오류를 받았을 때).
 export function useDataStatus() {
   const [basis, setBasis] = useState({ mode: "normal", publicUntil: "2026-08-31", asOfDate: null, latestDataDates: null, replayGeneration: null, loaded: false });
   const [offline, setOffline] = useState(false);
+  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     setReachableHandler((ok) => setOffline(!ok));
@@ -21,9 +23,10 @@ export function useDataStatus() {
     poll();
     const t = setInterval(poll, STATUS_POLL_MS);
     return () => { alive = false; clearInterval(t); setReachableHandler(() => {}); };
-  }, []);
+  }, [nonce]);
 
-  return { ...basis, status: offline ? "offline" : basis.mode, replay: basis.mode === "replay" };
+  const refresh = useCallback(() => setNonce((n) => n + 1), []);
+  return { ...basis, status: offline ? "offline" : basis.mode, replay: basis.mode === "replay", refresh };
 }
 
 // 팝오버·모달 닫기: 바깥 누르기와 Esc. open 일 때만 듣는다.
