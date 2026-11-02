@@ -84,7 +84,7 @@ def test_args_are_read_only():
     ("name", "args", "code", "field"),
     [
         ("get_generation", [], "bad_arguments", None),
-        ("get_generation", {"start_date": "2024-01"}, "bad_arguments", None),  # end_date 누락
+        ("get_generation", {"start_date": "2024-01"}, "bad_arguments", "end_date"),  # end_date 누락(field = 빠진 인자)
         ("get_generation", {"start_date": "2024-01", "end_date": "2024-02", "by_month": True}, "bad_arguments", "by_month"),
         ("get_generation", {"start_date": "2024-01", "end_date": "2024-02", "headquarters": "보령발전본부"}, "bad_arguments", "headquarters"),
         ("get_generation", {"start_date": "20240101", "end_date": "2024-02"}, "bad_arguments", "start_date"),

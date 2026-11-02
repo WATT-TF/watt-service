@@ -107,13 +107,27 @@ def _schema_error(name: str, args: Mapping[str, Any]) -> ToolError | None:
     errors = sorted(_VALIDATORS[name].iter_errors(dict(args)), key=lambda e: list(e.absolute_path))
     if not errors:
         return None
+    names = _name_error(name, args)
+    if names:
+        return names
     first = errors[0]
     field = str(first.absolute_path[0]) if first.absolute_path else None
-    if first.validator == "additionalProperties":
-        extra = sorted(set(args) - set(_BY_NAME[name].spec.properties))
-        field = extra[0] if extra else field
-        return ToolError("bad_arguments", f"{name}에 없는 인자: {', '.join(extra)}", field)
     valid: tuple[str, ...] = ()
     if first.validator == "enum":
         valid = tuple(str(v) for v in first.validator_value)
     return ToolError("bad_arguments", f"{field or '인자'}: {first.message}", field, valid)
+
+
+def _name_error(name: str, args: Mapping[str, Any]) -> ToolError | None:
+    """인자 이름 오류: 선언에 없는 인자와 빠진 필수 인자를 한 문장으로 알린다(재계획에서 이름을 고칠 수 있게).
+
+    다른 도구의 인자 이름을 쓰면 두 오류가 함께 나는데, 한쪽만 알리면 같은 호출이 되풀이된다. `valid` = 선언된 인자 이름.
+    """
+    spec = _BY_NAME[name].spec
+    extra = sorted(set(args) - set(spec.properties))
+    missing = [k for k in spec.required if k not in args]
+    if not extra and not missing:
+        return None
+    parts = [f"{name}에 없는 인자: {', '.join(extra)}"] if extra else []
+    parts += [f"빠진 필수 인자: {', '.join(missing)}"] if missing else []
+    return ToolError("bad_arguments", "; ".join(parts), (extra or missing)[0], tuple(spec.properties))
