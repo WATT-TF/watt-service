@@ -101,6 +101,8 @@
 <svg class="chart" viewBox="0 0 {{ ch.width }} {{ ch.height }}" role="img">
 {%- for y, ty, label in ch.grid %}<line x1="60" x2="{{ ch.width - 4 }}" y1="{{ y }}" y2="{{ y }}" stroke="#e2e8f0"/><text x="54" y="{{ ty }}" text-anchor="end">{{ label }}</text>{% endfor -%}
 {%- for r in ch.bars %}<rect x="{{ r.x }}" y="{{ r.y }}" width="{{ r.w }}" height="{{ r.h }}" fill="{{ r.color }}" rx="1.5"/>{% endfor -%}
+{%- for run in ch.lines %}<polyline fill="none" stroke="#0052eb" stroke-width="2" points="{% for x, y in run %}{{ x }},{{ y }} {% endfor %}"/>{% endfor -%}
+{%- for x, y in ch.dots %}<circle cx="{{ x }}" cy="{{ y }}" r="2.6" fill="#fff" stroke="#0052eb" stroke-width="1.6"/>{% endfor -%}
 {%- for t in ch.texts %}<text{% if t.current %} class="v-cur"{% endif %} x="{{ t.x }}" y="{{ t.y }}" text-anchor="{{ t.anchor }}">{{ t.text }}</text>{% endfor -%}
 </svg>
 {%- endmacro %}
