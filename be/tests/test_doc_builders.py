@@ -92,6 +92,24 @@ def test_list_item_and_detail_references():
     assert out["data_basis"] == BASIS and out["data_scope"] == {"source": "files"}
 
 
+def test_list_item_scope_and_basis_match_detail_for_reports_only():
+    period = {"start": "2025-04-14", "end": "2025-04-20"}
+    report = stored(category="report", format="report", report_kind="weekly",
+                    data_basis={"data_basis": BASIS, "data_scope": {"source": "files"}},
+                    source={"type": "report", "facility_ids": ["XA-PV01"], **period})  # fmt: skip
+    item = list_item(report, ME)
+    assert (
+        item["answer_scope"]
+        == {"facility_ids": ["XA-PV01"], "period": period}
+        == detail(report, ME, {})["answer_scope"]
+    )
+    assert item["data_basis"] == BASIS
+    question = list_item(
+        stored(), ME
+    )  # 질문 스크랩: 설비는 질의 이력에 있어 목록에서는 null, 기록 없는 자료 기준도 null
+    assert question["answer_scope"] is None and question["data_basis"] is None
+
+
 def test_report_document_keeps_body_and_scope():
     fake = Path(__file__).resolve().parents[2] / "docs/guides/운영보고서_BE전달/contract/examples/weekly_fake.json"
     body = json.loads(fake.read_text(encoding="utf-8"))  # 계약 예시(가짜 값)

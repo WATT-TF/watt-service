@@ -51,6 +51,10 @@ class DocumentItem(BaseModel):
     is_auto: bool = Field(description="자동 보고서(WATT AGENT). 모두에게 보이고 지울 수 없음")
     can_delete: bool = Field(description="본인 문서이고 자동 보고서가 아님")
     created_at: str
+    data_basis: dict[str, Any] | None = Field(description="만든 때의 자료 기준(상세와 같음). 기록이 없으면 null")
+    answer_scope: AnswerScope | None = Field(
+        description="문서가 다룬 설비·기간(상세와 같은 값). 보고서·SMP·EFOS만 채우고, 질문·알림 스크랩은 목록에서 null(상세에서 읽음)"
+    )
 
 
 class DocumentList(BaseModel):

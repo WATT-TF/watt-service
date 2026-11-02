@@ -181,7 +181,7 @@ class PgDocumentStore:
         base = f"FROM app.documents WHERE {_VISIBLE}"
         with connect(self._db) as conn:
             rows = conn.execute(
-                f"SELECT {_LIST_COLUMNS} {base}{where} ORDER BY created_at DESC, id DESC"  # noqa: S608
+                f"SELECT {_LIST_COLUMNS}, data_basis, source {base}{where} ORDER BY created_at DESC, id DESC"  # noqa: S608
                 " LIMIT %(limit)s OFFSET %(offset)s",
                 params,
             ).fetchall()

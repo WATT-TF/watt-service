@@ -105,7 +105,12 @@ def _author(doc: StoredDocument) -> dict[str, Any]:
     return {"name": doc.author_name, "team": doc.author_team}
 
 
+# 목록에서 상세와 같은 answer_scope 를 source 만으로 만들 수 있는 종류. 질문(이력 조회)·알림(본문)은 목록에서 null
+LIST_SCOPE_CATEGORIES = ("report", "smp", "efos")
+
+
 def list_item(doc: StoredDocument, user: User) -> dict[str, Any]:
+    scope = ref_context.from_document(doc) if doc.category in LIST_SCOPE_CATEGORIES else None
     return {
         "id": doc_id(doc.id),
         "category": doc.category,
@@ -116,6 +121,8 @@ def list_item(doc: StoredDocument, user: User) -> dict[str, Any]:
         "is_auto": doc.is_auto,
         "can_delete": can_delete(doc, user),
         "created_at": doc.created_at.isoformat(),
+        "data_basis": (doc.data_basis or {}).get("data_basis"),
+        "answer_scope": ref_context.scope_of(scope) if scope is not None else None,
     }
 
 

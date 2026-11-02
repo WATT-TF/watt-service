@@ -839,18 +839,29 @@
           "can_delete",
           "created_at",
           "data_basis",
+          "answer_scope",
           "data_scope",
           "source",
           "references",
           "footer",
-          "body",
-          "answer_scope"
+          "body"
         ],
         "title": "DocumentDetail",
         "type": "object"
       },
       "DocumentItem": {
         "properties": {
+          "answer_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "문서가 다룬 설비·기간(상세와 같은 값). 보고서·SMP·EFOS만 채우고, 질문·알림 스크랩은 목록에서 null(상세에서 읽음)"
+          },
           "author": {
             "$ref": "#/components/schemas/Author"
           },
@@ -867,6 +878,19 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "data_basis": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "만든 때의 자료 기준(상세와 같음). 기록이 없으면 null",
+            "title": "Data Basis"
           },
           "format": {
             "description": "scrap | report",
@@ -908,7 +932,9 @@
           "author",
           "is_auto",
           "can_delete",
-          "created_at"
+          "created_at",
+          "data_basis",
+          "answer_scope"
         ],
         "title": "DocumentItem",
         "type": "object"
