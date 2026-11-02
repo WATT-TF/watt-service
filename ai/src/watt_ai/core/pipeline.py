@@ -8,6 +8,7 @@
 - 도구 오류 뒤 예비 경로: 규칙 계획이 오류 호출의 요청 부분을 전부 대신하지 않으면(`substitution`) 그 오류 호출을
   판정기 입력에 남긴다 → status None → `PipelineError("tool_error")`(종료 코드 6). 대체 관계는 `replacements`에 남긴다.
   답은 규칙 계획만으로 만든다(앞 LLM 계획의 성공 호출은 섞지 않는다 — 계획 출처 `rules` 하나).
+  도구 오류가 남은 채 규칙 계획이 앞 시도들에서 실행한 조건 호출을 잇지 못하면(`drops_condition`) 조건이 사라지므로 차단한다.
 - 인자 검증 지적(`Attempt.rejected`)은 앞 단계 도구 오류로 세지 않는다(지적만으로 차단하지 않는다).
   지적한 `refuse` 뒤 재계획이 계획을 못 내면 규칙 예비 경로를 먼저 쓰고, 그 계획도 비면 지적한 `refuse`를 그대로 실행한다.
 - 빈 규칙 계획: 앞 단계 도구 오류가 남아 있으면 `tool_error`(6), 실패한 호출이 없을 때만 `no_calls`(8).
@@ -38,7 +39,7 @@ from .attempts import Attempt, Trace
 from .execution import ExecutedCall, Runner, execute, feedback
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
-from .substitution import substitute
+from .substitution import drops_condition, substitute
 from .summary import summarize
 from .validation_context import build_context
 
@@ -159,6 +160,10 @@ def _fall_back(
         trace = Trace(tuple(attempts), reason)
         code = "tool_error" if failed else "no_calls"
         raise PipelineError(code, f"예비 경로 계획이 비었다(앞 단계 도구 오류 {len(failed)}건)", trace)
+    if failed and drops_condition([item for attempt in attempts for item in attempt.ran], plan.calls):
+        raise PipelineError(
+            "tool_error", "예비 경로 계획이 앞 계획의 조건 호출을 잇지 못한다", Trace(tuple(attempts), reason)
+        )
     executed = execute(plan, frames, runner)
     attempts.append(Attempt(plan, executed))
     replacements = substitute(failed, executed, frames.facilities)

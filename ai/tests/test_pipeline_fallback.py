@@ -117,13 +117,15 @@ def test_tool_error_after_replan_is_replaced_by_rules_and_traced(frames):
     }
 
 
-def test_conditional_summary_with_unreadable_condition_is_replaced_by_period_tool(frames):
-    """조건 지표가 enum 밖이라 오류 → 규칙의 기간 도구가 대상 지표 요청을 대신하면 answered(D07 계약 2절)."""
+def test_conditional_summary_with_vacuous_condition_is_replaced_by_period_tool(frames):
+    """아무 날도 거르지 않는 조건으로 오류 → 규칙의 기간 도구가 대상 지표 요청을 전부 대신하면 answered(D07 계약 2절)."""
     bad = PlannedCall(
         "get_conditional_summary",
         {
             "target_metric": "발전량",
             "condition_metric": "발전량",
+            "operator": ">",
+            "threshold": -1,
             "aggregation": "sum",
             "start_date": "2025-01-01",
             "end_date": "2025-01-31",
@@ -133,6 +135,81 @@ def test_conditional_summary_with_unreadable_condition_is_replaced_by_period_too
     llm = FakeLLM([bad], [bad])
     result = run("F3b", QUESTION, llm, frames, fallback=FixedRules([gen("2025-01-01", "2025-01-31")]))
     assert result.answer["status"] == "answered" and result.trace.to_dict()["replacements"][0]["by"] == [0]
+
+
+def test_mistyped_real_condition_blocks_instead_of_answering_without_it(frames):
+    """조건을 잘못 적은 호출을 조건 없는 합계로 대신해 answered를 내지 않는다(종료 코드 6 경로)."""
+    bad = PlannedCall(
+        "get_conditional_summary",
+        {
+            "target_metric": "발전량",
+            "condition_metric": "일사",
+            "operator": ">=",
+            "threshold": 20,
+            "aggregation": "sum",
+            "start_date": "2025-01-01",
+            "end_date": "2025-01-31",
+            "facility_ids": ["BR-PV01"],
+        },
+    )
+    with pytest.raises(PipelineError) as raised:
+        run("F3c", QUESTION, FakeLLM([bad], [bad]), frames, fallback=FixedRules([gen("2025-01-01", "2025-01-31")]))
+    assert raised.value.code == "tool_error"
+
+
+def test_rules_plan_cannot_drop_a_successful_condition_call(frames):
+    """조건 요약은 성공, 다른 호출만 오류 → 규칙 계획으로 바꾸면 조건이 사라지므로 차단한다."""
+    done = PlannedCall(
+        "get_conditional_summary",
+        {
+            "target_metric": "발전량",
+            "condition_metric": "일사량",
+            "operator": ">=",
+            "threshold": 0,
+            "aggregation": "sum",
+            "start_date": "2025-01-01",
+            "end_date": "2025-01-31",
+            "facility_ids": ["BR-PV01"],
+        },
+    )
+    rules = FixedRules([gen("2025-01-01", "2025-01-31")])
+    with pytest.raises(PipelineError) as raised:
+        run("F3d", QUESTION, FakeLLM([done, BAD_GEN], [done, BAD_GEN]), frames, fallback=rules)
+    assert raised.value.code == "tool_error" and raised.value.trace.fallback_reason == "tool_error"
+
+
+CONDITION_DONE = PlannedCall(
+    "get_conditional_summary",
+    {
+        "target_metric": "발전량",
+        "condition_metric": "일사량",
+        "operator": ">=",
+        "threshold": 0,
+        "aggregation": "sum",
+        "start_date": "2025-01-01",
+        "end_date": "2025-01-31",
+        "facility_ids": ["BR-PV01"],
+    },
+)
+
+
+def test_rules_plan_cannot_drop_a_condition_from_an_earlier_attempt(frames):
+    """첫 시도의 조건 호출을 재계획이 뺐어도 규칙 계획이 오류를 대신해 조건 없는 답을 내지 않는다."""
+    rules = FixedRules([gen("2025-01-01", "2025-01-31")])
+    with pytest.raises(PipelineError) as raised:
+        run("F3e", QUESTION, FakeLLM([CONDITION_DONE, BAD_GEN], [BAD_GEN]), frames, fallback=rules)
+    assert raised.value.code == "tool_error"
+
+
+def test_flag_without_tool_error_does_not_block_rules_answer_for_condition(frames):
+    """인자 검증 지적만 있으면 차단하지 않는다(도구 오류가 없다). 이 기준은 멘토 확인 대상이다."""
+    flagged = gen("2025-01-01", "2025-01-31")
+    check = lambda question, plan, frames: (
+        {1: ToolError("bad_arguments", "합성 지적", "facility_ids")} if len(plan.calls) > 1 else {}
+    )  # noqa: E731
+    rules = FixedRules([gen("2025-01-01", "2025-01-31")])
+    result = run("F3f", QUESTION, FakeLLM([CONDITION_DONE, flagged], []), frames, fallback=rules, check=check)
+    assert result.answer["status"] == "answered" and result.attempts[-1].plan.source == "rules"
 
 
 def test_rules_plan_that_does_not_cover_the_failed_call_blocks(frames):
