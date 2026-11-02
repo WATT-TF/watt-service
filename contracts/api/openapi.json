@@ -529,6 +529,58 @@
         "title": "BulkDelete",
         "type": "object"
       },
+      "CardSource": {
+        "properties": {
+          "cap_applied": {
+            "title": "Cap Applied",
+            "type": "boolean"
+          },
+          "load_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "비상 경로(normal)에서 읽은 적재. 리플레이면 null",
+            "title": "Load Id"
+          },
+          "mode": {
+            "enum": [
+              "replay",
+              "normal"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "public_until": {
+            "title": "Public Until",
+            "type": "string"
+          },
+          "replay_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Generation"
+          }
+        },
+        "required": [
+          "mode",
+          "replay_generation",
+          "load_id",
+          "public_until",
+          "cap_applied"
+        ],
+        "title": "CardSource",
+        "type": "object"
+      },
       "CheckFailure": {
         "properties": {
           "error_code": {
@@ -599,6 +651,36 @@
           "period_start"
         ],
         "title": "CreateReport",
+        "type": "object"
+      },
+      "DashboardSummary": {
+        "properties": {
+          "calc_version": {
+            "title": "Calc Version",
+            "type": "string"
+          },
+          "data_basis": {
+            "$ref": "#/components/schemas/SummaryBasis"
+          },
+          "requested_date": {
+            "title": "Requested Date",
+            "type": "string"
+          },
+          "smp": {
+            "$ref": "#/components/schemas/SmpCard"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/WeatherCard"
+          }
+        },
+        "required": [
+          "data_basis",
+          "requested_date",
+          "calc_version",
+          "smp",
+          "weather"
+        ],
+        "title": "DashboardSummary",
         "type": "object"
       },
       "DataBasis": {
@@ -2696,6 +2778,222 @@
         "title": "ScrapSource",
         "type": "object"
       },
+      "SmpCard": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "hourly": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SmpHour"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hourly"
+          },
+          "kpx_weighted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpExtreme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpExtreme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpPrev"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전날 자료가 없으면 null"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 일 때 사유(no_row)",
+            "title": "Reason"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CardSource"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "weekday_avg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "date",
+          "source"
+        ],
+        "title": "SmpCard",
+        "type": "object"
+      },
+      "SmpExtreme": {
+        "properties": {
+          "hours": {
+            "description": "그 값이 나온 정산시간(1~24, 구간이 끝나는 시각)",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "hours"
+        ],
+        "title": "SmpExtreme",
+        "type": "object"
+      },
+      "SmpHour": {
+        "properties": {
+          "hour": {
+            "description": "정산시간 1~24",
+            "title": "Hour",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hour",
+          "value"
+        ],
+        "title": "SmpHour",
+        "type": "object"
+      },
+      "SmpPrev": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "diff": {
+            "description": "당일 − 전날 주간평균(반올림 안 함)",
+            "title": "Diff",
+            "type": "number"
+          },
+          "weekday_avg": {
+            "title": "Weekday Avg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "weekday_avg",
+          "diff"
+        ],
+        "title": "SmpPrev",
+        "type": "object"
+      },
+      "SmpValue": {
+        "properties": {
+          "column": {
+            "description": "03 원본 열 이름",
+            "title": "Column",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "column"
+        ],
+        "title": "SmpValue",
+        "type": "object"
+      },
       "Status": {
         "properties": {
           "data_basis": {
@@ -2718,6 +3016,46 @@
           "replay"
         ],
         "title": "Status",
+        "type": "object"
+      },
+      "SummaryBasis": {
+        "properties": {
+          "as_of_date": {
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "replay",
+              "normal"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "public_until": {
+            "description": "볼 수 있는 마지막 날(기준일 − 1)",
+            "title": "Public Until",
+            "type": "string"
+          },
+          "replay_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Generation"
+          }
+        },
+        "required": [
+          "mode",
+          "as_of_date",
+          "public_until",
+          "replay_generation"
+        ],
+        "title": "SummaryBasis",
         "type": "object"
       },
       "TopFacility": {
@@ -2776,6 +3114,112 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeatherCard": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/WeatherField"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "avg_temp_c·max_temp_c·min_temp_c·rain_mm·sunshine_hr·irradiance_mj. no_data 면 null",
+            "title": "Fields"
+          },
+          "last_available": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "공개 상한 이하 마지막 기상 자료일",
+            "title": "Last Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 사유(NO_WEATHER_2026 | no_row). ok 면 null",
+            "title": "Reason"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CardSource"
+          },
+          "station": {
+            "title": "Station",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "date",
+          "station",
+          "last_available",
+          "reason",
+          "fields",
+          "source"
+        ],
+        "title": "WeatherCard",
+        "type": "object"
+      },
+      "WeatherField": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "값이 없을 때만: before_observation | missing. 0으로 채우지 않는다",
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "reason"
+        ],
+        "title": "WeatherField",
         "type": "object"
       },
       "watt_be__queries__Period": {
@@ -3428,6 +3872,78 @@
         "summary": "로그아웃(세션 쿠키 지움)",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/dashboard/summary": {
+      "get": {
+        "operationId": "dashboard_summary_api_dashboard_summary_get",
+        "parameters": [
+          {
+            "description": "YYYY-MM-DD, 공개 상한 이하",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, 공개 상한 이하",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "홈 요약: 전일 SMP·기상 카드(날짜 생략 = 공개 상한). 자료 없음은 카드별 status=no_data",
+        "tags": [
+          "dashboard"
         ]
       }
     },
