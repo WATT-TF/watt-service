@@ -1,6 +1,6 @@
 """답 조립: 실행한 호출들의 `ToolResult` → 06 `figures`·`evidence`·`status`·`data_caveats`.
 
-숫자를 만들지 않는다. figures 값은 도구 `values`·`usage.day_counts`와 `derived`(data 순수 함수)에서만 온다.
+숫자를 만들지 않는다. figures 값은 도구 `values`·`usage.day_counts`와 `derived`·`contribution`(data 순수 함수)에서만 온다.
 
 규칙(수치 매칭 정책 v0.5, 검토 M2·M3):
 - evidence는 호출 순서대로 이어 붙이고, figure의 `source_ref` = 앞 호출 evidence 수 + 그 도구 안 evidence 인덱스.
@@ -12,6 +12,7 @@
 - `diagnostics`는 figures에 넣지 않는다. `usage.day_counts`가 있으면 일수는 거기서만 쓰고 단위 `일` 값 행은 뺀다.
 - 일수 0은 그대로 넣는다. 0이면 빼도 되는 일수는 `DROPPABLE_ZERO_DAYS`(unknown·outside_span)뿐이다.
 - status·caveat는 판정기(`watt_data.query.judgement`) 결과를 그대로 쓴다.
+- 기여 분석(DEC-20261031-01 결정 6)이 발동하면 figure를 파생 figure 뒤에 붙이고 결과를 `contribution`에 남긴다.
 """
 
 from __future__ import annotations
@@ -22,10 +23,12 @@ from datetime import date
 from typing import Any
 
 from watt_data.query.common import ToolResult, ValueRow
+from watt_data.query.contribution import Contribution
 from watt_data.query.frames import Frames
 from watt_data.query.judgement import Judgement
 from watt_data.query.records import DayCount
 
+from .contribution import contribution_figures
 from .derived import derived_figures
 from .execution import ExecutedCall
 from .figures import Figure
@@ -40,6 +43,7 @@ class Assembled:
     figures: tuple[dict[str, Any], ...]
     evidence: tuple[dict[str, Any], ...]
     caveats: tuple[str, ...]
+    contribution: Contribution | None = None  # 기여 분석이 발동했을 때만(reason·capacity_changed는 요약·status 재료)
 
 
 def assemble(executed: Sequence[ExecutedCall], judgement: Judgement, frames: Frames) -> Assembled:
@@ -60,8 +64,10 @@ def assemble(executed: Sequence[ExecutedCall], judgement: Judgement, frames: Fra
         figures += _first_seen(_value_figures(result, offsets[index]), seen)
         figures += _count_figures(result, offsets[index])
     figures += _first_seen(derived_figures(executed, offsets, frames), seen)
+    analysis_figures, analysis = contribution_figures(executed, offsets, frames)
+    figures += _first_seen(analysis_figures, seen)
     evidence = tuple(e.to_dict() for r in tool_results for e in r.evidence)
-    return Assembled(judgement.status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats)
+    return Assembled(judgement.status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats, analysis)
 
 
 def call_figures(result: ToolResult, offset: int) -> list[Figure]:

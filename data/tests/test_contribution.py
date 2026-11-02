@@ -1,4 +1,4 @@
-"""query/contribution.py: 기여 분석(비 3개·로그 분해 몫 2개, DEC-20261031-01 결정 4~7, 합성 입력)."""
+"""query/contribution.py: 기여 분석(비교 값 4개·비 3개·로그 분해 몫 2개, DEC-20261031-01 결정 4~7, 합성 입력)."""
 
 from __future__ import annotations
 
@@ -57,16 +57,22 @@ def test_ratios_and_log_shares_on_the_top_settlement_month(build):
     assert (result.month, result.reason, result.capacity_changed) == ("2024-08", None, False)
     values = _values(result)
     assert values == {
+        "추정정산액 월평균(3개월)": pytest.approx(5000.0),
+        "발전량 월평균(3개월)": pytest.approx(40.0),
+        "발전량 가중 SMP(2024-08)": pytest.approx(150.0),
+        "발전량 가중 SMP(기간)": pytest.approx(125.0),
         "정산액 비(2024-08 ÷ 월평균)": pytest.approx(1.8),
         "발전량 비(2024-08 ÷ 월평균)": pytest.approx(1.5),
         "발전량 가중 SMP 비(2024-08 ÷ 기간)": pytest.approx(1.2),
         "발전량 몫(2024-08)": pytest.approx(math.log(1.5) / math.log(1.8) * 100),
         "SMP 몫(2024-08)": pytest.approx(math.log(1.2) / math.log(1.8) * 100),
     }
-    settle, gen, price, gen_share, smp_share = (row.value for row in result.values)
+    s_mean, g_mean, p_month, p_total, settle, gen, price, gen_share, smp_share = (row.value for row in result.values)
     assert settle == pytest.approx(gen * price)  # 정의상 성립
+    # 비는 함께 낸 값으로 다시 나온다
+    assert (gen, price) == (pytest.approx(60 / g_mean), pytest.approx(p_month / p_total))
     assert gen_share + smp_share == pytest.approx(100.0)
-    assert [row.unit for row in result.values] == ["배", "배", "배", "%", "%"]
+    assert [row.unit for row in result.values] == ["원", "kWh", "원/kWh", "원/kWh", "배", "배", "배", "%", "%"]
 
 
 def test_rows_have_no_facility_or_period_and_point_at_the_settlement_evidence(build):
@@ -83,7 +89,7 @@ def test_a_ratio_below_one_gives_a_negative_share(build):
     # 7월 발전량 20(월평균 40의 0.5배)인데 SMP 300이라 정산액 최고 달 → 발전량 몫 음수, SMP 몫 100 초과
     days = {"2024-07-01": ("10", "300"), "2024-08-15": ("30", "50"), "2024-09-30": ("20", "100")}
     result = _run(build(days))
-    gen_share, smp_share = (row.value for row in result.values[3:])
+    gen_share, smp_share = (row.value for row in result.values[7:])
     assert result.month == "2024-07" and result.reason is None
     assert gen_share < 0 < 100 < smp_share
     assert gen_share + smp_share == pytest.approx(100.0)
@@ -104,8 +110,8 @@ def test_a_ratio_below_one_gives_a_negative_share(build):
 def test_no_change_gives_ratios_only(build, days, window):
     result = _run(build(days), window=window)
     assert result.reason == "no_change"
-    assert [row.unit for row in result.values] == ["배", "배", "배"]
-    assert all(row.value == pytest.approx(1.0) for row in result.values)
+    assert [row.unit for row in result.values] == ["원", "kWh", "원/kWh", "원/kWh", "배", "배", "배"]
+    assert all(row.value == pytest.approx(1.0) for row in result.values[4:])
 
 
 def test_facility_joining_mid_period_is_not_derivable(build):
@@ -132,7 +138,7 @@ def test_capacity_change_is_reported_without_blocking_the_shares(build):
     # XA-PV01 9월 용량 100 → 120. 몫은 그대로 내고(결정 7), 요약 주의 문장 재료만 켠다
     result = _run(build(capacity=("XA-PV01", "2024-09-30", "120")))
     assert result.capacity_changed is True
-    assert result.reason is None and len(result.values) == 5
+    assert result.reason is None and len(result.values) == 9
 
 
 def test_inputs_must_be_the_three_series_over_the_same_period_and_facilities(build):
