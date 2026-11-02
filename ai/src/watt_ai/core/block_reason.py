@@ -1,12 +1,11 @@
 """답을 내지 못한 사유(멘토 답변, DEC-20261027-02): 코드 + 사람이 읽는 문장 한 줄. stderr `message`와 `logs/`에 같이 쓴다.
 
-문장은 정해 둔 문구, 검증 규칙 코드, 시도 기록에서 등록된 값(도구 이름·오류 코드·지표·연산자·숫자 임계값)으로만 만든다.
+문장은 정해 둔 문구, 검증 규칙 코드, 시도 기록에서 등록된 값(도구 이름·오류 코드·지표·연산자·숫자 임계값·마스터의 설비 ID)으로만 만든다.
 예외 원문·검증 메시지 원문은 넣지 않는다(경로나 답의 값이 섞일 수 있다). LLM이 쓴 문자열은 등록된 값일 때만 옮긴다.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,6 +30,7 @@ _VALIDATION = {
     "caveats_invalid": "한계 표시 일관성",
 }
 DROPPED_REQUEST = "request_dropped"
+MAX_THRESHOLD = 1e12  # 넘으면(무한대·아주 큰 정수 포함) LLM 인자를 문장에 옮기지 않는다
 SCOPE_INCOMPLETE = "facility_scope_incomplete"
 
 
@@ -101,7 +101,7 @@ def _tool_name(item: ExecutedCall) -> str:
 def _condition(args: Any) -> str:
     """조건 호출 표시. 등록된 지표·연산자와 유한한 숫자 임계값이 모두 맞을 때만 값을 옮긴다."""
     metric, operator, threshold = args.get("condition_metric"), args.get("operator"), args.get("threshold")
-    number = isinstance(threshold, int | float) and not isinstance(threshold, bool) and math.isfinite(threshold)
+    number = isinstance(threshold, int | float) and not isinstance(threshold, bool) and abs(threshold) <= MAX_THRESHOLD
     known = isinstance(metric, str) and metric in m.METRICS and isinstance(operator, str) and operator in m.OPERATORS
     if known and number:
         return f"조건({metric} {operator} {threshold})"

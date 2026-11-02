@@ -129,6 +129,8 @@ def test_count_expression_follows_master(question, expected):
         "2024년 2분기 가람발전본부 합계",
         "가람발전본부 20기온 조건",
         "XA-PV01 발전량이 4기가와트시 넘는 달",
+        "XA-PV01 발전량이 4기가Wh 넘는 달",
+        "XA-PV01 발전량이 4기가 넘는 달",
         "2기간 합계",
         "5기 중 4기 합계",
         "가람 2기를 제외한 나래 발전량",
@@ -158,9 +160,21 @@ def test_individual_facility_named_with_count_narrows_scope():
 
 
 def test_count_with_particle_is_read():
-    assert resolve_scope("4기가 낸 합계", COUNT_TABLE).counted
+    assert resolve_scope("4기는 낸 합계", COUNT_TABLE).counted
 
 
 def test_unit_number_inside_count_picks_that_facility():
     scope = resolve_scope("가람 2기 중 #2의 합계", COUNT_TABLE)
     assert not scope.counted and scope.named == ("XA-PV02",)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["가람 2기 중 수상형 발전량", "가람 2기 가운데 최고", "5기 중 최고", "가람 2기 외 설비", "가람 2기 뺀 나머지"],
+)
+def test_words_that_may_narrow_are_not_whole(question):
+    assert not resolve_scope(question, COUNT_TABLE).whole
+
+
+def test_plain_count_is_whole():
+    assert resolve_scope("나래 태양광 2기의 정산액", COUNT_TABLE).whole

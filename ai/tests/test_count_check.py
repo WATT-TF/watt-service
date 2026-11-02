@@ -30,3 +30,4 @@ def test_question_without_count_is_not_checked():
 
 def test_narrowed_question_is_not_checked():
     assert CountCheck()("나래본부 2기 중 #2의 발전량", [("XB-PV02",)], FRAMES) == ()
+    assert CountCheck()("나래본부 2기 중 수상형 발전량", [("XB-PV02",)], FRAMES) == ()

@@ -29,7 +29,8 @@ watt_ai/core/
 ├─ attempts.py       계획 시도 기록(Attempt·Trace, 추적 로그 재료)
 ├─ count_check.py   실행 후 판정: 최종 계획이 "N기" 설비를 다 계산했는지(빠지면 차단)
 ├─ substitution.py   예비 경로 대체 판정: 규칙 호출이 오류 호출의 요청 부분(도구·지표·기간·설비)을 전부 대신하는지
-├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, 기간 파싱
+├─ hints.py          결정론적 헬퍼: 설비 별칭 → ID 후보, "N기" 해석
+├─ hints_period.py   결정론적 헬퍼: 기간 파싱
 ├─ planning/
 │  ├─ base.py        Planner Protocol, ToolCall 타입
 │  ├─ llm.py         LLM 도구 계획(주 경로). 실패는 PlanUnavailable.reason = connection·timeout·bad_response·empty_plan

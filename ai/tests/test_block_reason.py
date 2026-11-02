@@ -77,3 +77,8 @@ def test_not_implemented_and_unknown_codes():
 def test_list_shaped_condition_argument_does_not_raise():
     args = {"condition_metric": ["평균기온"], "operator": [">="], "threshold": 1}
     assert describe("tool_error", Trace((failed_attempt(args=args),))).code == "condition_call_failed"
+
+
+def test_huge_threshold_does_not_raise():
+    args = {"condition_metric": "평균기온", "operator": ">=", "threshold": 10**400}
+    assert describe("tool_error", Trace((failed_attempt(args=args),))).text.startswith("조건 호출")

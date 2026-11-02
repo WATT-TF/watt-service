@@ -5,7 +5,7 @@ registry가 이미 막는 것(없는 도구·인자 스키마·날짜 형식·�
 
     facility_not_covered  질문에 나온 설비가 어느 설비 호출(펼친 뒤)에도 들어 있지 않다
     period_not_overlapping 질문에 날짜가 있는데 기간 호출이 하나도 그 기간과 겹치지 않는다
-    facility_unresolved    설비 인자를 펼칠 수 없는데 질문에 본부·전체 범위가 있다(그 범위를 쓰라고 안내)
+    facility_unresolved    설비 인자를 펼칠 수 없는데 질문에 본부·전체·"N기" 범위가 있다(그 범위를 쓰라고 안내)
 
 계획이 `refuse`만이면 위 규칙 대신 `REFUSE_RULES`만 본다(DEC-20261101-02). `refuse`와 조회가 섞인 계획은 보지 않는다.
 
