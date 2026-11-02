@@ -73,7 +73,8 @@
     ```
   - **비상 경로(off):** be가 `monitoring.alert_dates` + `monitoring.alerts.유형코드`로 `AlertDay`를 만들고 `SOURCE_MISMATCH`를 뺀다.
     `AlertSnapshot("monitoring", load_id, None, ALERT_RULE_VERSION, days)`. 효율 저하일이 들어간 #63 이후 적재본에서만 쓴다
-    (그 전 적재본이면 효율 저하일이 "적용 · 0건"으로 잘못 나온다).
+    (그 전 적재본이면 효율 저하일이 "적용 · 0건"으로 잘못 나온다). 판별은
+    `repository.monitoring_load_supports_report(require_load(...)[1])`가 거짓이면 503으로 돌려준다.
   - `rule_version`은 `watt_data.report.ALERT_RULE_VERSION`(`alert-rule-1.0`)을 쓴다. 적재 `build_id`는 쓰지 않는다.
   - `mode="replay"`면 `as_of`(가상 기준일)가 필요하고 공개 상한은 `as_of - 1`이다. `public_until`을 넘기지 않는다. 알림 출처도 `replay`여야 한다.
   - 검증 3단계(입력 검사·04 행별 대조·집계 연결)는 함수 안에서 돈다. 통과하면 `verification`에 결과가 들어 있고,

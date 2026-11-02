@@ -32,7 +32,12 @@ from watt_data.evidence.alert_query import (
 from watt_data.evidence.provided import index_daily, index_master  # noqa: E402
 
 # 운영보고서용 리플레이 알림 스냅샷(P3-D05). 구현은 report_alerts.py
-from .report_alerts import ReplayNotInitializedError, ReplayReportAlerts, get_replay_report_alerts  # noqa: E402
+from .report_alerts import (  # noqa: E402
+    ReplayNotInitializedError,
+    ReplayReportAlerts,
+    get_replay_report_alerts,
+    monitoring_load_supports_report,
+)
 
 __all__ = [
     "AlertNotFoundError",
@@ -47,6 +52,7 @@ __all__ = [
     "get_alert_list",
     "get_alert_period_comparison",
     "get_replay_report_alerts",
+    "monitoring_load_supports_report",
     "require_load",
 ]
 

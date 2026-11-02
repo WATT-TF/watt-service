@@ -63,3 +63,17 @@ def get_replay_report_alerts(conn) -> ReplayReportAlerts:
         days.append(AlertDay(alert_id, kind, facility_id, day))
     snapshot = AlertSnapshot("replay", None, generation, ALERT_RULE_VERSION, tuple(days))
     return ReplayReportAlerts(as_of_date, public_until, snapshot)
+
+
+def monitoring_load_supports_report(source_build_info) -> bool:
+    """비상 경로 적재본의 알림이 보고서 알림 규칙(`ALERT_RULE_VERSION`: 효율 저하일 규칙 포함)으로 만들어졌는가.
+
+    근거 빌드 `build_info.json`의 `low_efficiency.rule_version`이 지금 판정 규칙(`evidence.low_efficiency.RULE_VERSION`)과
+    같아야 한다. #63 전 근거 빌드에는 이 키가 없다. 그런 적재본으로 보고서를 만들면 효율 저하일을 판정하지 않았는데
+    "적용 · 0건"으로 나오므로 be는 만들지 않는다(503). `source_build_info`는 `require_load()`가 돌려주는 두 번째 값이다.
+    리플레이 경로는 이 확인이 필요 없다(리플레이가 같은 판정 함수로 알림을 만든다).
+    """
+    from watt_data.evidence.low_efficiency import RULE_VERSION  # 무거운 import는 함수 안에서(모듈 주석 참고)
+
+    low_efficiency = (source_build_info or {}).get("low_efficiency") or {}
+    return low_efficiency.get("rule_version") == RULE_VERSION
