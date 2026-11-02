@@ -112,3 +112,17 @@ def test_repository_import_stays_light():
         [sys.executable, "-S", "-c", probe], capture_output=True, text=True, check=True
     )  # -S: 설치 패키지 없이
     assert out.stdout.strip() == "[]"
+
+
+def test_monitoring_load_rule_check():
+    """비상 경로 적재본: 근거 빌드에 지금 효율 저하일 규칙 버전이 있어야 보고서를 만든다(#63 전 빌드에는 키가 없다)."""
+    import json
+
+    info = json.loads(
+        (Path(__file__).resolve().parents[1] / "evidence/results/build_info.json").read_text(encoding="utf-8")
+    )
+    assert repository.monitoring_load_supports_report(info) is True  # 저장소의 현재 근거 빌드
+    old = {k: v for k, v in info.items() if k != "low_efficiency"}
+    assert repository.monitoring_load_supports_report(old) is False
+    assert repository.monitoring_load_supports_report({**info, "low_efficiency": {"rule_version": "v0"}}) is False
+    assert repository.monitoring_load_supports_report(None) is False
