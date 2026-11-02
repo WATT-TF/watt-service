@@ -146,3 +146,11 @@ def test_internal_error_text_has_no_exception_message(monkeypatch, tmp_path):
 
     assert main(monkeypatch, tmp_path, fail) == 7
     assert "/비밀" not in (tmp_path / "out" / "logs" / "run.jsonl").read_text(encoding="utf-8")
+
+
+def test_lone_surrogate_in_message_keeps_stderr_json_and_exit_code(monkeypatch, tmp_path, capfdbinary):
+    def fail(query_id, question):
+        raise AnswerError("other_error", "합성 \ud800", "in_scope", 7)
+
+    assert main(monkeypatch, tmp_path, fail) == 7
+    assert json.loads(capfdbinary.readouterr().err.decode("utf-8"))["error_code"] == "other_error"

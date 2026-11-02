@@ -124,8 +124,7 @@ def run_question(
     except PipelineError as error:
         code = ERROR_CODES.get(error.code, error.code)
         exit_code = EXIT_CODES.get(error.code, OTHER_ERROR[1])
-        detail = str(error) if error.code in ("schema_invalid", "not_traceable", "caveats_invalid") else ""
-        reason = describe(error.code, error.trace, error.kind, detail)
+        reason = describe(error.code, error.trace, error.kind, error.rule_errors)
         raise AnswerError(code, reason.text, classify(question), exit_code, error.trace.to_dict(), reason) from error
 
 

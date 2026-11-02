@@ -95,3 +95,9 @@ def test_block_reason_is_recorded_and_null_on_success():
     assert build_record(RunOutcome("q", "합성", 0, 1, answer=ANSWER, trace=TRACE), NOW)["block_reason"] is None
     record = build_record(RunOutcome("q", "합성", 4, 1, "output_conflict", block_reason=OUTPUT_CONFLICT), NOW)
     assert record["block_reason"] == OUTPUT_CONFLICT.to_dict()
+
+
+def test_lone_surrogate_in_llm_argument_is_still_one_valid_line(tmp_path):
+    append_record(tmp_path, {"plans": [{"arguments": {"x": "\ud800"}}]})
+    line = (tmp_path / "logs" / "run.jsonl").read_bytes().decode("utf-8")
+    assert json.loads(line)["plans"][0]["arguments"]["x"] == "\ud800"

@@ -29,7 +29,9 @@ ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 def emit_error(code: str, message: str, query_id: str | None, classification: str | None, exit_code: int) -> int:
     payload = {"error_code": code, "message": message, "query_id": query_id, "classification": classification}
-    sys.stderr.buffer.write((json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+    sys.stderr.buffer.write(
+        (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8", "backslashreplace")
+    )
     sys.stderr.flush()
     return exit_code
 

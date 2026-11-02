@@ -156,4 +156,4 @@ def test_unexpected_failure_reason_hides_exception_text():
 
     with pytest.raises(service.AnswerError) as caught:
         service.answer_run("S1", "합성 질문", frames_loader=broken, settings_loader=lambda: OFF)
-    assert "/비밀" not in caught.value.block_reason.text and "/비밀" in caught.value.message
+    assert "/비밀" not in caught.value.block_reason.text

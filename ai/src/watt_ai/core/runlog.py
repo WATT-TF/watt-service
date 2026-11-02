@@ -66,6 +66,8 @@ def append_record(output: Path, record: dict[str, Any]) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     fd = os.open(directory / "run.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
     try:
-        os.write(fd, line.encode("utf-8"))
+        os.write(
+            fd, line.encode("utf-8", "backslashreplace")
+        )  # 짝 없는 서로게이트(LLM 인자)도 JSON 이스케이프로 남긴다
     finally:
         os.close(fd)
