@@ -2,8 +2,8 @@
    기본 모양 지우기는 :where() 로 낮춰서 안에 뜨는 기간 선택·편집 창(h- 클래스)의 모양을 덮지 않는다. */
 
 .v4-main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 88px 32px 72px; background: var(--v4-surface-page); color: var(--v4-ink); font-family: var(--v4-font-sans); line-height: normal; letter-spacing: normal; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
-:where(.v4-main) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-:where(.v4-main) button:disabled { cursor: not-allowed; }
+:where(.v4-main, .qa-page) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:where(.v4-main, .qa-page) button:disabled { cursor: not-allowed; }
 .v4-main :focus-visible { outline: 2px solid var(--v4-primary); outline-offset: 2px; box-shadow: none; }
 /* 안에 뜨는 기간 선택·자주 하는 질문 목록·편집 창(h- 클래스)은 예전 화면 글자 설정을 그대로 쓴다 */
 .v4-main :is(.h-panel, .h-modal, .h-drawer) { white-space: normal; text-align: left; line-height: var(--poc-body-lh); letter-spacing: var(--poc-body-ls); }

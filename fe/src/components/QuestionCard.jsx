@@ -1,42 +1,111 @@
-import { FileSearch } from "lucide-react";
+import { Bookmark, ChevronDown, Code2, FileSearch, MessageSquareText, MessagesSquare } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import AnswerView from "./AnswerView.jsx";
+import { AnswerText, EvidencePanel, ResultPanel } from "./AnswerParts.jsx";
+import ChartView from "./ChartView.jsx";
+import { AnswerChip } from "./WChips.jsx";
 import { useElapsed } from "../lib/hooks.js";
-import { ERROR_TEXT, isVerified } from "../lib/labels.js";
+import { CAVEAT_LABEL, ERROR_TEXT, STATUS_LABEL, formatPeriod, isVerified, metaText } from "../lib/labels.js";
 
 function Pending({ startedAt }) {
   const sec = useElapsed(startedAt);
-  return <p className="h-muted" style={{ margin: 0 }}><strong style={{ color: "var(--w-primary)" }}>{sec}초 경과</strong> · 답과 검증이 끝나면 이 자리에 보여요. 120초가 넘으면 시간 초과로 바뀌어요.</p>;
+  return <p className="qa-answer__wait"><strong>{sec}초 경과</strong> · 답과 검증이 끝나면 이 자리에 보여요. 120초가 넘으면 시간 초과로 바뀌어요.</p>;
 }
 
-// 질문 1건의 카드. card.status: pending | done | blocked | failed
-// 검증을 통과하지 못한 답은 그리지 않고 차단 카드로 보인다(07 원칙 ③).
-export default function QuestionCard({ card, onScrap, onReask, onAlternative }) {
-  const { status, question } = card;
-  if (status === "done" && isVerified(card.answer)) return <AnswerView card={card} onScrap={onScrap} onReask={onReask} onAlternative={onAlternative} />;
-
-  const took = card.elapsedMs != null ? `응답 ${(card.elapsedMs / 1000).toFixed(1)}초` : null;
-  const tone = status === "pending" ? "neutral" : status === "failed" ? "failed" : "blocked";
-  const title = status === "pending" ? "답변 만드는 중" : status === "failed" ? "시스템 오류 · 답을 만들지 못했어요" : "검증 차단 · 답을 보여 드리지 않아요";
+// 답변 범위 칩(be answer_scope: 응답 수치의 설비·기간, 질문 때 고른 설비가 있으면 그 설비)
+function ScopeChips({ scope }) {
+  if (!scope) return null;
+  const ids = scope.facility_ids ?? [];
   return (
-    <article className="w-card" style={status === "pending" ? { borderStyle: "dashed" } : undefined}>
-      <div className="w-card__title"><h2>{question}</h2><span className={`w-chip w-chip--${tone === "neutral" ? "retry" : tone}`}>{title}</span></div>
-      {status === "pending" && <Pending startedAt={card.startedAt} />}
-      {status !== "pending" && (
-        <p className={`w-banner w-banner--${tone}`} style={{ margin: 0 }}>
-          {status === "failed"
-            ? <>시스템 문제로 답을 만들지 못했어요. 잠시 뒤 다시 질문해 주세요. <span className="h-muted">({ERROR_TEXT[card.errorCode] ?? ERROR_TEXT.other_error})</span></>
-            : <>근거로 확인되지 않은 수치는 내보내지 않아요.{card.reason && <span className="h-muted"> 막힌 이유 · {card.reason}</span>}</>}
-        </p>
-      )}
-      {status !== "pending" && (
-        <div className="w-actions">
-          {took && <span className="h-muted">{took}{status === "blocked" ? ` · 재시도 ${card.retryCount ?? 2}회` : ""}</span>}
-          <button type="button" className="h-btn h-btn--outline" onClick={() => onReask(card)}>다시 묻기</button>
-          {card.queryId && <Link className="h-btn h-btn--plain" to={`/logs/${encodeURIComponent(card.queryId)}`}><FileSearch size={16} aria-hidden="true" /> 검증로그 보기</Link>}
+    <span className="qa-chips">
+      {scope.period && <span className="qa-chip">기간 {formatPeriod(scope.period.start, scope.period.end)}</span>}
+      {ids.length > 0 && <span className="qa-chip" title={ids.join(", ")}>설비 {ids.length <= 2 ? ids.join(", ") : `${ids[0]} 외 ${ids.length - 1}기`}</span>}
+    </span>
+  );
+}
+
+// 접힌 이전 질문 한 줄. 누르면 다시 펼친다
+function Folded({ card, onExpand }) {
+  const label = card.status === "done" && card.answer ? STATUS_LABEL[card.answer.status]?.label : card.status === "pending" ? "만드는 중" : card.status === "failed" ? "시스템 오류" : "검증 차단";
+  return (
+    <button type="button" className="qa-folded" onClick={onExpand} aria-expanded="false">
+      <MessagesSquare size={16} aria-hidden="true" />
+      <span className="qa-folded__q">{card.question}</span>
+      <span className="qa-folded__state">{label}</span>
+      <ChevronDown size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
+// 질문 1건: 질문·답변 카드 → (검증을 통과한 답만) 근거와 한계 · 결과 상세 → 그래프.
+// 검증을 통과하지 못한 답은 그리지 않고 차단 카드로 보인다(07 원칙 ③). 시각은 서버 기록이 응답에 없어 표시하지 않는다.
+export default function QuestionCard({ card, collapsed, onExpand, onScrap, onReask, onAlternative }) {
+  const [json, setJson] = useState(false);
+  if (collapsed) return <Folded card={card} onExpand={onExpand} />;
+  const a = card.status === "done" && isVerified(card.answer) ? card.answer : null;
+  const caveats = a?.data_caveats ?? [];
+  const took = card.elapsedMs != null ? `응답 ${(card.elapsedMs / 1000).toFixed(1)}초` : null;
+
+  return (
+    <article className="qa-thread" aria-label={card.question}>
+      <section className="qa-card">
+        <div className="qa-row">
+          <span className="qa-avatar qa-avatar--q" aria-hidden="true"><MessagesSquare size={16} /></span>
+          <span className="qa-row__label">질문</span>
+          <ScopeChips scope={a ? card.answerScope : null} />
+        </div>
+        <p className="qa-question">{card.question}</p>
+        <hr className="qa-divider" />
+        <div className="qa-row">
+          <span className="qa-avatar qa-avatar--a" aria-hidden="true">A</span>
+          <span className="qa-row__label qa-row__label--a">답변</span>
+          {a && <AnswerChip status={a.status} />}
+          {card.status === "blocked" && <span className="w-chip w-chip--blocked">검증 차단</span>}
+          {card.status === "failed" && <span className="w-chip w-chip--failed">시스템 오류</span>}
+        </div>
+
+        {card.status === "pending" && <Pending startedAt={card.startedAt} />}
+        {card.status === "failed" && <p className="qa-answer__note">시스템 문제로 답을 만들지 못했어요. 잠시 뒤 다시 질문해 주세요. ({ERROR_TEXT[card.errorCode] ?? ERROR_TEXT.other_error})</p>}
+        {(card.status === "blocked" || (card.status === "done" && !a)) && (
+          <p className="qa-answer__note">근거로 확인되지 않은 수치는 내보내지 않아요.{card.reason ? ` 막힌 이유 · ${card.reason}` : ""}</p>
+        )}
+        {a && (
+          <>
+            <AnswerText text={a.answer_summary} figures={a.figures ?? []} />
+            {caveats.map((c) => (
+              <p key={c} className="qa-answer__note">{c === "ESTIMATED_SETTLEMENT" && <i className="w-tag">추정</i>} {CAVEAT_LABEL[c]?.text ?? CAVEAT_LABEL[c]?.label ?? c}</p>
+            ))}
+            {a.interpretation && <p className="qa-answer__note"><i className="w-tag">추정</i> {a.interpretation}</p>}
+            {a.status === "refused" && onAlternative && (card.alternatives ?? []).map((alt) => (
+              <p key={alt} className="w-info">대안 · {alt} <button type="button" className="h-link" onClick={() => onAlternative(alt)}>대안으로 질문하기</button></p>
+            ))}
+          </>
+        )}
+
+        {card.status !== "pending" && (
+          <div className="qa-actions">
+            <span className="h-muted">{a ? metaText(a.meta) || took : [took, card.status === "blocked" ? `재시도 ${card.retryCount ?? 2}회` : null].filter(Boolean).join(" · ")}</span>
+            <button type="button" className="h-btn h-btn--plain" onClick={() => onReask(card)}><MessageSquareText size={16} aria-hidden="true" /> 다시 묻기</button>
+            {a && (
+              <button type="button" className="h-btn h-btn--plain" onClick={() => onScrap(card)} disabled={(card.scrap ?? "idle") !== "idle"}>
+                <Bookmark size={16} aria-hidden="true" /> {card.scrap === "saving" ? "저장 중…" : card.scrap === "saved" ? "스크랩됨" : "스크랩"}
+              </button>
+            )}
+            {card.queryId && <Link className="h-btn h-btn--plain" to={`/logs/${encodeURIComponent(card.queryId)}`}><FileSearch size={16} aria-hidden="true" /> 검증 상세</Link>}
+            {a && <button type="button" className="h-btn h-btn--plain" aria-expanded={json} onClick={() => setJson(!json)}><Code2 size={16} aria-hidden="true" /> JSON {json ? "닫기" : "보기"}</button>}
+          </div>
+        )}
+        {json && a && <pre className="w-json">{JSON.stringify(a, null, 2)}</pre>}
+      </section>
+
+      {a && (
+        <div className="qa-grid">
+          <EvidencePanel answer={a} />
+          <ResultPanel answer={a} />
         </div>
       )}
+      {a?.chart && <section className="qa-panel"><ChartView chart={a.chart} /></section>}
     </article>
   );
 }

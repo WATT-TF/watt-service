@@ -63,6 +63,7 @@ export default function App() {
     navigate("/questions/answer");
     const result = await runQuery({ question, queryId: id, scope: useScope, references });
     setCards((list) => list.map((c) => (c.id === id ? { ...c, ...result, status: result.state } : c)));
+    return result; // 질문과 근거의 이어서 질문하기가 실패 때 입력을 되살리는 데 쓴다
   }
 
   async function scrap(card) {
@@ -103,7 +104,7 @@ export default function App() {
           <DSearch scope={scope} onScope={setScope} onBack={goBack} onAsk={(q) => ask(q)} />
         } />
         <Route path="questions/answer" element={
-          <Answer cards={cards} scope={scope} onScope={setScope} onAsk={(q) => ask(q)} onScrap={scrap} />
+          <Answer cards={cards} scope={scope} onScope={setScope} onAsk={ask} onScrap={scrap} />
         } />
         <Route path="docs" element={<DocsList />} />
         <Route path="docs/:docId" element={<DocViewer />} />

@@ -123,17 +123,6 @@
 .h-btn--outline { background: var(--w-surface); color: var(--w-primary-ink); border-color: var(--w-primary); }
 .h-btn--plain { background: var(--w-surface); color: var(--w-text); border-color: var(--w-line-strong); font-weight: 600; }
 
-/* 질문과 근거: 조건·입력 한 줄(홈 검색창과 같은 높이 체계) */
-.w-ask { gap: 10px; padding: 16px 20px; }
-.w-ask__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.w-ask__form { flex: 1 1 360px; min-width: 0; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 2px 0 12px; border: 1px solid var(--w-line-strong); border-radius: var(--w-radius-sm); background: var(--w-surface); }
-.w-ask__form:focus-within { border-color: var(--w-primary); }
-.w-ask__form input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 14px; color: var(--w-text); }
-.w-ask__form input::placeholder { color: var(--w-text-subtle); }
-.w-ask__form .h-btn { height: 34px; }
-.w-ask__icon { color: var(--w-text-muted); flex: none; }
-.w-ask__note { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--w-text-subtle); }
-.w-ask__note svg { color: var(--w-primary); flex: none; }
 /* 기술 내용 펼쳐 보기(필터 문법·열·코드·해시·원문) */
 .w-more { font-size: 12px; color: var(--w-text-muted); }
 .w-more > summary { width: fit-content; cursor: pointer; color: var(--w-primary-ink); font-weight: 600; list-style-position: inside; }

@@ -13,6 +13,7 @@ import "./styles/reports.css";
 import "./styles/v4-tokens.css";
 import "./styles/v4-shell.css";
 import "./styles/v4-main.css";
+import "./styles/v4-answer.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

@@ -5,13 +5,13 @@ import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { IS_MOCK, fetchDashboardSummary } from "../api/queries.js";
 import logo from "../assets/watt-logo.png";
 import DataGlance from "../components/DataGlance.jsx";
-import PeriodPicker from "../components/PeriodPicker.jsx";
+import PeriodChip from "../components/PeriodChip.jsx";
 import PresetBar from "../components/PresetBar.jsx";
 import PresetEditor from "../components/PresetEditor.jsx";
 import SmpDrawer from "../components/SmpDrawer.jsx";
 import UnitSelect from "../components/UnitSelect.jsx";
 import { useAuth } from "../lib/auth.js";
-import { lastCompleteMonth, minDay, periodDashLabel } from "../lib/dataDates.js";
+import { lastCompleteMonth, minDay } from "../lib/dataDates.js";
 import { DATA_MIN, EMPTY_CONDITION } from "../lib/facilities.js";
 import { useLoad, useScopeSync } from "../lib/hooks.js";
 import { loadPresets, savePresets } from "../lib/presets.js";
@@ -101,18 +101,7 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
 
       <section className={`v4-cond${reference ? " is-off" : ""}`} aria-label="조회 조건" aria-disabled={Boolean(reference)}>
         <UnitSelect list={facilities} selected={units} onChange={(next) => onCondition({ ...condition, units: next })} />
-        <PeriodPicker key={publicUntil} value={period} min={DATA_MIN} max={publicUntil}
-          onApply={(p) => onCondition({ ...condition, period: p })}
-          trigger={({ open, toggle }) => (
-            <div className={`v4-cond-chip${period ? " is-active" : ""}`}>
-              <button type="button" className="v4-cond-chip__value" aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
-                <span className="v4-cond-chip__label">기간</span>
-                {period ? periodDashLabel(period) : "지정 안 함"}
-                <span className="v4-caret" aria-hidden="true">{open ? "▲" : "▼"}</span>
-              </button>
-              {period && <button type="button" className="v4-cond-chip__clear" aria-label="기간 해제" onClick={() => onCondition({ ...condition, period: null })}>×</button>}
-            </div>
-          )} />
+        <PeriodChip value={period} min={DATA_MIN} max={publicUntil} onChange={(p) => onCondition({ ...condition, period: p })} />
         {hasCondition && <button type="button" className="v4-link-muted" onClick={() => onCondition(EMPTY_CONDITION)}>초기화</button>}
         <span className="v4-cond__hint">{hasCondition ? "지정한 조건이 질문보다 우선 적용됩니다" : "지정하지 않으면 질문 문장의 조건을 사용합니다"}</span>
       </section>
