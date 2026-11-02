@@ -17,7 +17,8 @@ def client():
     app = create_app()
     settings = load_settings()
     app.dependency_overrides[get_settings] = lambda: type(settings)(**{**settings.__dict__, "auth": SESSION})
-    app.dependency_overrides[get_user_store] = lambda: FakeUsers()
+    users = FakeUsers()  # 요청 사이에 가입한 사용자가 남게 하나를 같이 쓴다
+    app.dependency_overrides[get_user_store] = lambda: users
     return TestClient(app)
 
 
@@ -61,3 +62,36 @@ def test_deps_reports_auth_mode(client):
 
 def test_session_settings_type_is_auth_settings():
     assert isinstance(SESSION, AuthSettings)
+
+
+def _signup(client, **over):
+    body = {"login_id": "syn-new", "name": "  새 사용자 ", "team": " ", "password": "syn-password-2"} | over
+    return client.post("/api/auth/register", json=body)
+
+
+def test_register_sets_cookie_and_me_works(client):
+    response = _signup(client)
+    assert response.status_code == 201 and COOKIE_NAME in response.headers["set-cookie"]
+    assert response.json() == {"login_id": "syn-new", "name": "새 사용자", "team": None}  # 공백은 지우고 빈 소속은 없음
+    assert client.get("/api/me").json()["login_id"] == "syn-new"
+
+
+def test_register_keeps_team_text(client):
+    assert _signup(client, team=" 운영팀 ").json()["team"] == "운영팀"
+
+
+def test_register_duplicate_is_409(client):
+    _signup(client)
+    response = _signup(client)
+    assert response.status_code == 409 and response.json()["detail"]["error_code"] == "login_taken"
+
+
+@pytest.mark.parametrize(
+    "over",
+    [{"login_id": "Syn-Upper"}, {"login_id": "a"}, {"login_id": "-syn"}, {"password": "short"}, {"name": "   "},
+     {"name": "가" * 41}],
+)  # fmt: skip
+def test_register_rejects_bad_input(client, over):
+    response = _signup(client, **over)
+    assert response.status_code == 422 and response.json()["detail"]["error_code"] == "bad_request"
+    assert client.get("/api/me").status_code == 401

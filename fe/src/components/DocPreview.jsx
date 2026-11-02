@@ -25,7 +25,7 @@ export default function DocPreview({ doc, onOpen, onAsk }) {
   return (
     <section className="w-card" aria-label="문서 미리보기">
       <div className="w-card__title">
-        <h2><span className="w-tile__icon" style={{ width: 44, height: 44 }}><kind.Icon size={22} aria-hidden="true" /></span>{d.title}
+        <h2><span className="w-tile__icon" style={{ width: 28, height: 28 }}><kind.Icon size={18} aria-hidden="true" /></span>{d.title}
           <small>{period ? formatPeriod(period.start, period.end) : ""}</small></h2>
         <span className="h-muted">{kind.label} · 생성 {formatDateTime(d.created_at)}</span>
       </div>
@@ -51,11 +51,11 @@ export default function DocPreview({ doc, onOpen, onAsk }) {
       </div>
       <div className="w-actions">
         <span className="h-muted"><CircleAlert size={16} aria-hidden="true" />{pdfError ?? (d.format === "report" ? "보고서 생성·출력 기능은 be 연결 후 제공돼요." : "근거 원본은 열기 → 데이터 원본 검증에서 확인해요.")}</span>
-        <button type="button" className="h-btn h-btn--primary" onClick={onOpen}><ExternalLink size={18} aria-hidden="true" /> 열기</button>
+        <button type="button" className="h-btn h-btn--primary" onClick={onOpen}><ExternalLink size={16} aria-hidden="true" /> 열기</button>
         <button type="button" className="h-btn h-btn--outline" onClick={() => onAsk({ type: d.format === "report" ? "report" : "scrap", id: d.id, title: d.title })}>
-          <MessageSquareText size={18} aria-hidden="true" /> 이 문서로 질문
+          <MessageSquareText size={16} aria-hidden="true" /> 이 문서로 질문
         </button>
-        <button type="button" className="h-btn h-btn--plain" onClick={pdf}><Download size={18} aria-hidden="true" /> PDF 내려받기</button>
+        <button type="button" className="h-btn h-btn--plain" onClick={pdf}><Download size={16} aria-hidden="true" /> PDF 내려받기</button>
       </div>
     </section>
   );

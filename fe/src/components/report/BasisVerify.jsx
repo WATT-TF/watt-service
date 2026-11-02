@@ -44,7 +44,7 @@ function StatusCard({ icon, title, value, text }) {
   const Glyph = icon;
   return (
     <div className="rm-card rb-status">
-      <span className="r-circle"><Glyph size={22} aria-hidden="true" /></span>
+      <span className="r-circle"><Glyph size={18} aria-hidden="true" /></span>
       <div><span>{title}</span><strong>{value}</strong><em>{text}</em></div>
     </div>
   );
@@ -143,10 +143,10 @@ export default function BasisVerify({ doc, events }) {
             </table>
           </div>
           <div className="rw-col">
-            <p className="rw-info rb-note"><Info size={18} aria-hidden="true" /><span><b>미실행은 통과가 아닙니다.</b><br />보고서 실행 기록은 질문 이력과 분리합니다.</span></p>
+            <p className="rw-info rb-note"><Info size={16} aria-hidden="true" /><span><b>미실행은 통과가 아닙니다.</b><br />보고서 실행 기록은 질문 이력과 분리합니다.</span></p>
             <div className="rw-actions">
-              <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={18} aria-hidden="true" />근거 화면 인쇄</button>
-              <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={18} aria-hidden="true" />PDF 내려받기</button>
+              <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />근거 화면 인쇄</button>
+              <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
             </div>
             {pdfError && <span className="r-status r-status--warn" role="alert">{pdfError}</span>}
           </div>

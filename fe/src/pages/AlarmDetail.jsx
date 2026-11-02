@@ -1,4 +1,4 @@
-import { ArrowLeft, Bookmark, CalendarDays, CircleHelp, Database, FileText, Info, MessageSquare, Search } from "lucide-react";
+import { ArrowLeft, Bookmark, CircleHelp, Info, MessageSquare } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
@@ -34,8 +34,8 @@ export default function AlarmDetail() {
   const hidden = d && HIDDEN_ALARM_TYPES.includes(d.alarm.type);
 
   return (
-    <div className="w-page">
-      <div><Link to={back} className="h-btn h-btn--plain"><ArrowLeft size={18} aria-hidden="true" /> 알림 목록</Link></div>
+    <div className="w-page w-page--narrow">
+      <div><Link to={back} className="rv-back"><ArrowLeft size={14} aria-hidden="true" /> 알림 목록</Link></div>
       {alarm.status === "loading" && <p className="w-loading">알림을 불러오는 중이에요.</p>}
       {alarm.status === "error" && (
         <section className="w-card" role="alert">
@@ -55,6 +55,8 @@ export default function AlarmDetail() {
   );
 }
 
+// 위에서부터 핵심 내용(관찰 사실·설비·발생 기간·영향 일수·원인) → 비교 자료(탭) → 데이터 한계·근거 정보.
+// '이 알림으로 질문하기'는 알림을 참고 문서로 넘겨 질문 화면으로 간다(11/02 회사 측 확인).
 function Body({ d }) {
   const navigate = useNavigate();
   const [scrap, setScrap] = useState("idle");
@@ -82,60 +84,47 @@ function Body({ d }) {
       <header className="al-head">
         <div className="w-head">
           <div className="w-head__row"><h1>{title}</h1><LevelChip level={a.level} /></div>
-          <p>발생기간 {periodText(a.period)} / 영향 {dash(a.affected_days, "일")} / {cause}{!a.end_confirmed && " / 진행 중(다음 날 미공개)"}</p>
+          <p>제공 데이터 점검 결과 · {cause}</p>
         </div>
         <div className="w-actions">
           {scrap === "saved" && <span className="h-muted" role="status">보관함에 스크랩했어요</span>}
           {scrap === "failed" && <span className="h-muted" role="alert">스크랩하지 못했어요. 다시 시도해 주세요</span>}
           <button type="button" className="h-btn h-btn--plain" onClick={doScrap} disabled={scrap === "saving" || scrap === "saved"}>
-            <Bookmark size={18} aria-hidden="true" /> {scrap === "saved" ? "스크랩됨" : "스크랩"}
+            <Bookmark size={16} aria-hidden="true" /> {scrap === "saved" ? "스크랩됨" : "스크랩"}
           </button>
-          <button type="button" className="h-btn h-btn--primary" onClick={() => ask()}><CircleHelp size={18} aria-hidden="true" /> 이 알림으로 질문하기</button>
+          <button type="button" className="h-btn h-btn--primary" onClick={() => ask()}><CircleHelp size={16} aria-hidden="true" /> 이 알림으로 질문하기</button>
         </div>
       </header>
 
-      <div className="al-layout">
-        <div className="al-main">
-          <section className="w-card">
-            <div className="w-card__title"><h2>핵심 내용</h2></div>
-            <p className="w-callout al-fact">{d.observed_fact ?? "—"}{a.type === "MISSING_ROW" && <small>0 kWh 기록과 다르며, 행이 없는 날을 0으로 채우거나 보간하지 않습니다.</small>}</p>
-            <div className="w-kpis">
-              <div className="w-kpi"><span><FileText size={16} aria-hidden="true" /> 제공 01 기록 상태</span><strong className="al-kpi-text">{countsText(sum.provided_status_counts)}</strong></div>
-              <div className="w-kpi"><span><CalendarDays size={16} aria-hidden="true" /> 영향 일수</span><strong>{dash(a.affected_days)}<small>일</small></strong></div>
-              <div className="w-kpi"><span><CircleHelp size={16} aria-hidden="true" /> 원인</span><strong>{cause}</strong></div>
-            </div>
-          </section>
-          <Tabs d={d} lowEff={lowEff} />
+      <section className="w-card" aria-label="핵심 내용">
+        <p className="w-callout al-fact">{d.observed_fact ?? "—"}{a.type === "MISSING_ROW" && <small>0 kWh 기록과 다르며, 행이 없는 날을 0으로 채우거나 보간하지 않습니다.</small>}</p>
+        <dl className="al-keys">
+          <div><dt>설비</dt><dd>{a.facility_id ?? "—"}{a.facility_id && FACILITY_NAMES[a.facility_id] && <small>{FACILITY_NAMES[a.facility_id]}</small>}</dd></div>
+          <div><dt>발생 기간</dt><dd>{periodText(a.period)}{!a.end_confirmed && <small>진행 중(다음 날 미공개)</small>}</dd></div>
+          <div><dt>영향 일수</dt><dd>{dash(a.affected_days, "일")}</dd></div>
+          <div><dt>원인</dt><dd>{cause}</dd></div>
+          <div className="al-keys__wide"><dt>제공 01 기록 상태</dt><dd>{countsText(sum.provided_status_counts)}</dd></div>
+        </dl>
+        <div className="al-ask">
+          <MessageSquare size={16} aria-hidden="true" />
+          <span><strong>{askText(a.type)}</strong><small>질문에 대한 답변은 전체 제공 데이터 기준으로 제공됩니다.</small></span>
+          <button type="button" className="h-btn h-btn--plain" onClick={() => ask(askText(a.type))}>이 질문으로 묻기</button>
         </div>
+      </section>
 
-        <aside className="al-side">
-          <section className="w-card">
-            <div className="w-card__title"><h2>알림 메타 정보</h2></div>
-            <dl className="w-kv">
-              <dt>설비</dt><dd>{a.facility_id ?? "—"}{a.facility_id && FACILITY_NAMES[a.facility_id] ? ` · ${FACILITY_NAMES[a.facility_id]}` : ""}</dd>
-              <dt>발생기간</dt><dd>{periodText(a.period)}</dd>
-              <dt>영향 일수</dt><dd>{dash(a.affected_days, "일")}</dd>
-              <dt>원인</dt><dd>{cause}</dd>
-              <dt>근거 생성 시각</dt><dd>{a.detected_at ? `${formatDateTime(a.detected_at)} KST` : "—"}</dd>
-              <dt>근거 기준</dt><dd>{DETECTION_LABEL[a.detection_basis] ?? a.detection_basis ?? "—"}</dd>
-              <dt>자료 기준</dt><dd>~{basis.public_until ?? "—"} · {basis.mode === "replay" ? "리플레이" : "일반"}</dd>
-            </dl>
-          </section>
-          <section className="w-card">
-            <div className="w-card__title"><h2>데이터 제공 현황 및 한계</h2></div>
-            <ul className="al-facts">
-              <li><Database size={20} aria-hidden="true" /><div><strong>제공 발전량 자료</strong><span>{countsText(sum.provided_status_counts)}</span></div></li>
-              <li><Search size={20} aria-hidden="true" /><div><strong>원인 판정</strong><span>{cause} · 제공 데이터로 원인을 판정하지 않습니다.</span></div></li>
-            </ul>
-            <ul className="al-limits">{LIMITS.map((t) => <li key={t}>{t}</li>)}</ul>
-          </section>
-          <section className="w-card al-ask">
-            <p className="w-sub"><MessageSquare size={20} aria-hidden="true" /> {askText(a.type)}</p>
-            <p className="h-muted">질문에 대한 답변은 전체 제공 데이터 기준으로 제공됩니다.</p>
-            <button type="button" className="h-btn h-btn--primary" onClick={() => ask(askText(a.type))}><CircleHelp size={18} aria-hidden="true" /> 질문 화면으로</button>
-          </section>
-        </aside>
-      </div>
+      <Tabs d={d} lowEff={lowEff} />
+
+      <section className="w-card al-limitcard" aria-label="데이터 한계와 근거 정보">
+        <div>
+          <p className="w-sub">데이터 한계</p>
+          <ul className="al-limits">{LIMITS.map((t) => <li key={t}>{t}</li>)}</ul>
+        </div>
+        <dl className="w-kv">
+          <dt>근거 생성 시각</dt><dd>{a.detected_at ? `${formatDateTime(a.detected_at)} KST` : "—"}</dd>
+          <dt>근거 기준</dt><dd>{DETECTION_LABEL[a.detection_basis] ?? a.detection_basis ?? "—"}</dd>
+          <dt>자료 기준</dt><dd>~{basis.public_until ?? "—"} · {basis.mode === "replay" ? "리플레이" : "일반"}</dd>
+        </dl>
+      </section>
       <p className="w-foot"><span>처리 상태 · 담당자 · 자동 재점검 기능은 제공하지 않습니다.</span></p>
     </>
   );
@@ -261,7 +250,7 @@ function SameLength({ cmp }) {
       <p className="h-muted">알림 기간과 같은 길이의 직전 구간입니다 · 비교 길이 {dash(cmp?.previous_same_length?.window_days, "일")}(최대 31일).</p>
       <div className="al-vs">
         <SegBox title="대상 구간" seg={event} />
-        <span className="al-vs__mark" aria-hidden="true">VS</span>
+        <span className="al-vs__mark" aria-hidden="true">vs</span>
         <SegBox title="직전 구간" seg={prev} />
       </div>
       <p className="h-muted">{both ? "두 구간 모두 값이 다 있어 합계를 나란히 볼 수 있습니다. 증감률은 계산하지 않습니다." : "한쪽 구간에 값이 없는 날이 있어 합계를 비교하지 않습니다."}</p>
@@ -289,7 +278,7 @@ function Efficiency({ detail }) {
           </tbody>
         </table>
       </div>
-      {detail.data_caveats?.length > 0 && <p className="w-info w-info--warn"><Info size={18} aria-hidden="true" /> 비교에 2025년 상반기 단위 보정 구간이 들어 있습니다.</p>}
+      {detail.data_caveats?.length > 0 && <p className="w-info w-info--warn"><Info size={16} aria-hidden="true" /> 비교에 2025년 상반기 단위 보정 구간이 들어 있습니다.</p>}
     </>
   );
 }

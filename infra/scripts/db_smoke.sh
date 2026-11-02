@@ -128,6 +128,15 @@ if [[ $(psql_as watt POSTGRES_PASSWORD -c "SELECT to_regclass('app.qa_history') 
   expect_denied watt_readonly:WATT_READONLY_DB_PASSWORD \
     "INSERT INTO app.qa_history OVERRIDING SYSTEM VALUE SELECT * FROM app.qa_history WHERE false"
   expect_denied watt_readonly:WATT_READONLY_DB_PASSWORD "SELECT password_hash FROM app.users LIMIT 0"
+  # 공개 가입(P3-B05): watt_app 은 가입 열 넷만 추가한다. active·session_version 을 정해 넣지 못하고, 읽기 전용은 추가 못 함
+  expect_allowed watt_app:WATT_APP_DB_PASSWORD \
+    "INSERT INTO app.users (login_id, name, team, password_hash) SELECT login_id, name, team, password_hash FROM app.users WHERE false"
+  expect_denied watt_app:WATT_APP_DB_PASSWORD \
+    "INSERT INTO app.users (login_id, name, password_hash, active) SELECT login_id, name, password_hash, active FROM app.users WHERE false"
+  expect_denied watt_app:WATT_APP_DB_PASSWORD \
+    "INSERT INTO app.users (login_id, name, password_hash, session_version) SELECT login_id, name, password_hash, session_version FROM app.users WHERE false"
+  expect_denied watt_readonly:WATT_READONLY_DB_PASSWORD \
+    "INSERT INTO app.users (login_id, name, password_hash) SELECT login_id, name, login_id FROM app.users WHERE false"
   # 문서(스크랩·보고서): watt_app 은 추가와 삭제 표시(deleted_at)만, 다른 열 수정·삭제·비우기는 못 함
   if [[ $(psql_as watt POSTGRES_PASSWORD -c "SELECT to_regclass('app.documents') IS NOT NULL") == t ]]; then
     doc_attempts=(

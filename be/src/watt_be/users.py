@@ -1,6 +1,7 @@
 """사용자 목록(DB app.users). 표 정의는 infra/db/app_schema.sql, 관리는 make user-add·user-disable.
 
-api(watt_app)는 읽기만 한다. 비밀번호 해시는 로그인 확인에만 쓰고 밖으로 내보내지 않는다.
+api(watt_app)는 읽기와 공개 가입(새 행 추가, 칸 4개만)만 한다. 이름·소속·활성 여부는 바꾸지 못한다.
+비밀번호 해시는 로그인 확인에만 쓰고 밖으로 내보내지 않는다.
 """
 
 from __future__ import annotations
@@ -10,6 +11,12 @@ from typing import Protocol
 
 from .db import connect
 from .settings import DBSettings
+
+LOGIN_ID_PATTERN = r"^[a-z0-9][a-z0-9._-]{1,31}$"  # make user-add(infra/scripts/user_admin.sh)와 같은 규칙
+
+
+class LoginTaken(Exception):
+    """같은 login_id 가 이미 있음(막힌 사용자 포함)."""
 
 
 @dataclass(frozen=True)
@@ -39,6 +46,10 @@ class UserStore(Protocol):
         ...
 
     def find_active(self, login_id: str) -> User | None: ...
+
+    def add(self, login_id: str, name: str, team: str | None, password_hash: str) -> User:
+        """공개 가입. 같은 login_id 가 있으면 LoginTaken. 활성·세션 버전은 표 기본값."""
+        ...
 
     def ping(self) -> None: ...
 
@@ -70,6 +81,19 @@ class PgUserStore:
         with connect(self._db) as conn:
             row = conn.execute(f"SELECT {_USER} FROM app.users WHERE login_id = %s AND active", (login_id,)).fetchone()
         return User(*row) if row else None
+
+    def add(self, login_id: str, name: str, team: str | None, password_hash: str) -> User:
+        from psycopg import errors
+
+        try:
+            with connect(self._db) as conn:
+                row = conn.execute(
+                    f"INSERT INTO app.users (login_id, name, team, password_hash) VALUES (%s, %s, %s, %s) RETURNING {_USER}",
+                    (login_id, name, team, password_hash),
+                ).fetchone()
+        except errors.UniqueViolation as exc:
+            raise LoginTaken(login_id) from exc
+        return User(*row)
 
     def ping(self) -> None:
         with connect(self._db) as conn:

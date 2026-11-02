@@ -105,9 +105,9 @@ export default function ReportCreate({ publicUntil, ready, onCreated, onBasisSta
           <span className="r-label" id="r-period-label">1. 대상 기간</span>
           <div className="r-period">
             <button type="button" className="r-input" aria-describedby="r-period-label" aria-label={`대상 기간 ${period ? rangeLabel(period) : ""}, 이 날짜가 든 ${k.unit} 고르기`} disabled={!start} onClick={openPicker}>
-              <CalendarDays size={18} aria-hidden="true" />
+              <CalendarDays size={16} aria-hidden="true" />
               <span>{period ? rangeLabel(period) : "자료 기준 확인 중"}</span>
-              <CalendarDays size={20} aria-hidden="true" className="r-input__end" />
+              <CalendarDays size={16} aria-hidden="true" className="r-input__end" />
             </button>
             <input ref={dateRef} type="date" className="r-date" tabIndex={-1} aria-hidden="true" min={DATA_MIN} max={publicUntil}
               value={start ?? ""} onChange={(e) => pickDate(e.target.value)} />
@@ -118,9 +118,9 @@ export default function ReportCreate({ publicUntil, ready, onCreated, onBasisSta
         <div className="r-field">
           <span className="r-label">비교 기간 ({kind === "weekly" ? "전주" : "전월 · 전년 동월"})</span>
           <div className="r-input r-input--read" aria-readonly="true">
-            <CalendarDays size={18} aria-hidden="true" />
+            <CalendarDays size={16} aria-hidden="true" />
             <span>{start ? compareText(kind, start) : "—"}</span>
-            <CalendarDays size={20} aria-hidden="true" className="r-input__end" />
+            <CalendarDays size={16} aria-hidden="true" className="r-input__end" />
           </div>
         </div>
       </div>
@@ -161,7 +161,7 @@ export default function ReportCreate({ publicUntil, ready, onCreated, onBasisSta
       </div>
 
       <div className="r-note">
-        <span className="r-note__icon"><Info size={26} aria-hidden="true" /></span>
+        <span className="r-note__icon"><Info size={20} aria-hidden="true" /></span>
         <div>
           <strong>PDF 첫머리 요약 3문장 · 자동 포함</strong>
           <p>① 발전 실적 &nbsp; ② 비교 기간 대비 변화 &nbsp; ③ 확인사항·자료 한계</p>
@@ -171,16 +171,16 @@ export default function ReportCreate({ publicUntil, ready, onCreated, onBasisSta
       <div className="r-make">
         <div className="r-make__msg">
           {making && <Making startedAt={run.startedAt} />}
-          {run.status === "error" && <span className="r-status r-status--warn" role="alert"><CircleAlert size={18} aria-hidden="true" />{run.text}</span>}
+          {run.status === "error" && <span className="r-status r-status--warn" role="alert"><CircleAlert size={16} aria-hidden="true" />{run.text}</span>}
           {run.status === "done" && (
             <span className="r-status r-status--ok" role="status">
-              <CircleCheck size={18} aria-hidden="true" />{run.text}를 만들어 저장했어요.
+              <CircleCheck size={16} aria-hidden="true" />{run.text}를 만들어 저장했어요.
               <Link className="h-link" to={`/reports/${encodeURIComponent(run.id)}`}>열기</Link>
             </span>
           )}
         </div>
         <button type="button" className="h-btn h-btn--primary r-make__btn" disabled={!canMake} onClick={make}>
-          <FileText size={22} aria-hidden="true" /> {making ? "만드는 중" : `${k.name.replace("운영보고서", "보고서")} 만들기`}
+          <FileText size={18} aria-hidden="true" /> {making ? "만드는 중" : `${k.name.replace("운영보고서", "보고서")} 만들기`}
         </button>
       </div>
     </section>

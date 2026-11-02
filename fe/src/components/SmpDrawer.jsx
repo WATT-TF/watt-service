@@ -21,9 +21,9 @@ export default function SmpDrawer({ smp, onClose }) {
       <aside className="h-drawer" role="dialog" aria-modal="true" aria-labelledby="smp-detail-title" ref={panel}>
         <div className="h-drawer__head">
           <h2 id="smp-detail-title">SMP 상세</h2>
-          <button type="button" className="h-iconbtn" aria-label="닫기" onClick={onClose}><X size={22} /></button>
+          <button type="button" className="h-iconbtn" aria-label="닫기" onClick={onClose}><X size={18} /></button>
         </div>
-        <p className="h-drawer__date"><CalendarDays size={18} aria-hidden="true" className="h-icon-accent" /> {smp.date} · {smp.region}</p>
+        <p className="h-drawer__date"><CalendarDays size={16} aria-hidden="true" className="h-icon-accent" /> {smp.date} · {smp.region}</p>
 
         <div className="h-drawer__sec">
           <p className="h-subtitle">주간평균 SMP</p>

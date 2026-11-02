@@ -1,4 +1,8 @@
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/latin-500.css";
+import "@fontsource/jetbrains-mono/latin-600.css";
+import "@fontsource/jetbrains-mono/latin-700.css";
 import "./styles/tokens.css";
 import "./styles/poc-ui.css";
 import "./styles/pages.css";
@@ -6,6 +10,11 @@ import "./styles/watt-tokens.css";
 import "./styles/home.css";
 import "./styles/pages-w.css";
 import "./styles/reports.css";
+import "./styles/v4-tokens.css";
+import "./styles/v4-shell.css";
+import "./styles/v4-main.css";
+import "./styles/v4-answer.css";
+import "./styles/v4-login.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

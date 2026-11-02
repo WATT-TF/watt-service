@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useNavigate } from "react-router-dom";
 
-import { runQuery, scrapQuery } from "./api/queries.js";
+import { getQueryResult, runQuery, scrapQuery } from "./api/queries.js";
 import { RequireAuth } from "./components/AuthProvider.jsx";
 import BottomBar from "./components/BottomBar.jsx";
 import TopBar from "./components/TopBar.jsx";
-import { DEFAULT_SCOPE } from "./lib/facilities.js";
+import { DEFAULT_SCOPE, EMPTY_CONDITION } from "./lib/facilities.js";
 import { useDataStatus } from "./lib/hooks.js";
 import AlarmDetail from "./pages/AlarmDetail.jsx";
 import AlarmsList from "./pages/AlarmsList.jsx";
@@ -20,6 +20,7 @@ import LogsList from "./pages/LogsList.jsx";
 import Report from "./pages/Report.jsx";
 import ReportBasis from "./pages/ReportBasis.jsx";
 import Reports from "./pages/Reports.jsx";
+import Signup from "./pages/Signup.jsx";
 
 // 로그인한 뒤의 공용 틀: 상단바(COM_01) · 본문 · 하단바(COM_02). 데이터 상태는 여기서 한 번만 부른다.
 function Layout({ toast }) {
@@ -30,17 +31,20 @@ function Layout({ toast }) {
       <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <Outlet context={data} />
       </main>
-      <BottomBar publicUntil={data.publicUntil} replay={data.replay} />
+      <BottomBar asOfDate={data.asOfDate} publicUntil={data.publicUntil} replay={data.replay} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }
 
 // 화면 경로는 fe/handoff/팀원_전달사항.md 0절과 같다.
-// 답변 카드·설비·기간은 여기 메모리에만 두어 화면을 오가도 남고, 새로고침하면 비워진다(V0 범위).
+// 답변 카드·설비·기간은 여기 메모리에 두어 화면을 오가도 남는다. 새로고침하면 메모리는 비고,
+// 질문과 근거 주소(?q=질의 ID)에 남은 답만 서버에서 다시 읽는다(restore).
+// 메인 조회 조건(condition, 기본 미지정)은 질문과 근거 화면의 설비·기간(scope)과 따로 둔다.
 export default function App() {
   const navigate = useNavigate();
   const [scope, setScope] = useState(DEFAULT_SCOPE);
+  const [condition, setCondition] = useState(EMPTY_CONDITION);
   const [cards, setCards] = useState([]); // 위로 갈수록 최신
   const [toast, setToast] = useState(null);
   const seq = useRef(0);
@@ -61,6 +65,16 @@ export default function App() {
     navigate("/questions/answer");
     const result = await runQuery({ question, queryId: id, scope: useScope, references });
     setCards((list) => list.map((c) => (c.id === id ? { ...c, ...result, status: result.state } : c)));
+    return result; // 질문과 근거의 이어서 질문하기가 실패 때 입력을 되살리는 데 쓴다
+  }
+
+  // 저장된 질의를 카드로 되살린다. queryIds 는 오래된 것부터, 되살린 카드는 지금 카드들보다 최신 쪽에 둔다.
+  // 읽지 못한 ID(404·오류)는 건너뛰고, 되살린 개수를 돌려준다.
+  async function restore(queryIds) {
+    const results = await Promise.all(queryIds.map((qid) => getQueryResult(qid).catch(() => null)));
+    const found = results.filter(Boolean).map((r) => ({ ...r, id: `r-${r.queryId}`, status: r.state }));
+    setCards((list) => [...found.filter((c) => !list.some((x) => x.queryId === c.queryId)).reverse(), ...list]);
+    return found.length;
   }
 
   async function scrap(card) {
@@ -88,8 +102,11 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
       <Route element={layout}>
-        <Route index element={<Home scope={scope} onScope={setScope} onAsk={ask} />} />
+        <Route index element={
+          <Home condition={condition} onCondition={setCondition} scope={scope} onScope={setScope} onAsk={ask} />
+        } />
         <Route path="alarms" element={<AlarmsList />} />
         <Route path="alarms/:alarmId" element={<AlarmDetail />} />
         <Route path="reports" element={<Reports />} />
@@ -99,7 +116,7 @@ export default function App() {
           <DSearch scope={scope} onScope={setScope} onBack={goBack} onAsk={(q) => ask(q)} />
         } />
         <Route path="questions/answer" element={
-          <Answer cards={cards} scope={scope} onScope={setScope} onAsk={(q) => ask(q)} onScrap={scrap} />
+          <Answer cards={cards} scope={scope} onScope={setScope} onAsk={ask} onScrap={scrap} onRestore={restore} />
         } />
         <Route path="docs" element={<DocsList />} />
         <Route path="docs/:docId" element={<DocViewer />} />

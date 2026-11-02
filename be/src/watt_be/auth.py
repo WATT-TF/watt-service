@@ -1,6 +1,7 @@
 """로그인과 요청한 사람 확인.
 
 session: POST /api/auth/login 이 비밀번호(scrypt 해시)를 확인하고 서명된 세션 쿠키를 준다.
+         POST /api/auth/register(공개 가입)는 사용자를 만들고 같은 쿠키를 준다.
          요청마다 쿠키 서명·만료와 app.users(활성·세션 버전)를 확인한다.
 dev:     WATT_DEV_USER 하나로 본다(로그인 없이 화면을 개발할 때).
 """
@@ -12,9 +13,9 @@ from dataclasses import dataclass, replace
 
 from . import sessions
 from .login_limit import LoginLimiter
-from .passwords import DUMMY_HASH, verify_password
+from .passwords import DUMMY_HASH, hash_password, verify_password
 from .settings import AuthSettings
-from .users import User, UserStore
+from .users import LoginTaken, User, UserStore
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,9 @@ UNAUTHENTICATED = AuthError(401, "unauthenticated", "로그인이 필요합니�
 BAD_CREDENTIALS = AuthError(401, "invalid_credentials", "아이디 또는 비밀번호가 맞지 않습니다")
 TOO_MANY = AuthError(429, "too_many_attempts", "로그인 시도가 많습니다. 잠시 뒤 다시 시도하세요")
 STORE_DOWN = AuthError(503, "user_store_unavailable", "사용자 조회 실패")
+TAKEN = AuthError(409, "login_taken", "이미 쓰는 아이디입니다")
+NO_SIGNUP = AuthError(404, "signup_unavailable", "개발 모드에서는 회원가입을 쓰지 않습니다")
+TOO_MANY_SIGNUPS = AuthError(429, "too_many_attempts", "가입 시도가 많습니다. 잠시 뒤 다시 시도하세요")
 
 
 def login(
@@ -49,10 +53,38 @@ def login(
         limiter.record_failure(login_id, now)
         raise BAD_CREDENTIALS
     limiter.reset(login_id)
-    claims = sessions.SessionClaims(
-        credential.user.id, credential.session_version, int(now + auth.session_hours * 3600)
-    )
-    return credential.user, sessions.issue(claims, auth.session_secret)
+    return credential.user, _issue(credential.user.id, credential.session_version, auth, now)
+
+
+def register(
+    login_id: str, name: str, team: str | None, password: str, auth: AuthSettings,
+    store: UserStore | None, limiter: LoginLimiter, client: str,
+) -> tuple[User, str]:  # fmt: skip
+    """공개 가입 → 바로 로그인(사용자, 세션 쿠키 값). 입력 형식은 요청 모델이 먼저 본다.
+    시도는 성공·실패 모두 client(접속 주소)별로 센다 — 아이디를 바꿔 가며 계정을 쌓지 못하게."""
+    if auth.mode != "session":
+        raise NO_SIGNUP
+    now = time.time()
+    if wait := limiter.retry_after(client, now):
+        raise replace(TOO_MANY_SIGNUPS, retry_after_s=wait)
+    limiter.record_failure(client, now)
+    if store is None:
+        raise STORE_DOWN
+    try:
+        store.add(login_id, name, team, hash_password(password))
+        credential = store.find_credential(login_id)
+    except LoginTaken as exc:
+        raise TAKEN from exc
+    except Exception as exc:
+        raise STORE_DOWN from exc
+    if credential is None:  # 방금 넣은 행이 안 보이면 저장소 문제다
+        raise STORE_DOWN
+    return credential.user, _issue(credential.user.id, credential.session_version, auth, now)
+
+
+def _issue(user_id: int, version: int, auth: AuthSettings, now: float) -> str:
+    claims = sessions.SessionClaims(user_id, version, int(now + auth.session_hours * 3600))
+    return sessions.issue(claims, auth.session_secret)
 
 
 def current_user(token: str | None, auth: AuthSettings, store: UserStore | None) -> User:

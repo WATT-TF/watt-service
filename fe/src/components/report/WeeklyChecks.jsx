@@ -17,9 +17,9 @@ function AlertDetail({ items, byDate }) {
         <h3 className="rw-title">확인사항 상세</h3>
         {items.length > 0 && (
           <span className="rw-pager">
-            <button type="button" className="h-iconbtn" aria-label="이전 확인사항" disabled={i <= 0} onClick={() => setI(i - 1)}><ChevronLeft size={18} /></button>
+            <button type="button" className="h-iconbtn" aria-label="이전 확인사항" disabled={i <= 0} onClick={() => setI(i - 1)}><ChevronLeft size={16} /></button>
             {Math.min(i, items.length - 1) + 1} / {items.length}
-            <button type="button" className="h-iconbtn" aria-label="다음 확인사항" disabled={i >= items.length - 1} onClick={() => setI(i + 1)}><ChevronRight size={18} /></button>
+            <button type="button" className="h-iconbtn" aria-label="다음 확인사항" disabled={i >= items.length - 1} onClick={() => setI(i + 1)}><ChevronRight size={16} /></button>
           </span>
         )}
       </div>
@@ -27,7 +27,7 @@ function AlertDetail({ items, byDate }) {
       {a && (
         <div className="rw-detail">
           <div className="rw-detail__head">
-            <TriangleAlert size={22} aria-hidden="true" className="rw-warn" />
+            <TriangleAlert size={18} aria-hidden="true" className="rw-warn" />
             <b>{a.facility_id} · {md(a.start)}{a.start === a.end ? "" : ` ~ ${md(a.end)}`} {a.type_label}</b>
             <span className="rw-chip rw-chip--warn">{a.level}</span>
           </div>
@@ -38,9 +38,9 @@ function AlertDetail({ items, byDate }) {
             <dt>원인</dt><dd>미확인</dd>
           </dl>
           <div className="rw-actions">
-            <button type="button" className="h-btn h-btn--outline" disabled title="알림 화면(P3-F02)이 생기면 연결돼요"><FileSearch size={18} aria-hidden="true" />알림 상세</button>
+            <button type="button" className="h-btn h-btn--outline" disabled title="알림 화면(P3-F02)이 생기면 연결돼요"><FileSearch size={16} aria-hidden="true" />알림 상세</button>
             <button type="button" className="h-btn h-btn--primary" onClick={() => navigate("/", { state: { reference: { type: "alarm", id: a.alert_id, title } } })}>
-              <Send size={18} aria-hidden="true" />이 알림으로 질문하기
+              <Send size={16} aria-hidden="true" />이 알림으로 질문하기
             </button>
           </div>
           <p className="rw-info"><Info size={16} aria-hidden="true" />질문에 대한 답변은 전체 제공 데이터 기준으로 확인됩니다.</p>
@@ -54,7 +54,7 @@ function Tile({ icon, tone, label, value, unit }) {
   const Glyph = icon;
   return (
     <div className="rw-tile">
-      <Glyph size={20} aria-hidden="true" className={tone} />
+      <Glyph size={16} aria-hidden="true" className={tone} />
       <span>{label}</span>
       <strong>{value} <small>{unit}</small></strong>
     </div>
@@ -112,7 +112,7 @@ export default function WeeklyChecks({ body }) {
         <div className="rw-col">
           <AlertDetail items={req} byDate={byDate} />
           <section className="rw-box rw-mini">
-            <span className="rw-mini__icon"><FileSearch size={20} aria-hidden="true" /></span>
+            <span className="rw-mini__icon"><FileSearch size={16} aria-hidden="true" /></span>
             <div>
               <div className="rw-mini__head">
                 <b>효율 저하일 탐지(원인 미확인)</b>
@@ -124,7 +124,7 @@ export default function WeeklyChecks({ body }) {
             </div>
           </section>
           <section className="rw-box rw-mini">
-            <span className="rw-mini__icon"><Wrench size={20} aria-hidden="true" /></span>
+            <span className="rw-mini__icon"><Wrench size={16} aria-hidden="true" /></span>
             <div>
               <div className="rw-mini__head"><b>고장·정비자료</b></div>
               <p className="rw-muted">설비 고장 이력·정비 기록은 제공 데이터에 없습니다.</p>

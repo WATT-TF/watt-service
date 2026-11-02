@@ -15,7 +15,7 @@ function CheckNeeded({ body, onMore }) {
   const rec = body.checks.records;
   return (
     <section className="rw-box">
-      <h3 className="rw-title"><TriangleAlert size={20} aria-hidden="true" className="rw-warn" />확인 필요 사항</h3>
+      <h3 className="rw-title"><TriangleAlert size={16} aria-hidden="true" className="rw-warn" />확인 필요 사항</h3>
       {req.length === 0 && <p className="rw-muted">확인 요청 알림은 없습니다.</p>}
       {shown.map((a) => {
         const day = a.start === a.end ? byDate[a.start] : null;
@@ -97,7 +97,7 @@ export default function WeeklySummary({ body, onMore }) {
         <CheckNeeded body={body} onMore={onMore} />
         {unitFix && (
           <section className="rw-box">
-            <h3 className="rw-title"><Info size={20} aria-hidden="true" className="rw-accent" />2025년 상반기 단위 불일치 구간</h3>
+            <h3 className="rw-title"><Info size={16} aria-hidden="true" className="rw-accent" />2025년 상반기 단위 불일치 구간</h3>
             <p className="rw-text">2025년 상반기 발전량 단위 불일치 구간의 보정값을 사용합니다.<br />제공 01의 보정된 발전량을 그대로 사용하며 추가 보정하지 않습니다.</p>
           </section>
         )}

@@ -1,7 +1,7 @@
 // 화면이 쓰는 API 호출 층. 목업/실제 전환은 VITE_USE_MOCK (기본 목업, "false"면 실제 API).
 // 에러 형태(HTTP 5xx + detail.error_code / HTTP 200 + state)는 여기서 같은 상태로 바꾼다.
 import { ApiError, ask, notifyUnauthorized, request } from "./client.js";
-import { mockAnswer, mockAuth, mockDashboard, mockDocs, mockFacilities, mockLogs, mockStatus, sleep } from "./mock.js";
+import { mockAnswer, mockAuth, mockDashboard, mockDocs, mockFacilities, mockLogs, mockQueries, mockStatus, sleep } from "./mock.js";
 import { mockAlarms } from "./mockAlarms.js";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
@@ -80,6 +80,13 @@ export async function login(loginId, password) {
   return request("POST", "/auth/login", { body: { login_id: loginId, password } });
 }
 
+// 공개 가입(P3-B05). 성공하면 바로 로그인(세션 쿠키)되고 { login_id, name, team } 을 돌려준다.
+// 409 login_taken(같은 아이디) · 422 bad_request(형식) · 429 too_many_attempts · 404 signup_unavailable(dev 모드).
+export async function register({ loginId, name, team, password }) {
+  if (USE_MOCK) return mockAuth.register(loginId, name, team, password);
+  return request("POST", "/auth/register", { body: { login_id: loginId, name, team: team || null, password } });
+}
+
 export async function logout() {
   if (USE_MOCK) return mockAuth.logout();
   return request("POST", "/auth/logout");
@@ -111,10 +118,47 @@ async function mockRun({ question, queryId, scope }, signal) {
     : question.includes("오류") ? { state: "failed", errorCode: "other_error" }
     : { state: "done", answer, ...(answer.status === "refused" ? { alternatives: ["BR-PV03 2026년 8월 동안 발전량이 0이거나 비어 있던 날이 있었어?"] } : {}) };
   mockLogs.record({ queryId, question, scope, ...result });
-  return result;
+  mockQueries.save({ queryId, question, scope, ...result, stored: true });
+  return { ...result, stored: true };
 }
 
-// 결과: { state: "done" | "blocked" | "failed", queryId, elapsedMs, answer?, alternatives?, errorCode?, reason? }
+// 서버 질의 결과(Q2. POST·GET /queries 가 같은 모양) → 화면 결과. stored = 서버 이력에 있어 GET 으로 다시 읽을 수 있음.
+function fromServer(res) {
+  const id = res.query_id ?? res.answer?.query_id;
+  const withId = (r) => ({
+    ...r,
+    stored: true,
+    ...(id ? { queryId: id } : {}),
+    ...(res.elapsed_ms != null ? { elapsedMs: res.elapsed_ms } : {}),
+    ...(res.alternatives?.length ? { alternatives: res.alternatives } : {}),
+    ...(res.answer_scope ? { answerScope: res.answer_scope } : {}),
+    ...(res.data_scope ? { dataScope: res.data_scope } : {}),
+    ...(res.references?.length ? { references: res.references } : {}),
+  });
+  if (res.state === "blocked") return withId({ state: "blocked", reason: res.blocked?.reason, retryCount: res.blocked?.retry_count });
+  if (res.state === "failed") return withId({ state: "failed", errorCode: res.error?.error_code ?? "other_error" });
+  const answer = res.answer ?? res;
+  if (!verified(answer)) return withId({ state: "blocked", reason: (answer?.validation?.rule_errors ?? []).join(", ") });
+  return withId({ state: "done", answer });
+}
+
+// 저장된 질의 결과 다시 읽기(새로고침·검증로그에서 이동). 결과는 runQuery 와 같은 모양 + question·scope.
+// 없는 ID 는 ApiError(404).
+export async function getQueryResult(queryId) {
+  if (USE_MOCK) {
+    await sleep(300);
+    return mockQueries.get(queryId);
+  }
+  const res = await request("GET", `/queries/${encodeURIComponent(queryId)}`);
+  const s = res.scope;
+  return {
+    ...fromServer(res),
+    question: res.question,
+    scope: s ? { facilityIds: s.facility_ids ?? [], start: s.period?.start ?? null, end: s.period?.end ?? null } : null,
+  };
+}
+
+// 결과: { state: "done" | "blocked" | "failed", queryId, elapsedMs, stored?, answer?, alternatives?, errorCode?, reason? }
 // queryId 는 검증로그 보기(/logs/:queryId)에 쓴다. 서버가 다른 값을 주면 그 값을 따른다(handoff B-13).
 // elapsedMs 는 서버 elapsed_ms 가 있으면 그 값, 없으면 화면에서 잰 시간(handoff B-14).
 export async function runQuery(args) {
@@ -128,22 +172,7 @@ async function runQueryInner({ question, queryId, scope, references }) {
   const timer = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
   try {
     if (USE_MOCK) return await mockRun({ question, queryId, scope }, controller.signal);
-    const res = await ask(question, queryId, scope, controller.signal, references);
-    const id = res.query_id ?? res.answer?.query_id;
-    const withId = (r) => ({
-      ...r,
-      ...(id ? { queryId: id } : {}),
-      ...(res.elapsed_ms != null ? { elapsedMs: res.elapsed_ms } : {}),
-      ...(res.alternatives?.length ? { alternatives: res.alternatives } : {}),
-      ...(res.answer_scope ? { answerScope: res.answer_scope } : {}),
-      ...(res.data_scope ? { dataScope: res.data_scope } : {}),
-      ...(res.references?.length ? { references: res.references } : {}),
-    });
-    if (res.state === "blocked") return withId({ state: "blocked", reason: res.blocked?.reason, retryCount: res.blocked?.retry_count });
-    if (res.state === "failed") return withId({ state: "failed", errorCode: res.error?.error_code ?? "other_error" });
-    const answer = res.answer ?? res;
-    if (!verified(answer)) return withId({ state: "blocked", reason: (answer?.validation?.rule_errors ?? []).join(", ") });
-    return withId({ state: "done", answer });
+    return fromServer(await ask(question, queryId, scope, controller.signal, references));
   } catch (e) {
     if (e?.name === "AbortError") return { state: "failed", errorCode: "timeout" };
     if (e instanceof ApiError) {

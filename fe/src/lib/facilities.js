@@ -19,6 +19,9 @@ export const DEFAULT_PERIOD = { start: "2026-08-01", end: "2026-08-31" };
 
 export const DEFAULT_SCOPE = { facilityIds: ALL_FACILITY_IDS, ...DEFAULT_PERIOD };
 
+// 메인 조회 조건(MAIN v4): 기본은 미지정. 지정한 칸만 질문에 함께 보낸다.
+export const EMPTY_CONDITION = { units: [], period: null };
+
 export const PRESETS = [
   "[설비]의 [기간] 발전량 합계와 설비별 순위는?",
   "[기간] 동안 이용률이 가장 높은 설비와 가장 낮은 설비는?",

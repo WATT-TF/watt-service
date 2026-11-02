@@ -8,6 +8,7 @@ import { docKind } from "../components/docKind.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
 import { formatPeriod } from "../lib/labels.js";
+import DocsTabs from "../components/DocsTabs.jsx";
 import WPager from "../components/WPager.jsx";
 
 const SCOPES = [["all", "전체"], ["mine", "내 문서"], ["team", "우리 팀"]];
@@ -45,46 +46,42 @@ export default function DocsList() {
 
   return (
     <div className="w-page">
+      <DocsTabs />
       <header className="w-head">
         <h1>보관함</h1>
         <p>질문 스크랩과 운영보고서를 함께 확인하세요.</p>
       </header>
 
       <section className="w-card">
-        <div className="w-filters">
-          <div className="w-fgroup">
-            <span>범위</span>
+        <div className="w-toolbar" role="group" aria-label="문서 조회 조건">
+          <div className="w-toolbar__group">
+            <span className="w-toolbar__label">범위</span>
             <div className="w-seg">{SCOPES.map(([k, t]) => <button key={k} type="button" className={`w-seg__btn${query.scope === k ? " is-on" : ""}`} aria-pressed={query.scope === k} onClick={() => apply({ scope: k })}>{t}</button>)}</div>
           </div>
-          <div className="w-fgroup">
-            <span>문서 종류</span>
+          <div className="w-toolbar__group">
+            <span className="w-toolbar__label">종류</span>
             <div className="w-seg">{KINDS.map(([k, t]) => <button key={k || "all"} type="button" className={`w-seg__btn${query.kind === k ? " is-on" : ""}`} aria-pressed={query.kind === k} onClick={() => apply({ kind: k })}>{t}</button>)}</div>
           </div>
-          <div className="w-fgroup">
-            <span>문서 생성일</span>
+          <div className="w-toolbar__group">
+            <span className="w-toolbar__label">생성일</span>
             <label className="w-daterange">
-              <CalendarDays size={18} aria-hidden="true" />
+              <CalendarDays size={16} aria-hidden="true" />
               <input type="date" aria-label="생성일 시작" value={query.start} onChange={(e) => apply({ start: e.target.value })} />
               ~
               <input type="date" aria-label="생성일 끝" value={query.end} onChange={(e) => apply({ end: e.target.value })} />
             </label>
-            {dateBad && <span className="h-error-text" role="alert">시작일이 끝날보다 늦어요.</span>}
           </div>
-          <form className="w-fgroup w-fgroup--grow" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: search.trim() }); }}>
-            <span>제목 검색</span>
-            <label className="w-searchbox"><Search size={18} aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="제목을 입력하세요." aria-label="제목 검색" /></label>
+          <form className="w-toolbar__search" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: search.trim() }); }}>
+            <label className="w-searchbox"><Search size={16} aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="제목 검색" aria-label="제목 검색" /></label>
           </form>
+          {dateBad && <span className="h-error-text" role="alert">시작일이 끝날보다 늦어요.</span>}
         </div>
-      </section>
-
-      <section className="w-card">
         <div className="w-card__title">
-          <h2>문서 목록</h2>
-          <span className="h-muted">총 {list.data?.total ?? "—"}건</span>
+          <h2>문서 목록 <small>총 {list.data?.total ?? "—"}건</small></h2>
         </div>
         <div className="w-table" role="table" aria-label="보관함 문서 목록">
           <div className="w-row w-row--head docs-w-cols" role="row">
-            <span role="columnheader">종류</span><span role="columnheader">제목</span><span role="columnheader">대상 기간</span><span role="columnheader">생성 일시 ↓</span><span />
+            <span role="columnheader">종류</span><span role="columnheader">제목</span><span role="columnheader" title="문서가 다루는 자료 기간">대상 기간(자료)</span><span role="columnheader" title="문서를 만든 실제 시각">생성 일시 ↓</span><span />
           </div>
           {list.status === "loading" && !list.data && <p className="w-loading">불러오는 중이에요.</p>}
           {list.status === "error" && <p className="w-loading" role="alert">목록을 불러오지 못했어요. <button type="button" className="h-link" onClick={list.reload}>다시 불러오기</button></p>}
@@ -95,11 +92,11 @@ export default function DocsList() {
             return (
               <button key={doc.id} type="button" role="row" className={`w-row w-row--link docs-w-cols${doc.id === selected ? " is-sel" : ""}`}
                 aria-selected={doc.id === selected} onClick={() => setSelected(doc.id)} onDoubleClick={() => navigate(`/docs/${encodeURIComponent(doc.id)}`)}>
-                <span role="cell" className="w-kind"><k.Icon size={22} aria-hidden="true" />{k.label}</span>
+                <span role="cell" className="w-kind"><k.Icon size={16} aria-hidden="true" />{k.label}</span>
                 <span role="cell" className="w-cut"><strong>{doc.title}</strong></span>
                 <span role="cell" className="w-num">{period ? formatPeriod(period.start, period.end) : "—"}</span>
-                <span role="cell" className="w-num">{formatDateTime(doc.created_at)}</span>
-                <ChevronRight size={20} aria-hidden="true" />
+                <span role="cell" className="w-num w-stamp">{formatDateTime(doc.created_at)}</span>
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
             );
           })}

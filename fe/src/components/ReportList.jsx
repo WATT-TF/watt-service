@@ -36,10 +36,10 @@ export default function ReportList({ query, onQuery, reloadKey, highlight }) {
           ))}
         </div>
         <form className="r-search" role="search" onSubmit={(e) => { e.preventDefault(); onQuery({ q: search.trim(), page: 1 }); }}>
-          <label className="w-searchbox"><Search size={18} aria-hidden="true" />
+          <label className="w-searchbox"><Search size={16} aria-hidden="true" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="보고서명, 대상기간으로 검색하세요." aria-label="보고서명·대상기간 검색" maxLength={100} />
           </label>
-          <button type="submit" className="h-btn h-btn--primary">검색</button>
+          <button type="submit" className="h-btn h-btn--plain">검색</button>
         </form>
       </div>
 
@@ -58,7 +58,7 @@ export default function ReportList({ query, onQuery, reloadKey, highlight }) {
             <div key={d.id} role="row" className={`r-tr${d.id === highlight ? " is-sel" : ""}`} title={`${d.title} · 생성 ${formatDateTime(d.created_at)}`}>
               <span role="cell">{(query.page - 1) * 10 + i + 1}</span>
               <span role="cell" className="r-kind">
-                <span className="r-kind__icon"><FileText size={20} aria-hidden="true" /></span>
+                <span className="r-kind__icon"><FileText size={16} aria-hidden="true" /></span>
                 <span className="r-kind__text"><strong>{reportKind(d.report_kind).name}</strong><small>{KIND_DESC[d.report_kind] ?? ""}</small></span>
               </span>
               <span role="cell" className="r-range">
@@ -67,7 +67,7 @@ export default function ReportList({ query, onQuery, reloadKey, highlight }) {
               </span>
               <span role="cell">{basisText(d.data_basis)}</span>
               <span role="cell"><span className="r-tag">{d.is_auto ? "자동" : "수동"}</span></span>
-              <span role="cell"><Link className="h-btn h-btn--primary r-open" to={`/reports/${encodeURIComponent(d.id)}`}><FileText size={16} aria-hidden="true" />열기</Link></span>
+              <span role="cell"><Link className="h-btn h-btn--plain r-open" to={`/reports/${encodeURIComponent(d.id)}`}><FileText size={16} aria-hidden="true" />열기</Link></span>
             </div>
           );
         })}

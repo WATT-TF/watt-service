@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { setUnauthorizedHandler } from "../api/client.js";
-import { fetchMe, login as apiLogin, logout as apiLogout } from "../api/queries.js";
+import { fetchMe, login as apiLogin, logout as apiLogout, register as apiRegister } from "../api/queries.js";
 import { AuthContext, useAuth } from "../lib/auth.js";
 
 export default function AuthProvider({ children }) {
@@ -22,6 +22,12 @@ export default function AuthProvider({ children }) {
     setState({ status: "in", expired: false, me: me ?? { login_id: loginId } }); // me.login_id: 홈 자주 하는 질문 저장 키
   }, []);
 
+  // 공개 가입은 성공하면 바로 로그인된 상태다(be 가 세션 쿠키를 준다)
+  const register = useCallback(async (fields) => {
+    const me = await apiRegister(fields);
+    setState({ status: "in", expired: false, me: me ?? { login_id: fields.loginId } });
+  }, []);
+
   // 로그아웃 요청이 실패해도 화면은 LOGIN 으로 보낸다(확인 팝업 없음).
   const logout = useCallback(async () => {
     try {
@@ -31,7 +37,7 @@ export default function AuthProvider({ children }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ ...state, login, logout }), [state, login, logout]);
+  const value = useMemo(() => ({ ...state, login, register, logout }), [state, login, register, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
