@@ -212,6 +212,32 @@ def test_flag_without_tool_error_does_not_block_rules_answer_for_condition(frame
     assert result.answer["status"] == "answered" and result.attempts[-1].plan.source == "rules"
 
 
+def test_replan_that_drops_a_failed_condition_goes_to_rules_and_blocks(frames):
+    """재계획이 조건을 빼고 성공해도 앞 오류 호출을 대신하지 못하면 예비 경로 → 차단(D07 2절)."""
+    bad = PlannedCall(
+        "get_conditional_summary",
+        {**CONDITION_DONE.args, "condition_metric": "일사"},
+    )
+    plain = gen("2025-01-01", "2025-01-31")
+    with pytest.raises(PipelineError) as raised:
+        run("F3g", QUESTION, FakeLLM([bad], [plain]), frames, fallback=FixedRules([plain]))
+    assert raised.value.code == "tool_error"
+
+
+def test_replan_that_fully_replaces_the_failed_call_answers_without_rules(frames):
+    rules = FixedRules([gen("2025-01-01", "2025-01-31")])
+    result = run("F3h", QUESTION, FakeLLM([BAD_GEN], [gen()]), frames, fallback=rules)
+    assert result.answer["status"] == "answered" and rules.asked == 0
+
+
+def test_rules_plan_cannot_drop_a_plain_successful_call(frames):
+    smp = PlannedCall("get_smp", {"kind": "주간평균", "start_date": "2025-01-01", "end_date": "2025-01-31"})
+    rules = FixedRules([gen("2025-01-01", "2025-01-31")])
+    with pytest.raises(PipelineError) as raised:
+        run("F3i", QUESTION, FakeLLM([smp, BAD_GEN], [smp, BAD_GEN]), frames, fallback=rules)
+    assert raised.value.code == "tool_error"
+
+
 def test_rules_plan_that_does_not_cover_the_failed_call_blocks(frames):
     """규칙 계획이 오류 호출(1~2월)을 1월만 대신하면 오류 호출을 남겨 차단한다 — answered로 숨기지 않는다."""
     bad = gen("2025-01", "2025-02", aggregation="sum")

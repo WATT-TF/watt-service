@@ -14,8 +14,8 @@ DEC-20261027-03 "예비 경로 발동 조건"·DEC-20261028-04 보완 2: 성공 
                     도구가 다르면 두 호출이 조회하는 지표(`_period_subject`)가 같다
     same_aggregation 도구가 다르면 오류 호출의 집계가 유효한 enum 값이고 규칙 호출 도구의 집계와 같다
     keeps_condition 오류 호출의 조건 인자(`CONDITION_KEYS`)는 거르지 않는 조건이 아니면 규칙 호출에 그대로 있다
-    covers_period   오류 호출의 기간을 읽을 수 있으면 규칙 호출 기간이 그 기간을 포함한다. 도구가 다르면 두 기간이 같다
-    covers_facility 오류 호출의 설비를 펼칠 수 있으면 규칙 호출 설비(생략 = 전체)가 그 설비를 모두 포함한다
+    same_period     오류 호출의 기간을 읽을 수 있으면 규칙 호출 기간과 같다. 도구가 다르면 읽을 수 있어야 한다
+    same_facility   오류 호출의 설비를 펼칠 수 있으면 규칙 호출 설비(생략 = 전체)와 같다. 도구가 다르면 읽을 수 있어야 한다
 """
 
 from __future__ import annotations
@@ -87,18 +87,23 @@ class Replacement:
 
 
 def _vacuous_condition(call: PlannedCall) -> bool:
-    """조건 지표 enum 밖의 대상 지표 자신을 조건으로 삼고 음수 초과·이상을 묻는 조건 요약. 값이 음수가 아니라 모든 날이 통과한다."""
+    """음수가 없는 대상 지표 자신을 음수 초과·이상으로 거는 조건 요약. 모든 날이 통과해 아무것도 거르지 않는다."""
     args = call.args
     threshold = args.get("threshold")
     return (
         call.tool == _CONDITIONAL
-        and args.get("condition_metric") not in _ENUMS[(_CONDITIONAL, "condition_metric")]
         and args.get("condition_metric") == args.get("target_metric")
+        and args.get("target_metric") in m.NON_NEGATIVE_METRICS
         and args.get("operator") in (">", ">=")
         and isinstance(threshold, (int, float))
         and not isinstance(threshold, bool)
         and threshold < 0
     )
+
+
+def _per_facility(call: PlannedCall) -> bool:
+    metric = m.METRICS.get(str(call.args.get("target_metric")))
+    return metric is None or metric.per_facility
 
 
 def _target(call: PlannedCall) -> str | None:
@@ -148,22 +153,21 @@ def keeps_condition(failed: PlannedCall, rule: PlannedCall, master: Sequence[Fac
     return not _conditioned(failed) or _same_condition(failed, rule)
 
 
-def covers_period(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
-    asked = _period(failed.args)
-    given = _period(rule.args)
-    if failed.tool != rule.tool:
-        return asked is not None and given is not None and (asked.start, asked.end) == (given.start, given.end)
+def same_period(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+    asked, given = _period(failed.args), _period(rule.args)
     if asked is None:
-        return True
-    return given is not None and given.start <= asked.start and asked.end <= given.end
+        return failed.tool == rule.tool
+    return given is not None and (asked.start, asked.end) == (given.start, given.end)
 
 
-def covers_facility(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+def same_facility(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
+    if failed.tool != rule.tool and not _per_facility(failed):
+        return True  # SMP·기상은 설비로 나뉘지 않는다
     asked = _expand(failed.args.get("facility_ids"), master)  # 생략 = 전체 설비 요청
     if asked is None:
-        return True
+        return failed.tool == rule.tool
     given = _expand(rule.args.get("facility_ids"), master)
-    return given is not None and set(asked) <= set(given)
+    return given is not None and set(asked) == set(given)
 
 
 CRITERIA: tuple[Criterion, ...] = (
@@ -171,16 +175,20 @@ CRITERIA: tuple[Criterion, ...] = (
     same_subject,
     same_aggregation,
     keeps_condition,
-    covers_period,
-    covers_facility,
+    same_period,
+    same_facility,
 )
 
 
-def drops_condition(previous: Sequence[ExecutedCall], rules: Sequence[PlannedCall]) -> bool:
-    """앞 시도에서 실행한 조건 호출(성공·오류 모두)을 규칙 계획의 어떤 호출도 같은 조건으로 잇지 않는지."""
-    return any(
-        _conditioned(item.call) and not any(_same_condition(item.call, rule) for rule in rules) for item in previous
-    )
+def drops_request(
+    previous: Sequence[ExecutedCall], rules: Sequence[PlannedCall], master: Sequence[FacilityInfo]
+) -> bool:
+    """앞 시도에서 실행한 호출(성공·오류 모두) 중 규칙 계획이 잇지 못하는 것이 있는지.
+
+    집계는 보지 않는다. 도구가 달라도 되는 경우는 거르지 않는 조건뿐인데, 그 호출의 집계는 요청이 아니라 인자를 채운 값이다.
+    """
+    criteria = tuple(c for c in CRITERIA if c is not same_aggregation)
+    return any(not any(all(c(item.call, rule, master) for c in criteria) for rule in rules) for item in previous)
 
 
 def substitute(
