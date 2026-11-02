@@ -338,3 +338,10 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
   .rb-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rb-events { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 보고용 문구 패널(요약 3문장 + 자료 기준·출처·유의사항 복사). 화면 전용 */
+.rv-brief { display: grid; gap: 10px; }
+.rv-brief__text { width: 100%; box-sizing: border-box; resize: vertical; field-sizing: content; max-height: 70vh; padding: 10px 12px; border: 1px solid var(--w-line); border-radius: var(--w-radius-sm); background: var(--w-surface-sunken); color: var(--w-text); font: inherit; font-size: 13px; line-height: 1.6; }
+.rw-capslot { display: inline-block; width: 42px; text-align: right; vertical-align: middle; }
+.rw-capchip { height: 18px; padding: 0 6px; font-size: 11px; }
+@media print { .rv-brief { display: none !important; } }

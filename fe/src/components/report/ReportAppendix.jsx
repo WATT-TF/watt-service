@@ -2,6 +2,7 @@ import { Calculator, CircleCheck, FileJson, FileText, Search, TriangleAlert } fr
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { CapacityChip, CapacityNote } from "./CapacityChange.jsx";
 import Excluded from "./Excluded.jsx";
 import { md } from "./reportText.js";
 
@@ -100,7 +101,7 @@ export default function ReportAppendix({ body, docId }) {
                     {body.facility_table.map((r) => (
                       <tr key={r.facility_id}>
                         <td title={r.name}>{r.facility_id}</td>
-                        <td className="n">{r.capacity.display}</td>
+                        <td className="n">{r.capacity.display}<CapacityChip changes={c.capacity_changes.items} facilityId={r.facility_id} /></td>
                         <td className="n">{md(r.capacity_record_date)}</td>
                         <td className="n">{r.generation.display}</td>
                         <td className={`n${r.capacity_factor.value == null ? " rw-na" : ""}`}>{r.capacity_factor.display}</td>
@@ -110,6 +111,7 @@ export default function ReportAppendix({ body, docId }) {
                   </tbody>
                 </table>
               </div>
+              <CapacityNote changes={c.capacity_changes.items} />
               <p className="rw-muted">용량은 보고서 종료일 이하 마지막 기록값입니다. 첫 기록일 이전 날짜는 기록일수에 넣지 않습니다. 표시값 반올림으로 합계와 다를 수 있습니다.</p>
             </section>
           ) : <Excluded name="설비별실적" />)}
