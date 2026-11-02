@@ -1,0 +1,27 @@
+{#- 주간 팀내 3쪽: 머리·요약·KPI·일별 그래프·일별 표 / 설비별·낮은 일자·SMP·확인사항 / 한계·근거·출처·회의 후 확인 -#}
+{%- extends "report/_page.html.j2" -%}
+{%- from "report/_blocks.html.j2" import page_header, head_block, kpi_cards, chart_svg, cell, chip, facility_table, checks_block, limits_block, basis_block, review_block -%}
+{%- block sheets -%}
+<section class="sheet">{{ page_header(b, "주간 팀내", 1, 3) }}{{ head_block(b, view) }}{{ kpi_cards(b) }}
+<h2>일별 발전량 비교 (MWh)</h2>{{ chart_svg(view.chart) }}
+<h2>일별 상세</h2><table><tr><th>날짜</th><th class="n">발전량 MWh</th><th class="n">전주 같은 요일 MWh</th>
+<th class="n">기록 설비</th><th class="n">일사 MJ/m²</th><th class="n">강수 mm</th><th>비고</th></tr>
+{%- for r in b.daily %}
+<tr{% if "missing_row" in r.flags %} class="hl"{% endif %}><td>{{ r.date }} ({{ r.weekday }})</td>{{ cell(r.generation) }}{{ cell(r.prev_same_weekday) }}
+<td class="n">{{ r.facilities_recorded }} / {{ r.facilities_expected }}</td><td class="n">{{ r.irradiance.display }}</td><td class="n">{{ r.precipitation.display }}</td>
+<td>{% if "missing_row" in r.flags %}{{ chip("warn", "행 누락") }}{% endif %}</td></tr>
+{%- endfor %}
+</table>
+<div class="tnote">기상은 보령 ASOS 관측소 값이며 현장 측정값이 아닙니다. 행이 없는 날은 보간하지 않습니다.</div>
+</section>
+<section class="sheet">{{ page_header(b, "주간 팀내", 2, 3) }}
+<h2>설비별 실적</h2>{{ facility_table(b) }}
+<div class="grid2"><div><h2>발전량이 낮은 일자</h2><table><tr><th>순위</th><th>날짜</th><th class="n">발전량 MWh</th></tr>
+{%- for x in b.checks.low_days %}<tr><td>{{ x.rank }}</td><td>{{ x.date }}</td>{{ cell(x.generation) }}</tr>{% endfor -%}
+</table><div class="tnote">전체 설비 합계 하위 3일이며, 이상 판정이 아닙니다.</div></div>
+<div><h2>SMP</h2><table><tr><th>{{ b.smp.label }}</th><th class="n">원/kWh</th></tr>
+<tr><td>이번 주</td>{{ cell(b.smp.current) }}</tr>{% for c in b.smp.compare %}<tr><td>전주</td>{{ cell(c.value) }}</tr>{% endfor %}</table></div></div>
+<h2>확인사항</h2>{{ checks_block(b, view) }}
+</section>
+<section class="sheet">{{ page_header(b, "주간 팀내", 3, 3) }}{{ limits_block(b) }}{{ basis_block(b) }}{{ review_block(b) }}</section>
+{%- endblock -%}

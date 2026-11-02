@@ -33,6 +33,7 @@ class Facility:
     capacity_kw: float | None  # 상한 날까지 마지막으로 기록된 01 설비용량
     data_start: date | None  # 상한 날까지 01에 행이 있는 첫날·마지막 날
     data_end: date | None
+    capacity_date: date | None = None  # 용량을 읽은 날(없으면 첫 기록일). 보고서 capacity_record_date 와 같은 규칙
 
 
 @dataclass(frozen=True)
@@ -76,17 +77,18 @@ class DataCatalog(Protocol):
 
 
 _FACILITIES = """
-SELECT f."설비ID", coalesce(c."표시명", f."발전설비명_원본"), f."발전본부", cap."설비용량_kW", span.first_day, span.last_day
+SELECT f."설비ID", coalesce(c."표시명", f."발전설비명_원본"), f."발전본부", cap."설비용량_kW", span.first_day, span.last_day,
+       coalesce(cap."일자", span.first_day)
   FROM provided.facilities f
   LEFT JOIN metadata.facility_crosswalk c ON c.load_id = f.load_id AND c."설비ID" = f."설비ID"
   LEFT JOIN LATERAL (
     SELECT min(g."일자") AS first_day, max(g."일자") AS last_day FROM provided.generation_daily g
      WHERE g.load_id = f.load_id AND g."설비ID" = f."설비ID" AND g."일자" <= %(until)s) span ON true
   LEFT JOIN LATERAL (
-    SELECT g."설비용량_kW" FROM provided.generation_daily g
+    SELECT g."설비용량_kW", g."일자" FROM provided.generation_daily g
      WHERE g.load_id = f.load_id AND g."설비ID" = f."설비ID" AND g."일자" <= %(until)s AND g."설비용량_kW" IS NOT NULL
      ORDER BY g."일자" DESC LIMIT 1) cap ON true
- WHERE f.load_id = %(load_id)s
+ WHERE f.load_id = %(load_id)s AND span.first_day IS NOT NULL  -- 상한 날까지 첫 기록이 있는 설비만(보고서와 같은 규칙)
  ORDER BY f.row_key
 """
 
@@ -112,7 +114,7 @@ class PgDataCatalog:
         with connect(self._db) as conn:
             params = {"load_id": self._active(conn), "until": until}
             rows = conn.execute(_FACILITIES, params).fetchall()
-        return [Facility(r[0], r[1], r[2], _number(r[3]), r[4], r[5]) for r in rows]
+        return [Facility(r[0], r[1], r[2], _number(r[3]), r[4], r[5], r[6]) for r in rows]
 
     def latest_dates(self, until: date) -> LatestDates:
         with connect(self._db) as conn:

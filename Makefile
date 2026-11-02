@@ -13,7 +13,7 @@ SCORE_OUT ?= out/score-$(STAMP)
 
 .PHONY: help sync sync-all check lint format test public score verify-data agent-build compose-one \
 	config up up-all down db-up db-init db-app-schema user-add user-disable db-psql db-prepare db-grants db-replay-init db-load db-verify smoke \
-	storage-init storage-check embed-build embed-up embed-check llm-check ext-check
+	storage-init storage-check embed-build embed-up embed-check llm-check ext-check report-backfill
 
 help:
 	@echo "make sync         채점 경로만 설치 (평가자 환경과 같음)"
@@ -45,6 +45,7 @@ help:
 	@echo "make embed-up     임베딩 서비스 기동 · make embed-check 확인"
 	@echo "make llm-check    컨테이너에서 도커 밖 Ollama 연결 확인"
 	@echo "make ext-check    api 의 DB·확장 LLM 연결 점검 (/api/health/deps, make up 뒤)"
+	@echo "make report-backfill 운영보고서 자동 생성(주간, api 컨테이너 안). ARGS=--dry-run 이면 만들 주만 보여 줌"
 
 sync:
 	$(UV) sync
@@ -192,6 +193,10 @@ ext-check:
 	$(COMPOSE) --profile app exec -T api python -c "import json, urllib.request; \
 	r = json.load(urllib.request.urlopen('http://localhost:8000/api/health/deps', timeout=10)); \
 	print(json.dumps(r, ensure_ascii=False, indent=2)); raise SystemExit(r['status'] != 'ok')"
+
+# 운영보고서 자동 생성(주간). 떠 있는 api 컨테이너 안에서 그 설정(DB·WATT_REPLAY_MODE)으로 돈다. 다시 돌려도 중복은 건너뜀
+report-backfill:
+	$(COMPOSE) --profile app exec -T api python -m watt_be.report_backfill $(ARGS)
 
 # ── 개발 서버 ────────────────────────────────────────────────────────────────
 .PHONY: api web openapi

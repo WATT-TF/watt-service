@@ -1,4 +1,4 @@
-"""문서(스크랩) 만들기와 응답 모양. 입출력 없는 순수 함수만 둔다(라우터는 routes_documents.py).
+"""문서(스크랩·운영보고서) 만들기와 응답 모양. 입출력 없는 순수 함수만 둔다(라우터는 routes_documents.py).
 
 문서 ID 는 화면에 `doc_<숫자>`로 보인다. 숫자는 app.documents.id 다.
 검증 서명 = 본문(body) JSON(키 정렬·공백 없음)의 SHA-256 앞 8자리(명세 3-4 D2 꼬리 줄).
@@ -12,6 +12,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from watt_data.report import AlertSnapshot
+
 from . import ref_context
 from .basis import question_scope
 from .documents import NewDocument, StoredDocument
@@ -19,6 +21,7 @@ from .history import StoredRecord
 from .users import User
 
 TITLE_MAX = 120
+AUTO_AUTHOR = "WATT AGENT"  # 자동 보고서 작성자 이름(app_schema.sql author_name 주석)
 _DOC_ID = re.compile(r"^doc_([1-9][0-9]{0,17})$")
 
 
@@ -102,7 +105,12 @@ def _author(doc: StoredDocument) -> dict[str, Any]:
     return {"name": doc.author_name, "team": doc.author_team}
 
 
+# 목록에서 상세와 같은 answer_scope 를 source 만으로 만들 수 있는 종류. 질문(이력 조회)·알림(본문)은 목록에서 null
+LIST_SCOPE_CATEGORIES = ("report", "smp", "efos")
+
+
 def list_item(doc: StoredDocument, user: User) -> dict[str, Any]:
+    scope = ref_context.from_document(doc) if doc.category in LIST_SCOPE_CATEGORIES else None
     return {
         "id": doc_id(doc.id),
         "category": doc.category,
@@ -113,6 +121,8 @@ def list_item(doc: StoredDocument, user: User) -> dict[str, Any]:
         "is_auto": doc.is_auto,
         "can_delete": can_delete(doc, user),
         "created_at": doc.created_at.isoformat(),
+        "data_basis": (doc.data_basis or {}).get("data_basis"),
+        "answer_scope": ref_context.scope_of(scope) if scope is not None else None,
     }
 
 
@@ -151,3 +161,48 @@ def detail(
         "body": doc.body,
         "answer_scope": ref_context.scope_of(ref_context.from_document(doc, scopes)),
     }
+
+
+def report_document(body: Mapping[str, Any], alerts: AlertSnapshot, user: User | None, data_basis: dict[str, Any],
+                    attempt_id: str) -> NewDocument:  # fmt: skip
+    """운영보고서 본문(계약 v1.0, data build_report_body) → 문서. 설비·기간은 source 에도 둔다(상세의 answer_scope).
+    user 가 None 이면 자동 보고서(WATT AGENT, report-backfill): 모두에게 보이고 지울 수 없다."""
+    basis, period = body["basis"], body["period"]
+    # 숫자는 제공 파일을 종료일로 잘라 계산(data), 알림은 리플레이 뷰 또는 서비스 적재
+    data_scope = {"source": "replay" if alerts.source == "replay" else "files", "cap_applied": True,
+                  "data_until": basis["data_until"], "load_id": alerts.load_id,
+                  "replay_generation": alerts.replay_generation}  # fmt: skip
+    return NewDocument(
+        category="report",
+        format="report",
+        report_kind=body["kind"],
+        title=_title(body["title"]),
+        author_user_id=user.id if user else None,
+        author_name=user.name if user else AUTO_AUTHOR,
+        author_team=user.team if user else None,
+        is_auto=user is None,
+        data_basis={"data_basis": data_basis, "data_scope": data_scope},
+        source={
+            "type": "report",
+            "report_key": basis["report_key"],
+            "report_kind": body["kind"],
+            "facility_ids": list(body["facilities"]["ids"]),
+            "start": period["start"],
+            "end": period["end"],
+            "sections": list(body["sections"]["included"]),
+            "mode": basis["mode"],
+            "alert_source": alerts.source,
+            "load_id": alerts.load_id,
+            "replay_generation": alerts.replay_generation,
+        },
+        body=dict(body),
+        footer={
+            "report_no": None,
+            "signature": signature(body),
+            "model": None,
+            "prompt_version": None,
+            "query_ids": [],
+            "attempt_id": attempt_id,
+            "versions": basis["versions"],
+        },
+    )

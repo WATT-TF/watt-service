@@ -1,0 +1,53 @@
+/* 운영보고서 인쇄 규칙. 출처: docs/guides/운영보고서_BE전달/design/render_sample.py CSS(어채은 시안, WeasyPrint 70.0 확인).
+   색·글꼴은 tokens.css. A4·여백 14·13·16mm, 글자 9pt 이상, 숫자 열 오른쪽 정렬. */
+@page { size: A4; margin: 14mm 13mm 16mm;
+  @top-left { content: "WATT? · 보령 태양광 근거형 질의응답 PoC"; font: 9pt var(--rpt-font); color: #64748b; }
+  @bottom-center { content: counter(page) " / " counter(pages); font: 9pt var(--rpt-font); color: #64748b; } }
+* { box-sizing: border-box; }
+html { background: #e9eef5; }
+body { margin: 0; font-family: var(--rpt-font); font-size: var(--rpt-size-body); color: var(--rpt-text); line-height: 1.5;
+       font-variant-numeric: tabular-nums; }
+.sheet { width: 210mm; min-height: 297mm; margin: 8mm auto; padding: 14mm 13mm 16mm; background: var(--rpt-page);
+         box-shadow: 0 1px 4px rgba(15,23,42,.15); page-break-after: always; break-after: page; position: relative; }
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+.rk { font-size: var(--rpt-size-min); color: var(--rpt-text-subtle); margin-bottom: 1mm; }
+h1 { font-size: 16pt; margin: 0 0 1mm; letter-spacing: -.02em; }
+h2 { font-size: var(--rpt-size-h2); margin: 6mm 0 2mm; padding-left: 2.5mm; border-left: 1.2mm solid var(--rpt-primary); }
+.meta { display: flex; flex-wrap: wrap; gap: 1mm 5mm; font-size: var(--rpt-size-min); color: var(--rpt-text-muted); margin-bottom: 3mm; }
+.meta b { color: var(--rpt-text); font-weight: 600; }
+.badge-ex { display: inline-block; font-size: var(--rpt-size-min); color: var(--rpt-warn-text); background: var(--rpt-warn-bg);
+            padding: .3mm 2mm; border-radius: 1mm; margin-bottom: 1.5mm; }
+.summary { background: var(--rpt-surface); border: .3mm solid var(--rpt-line); border-radius: 1.5mm; padding: 3mm 4mm; margin: 0; }
+.summary li { margin: .6mm 0 .6mm 4mm; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; margin-top: 3mm; }
+.kpi { border: .3mm solid var(--rpt-line); border-radius: 1.5mm; padding: 2mm 3mm; }
+.kpi .lbl { font-size: var(--rpt-size-min); color: var(--rpt-text-muted); }
+.kpi .note { font-size: var(--rpt-size-min); color: var(--rpt-text-subtle); }
+.kpi .val { font-size: 15pt; font-weight: 700; letter-spacing: -.02em; }
+.kpi .val small { font-size: 9.5pt; font-weight: 500; color: var(--rpt-text-muted); margin-left: 1mm; }
+.kpi .cmp { font-size: var(--rpt-size-min); color: var(--rpt-text-muted); }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+th { background: var(--rpt-surface); font-weight: 600; color: var(--rpt-text-muted); text-align: left; }
+th, td { border-bottom: .3mm solid var(--rpt-line); padding: 1.1mm 2mm; vertical-align: middle; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+tr.hl td { background: var(--rpt-warn-bg); }
+.tnote { font-size: var(--rpt-size-min); color: var(--rpt-text-subtle); margin-top: 1mm; }
+.chip { display: inline-block; font-size: var(--rpt-size-min); line-height: 1.6; padding: 0 1.8mm; border-radius: 1mm; white-space: nowrap; }
+.chip.warn { background: var(--rpt-warn-bg); color: var(--rpt-warn-text); }
+.chip.info { background: var(--rpt-info-bg); color: var(--rpt-info-text); }
+.chip.neutral { background: var(--rpt-neutral-bg); color: var(--rpt-neutral-text); }
+.ic { width: 3.2mm; height: 3.2mm; vertical-align: -0.6mm; margin-right: .8mm; }
+.chip.warn .ic { color: var(--rpt-warn-icon); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.box { border: .3mm solid var(--rpt-line); border-radius: 1.5mm; padding: 2.5mm 3mm; }
+ul.plain { margin: 0; padding-left: 4mm; } ul.plain li { margin: .5mm 0; }
+.fine { font-size: var(--rpt-size-min); color: var(--rpt-text-subtle); }
+.review td { height: 9mm; }
+svg.chart { width: 100%; height: auto; display: block; }
+svg.chart text { font-family: var(--rpt-font); font-size: 9pt; fill: #475569; }
+svg.chart .v-cur { fill: #0f172a; font-weight: 600; }
+.legend { display: flex; gap: 4mm; font-size: var(--rpt-size-min); color: var(--rpt-text-muted); justify-content: flex-end; }
+.legend i { display: inline-block; width: 3mm; height: 3mm; margin-right: 1mm; vertical-align: middle; border-radius: .5mm; }
+.wide table { font-size: 9pt; } .wide th, .wide td { padding: 1mm .8mm; }
+.relation { font-size: 10.5pt; background: var(--rpt-surface); padding: 2mm 3mm; border-radius: 1.5mm; margin-top: 2mm; }
+@media print { html { background: #fff; } .sheet { margin: 0; padding: 0; box-shadow: none; width: auto; min-height: auto; } }

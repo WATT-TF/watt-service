@@ -74,6 +74,8 @@ services:
       EXT_LLM_TIMEOUT_S: ${EXT_LLM_TIMEOUT_S:-}
       EXT_PLAN_PROMPT_VERSION: ${EXT_PLAN_PROMPT_VERSION:-}
       WATT_DATA_DIR: /app/data/provided
+      # 지금 시계: on 이면 리플레이(replay.v_clock), off 면 비상 경로(일반 모드, 기준일 고정). be/src/watt_be/basis.py
+      WATT_REPLAY_MODE: ${WATT_REPLAY_MODE:-off}
       WATT_CORS_ORIGINS: ${WATT_CORS_ORIGINS:-http://localhost:5173}
       # 누가 물었는지: 로그인(POST /api/auth/login) 뒤 서명된 세션 쿠키로 확인한다(be/src/watt_be/auth.py)
       WATT_AUTH_MODE: ${WATT_AUTH_MODE:-session}

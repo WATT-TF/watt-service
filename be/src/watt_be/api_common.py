@@ -7,13 +7,16 @@ from typing import Annotated, Any
 from fastapi import Cookie, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import auth
+from . import auth, basis
 from .auth import AuthError
 from .catalog import DataCatalog
 from .documents import DocumentStore
 from .history import HistoryStore
 from .logs import LogStore
 from .ports import AgentPort, ExtAgent, InProcessAgent
+from .replay_clock import ReplayClock, ReplayClockSource, ReplayUnavailable
+from .report_store import ReportStore
+from .reports import ReportService
 from .sessions import COOKIE_NAME
 from .settings import Settings
 from .users import User, UserStore
@@ -80,6 +83,38 @@ def get_documents(request: Request) -> DocumentStore | None:
 
 def get_logs(request: Request) -> LogStore | None:
     return request.app.state.logs
+
+
+def get_replay_clock(request: Request) -> ReplayClockSource | None:
+    return request.app.state.replay_clock
+
+
+def get_replay_state(
+    settings: Annotated[Settings, Depends(get_settings)],
+    source: Annotated[ReplayClockSource | None, Depends(get_replay_clock)],
+) -> ReplayClock | None:
+    """WATT_REPLAY_MODE=on 이면 리플레이 시계, off 면 None. on 인데 읽지 못하면 503(비상 경로는 off 로 전환)."""
+    if settings.replay_mode != "on":
+        return None
+    if source is None:
+        raise http_error(503, "replay_unavailable", "DB 설정 없음")
+    try:
+        return source.clock()
+    except ReplayUnavailable as exc:
+        raise http_error(503, "replay_unavailable", str(exc)) from exc
+
+
+def get_clock(state: Annotated[ReplayClock | None, Depends(get_replay_state)]) -> basis.Clock:
+    """지금 시계(basis.py). 일반 모드면 고정 기준일."""
+    return basis.replay_clock(state) if state is not None else basis.NORMAL
+
+
+def get_report_store(request: Request) -> ReportStore | None:
+    return request.app.state.report_store
+
+
+def get_report_service(request: Request) -> ReportService | None:
+    return request.app.state.reports
 
 
 def get_current_user(

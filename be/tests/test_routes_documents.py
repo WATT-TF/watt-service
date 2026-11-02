@@ -131,6 +131,16 @@ def test_list_passes_filters_and_marks_can_delete():
     flt = docs.last_filter
     assert (flt.scope, flt.categories, flt.formats, flt.q, flt.page, flt.team) == ("team", ("question",), ("scrap",), "질문", 2, "합성팀")  # fmt: skip
     assert body["items"][0]["can_delete"] is False and body["total_all"] == 1  # OTHER 에게는 남의 문서
+    item = body["items"][0]  # 목록에도 자료 기준, 질문 스크랩의 설비·기간은 상세에서
+    assert item["data_basis"]["mode"] == "normal" and item["answer_scope"] is None
+
+
+def test_list_report_filters():
+    docs = FakeDocs()
+    params = [("category", "report"), ("report_kind", "weekly"), ("report_kind", "monthly")]
+    assert client(docs).get("/api/documents", params=params).status_code == 200
+    assert (docs.last_filter.categories, docs.last_filter.report_kinds) == (("report",), ("weekly", "monthly"))
+    assert client(docs).get("/api/documents", params=[("report_kind", "daily")]).status_code == 422
 
 
 def test_list_scope_all_is_accepted_and_unknown_scope_is_422():

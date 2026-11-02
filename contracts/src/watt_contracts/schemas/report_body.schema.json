@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "watt/report-body/1.0",
+  "title": "운영보고서 본문(app.documents.body) v1.0",
+  "description": "data가 만들고 be가 검증·저장하며, HTML·PDF 템플릿과 FE 화면이 이것만 읽는다. 숫자는 value(반올림 전)와 display(표시 문자열)를 함께 둔다. 템플릿·FE는 계산하지 않는다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "title", "period", "comparisons", "facilities", "sections", "basis",
+               "summary_sentences", "kpis", "facility_table", "smp", "checks", "limits", "footnotes", "sources",
+               "verification", "review_box"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "kind": {"enum": ["weekly", "monthly"]},
+    "title": {"type": "string", "minLength": 1},
+    "period": {"$ref": "#/$defs/period"},
+    "comparisons": {"type": "array", "items": {"$ref": "#/$defs/comparison"}},
+    "facilities": {
+      "type": "object", "additionalProperties": false,
+      "required": ["rule", "ids", "count", "label"],
+      "properties": {
+        "rule": {"const": "first_record_on_or_before_end", "description": "보고서 종료일까지 첫 발전량 기록이 확인된 설비(v2 2-6)"},
+        "ids": {"type": "array", "items": {"$ref": "#/$defs/facility_id"}, "minItems": 1, "uniqueItems": true},
+        "count": {"type": "integer", "minimum": 1},
+        "label": {"type": "string", "description": "예: '6기(종료일까지 기록 확인)'. 가동 설비 수가 아니다"}
+      }
+    },
+    "sections": {
+      "type": "object", "additionalProperties": false,
+      "required": ["included", "excluded", "always"],
+      "properties": {
+        "included": {"type": "array", "items": {"$ref": "#/$defs/optional_section"}, "uniqueItems": true},
+        "excluded": {"type": "array", "items": {"$ref": "#/$defs/optional_section"}, "uniqueItems": true},
+        "always": {"const": ["summary", "header_basis", "checks", "basis_detail", "limits", "sources"],
+                   "description": "끌 수 없는 절: PDF 첫머리 요약 3문장, 머리(기간·자료 기준), 확인사항·계산근거(화면 '필수' 잠금), 한계, 출처"}
+      }
+    },
+    "basis": {
+      "type": "object", "additionalProperties": false,
+      "required": ["mode", "data_until", "generated_at", "calc_files", "alerts", "versions", "report_key"],
+      "properties": {
+        "mode": {"enum": ["normal", "replay"]},
+        "data_until": {"$ref": "#/$defs/date", "description": "적용한 공개 상한(일반 2026-08-31, 리플레이는 그때 상한)"},
+        "generated_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"},
+        "calc_files": {"type": "object", "minProperties": 1,
+                       "propertyNames": {"pattern": "^0[0-4]_.+\\.csv$"},
+                       "additionalProperties": {"$ref": "#/$defs/sha256"}},
+        "alerts": {
+          "type": "object", "additionalProperties": false,
+          "required": ["source", "load_id", "replay_generation", "rule_version", "external_data"],
+          "properties": {
+            "source": {"enum": ["monitoring", "replay"]},
+            "load_id": {"type": ["string", "null"]},
+            "replay_generation": {"type": ["integer", "null"]},
+            "rule_version": {"type": "string"},
+            "external_data": {"const": false, "description": "외부 데이터(API 대조)를 쓰지 않는다. 어채은 결정 11/01"}
+          }
+        },
+        "versions": {
+          "type": "object", "additionalProperties": false,
+          "required": ["calc", "alert_rule", "body_schema", "template"],
+          "properties": {"calc": {"type": "string"}, "alert_rule": {"type": "string"},
+                         "body_schema": {"const": "1.0"}, "template": {"type": "string"}}
+        },
+        "report_key": {"$ref": "#/$defs/sha256", "description": "자동 보고서 고유 키(README 2절). source.report_key 와 같은 값"}
+      }
+    },
+    "summary_sentences": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 3, "maxItems": 3,
+                          "description": "PDF 첫머리 3문장: ① 발전 실적 ② 비교 기간 대비 변화(추정 정산액) ③ 확인사항·자료 한계"},
+    "kpis": {"type": "array", "items": {"$ref": "#/$defs/kpi"}, "minItems": 1},
+    "daily": {"type": ["array", "null"], "items": {"$ref": "#/$defs/daily_row"}},
+    "facility_table": {"type": "array", "items": {"$ref": "#/$defs/facility_row"}, "minItems": 1},
+    "hq_table": {"type": ["array", "null"], "items": {"$ref": "#/$defs/hq_row"}},
+    "trend_13m": {"type": ["array", "null"], "items": {"$ref": "#/$defs/trend_month"}},
+    "settlement_change": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/settlement_change"}]},
+    "smp": {
+      "type": "object", "additionalProperties": false,
+      "required": ["label", "current", "compare"],
+      "properties": {
+        "label": {"type": "string", "description": "예: 'SMP 주간평균(06~18시) · 기간 평균(날짜별 단순평균)'"},
+        "current": {"$ref": "#/$defs/num"},
+        "compare": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["to", "value"],
+          "properties": {"to": {"$ref": "#/$defs/comparison_key"}, "value": {"$ref": "#/$defs/num"}}}}
+      }
+    },
+    "checks": {"$ref": "#/$defs/checks"},
+    "limits": {
+      "type": "object", "additionalProperties": false,
+      "required": ["caveats", "fixed", "partial_weather_days"],
+      "properties": {
+        "caveats": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["code", "text"],
+          "properties": {"code": {"$ref": "#/$defs/caveat_code"}, "text": {"type": "string"}}}},
+        "fixed": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "partial_weather_days": {"type": "array", "items": {"$ref": "#/$defs/date"},
+                                 "description": "부분 관측 3일 등 caveat 코드가 없는 기상 결측일(README 36행). 각주로 적는다"}
+      }
+    },
+    "footnotes": {"type": "array", "items": {"type": "string"}},
+    "sources": {
+      "type": "object", "additionalProperties": false, "required": ["files", "attribution"],
+      "properties": {
+        "files": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false, "required": ["file", "use"],
+          "properties": {"file": {"type": "string", "pattern": "^0[0-4]_.+\\.csv$"}, "use": {"type": "string"}}}},
+        "attribution": {"const": "본 프로젝트는 한국중부발전·기상청·한국전력거래소가 공개한 데이터를 활용하여, ㈜에임위드의 멘토링으로 수행한 경기AI멤버십 채용연계교육 PoC입니다."}
+      }
+    },
+    "verification": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "additionalProperties": false, "required": ["check", "label", "result", "detail"],
+      "properties": {
+        "check": {"enum": ["input_check", "row_check_04", "aggregate_check", "csv_hash", "future_data_block", "duplicate_key"]},
+        "label": {"type": "string"},
+        "result": {"enum": ["pass", "fail", "not_applicable", "not_run"]},
+        "detail": {"type": ["object", "null"]}
+      }}},
+    "review_box": {
+      "type": "object", "additionalProperties": false, "required": ["print_only", "title"],
+      "properties": {"print_only": {"const": true}, "title": {"type": "string"}}
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"kind": {"const": "weekly"}}},
+     "then": {"properties": {"daily": {"type": "array", "minItems": 7, "maxItems": 7},
+                             "hq_table": {"type": "null"}, "trend_13m": {"type": "null"}, "settlement_change": {"type": "null"}}}},
+    {"if": {"properties": {"kind": {"const": "monthly"}}},
+     "then": {"properties": {"daily": {"type": "null"}, "hq_table": {"type": "array", "minItems": 1},
+                             "trend_13m": {"type": "array", "minItems": 1, "maxItems": 13},
+                             "settlement_change": {"$ref": "#/$defs/settlement_change"}}}}
+  ],
+  "$defs": {
+    "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "facility_id": {"type": "string", "pattern": "^(BR-PV0[1-7]|SB-PV0[12])$"},
+    "optional_section": {"enum": ["daily", "facility"], "description": "화면 체크박스로 끌 수 있는 절: 일별실적(주간만)·설비별실적"},
+    "comparison_key": {"enum": ["prev_week", "prev_4weeks_avg", "week_minus_364", "prev_month", "prev_year_month", "ytd", "prev_year_ytd"]},
+    "caveat_code": {"enum": ["UNIT_CORRECTED_2025H1", "NO_IRRADIANCE_BEFORE_2024_03", "NO_WEATHER_2026", "SHORT_HISTORY_FACILITY",
+                             "ESTIMATED_SETTLEMENT", "CAPACITY_FACTOR_SIMPLE", "ZERO_OR_MISSING_DAYS", "OUT_OF_SCOPE"]},
+    "period": {
+      "type": "object", "additionalProperties": false, "required": ["start", "end", "days"],
+      "properties": {"start": {"$ref": "#/$defs/date"}, "end": {"$ref": "#/$defs/date"}, "days": {"type": "integer", "minimum": 1}}
+    },
+    "num": {
+      "type": "object", "additionalProperties": false,
+      "required": ["value", "unit", "display", "display_unit"],
+      "description": "value=반올림 전 값(null이면 값 없음), display=표시 문자열(값 없으면 '—'), display_unit=표에 붙일 단위",
+      "properties": {
+        "value": {"type": ["number", "null"]},
+        "unit": {"enum": ["kWh", "MWh", "원", "원/kWh", "%", "%p", "kW", "배", "MJ/m²", "mm", "건", "설비·일", "일"]},
+        "display": {"type": "string"},
+        "display_unit": {"type": ["string", "null"]},
+        "reason": {"type": ["string", "null"]}
+      },
+      "if": {"properties": {"value": {"type": "null"}}},
+      "then": {"properties": {"display": {"enum": ["—", "관측 전", "결측", "미제공", "비교 불가"]}}, "required": ["reason"]}
+    },
+    "comparison": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "label", "start", "end", "days", "available", "reason", "common_facility_ids"],
+      "properties": {
+        "key": {"$ref": "#/$defs/comparison_key"},
+        "label": {"type": "string"},
+        "start": {"oneOf": [{"$ref": "#/$defs/date"}, {"type": "null"}]},
+        "end": {"oneOf": [{"$ref": "#/$defs/date"}, {"type": "null"}]},
+        "days": {"type": ["integer", "null"]},
+        "available": {"type": "boolean"},
+        "reason": {"type": ["string", "null"]},
+        "common_facility_ids": {"type": ["array", "null"], "items": {"$ref": "#/$defs/facility_id"},
+                                "description": "설비 구성이 다르면 비교에 쓴 공통 설비. 같으면 null"}
+      },
+      "if": {"properties": {"available": {"const": false}}},
+      "then": {"properties": {"reason": {"type": "string", "minLength": 1}}}
+    },
+    "kpi": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "label", "label_note", "value", "compare"],
+      "properties": {
+        "key": {"enum": ["generation", "daily_mean_generation", "capacity_factor", "settlement", "ytd_generation",
+                         "smp_daytime_mean", "alerts", "missing_rows"]},
+        "label": {"type": "string"},
+        "label_note": {"type": ["string", "null"], "description": "평균 종류 등. 예: '설비-일 단순평균'"},
+        "value": {"$ref": "#/$defs/num"},
+        "secondary": {"type": "object", "additionalProperties": false, "required": ["label", "value"],
+                      "properties": {"label": {"type": "string"}, "value": {"$ref": "#/$defs/num"}}},
+        "compare": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["to", "basis", "facility_basis", "current", "value", "change"],
+          "properties": {
+            "to": {"$ref": "#/$defs/comparison_key"},
+            "basis": {"enum": ["total", "daily_mean"]},
+            "facility_basis": {"enum": ["all", "common"], "description": "common이면 comparisons[].common_facility_ids 기준"},
+            "current": {"$ref": "#/$defs/num", "description": "비교에 쓴 이번 기간 값(공통 설비 기준이면 KPI 값과 다를 수 있음)"},
+            "value": {"$ref": "#/$defs/num", "description": "비교 기간 값"},
+            "change": {"$ref": "#/$defs/num", "description": "증감률(%) 또는 %p. 반올림 전 원시값으로 계산"}
+          }}}
+      }
+    },
+    "weather": {
+      "type": "object", "additionalProperties": false, "required": ["value", "unit", "display", "status"],
+      "properties": {
+        "value": {"type": ["number", "null"]},
+        "unit": {"enum": ["MJ/m²", "mm", "hr"]},
+        "display": {"type": "string"},
+        "status": {"enum": ["ok", "before_observation", "missing", "not_provided"],
+                   "description": "관측 전(일사 ~2024-03-06) / 결측(부분 관측일 등) / 미제공(2026년)"}
+      }
+    },
+    "daily_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["date", "weekday", "generation", "prev_same_weekday", "facilities_recorded", "facilities_expected",
+                   "irradiance", "precipitation", "flags"],
+      "properties": {
+        "date": {"$ref": "#/$defs/date"},
+        "weekday": {"enum": ["월", "화", "수", "목", "금", "토", "일"]},
+        "generation": {"$ref": "#/$defs/num"},
+        "prev_same_weekday": {"$ref": "#/$defs/num"},
+        "facilities_recorded": {"type": "integer", "minimum": 0},
+        "facilities_expected": {"type": "integer", "minimum": 0},
+        "irradiance": {"$ref": "#/$defs/weather"},
+        "precipitation": {"$ref": "#/$defs/weather"},
+        "flags": {"type": "array", "items": {"enum": ["missing_row", "zero_record", "low_rank"]}, "uniqueItems": true}
+      }
+    },
+    "facility_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["facility_id", "name", "hq", "capacity", "capacity_record_date", "generation", "capacity_factor",
+                   "days_recorded", "days_expected", "zero_days", "missing_days", "change"],
+      "properties": {
+        "facility_id": {"$ref": "#/$defs/facility_id"},
+        "name": {"type": "string"},
+        "hq": {"enum": ["보령", "신보령"]},
+        "capacity": {"$ref": "#/$defs/num"},
+        "capacity_record_date": {"$ref": "#/$defs/date", "description": "보고서 종료일 이하 마지막 기록일. 용량은 그날 기록값"},
+        "generation": {"$ref": "#/$defs/num"},
+        "capacity_factor": {"$ref": "#/$defs/num"},
+        "days_recorded": {"type": "integer", "minimum": 0},
+        "days_expected": {"type": "integer", "minimum": 0, "description": "첫 기록일 이전 날짜는 세지 않는다"},
+        "zero_days": {"type": "integer", "minimum": 0},
+        "missing_days": {"type": "integer", "minimum": 0},
+        "change": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/num"}]}
+      }
+    },
+    "hq_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["hq", "facility_ids", "compare_facility_ids", "generation", "prev_generation", "change", "ytd_generation", "share"],
+      "properties": {
+        "hq": {"enum": ["보령", "신보령"]},
+        "facility_ids": {"type": "array", "items": {"$ref": "#/$defs/facility_id"}, "minItems": 1},
+        "compare_facility_ids": {"type": ["array", "null"], "items": {"$ref": "#/$defs/facility_id"},
+                                 "description": "전월 대비 계산에 쓴 공통 설비. facility_ids와 같으면 null"},
+        "generation": {"$ref": "#/$defs/num"},
+        "prev_generation": {"$ref": "#/$defs/num"},
+        "change": {"$ref": "#/$defs/num"},
+        "ytd_generation": {"$ref": "#/$defs/num"},
+        "share": {"$ref": "#/$defs/num"}
+      }
+    },
+    "trend_month": {
+      "type": "object", "additionalProperties": false,
+      "required": ["month", "available", "reason", "generation", "settlement", "facility_count", "composition_changed"],
+      "properties": {
+        "month": {"type": "string", "pattern": "^\\d{4}-\\d{2}$"},
+        "available": {"type": "boolean", "description": "false면 그래프에서 0으로 잇지 않는다"},
+        "reason": {"type": ["string", "null"]},
+        "generation": {"$ref": "#/$defs/num"},
+        "settlement": {"$ref": "#/$defs/num"},
+        "facility_count": {"type": "integer", "minimum": 0},
+        "composition_changed": {"type": "boolean", "description": "직전 달과 설비 구성이 다르면 true(그래프에 표시)"}
+      }
+    },
+    "settlement_change": {
+      "type": "object", "additionalProperties": false,
+      "required": ["facility_basis", "facility_ids", "rows", "ratios", "relation_text", "footnote"],
+      "properties": {
+        "facility_basis": {"enum": ["all", "common"], "description": "설비 구성이 다르면 공통 설비로 비교(v2 2-4)"},
+        "facility_ids": {"type": "array", "items": {"$ref": "#/$defs/facility_id"}, "minItems": 1},
+        "rows": {"type": "array", "minItems": 2, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["key", "label", "settlement", "generation", "unit_price", "smp_daytime_mean"],
+          "properties": {
+            "key": {"enum": ["current", "prev_month", "prev_year_month"]},
+            "label": {"type": "string"},
+            "settlement": {"$ref": "#/$defs/num"},
+            "generation": {"$ref": "#/$defs/num"},
+            "unit_price": {"$ref": "#/$defs/num", "description": "추정 정산단가 = Σ(발전량×SMP) ÷ Σ발전량, 같은 행"},
+            "smp_daytime_mean": {"$ref": "#/$defs/num", "description": "SMP 주간평균의 기간 평균(날짜별 단순평균)"}
+          }}},
+        "ratios": {
+          "type": "object", "additionalProperties": false, "required": ["to", "settlement", "generation", "unit_price"],
+          "properties": {"to": {"const": "prev_month"}, "settlement": {"$ref": "#/$defs/num"},
+                         "generation": {"$ref": "#/$defs/num"}, "unit_price": {"$ref": "#/$defs/num"}}
+        },
+        "relation_text": {"type": "string"},
+        "footnote": {"type": "string"}
+      }
+    },
+    "alert_item": {
+      "type": "object", "additionalProperties": false,
+      "required": ["alert_id", "type", "type_label", "level", "facility_id", "start", "end", "days_in_period", "days_total"],
+      "properties": {
+        "alert_id": {"type": "string"},
+        "type": {"enum": ["MISSING_ROW", "ZERO_GEN", "UNIT_CORRECTED", "CAPACITY_CHANGE", "LOW_EFFICIENCY"],
+                 "description": "SOURCE_MISMATCH(일별 실적 API 대조)는 외부 데이터라 받지 않는다"},
+        "type_label": {"type": "string"},
+        "level": {"enum": ["확인 요청", "정보"]},
+        "facility_id": {"$ref": "#/$defs/facility_id"},
+        "start": {"$ref": "#/$defs/date"},
+        "end": {"$ref": "#/$defs/date"},
+        "days_in_period": {"type": "integer", "minimum": 0},
+        "days_total": {"type": "integer", "minimum": 1}
+      }
+    },
+    "checks": {
+      "type": "object", "additionalProperties": false,
+      "required": ["note", "records", "alerts", "missing_rows", "zero_records", "low_days", "low_efficiency", "capacity_changes"],
+      "properties": {
+        "note": {"const": "각 항목은 서로 겹칠 수 있어 합산하지 않습니다."},
+        "records": {
+          "type": "object", "additionalProperties": false, "required": ["recorded", "expected"],
+          "description": "기간 안 발전량 기록 현황(설비·일, data가 계산하고 화면은 표시만). recorded = 중복을 제거한 유효 설비×날짜 행 수(발전량 0 행 포함). expected = 대상 설비마다 기간 안에서 첫 기록일 이후 날짜 수의 합(첫 기록 전 날짜는 넣지 않음). 누락 = expected − recorded = missing_rows.facility_days(행이 없는 기대 설비·일, 보간하지 않음). 0 기록 = zero_records.facility_days(recorded 에 포함). 기간 중 용량 변경은 셈에 영향 없음. 대상 설비인데 기간 내내 행이 없으면 그 날짜는 모두 누락. facility_table 의 days_recorded·days_expected 합과 같다. 화면 ②·⑥ '기록 설비·일 n / m'",
+          "properties": {"recorded": {"type": "integer", "minimum": 0}, "expected": {"type": "integer", "minimum": 0}}
+        },
+        "alerts": {
+          "type": "object", "additionalProperties": false, "required": ["by_level", "items"],
+          "properties": {
+            "by_level": {"type": "object", "additionalProperties": false, "required": ["확인 요청", "정보"],
+                         "properties": {"확인 요청": {"type": "integer", "minimum": 0}, "정보": {"type": "integer", "minimum": 0}}},
+            "items": {"type": "array", "items": {"$ref": "#/$defs/alert_item"}}
+          }
+        },
+        "missing_rows": {"$ref": "#/$defs/facility_days"},
+        "zero_records": {"$ref": "#/$defs/facility_days"},
+        "low_days": {"type": "array", "maxItems": 3, "items": {
+          "type": "object", "additionalProperties": false, "required": ["date", "rank", "generation"],
+          "properties": {"date": {"$ref": "#/$defs/date"}, "rank": {"type": "integer", "minimum": 1},
+                         "generation": {"$ref": "#/$defs/num"}}}},
+        "low_efficiency": {
+          "type": "object", "additionalProperties": false, "required": ["status", "label", "facility_days"],
+          "properties": {"status": {"enum": ["not_applied", "applied"]},
+                         "label": {"type": "string"},
+                         "facility_days": {"type": ["integer", "null"], "description": "미적용이면 null(0건과 구분)"}}
+        },
+        "capacity_changes": {
+          "type": "object", "additionalProperties": false, "required": ["count", "items"],
+          "properties": {"count": {"type": "integer", "minimum": 0}, "items": {"type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["facility_id", "date", "from", "to"],
+            "properties": {"facility_id": {"$ref": "#/$defs/facility_id"}, "date": {"$ref": "#/$defs/date"},
+                           "from": {"$ref": "#/$defs/num"}, "to": {"$ref": "#/$defs/num"}}}}}
+        }
+      }
+    },
+    "facility_days": {
+      "type": "object", "additionalProperties": false, "required": ["facility_days", "items"],
+      "properties": {
+        "facility_days": {"type": "integer", "minimum": 0},
+        "items": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["facility_id", "date"],
+                  "properties": {"facility_id": {"$ref": "#/$defs/facility_id"}, "date": {"$ref": "#/$defs/date"}}}}
+      }
+    }
+  }
+}
