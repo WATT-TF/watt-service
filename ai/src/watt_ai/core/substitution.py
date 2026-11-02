@@ -13,7 +13,8 @@ DEC-20261027-03 "예비 경로 발동 조건"·DEC-20261028-04 보완 2: 성공 
     same_subject    지표·종류·조건 지표 인자(`SUBJECT_KEYS`)가 오류 호출에서 유효한 enum 값이면 같은 값이다.
                     도구가 다르면 두 호출이 조회하는 지표(`_period_subject`)가 같다
     same_aggregation 도구가 다르면 오류 호출의 집계가 유효한 enum 값이고 규칙 호출 도구의 집계와 같다
-    keeps_condition 오류 호출의 조건 인자(`CONDITION_KEYS`)는 거르지 않는 조건이 아니면 규칙 호출에 그대로 있다
+    keeps_condition 거르지 않는 조건이 아니면 오류 호출의 조건 인자(`CONDITION_KEYS`) 중 유효한 값은 그대로,
+                    잘못 적힌 값은 유효한 값으로 규칙 호출에 있다. 조건을 빼면 대신하지 못한다
     same_period     오류 호출의 기간을 읽을 수 있으면 규칙 호출 기간과 같다. 도구가 다르면 읽을 수 있어야 한다
     same_facility   오류 호출의 설비를 펼칠 수 있으면 규칙 호출 설비(생략 = 전체)와 같다. 도구가 다르면 읽을 수 있어야 한다
 """
@@ -145,12 +146,25 @@ def _conditioned(call: PlannedCall) -> bool:
     return any(call.args.get(key) is not None for key in CONDITION_KEYS) and not _vacuous_condition(call)
 
 
-def _same_condition(call: PlannedCall, rule: PlannedCall) -> bool:
-    return all(call.args.get(key) == rule.args.get(key) for key in CONDITION_KEYS)
+def _valid_condition_value(call: PlannedCall, key: str) -> bool:
+    value = call.args.get(key)
+    if key == "threshold":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return value in _ENUMS.get((call.tool, key), frozenset())
+
+
+def _continues_condition(failed: PlannedCall, rule: PlannedCall) -> bool:
+    """유효한 조건 값은 그대로, 잘못 적힌 값은 유효한 값으로 바꾼 호출만 조건을 잇는다."""
+    return all(
+        rule.args.get(key) == failed.args.get(key)
+        if _valid_condition_value(failed, key)
+        else _valid_condition_value(rule, key)
+        for key in CONDITION_KEYS
+    )
 
 
 def keeps_condition(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
-    return not _conditioned(failed) or _same_condition(failed, rule)
+    return not _conditioned(failed) or _continues_condition(failed, rule)
 
 
 def same_period(failed: PlannedCall, rule: PlannedCall, master: Sequence[FacilityInfo]) -> bool:
@@ -185,7 +199,8 @@ def drops_request(
 ) -> bool:
     """앞 시도에서 실행한 호출(성공·오류 모두) 중 규칙 계획이 잇지 못하는 것이 있는지.
 
-    집계는 보지 않는다. 도구가 달라도 되는 경우는 거르지 않는 조건뿐인데, 그 호출의 집계는 요청이 아니라 인자를 채운 값이다.
+    집계는 보지 않는다. 오류 호출의 집계는 `substitute`가 이미 본다. 여기서 달라지는 것은 성공한 거르지 않는 조건 요약 →
+    기간 도구 하나뿐이고, 그 호출은 사라지지 않고 기간 조회로 이어진다.
     """
     criteria = tuple(c for c in CRITERIA if c is not same_aggregation)
     return any(not any(all(c(item.call, rule, master) for c in criteria) for rule in rules) for item in previous)

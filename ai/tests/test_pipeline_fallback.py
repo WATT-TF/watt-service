@@ -157,6 +157,25 @@ def test_mistyped_real_condition_blocks_instead_of_answering_without_it(frames):
     assert raised.value.code == "tool_error"
 
 
+def test_replan_correcting_a_mistyped_condition_value_answers(frames):
+    """재계획이 잘못 적힌 조건 값만 바로잡으면 조건이 유지되므로 그 답을 쓴다."""
+    args = {
+        "target_metric": "발전량",
+        "operator": ">=",
+        "threshold": 20,
+        "aggregation": "sum",
+        "start_date": "2025-01-01",
+        "end_date": "2025-01-31",
+        "facility_ids": ["BR-PV01"],
+    }
+    bad = PlannedCall("get_conditional_summary", {**args, "condition_metric": "일사"})
+    fixed = PlannedCall("get_conditional_summary", {**args, "condition_metric": "일사량"})
+    result = run(
+        "F3e", QUESTION, FakeLLM([bad], [fixed]), frames, fallback=FixedRules([gen("2025-01-01", "2025-01-31")])
+    )
+    assert result.answer["status"] != "refused" and result.trace.fallback_reason is None
+
+
 def test_rules_plan_cannot_drop_a_successful_condition_call(frames):
     """조건 요약은 성공, 다른 호출만 오류 → 규칙 계획으로 바꾸면 조건이 사라지므로 차단한다."""
     done = PlannedCall(

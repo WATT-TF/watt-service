@@ -148,8 +148,41 @@ def test_same_tool_with_mistyped_condition_is_not_replaced_without_it():
     asked = failed("get_daily_ranking", metric="발전량", **condition, **gen())
     (got,) = substitute([asked], [rule("get_daily_ranking", metric="발전량", **gen())], MASTER)
     assert not got.replaced
-    (got,) = substitute([asked], [rule("get_daily_ranking", metric="발전량", **condition, **gen())], MASTER)
+    fixed = {**condition, "condition_metric": "일사량"}
+    (got,) = substitute([asked], [rule("get_daily_ranking", metric="발전량", **fixed, **gen())], MASTER)
     assert got.replaced
+
+
+def conditional(**condition) -> ExecutedCall:
+    return rule("get_conditional_summary", target_metric="발전량", aggregation="sum", **condition, **gen())
+
+
+VALID = {"condition_metric": "일사량", "operator": ">=", "threshold": 20}
+
+
+@pytest.mark.parametrize("wrong", [{"condition_metric": "일사"}, {"operator": "=>"}, {"threshold": "20도"}])
+def test_call_correcting_a_mistyped_condition_value_replaces(wrong):
+    (got,) = substitute([cond(**{**VALID, **wrong})], [conditional(**VALID)], MASTER)
+    assert got.replaced
+
+
+@pytest.mark.parametrize("changed", [{"operator": "<"}, {"threshold": 30}])
+def test_valid_condition_values_must_stay_when_another_is_corrected(changed):
+    asked = cond(**{**VALID, "condition_metric": "일사"})
+    (got,) = substitute([asked], [conditional(**{**VALID, **changed})], MASTER)
+    assert not got.replaced
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {**VALID, "condition_metric": "일사2"},  # 여전히 잘못된 값
+        {"operator": ">=", "threshold": 20},  # 조건 지표를 뺌
+    ],
+)
+def test_correction_needs_a_valid_value(given):
+    (got,) = substitute([cond(**{**VALID, "condition_metric": "일사"})], [conditional(**given)], MASTER)
+    assert not got.replaced
 
 
 def test_other_tool_needs_valid_aggregation_and_the_same_period():
