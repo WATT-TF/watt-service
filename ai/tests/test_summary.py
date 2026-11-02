@@ -16,6 +16,7 @@ from watt_ai.core.summary import MAX_SUMMARY_CHARS, summarize
 from watt_ai.core.trace import untraced_numbers
 from watt_contracts import schema_errors
 from watt_data.query.common import ToolResult, Usage
+from watt_data.query.frames import Frames
 from watt_data.query.judgement import CallJudgement, Judgement
 
 
@@ -69,13 +70,22 @@ def summary_of(status, figures=(), caveats=(), calls=(), notes=()) -> str:
     return summarize(Assembled(status, tuple(figures), (), tuple(caveats)), (item,), judged, None)
 
 
-def judged_call(outcome: str, *caveats: str) -> CallJudgement:
-    return CallJudgement(0, "x", outcome, (), caveats)
+def judged_call(outcome: str, reasons: tuple[str, ...], *caveats: str) -> CallJudgement:
+    return CallJudgement(0, "x", outcome, reasons, caveats)
 
 
 @pytest.fixture
 def frames(tmp_path):
     return fx.synthetic_frames(tmp_path, DAYS)
+
+
+@pytest.fixture
+def rainy_frames(tmp_path):
+    """앞 10일은 강수량 25mm, 나머지는 0mm인 합성 기상."""
+    fx.synthetic_frames(tmp_path, DAYS)
+    rows = [f"X,{day},{25 if index < 10 else 0}" for index, day in enumerate(DAYS)]
+    (tmp_path / fx.WEATHER_FILE).write_text("﻿" + "\n".join(("ASOS지점,일자,강수량_mm", *rows)) + "\n", encoding="utf-8")
+    return Frames({path.name[:2]: path for path in tmp_path.glob("*.csv")})
 
 
 def test_answered_cites_period_facility_and_rounded_figure():
@@ -117,6 +127,19 @@ def test_many_figures_keep_both_ends_within_schema_length():
     assert "항목가" in text and "최고 월 7.5 kWh" in text
 
 
+def test_long_derived_name_drops_detail_so_its_value_stays():
+    span = "2025-01-01~2025-01-31 " + "·".join(f"AA-PV{i:02d}" for i in range(8))
+    derived = figure(name=f"기간 합계 비율({span} ÷ {span})", value=2.5, unit="배", facility=None)
+    many = [figure(name=f"항목{chr(0xAC00 + i)}", value=i * 1000.5) for i in range(40)]
+    text = summary_of("answered", [*many, derived], ["UNIT_CORRECTED_2025H1"])
+    assert "기간 합계 비율 2.5배" in text and "÷" not in text and len(text) <= MAX_SUMMARY_CHARS
+
+
+def test_short_derived_name_keeps_its_direction():
+    text = summary_of("answered", [figure(name="비율(A ÷ B)", value=2.5, unit="배", facility=None)])
+    assert "비율(A ÷ B) 2.5배" in text
+
+
 def test_tool_note_reaches_answer_without_figures():
     text = summary_of("answered", notes=["요청 기간에 적설 기록이 없다"])
     assert "적설 기록이 없다" in text and len(text.split(". ")) == 2
@@ -125,21 +148,25 @@ def test_tool_note_reaches_answer_without_figures():
 def test_partial_reason_uses_only_the_unmet_call():
     caveats = ["UNIT_CORRECTED_2025H1", "ZERO_OR_MISSING_DAYS", "OUT_OF_SCOPE"]
     calls = [
-        judged_call("answered", "UNIT_CORRECTED_2025H1", "ZERO_OR_MISSING_DAYS"),
-        judged_call("unanswered", "OUT_OF_SCOPE"),
+        judged_call("answered", (), "UNIT_CORRECTED_2025H1", "ZERO_OR_MISSING_DAYS"),
+        judged_call("unanswered", ("item_not_in_data",), "OUT_OF_SCOPE"),
     ]
-    gap, limit = (
-        summary_of("partial", [figure()], caveats, calls)
-        .split("제공하지 못한 부분의 사유: ")[1]
-        .split(" 데이터 한계: ")
-    )
+    text = summary_of("partial", [figure()], caveats, calls)
+    gap, limit = text.split("제공하지 못한 부분의 사유: ")[1].split(" 데이터 한계: ")
     assert "범위 밖" in gap and "빠진 날" not in gap
     assert "빠진 날" in limit and "보정값" in limit
 
 
-def test_partial_missing_days_is_the_reason_only_without_other_cause():
-    text = summary_of("partial", [figure()], ["ZERO_OR_MISSING_DAYS"], [judged_call("partial", "ZERO_OR_MISSING_DAYS")])
-    assert "사유: 발전량이 영이거나 빠진 날" in text
+def test_partial_reason_skips_unrelated_caveat_of_the_same_call():
+    caveats = ["SHORT_HISTORY_FACILITY", "OUT_OF_SCOPE"]
+    calls = [judged_call("partial", ("period_clipped",), *caveats)]
+    gap, limit = summary_of("partial", [figure()], caveats, calls).split("사유: ")[1].split(" 데이터 한계: ")
+    assert "범위 밖" in gap and "짧은" not in gap and "짧은" in limit
+
+
+def test_partial_missing_rows_reason_names_missing_days():
+    calls = [judged_call("partial", ("named_facility_no_data",), "ZERO_OR_MISSING_DAYS")]
+    assert "사유: 발전량이 영이거나 빠진 날" in summary_of("partial", [figure()], ["ZERO_OR_MISSING_DAYS"], calls)
 
 
 def test_partial_without_gap_caveat_uses_default_sentence():
@@ -167,6 +194,22 @@ def test_answer_from_pipeline_has_only_traced_numbers(frames):
     assert answer["status"] == "answered" and any(c.isdigit() for c in answer["answer_summary"])
     assert answer["validation"]["figures_traceable"] is True
     assert untraced_numbers(answer) == []
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("get_conditional_summary", {"target_metric": "발전량", "aggregation": "sum"}),
+        ("get_daily_ranking", {"metric": "발전량", "n": 2}),
+    ],
+)
+def test_condition_call_names_target_metric_and_traces_threshold(rainy_frames, tool, args):
+    condition = {"condition_metric": "강수량", "operator": ">=", "threshold": 20}
+    period = {"start_date": "2025-01", "end_date": "2025-01", "facility_ids": ["BR-PV01"]}
+    answer = answer_of(rainy_frames, PlannedCall(tool, {**args, **condition, **period}))
+    summary = answer["answer_summary"]
+    assert answer["status"] == "answered" and "발전량" in summary and "조건: 강수량 >= 20" in summary
+    assert answer["validation"]["figures_traceable"] is True and schema_errors(answer) == []
 
 
 def test_invented_number_in_summary_would_be_caught(frames):

@@ -30,6 +30,8 @@ from .summary_format import korean_period, quantity
 
 MAX_SUMMARY_CHARS = 600  # 06 스키마 answer_summary 상한
 DAY_UNIT = "일"
+MAX_NAME_CHARS = 60
+_NAME_DETAIL = re.compile(r"\(.*\)$")
 _DATE_LABEL = re.compile(r"\d{4}-\d{2}(-\d{2})?")
 _CAVEAT = {
     "UNIT_CORRECTED_2025H1": "단위 보정 구간의 보정값을 썼습니다",
@@ -41,10 +43,20 @@ _CAVEAT = {
     "CAPACITY_FACTOR_SIMPLE": "이용률은 등록 용량 기준 단순 계산입니다",
     "OUT_OF_SCOPE": "제공 데이터 범위 밖의 요청이 있습니다",
 }
-# 값 일부를 낼 수 없는 원인을 말하는 caveat. 충족하지 못한 호출에 붙었을 때만 partial 2문장 사유로 쓴다
-_GAP_CAVEATS = ("OUT_OF_SCOPE", "NO_WEATHER_2026", "NO_IRRADIANCE_BEFORE_2024_03", "SHORT_HISTORY_FACILITY")
-# 값이 빠진 원인일 수도, 제공한 값의 한계일 수도 있다. 위 원인이 없을 때만 사유로 쓴다
-_FALLBACK_GAP_CAVEAT = "ZERO_OR_MISSING_DAYS"
+# 판정 사유 → 그 사유를 설명하는 caveat. 호출에 붙은 것만 partial 2문장 사유로 쓴다(나머지는 3문장 한계)
+_NO_DATA = ("SHORT_HISTORY_FACILITY", "ZERO_OR_MISSING_DAYS")
+_NO_METRIC = ("NO_WEATHER_2026", "NO_IRRADIANCE_BEFORE_2024_03")
+_REASON_CAVEATS = {
+    "item_not_in_data": ("OUT_OF_SCOPE",),
+    "period_out_of_range": ("OUT_OF_SCOPE",),
+    "period_clipped": ("OUT_OF_SCOPE",),
+    "named_facility_no_data": _NO_DATA,
+    "metric_not_available": _NO_METRIC,
+    "condition_not_available": _NO_METRIC,
+    "missing_months": ("ZERO_OR_MISSING_DAYS", *_NO_METRIC),
+    "exact_date_no_row": ("ZERO_OR_MISSING_DAYS",),
+    "no_valid_values": ("ZERO_OR_MISSING_DAYS",),
+}
 _NO_FIGURES = {
     "answered": "요청한 정보를 제공 데이터에서 확인했습니다.",
     "partial": "요청 가운데 일부만 제공 데이터에서 확인했습니다.",
@@ -76,9 +88,14 @@ def _join(*sentences: str) -> str:
 
 
 def _gap_caveats(judgement: Judgement) -> list[str]:
-    unmet = {c for call in judgement.calls if call.outcome != "answered" for c in call.caveats}
-    gaps = [c for c in _GAP_CAVEATS if c in unmet]
-    return gaps or ([_FALLBACK_GAP_CAVEAT] if _FALLBACK_GAP_CAVEAT in unmet else [])
+    gaps = {
+        code
+        for call in judgement.calls
+        for reason in call.reasons
+        for code in _REASON_CAVEATS.get(reason, ())
+        if code in call.caveats
+    }
+    return [c for c in judgement.caveats if c in gaps]
 
 
 def _result(figures: Sequence[Mapping[str, Any]], executed: Sequence[ExecutedCall], status: str, room: int) -> str:
@@ -143,6 +160,10 @@ def _scope(figure: Mapping[str, Any], metrics: Sequence[str]) -> tuple[str, str,
 def _label(figure: Mapping[str, Any]) -> list[str]:
     """figure 이름에서 기간·설비로 이미 말한 부분을 뺀다(순위 줄 이름은 날짜나 설비 ID 자체다)."""
     name = figure["name"].replace(figure.get("facility_id") or "\0", "").strip()
+    if (
+        len(name) > MAX_NAME_CHARS
+    ):  # 파생 수치 이름은 양쪽 기간·설비를 다 적어 길다. 값은 남기고 범위는 수치 항목에 둔다
+        name = _NAME_DETAIL.sub("", name)
     return [] if not name or _DATE_LABEL.fullmatch(name) else [name]
 
 
