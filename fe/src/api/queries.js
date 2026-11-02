@@ -24,13 +24,14 @@ export function toStatus(res) {
 }
 
 // 설비 목록(C2). 목록·용량은 API, 표시 이름은 FE 정의(11/01 BE 회신). 리플레이면 be 가 시계 기준으로 자른다.
+// be 응답 순서는 설비 ID 순이 아니라서 표시 순서만 ID 순으로 맞춘다.
 export async function fetchFacilities(publicUntil) {
   if (USE_MOCK) {
     await sleep(150);
     return mockFacilities(publicUntil);
   }
   const res = await request("GET", "/facilities");
-  return (res.items ?? []).map((f) => ({
+  return [...(res.items ?? [])].sort((x, y) => x.facility_id.localeCompare(y.facility_id)).map((f) => ({
     id: f.facility_id,
     region: f.region ?? null,
     capacityKw: f.capacity_kw ?? null,
