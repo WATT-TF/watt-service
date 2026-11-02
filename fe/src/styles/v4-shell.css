@@ -1,0 +1,67 @@
+/* 공용 상단바(COM_01 light)·하단바(COM_02). MAIN v4 시안 components.css 를 옮겼다. 색은 v4-tokens.css 의 --v4- 변수만 쓴다. */
+
+.v4-top, .v4-foot { font-family: var(--v4-font-sans); line-height: normal; letter-spacing: normal; font-variant-numeric: tabular-nums; }
+.v4-top :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.v4-top :focus-visible { outline: 2px solid var(--v4-primary); outline-offset: -2px; border-radius: var(--v4-r-sm); box-shadow: none; }
+.v4-top__nav a.is-active:focus-visible { box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
+
+.v4-top { height: 64px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); display: flex; align-items: center; gap: 20px; padding: 0 32px; color: var(--v4-topbar-ink); position: relative; z-index: 20; }
+.v4-top__brand { display: flex; align-items: center; gap: 10px; flex: none; color: inherit; text-decoration: none; }
+.v4-top__brand img { height: 19px; width: auto; display: block; }
+.v4-top__ver { font: 600 11px var(--v4-font-mono); color: var(--v4-topbar-ink-3); border: 1px solid var(--v4-topbar-edge); border-radius: 3px; padding: 1px 5px; }
+.v4-top__service { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.v4-vdiv { width: 1px; height: 20px; background: var(--v4-topbar-edge); margin: 0 8px; flex: none; }
+
+.v4-top__nav { display: flex; height: 100%; gap: 2px; flex: none; }
+.v4-top__nav > a, .v4-top__group > a { height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 15px; white-space: nowrap; color: var(--v4-topbar-ink-2); text-decoration: none; box-shadow: inset 0 -3px 0 transparent; }
+.v4-top__nav > a:hover, .v4-top__group > a:hover { color: var(--v4-topbar-ink); }
+.v4-top__nav > a.is-active, .v4-top__group > a.is-active { color: var(--v4-topbar-active); font-weight: 600; box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
+
+.v4-top__right { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; white-space: nowrap; flex: none; }
+.v4-top__right .v4-vdiv { margin: 0; }
+.v4-top__team, .v4-top__logout { color: var(--v4-topbar-ink-3); }
+.v4-top__user { color: var(--v4-topbar-ink); }
+.v4-top__logout { margin-left: 8px; }
+.v4-top__logout:hover { color: var(--v4-topbar-ink); }
+
+.v4-mode { height: 34px; padding: 0 12px; border: 1px solid var(--v4-topbar-edge); border-radius: var(--v4-r-sm); display: flex; align-items: center; gap: 8px; color: var(--v4-topbar-ink-2); }
+.v4-mode__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--v4-sky); flex: none; }
+.v4-mode__dot--replay { background: var(--v4-primary); }
+.v4-mode__dot--offline { background: var(--v4-critical); }
+.v4-caret { font-size: 9px; color: var(--v4-ink-3); }
+
+.v4-foot { background: var(--v4-topbar-bg); border-top: 1px solid var(--v4-topbar-edge); color: var(--v4-topbar-ink-3); padding: 14px 32px; font-size: 12px; display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.v4-foot__basis { font-family: var(--v4-font-mono); }
+
+/* 보관함 하위 메뉴(문서 목록 · 운영보고서): 마우스를 올리거나 키보드로 들어가면 펼친다 */
+.v4-top__group { position: relative; height: 100%; display: flex; }
+.v4-top__group > a .v4-caret { margin-left: 2px; }
+.v4-top__sub { display: none; position: absolute; top: 100%; left: 0; z-index: 30; min-width: 150px; padding: 6px; background: var(--v4-surface); border: 1px solid var(--v4-line-strong); border-radius: var(--v4-r-card); box-shadow: var(--v4-shadow-pop); }
+.v4-top__group:hover .v4-top__sub, .v4-top__group:focus-within .v4-top__sub { display: grid; gap: 2px; }
+.v4-top__sub a { height: 36px; padding: 0 12px; display: flex; align-items: center; border-radius: var(--v4-r-sm); font-size: 14px; color: var(--v4-topbar-ink-2); text-decoration: none; white-space: nowrap; }
+.v4-top__sub a:hover { background: var(--v4-surface-sub); color: var(--v4-topbar-ink); }
+.v4-top__sub a.is-on { background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 600; }
+
+/* 키트 클래스 화면(로그인·상세 검색·문서 보기): 홈과 같은 색·모서리·높이로 키트 변수만 이 화면들 안에서 바꾼다 */
+.login, .page {
+  --poc-accent: var(--v4-primary); --poc-accent-hover: var(--v4-primary-hover); --poc-accent-soft: var(--v4-primary-weak); --poc-on-accent: #fff;
+  --poc-surface: var(--v4-surface-page); --poc-surface-raised: var(--v4-surface); --poc-surface-sunken: var(--v4-surface-sub);
+  --poc-border: var(--v4-line-strong); --poc-line: var(--v4-line); --poc-ink: var(--v4-ink); --poc-ink-muted: var(--v4-ink-2);
+  --poc-radius-md: var(--v4-r-sm); --poc-radius-lg: var(--v4-r-card); --poc-shadow-sm: none;
+  --poc-control-md: 38px; --poc-control-sm: 32px; --poc-label-size: 14px; --poc-body-size: 14px; --poc-body-lh: 22px;
+}
+.login { background: var(--v4-surface-page); }
+.page { font-size: 14px; line-height: 1.55; letter-spacing: normal; }
+.login__brand { display: grid; justify-items: center; gap: 10px; }
+.login__brand img { display: block; height: 56px; width: auto; }
+.login__name { margin: 0; font-size: 15px; font-weight: 600; color: var(--v4-topbar-ink); }
+ { .v4-top__service, .v4-top__brand .v4-vdiv { display: none; } }
+@media (max-width: 980px) {
+  .v4-top { height: auto; flex-wrap: wrap; padding: 8px 16px 0; gap: 8px 16px; }
+  .v4-top__nav { order: 3; width: 100%; height: 48px; overflow-x: auto; }
+  .v4-foot { flex-direction: column; white-space: normal; padding: 14px 16px; }
+}
+@media print { .v4-top { display: none !important; } body, .w-page, .v4-main { background: #fff !important; } }
+
+/* 상단바 안에 뜨는 자료 상태 창은 예전 화면 글자 설정을 그대로 쓴다 */
+.v4-top .h-panel { white-space: normal; line-height: var(--poc-body-lh); letter-spacing: var(--poc-body-ls); }

@@ -34,7 +34,7 @@ export default function QuestionCard({ card, onScrap, onReask, onAlternative }) 
         <div className="w-actions">
           {took && <span className="h-muted">{took}{status === "blocked" ? ` · 재시도 ${card.retryCount ?? 2}회` : ""}</span>}
           <button type="button" className="h-btn h-btn--outline" onClick={() => onReask(card)}>다시 묻기</button>
-          {card.queryId && <Link className="h-btn h-btn--plain" to={`/logs/${encodeURIComponent(card.queryId)}`}><FileSearch size={18} aria-hidden="true" /> 검증로그 보기</Link>}
+          {card.queryId && <Link className="h-btn h-btn--plain" to={`/logs/${encodeURIComponent(card.queryId)}`}><FileSearch size={16} aria-hidden="true" /> 검증로그 보기</Link>}
         </div>
       )}
     </article>

@@ -1,11 +1,11 @@
-import { Ban, CalendarDays, CircleCheck, Clock, FileText, Info, RefreshCw, Search, ShieldAlert, TriangleAlert } from "lucide-react";
+import { Ban, CalendarDays, CircleCheck, CircleHelp, Info, RefreshCw, Search, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK, getLogSummary, listLogs } from "../api/queries.js";
 import WPager from "../components/WPager.jsx";
 import { AnswerChip, ResultChip } from "../components/WChips.jsx";
-import { RESULT_CHIP } from "../lib/chips.js";
+import { PASS_NOTE, RESULT_CHIP } from "../lib/chips.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
 import { formatRaw } from "../lib/labels.js";
@@ -27,13 +27,27 @@ const toParams = (q) => Object.fromEntries(Object.entries(q)
   .filter(([k, v]) => (Array.isArray(v) ? v.length : v) && !(k === "page" && v === 1))
   .map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : String(v)]));
 
-function Tile({ icon, tone, title, value, unit, sub }) {
-  const Icon = icon;
+// 상태 구분 도움말(예전 하단 설명 상자). 눌러서 펼치고, 표 공간을 차지하지 않는다.
+const HELP = [
+  [CircleCheck, "ok", "검사 통과", "답이 만들어지고 스키마·근거·한계 검사를 모두 통과했습니다. 답의 모든 사실을 보증하지는 않습니다."],
+  [RefreshCw, "retry", "재시도 후 통과", "검사에 한 번 이상 걸린 뒤 다시 만들어 통과했습니다."],
+  [Ban, "", "범위 밖 거절", "제공 데이터 밖이라 수치를 만들지 않았습니다. 정상 동작입니다."],
+  [ShieldAlert, "blocked", "검증 차단", "근거 부족·스키마 불일치 등으로 답을 보여 주지 않았습니다."],
+  [TriangleAlert, "failed", "시스템 오류", "시간 초과·연결 실패 등으로 답을 만들지 못했습니다."],
+];
+
+function StatusHelp() {
   return (
-    <div className="w-tile">
-      <span className={`w-tile__icon${tone ? ` w-tile__icon--${tone}` : ""}`}><Icon size={24} aria-hidden="true" /></span>
-      <div><span>{title}</span><strong>{value} {unit && <small>{unit}</small>}</strong>{sub && <em>{sub}</em>}</div>
-    </div>
+    <details className="w-help">
+      <summary aria-label="상태 구분 도움말"><CircleHelp size={16} aria-hidden="true" /></summary>
+      <div className="w-help__panel" role="note">
+        <strong>상태를 이렇게 구분합니다</strong>
+        <dl>{HELP.map((h) => {
+          const [Icon, cls, label, text] = h;
+          return <div key={label}><dt><span className={`w-chip${cls ? ` w-chip--${cls}` : ""}`}><Icon aria-hidden="true" />{label}</span></dt><dd>{text}</dd></div>;
+        })}</dl>
+      </div>
+    </details>
   );
 }
 
@@ -59,41 +73,43 @@ export default function LogsList() {
         <p>발전량·기상·SMP 데이터를 근거로 한 질문 이력과 검증 결과를 확인할 수 있습니다.</p>
       </header>
 
-      <div className="w-tiles">
-        <Tile icon={FileText} title="1차 통과" value={dash(s?.first_pass?.count)} unit="건" sub={s ? `${formatRaw(s.first_pass.pct)}% · 재시도 없이 통과` : null} />
-        <Tile icon={RefreshCw} tone="ok" title="재시도 후 통과" value={dash(s?.retry_pass?.count)} unit="건" sub={s ? `평균 재시도 ${formatRaw(s.retry_pass.avg_retry)}회` : null} />
-        <Tile icon={Ban} tone="neutral" title="범위 밖 거절" value={dash(s?.refused)} unit="건" sub="정상 동작(데이터 밖 질문)" />
-        <Tile icon={ShieldAlert} tone="blocked" title="차단·시스템 오류" value={s ? formatRaw(s.blocked + s.failed) : "—"} unit="건" sub={s ? `차단 ${s.blocked} · 오류 ${s.failed}` : null} />
-        <Tile icon={Clock} tone="failed" title="평균 응답시간" value={dash(s?.latency_s?.avg)} unit="초" sub={s ? `최대 ${formatRaw(s.latency_s.max)}초` : null} />
-      </div>
-      {summary.status === "error" && <p className="w-info"><Info size={20} aria-hidden="true" /> 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다.</p>}
+      <section className="w-card w-stats-card" aria-label="검증 결과 요약">
+        <dl className="w-stats">
+          <div><dt>1차 검사 통과</dt><dd>{dash(s?.first_pass?.count)}<small>건</small></dd>{s && <em>{formatRaw(s.first_pass.pct)}% · 재시도 없이 통과</em>}</div>
+          <div><dt>재시도 후 통과</dt><dd>{dash(s?.retry_pass?.count)}<small>건</small></dd>{s && <em>평균 재시도 {formatRaw(s.retry_pass.avg_retry)}회</em>}</div>
+          <div><dt>범위 밖 거절</dt><dd>{dash(s?.refused)}<small>건</small></dd><em>정상 동작(데이터 밖 질문)</em></div>
+          <div><dt>차단·시스템 오류</dt><dd>{s ? formatRaw(s.blocked + s.failed) : "—"}<small>건</small></dd>{s && <em>차단 {s.blocked} · 오류 {s.failed}</em>}</div>
+          <div><dt>평균 응답시간</dt><dd>{dash(s?.latency_s?.avg)}<small>초</small></dd>{s && <em>최대 {formatRaw(s.latency_s.max)}초</em>}</div>
+        </dl>
+      </section>
+      {summary.status === "error" && <p className="w-info"><Info size={16} aria-hidden="true" /> 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다.</p>}
 
       <section className="w-card">
-        <div className="w-filters">
-          <div className="w-fgroup">
-            <span>검증 결과</span>
+        <div className="w-toolbar" role="group" aria-label="검증로그 조회 조건">
+          <div className="w-toolbar__group">
+            <span className="w-toolbar__label">검증 결과</span>
             <div className="w-seg">
               <button type="button" className={`w-seg__btn${query.result.length === 0 ? " is-on" : ""}`} aria-pressed={query.result.length === 0} onClick={() => apply({ result: [] })}>전체</button>
               {RESULTS.map((r) => <button key={r} type="button" className={`w-seg__btn${query.result.includes(r) ? " is-on" : ""}`} aria-pressed={query.result.includes(r)} onClick={() => toggle(r)}>{RESULT_CHIP[r].label}</button>)}
             </div>
+            <StatusHelp />
           </div>
-          <label className="w-fgroup">
-            <span>모델</span>
-            <select className="w-select" value={query.model} onChange={(e) => apply({ model: e.target.value })}>
+          <div className="w-toolbar__group">
+            <span className="w-toolbar__label">모델</span>
+            <select className="w-select" aria-label="모델" value={query.model} onChange={(e) => apply({ model: e.target.value })}>
               <option value="">전체</option>
               {(list.data?.facets?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
-          </label>
-          <div className="w-fgroup">
-            <span>질문 실행일</span>
-            <label className="w-daterange"><CalendarDays size={18} aria-hidden="true" />
+          </div>
+          <div className="w-toolbar__group">
+            <span className="w-toolbar__label">실행일</span>
+            <label className="w-daterange"><CalendarDays size={16} aria-hidden="true" />
               <input type="date" aria-label="실행일 시작" value={query.start} onChange={(e) => apply({ start: e.target.value })} />~
               <input type="date" aria-label="실행일 끝" value={query.end} onChange={(e) => apply({ end: e.target.value })} />
             </label>
           </div>
-          <form className="w-fgroup w-fgroup--grow" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: search.trim() }); }}>
-            <span>질문 검색</span>
-            <label className="w-searchbox"><Search size={18} aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="질문 내용을 검색하세요." aria-label="질문 검색" /></label>
+          <form className="w-toolbar__search" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: search.trim() }); }}>
+            <label className="w-searchbox"><Search size={16} aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="질문 검색" aria-label="질문 검색" /></label>
           </form>
         </div>
 
@@ -120,17 +136,7 @@ export default function LogsList() {
         {list.data && items.length > 0 && <div className="w-tablefoot"><span className="h-muted">총 {list.data.total}건</span><WPager page={query.page} total={list.data.total} onPage={(page) => setParams(toParams({ ...query, page }))} /></div>}
       </section>
 
-      <section className="w-card">
-        <div className="w-card__title"><h2>상태를 이렇게 구분합니다</h2></div>
-        <div className="w-legend">
-          <div><span className="w-tile__icon w-tile__icon--ok"><CircleCheck size={20} aria-hidden="true" /></span><strong>통과</strong><p>답이 만들어지고 스키마·근거·한계 검사를 모두 통과했습니다.</p></div>
-          <div><span className="w-tile__icon"><RefreshCw size={20} aria-hidden="true" /></span><strong>재시도 후 통과</strong><p>검사에 한 번 이상 걸린 뒤 다시 만들어 통과했습니다.</p></div>
-          <div><span className="w-tile__icon w-tile__icon--neutral"><Ban size={20} aria-hidden="true" /></span><strong>범위 밖 거절</strong><p>제공 데이터 밖이라 수치를 만들지 않았습니다. 정상 동작입니다.</p></div>
-          <div><span className="w-tile__icon w-tile__icon--blocked"><ShieldAlert size={20} aria-hidden="true" /></span><strong>검증 차단</strong><p>근거 부족·스키마 불일치 등으로 답을 보여 주지 않았습니다.</p></div>
-          <div><span className="w-tile__icon w-tile__icon--failed"><TriangleAlert size={20} aria-hidden="true" /></span><strong>시스템 오류</strong><p>시간 초과·연결 실패 등으로 답을 만들지 못했습니다.</p></div>
-        </div>
-      </section>
-      <p className="w-foot"><span>검증 통과는 스키마·근거·한계 검사 기준이며 답의 모든 사실을 보증하지 않습니다.</span></p>
+      <p className="w-foot"><span>검사 통과: {PASS_NOTE}</span></p>
     </div>
   );
 }

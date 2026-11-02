@@ -105,7 +105,7 @@ export default function MonthlySummary({ body }) {
 
       <div className="rw-grid rm-grid rm-grid--gap">
         <section className="rw-box rm-notice">
-          <span className="rw-mini__icon"><Info size={20} aria-hidden="true" /></span>
+          <span className="rw-mini__icon"><Info size={16} aria-hidden="true" /></span>
           <div>
             <b>주요 안내사항</b>
             <ul>
@@ -115,7 +115,7 @@ export default function MonthlySummary({ body }) {
           </div>
         </section>
         <section className="rw-box rm-notice">
-          <span className="rw-mini__icon"><Database size={20} aria-hidden="true" /></span>
+          <span className="rw-mini__icon"><Database size={16} aria-hidden="true" /></span>
           <div>
             <b>데이터 출처</b>
             <ul>

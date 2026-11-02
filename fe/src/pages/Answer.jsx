@@ -33,22 +33,18 @@ export default function Answer({ cards, scope, onScope, onAsk, onScrap }) {
         <p>보령·신보령 태양광의 발전량·기상·SMP 데이터를 근거로 답합니다.</p>
       </header>
 
-      <section className="w-card">
-        <div className="w-filters">
-          <div className="w-fgroup"><span>설비 범위</span>
-            <FacilityPicker list={facilities} selected={scope.facilityIds} onApply={(ids) => onScope({ ...scope, facilityIds: ids })} />
-          </div>
-          <div className="w-fgroup"><span>기간</span>
-            <PeriodPicker key={basis.publicUntil} value={{ start: scope.start, end: scope.end }} min={DATA_MIN} max={basis.publicUntil} onApply={(p) => onScope({ ...scope, ...p })} />
-          </div>
+      <section className="w-card w-ask" aria-label="질문 입력">
+        <div className="w-ask__row">
+          <FacilityPicker list={facilities} selected={scope.facilityIds} onApply={(ids) => onScope({ ...scope, facilityIds: ids })} />
+          <PeriodPicker key={basis.publicUntil} value={{ start: scope.start, end: scope.end }} min={DATA_MIN} max={basis.publicUntil} onApply={(p) => onScope({ ...scope, ...p })} />
+          <form className="w-ask__form" onSubmit={(e) => { e.preventDefault(); if (canAsk) { onAsk(question); setText(""); } }}>
+            <Search size={16} aria-hidden="true" className="w-ask__icon" />
+            <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="궁금한 내용을 입력하세요" aria-label="질문 입력" maxLength={4096} />
+            {text && <button type="button" className="h-iconbtn" aria-label="입력 지우기" onClick={() => setText("")}><X size={16} /></button>}
+            <button type="submit" className="h-btn h-btn--primary" disabled={!canAsk}><Send size={16} aria-hidden="true" /> 질문하기</button>
+          </form>
         </div>
-        <form className="h-ask" onSubmit={(e) => { e.preventDefault(); if (canAsk) { onAsk(question); setText(""); } }}>
-          <Search size={22} aria-hidden="true" className="h-ask__icon" />
-          <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="궁금한 내용을 입력하세요" aria-label="질문 입력" maxLength={4096} />
-          {text && <button type="button" className="h-iconbtn" aria-label="입력 지우기" onClick={() => setText("")}><X size={18} /></button>}
-          <button type="submit" className="h-btn h-btn--primary h-ask__btn" disabled={!canAsk}><Send size={18} aria-hidden="true" /> 질문하기</button>
-        </form>
-        <p className="w-info" style={{ margin: 0 }}><Info size={18} aria-hidden="true" /> 질문 답 기준: 전체 제공 데이터 · ~{dataUntil}{basis.mode === "replay" ? " (리플레이 기준일과 다름)" : ""}</p>
+        <p className="w-ask__note"><Info size={14} aria-hidden="true" /> 질문 답 기준: 전체 제공 데이터 · ~{dataUntil}{basis.mode === "replay" ? " (리플레이 기준일과 다름)" : ""}</p>
       </section>
 
       {cards.length === 0 && (

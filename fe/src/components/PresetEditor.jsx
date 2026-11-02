@@ -67,7 +67,7 @@ export default function PresetEditor({ initial, onSave, onClose }) {
             <h2 id="preset-edit-title">자주 하는 질문 편집</h2>
             <p className="h-muted">이 브라우저에만 저장돼요. 다른 브라우저·기기와 맞춰지지 않아요.</p>
           </div>
-          <button type="button" className="h-iconbtn" aria-label="닫기" onClick={onClose}><X size={20} /></button>
+          <button type="button" className="h-iconbtn" aria-label="닫기" onClick={onClose}><X size={16} /></button>
         </div>
 
         <div className="h-dialog__body">
@@ -77,7 +77,7 @@ export default function PresetEditor({ initial, onSave, onClose }) {
                 <li key={p.id} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()}
                   onDrop={() => { if (drag != null) move(drag, i); setDrag(null); }}
                   className={`h-editrow${p.id === selected ? " is-on" : ""}${errorsOf(p).length ? " is-bad" : ""}`}>
-                  <GripVertical size={18} aria-hidden="true" className="h-grip" />
+                  <GripVertical size={16} aria-hidden="true" className="h-grip" />
                   <input type="checkbox" checked={p.visible} aria-label={`${p.title} 보이기`}
                     onChange={() => setItems((list) => list.map((x) => (x.id === p.id ? { ...x, visible: !x.visible } : x)))} />
                   <button type="button" className="h-editrow__title" onClick={() => setSelected(p.id)}
@@ -87,7 +87,7 @@ export default function PresetEditor({ initial, onSave, onClose }) {
                 </li>
               ))}
             </ul>
-            <button type="button" className="h-btn h-btn--soft" disabled={items.length >= PRESET_MAX} onClick={add}><Plus size={18} aria-hidden="true" /> 질문 추가</button>
+            <button type="button" className="h-btn h-btn--soft" disabled={items.length >= PRESET_MAX} onClick={add}><Plus size={16} aria-hidden="true" /> 질문 추가</button>
             <button type="button" className="h-btn h-btn--secondary" onClick={restore}>기본값 복원</button>
             <p className="h-muted">순서: 끌어 놓거나 제목에서 Alt+↑/↓. 최대 {PRESET_MAX}개.</p>
           </div>

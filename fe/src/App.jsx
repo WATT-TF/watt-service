@@ -5,7 +5,7 @@ import { runQuery, scrapQuery } from "./api/queries.js";
 import { RequireAuth } from "./components/AuthProvider.jsx";
 import BottomBar from "./components/BottomBar.jsx";
 import TopBar from "./components/TopBar.jsx";
-import { DEFAULT_SCOPE } from "./lib/facilities.js";
+import { DEFAULT_SCOPE, EMPTY_CONDITION } from "./lib/facilities.js";
 import { useDataStatus } from "./lib/hooks.js";
 import AlarmDetail from "./pages/AlarmDetail.jsx";
 import AlarmsList from "./pages/AlarmsList.jsx";
@@ -30,7 +30,7 @@ function Layout({ toast }) {
       <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <Outlet context={data} />
       </main>
-      <BottomBar publicUntil={data.publicUntil} replay={data.replay} />
+      <BottomBar asOfDate={data.asOfDate} publicUntil={data.publicUntil} replay={data.replay} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
@@ -38,9 +38,11 @@ function Layout({ toast }) {
 
 // 화면 경로는 fe/handoff/팀원_전달사항.md 0절과 같다.
 // 답변 카드·설비·기간은 여기 메모리에만 두어 화면을 오가도 남고, 새로고침하면 비워진다(V0 범위).
+// 메인 조회 조건(condition, 기본 미지정)은 질문과 근거 화면의 설비·기간(scope)과 따로 둔다.
 export default function App() {
   const navigate = useNavigate();
   const [scope, setScope] = useState(DEFAULT_SCOPE);
+  const [condition, setCondition] = useState(EMPTY_CONDITION);
   const [cards, setCards] = useState([]); // 위로 갈수록 최신
   const [toast, setToast] = useState(null);
   const seq = useRef(0);
@@ -89,7 +91,9 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={layout}>
-        <Route index element={<Home scope={scope} onScope={setScope} onAsk={ask} />} />
+        <Route index element={
+          <Home condition={condition} onCondition={setCondition} scope={scope} onScope={setScope} onAsk={ask} />
+        } />
         <Route path="alarms" element={<AlarmsList />} />
         <Route path="alarms/:alarmId" element={<AlarmDetail />} />
         <Route path="reports" element={<Reports />} />

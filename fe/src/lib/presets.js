@@ -13,7 +13,7 @@ const KEY = (user) => `watt_home_presets:${user || "anonymous"}`;
 
 export const DEFAULT_PRESETS = [
   { id: "d-gen", title: "발전량 비교", body: "[기간]의 [설비] 발전량을 이전 기간과 비교해 주세요.", visible: true },
-  { id: "d-cf", title: "설비별 이용률", body: "[기간] 동안 [설비]의 이용률을 설비별로 비교해 주세요.", visible: true },
+  { id: "d-cf", title: "이용률", body: "[기간] 동안 [설비]의 이용률을 설비별로 비교해 주세요.", visible: true },
   { id: "d-settle", title: "추정 정산액", body: "[기간] [설비]의 추정 정산액 합계를 알려 주세요.", visible: true },
   { id: "d-zero", title: "0 기록·누락", body: "[기간] 동안 [설비]에서 발전량이 0이거나 기록이 없는 날이 있었나요?", visible: true },
   { id: "d-irr", title: "일사와 발전량", body: "[기간] 일사량과 [설비] 발전량을 날짜별로 비교해 주세요.", visible: true },

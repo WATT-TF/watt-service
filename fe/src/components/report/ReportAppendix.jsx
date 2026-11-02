@@ -38,10 +38,10 @@ export default function ReportAppendix({ body, docId }) {
           <p className="rw-muted">{monthly ? "월간" : "주간"} 운영보고서의 데이터 출처 및 산정 근거 자료입니다.</p>
         </div>
         <form className="r-search" role="search" onSubmit={(e) => { e.preventDefault(); setQuery(q.trim()); }}>
-          <label className="w-searchbox"><Search size={18} aria-hidden="true" />
+          <label className="w-searchbox"><Search size={16} aria-hidden="true" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="자료명 또는 설명으로 검색하세요." aria-label="근거 자료 검색" />
           </label>
-          <button type="submit" className="h-btn h-btn--primary">검색</button>
+          <button type="submit" className="h-btn h-btn--plain">검색</button>
         </form>
       </div>
       <div className="rw-tablewrap">
@@ -57,7 +57,7 @@ export default function ReportAppendix({ body, docId }) {
                 <td>{r.note}</td>
                 <td className="c">
                   {r.type === "JSON"
-                    ? <button type="button" className="h-btn h-btn--primary r-open" aria-expanded={showJson} onClick={() => setShowJson(!showJson)}><FileText size={16} aria-hidden="true" />{showJson ? "닫기" : "열기"}</button>
+                    ? <button type="button" className="h-btn h-btn--plain r-open" aria-expanded={showJson} onClick={() => setShowJson(!showJson)}><FileText size={16} aria-hidden="true" />{showJson ? "닫기" : "열기"}</button>
                     : <span className="rw-na" title="제공 파일 원본은 앱에서 열지 않아요(해시로 식별)">—</span>}
                 </td>
               </tr>
@@ -79,10 +79,10 @@ export default function ReportAppendix({ body, docId }) {
             <p className="rw-muted">대상 설비의 {monthly ? "월간" : "주간"} 발전량 기록 현황입니다. 행이 없는 날은 보간하지 않으며 0 기록과 구분합니다.</p>
             <div className="rw-tiles rw-tiles--3">
               {c.records
-                ? <div className="rw-tile"><FileText size={20} aria-hidden="true" className="rw-accent" /><span>발전량 기록</span><strong className="rw-accent">{c.records.recorded} / {c.records.expected} <small>설비·일</small></strong></div>
-                : <div className="rw-tile"><FileText size={20} aria-hidden="true" className="rw-accent" /><span>대상 설비</span><strong>{body.facilities.count} <small>기</small></strong></div>}
-              <div className="rw-tile"><CircleCheck size={20} aria-hidden="true" className="rw-accent" /><span>0 기록</span><strong>{c.zero_records.facility_days} <small>설비·일</small></strong></div>
-              <div className="rw-tile"><TriangleAlert size={20} aria-hidden="true" className="rw-warn" /><span>행 누락</span><strong>{c.missing_rows.facility_days} <small>설비·일</small></strong></div>
+                ? <div className="rw-tile"><FileText size={16} aria-hidden="true" className="rw-accent" /><span>발전량 기록</span><strong className="rw-accent">{c.records.recorded} / {c.records.expected} <small>설비·일</small></strong></div>
+                : <div className="rw-tile"><FileText size={16} aria-hidden="true" className="rw-accent" /><span>대상 설비</span><strong>{body.facilities.count} <small>기</small></strong></div>}
+              <div className="rw-tile"><CircleCheck size={16} aria-hidden="true" className="rw-accent" /><span>0 기록</span><strong>{c.zero_records.facility_days} <small>설비·일</small></strong></div>
+              <div className="rw-tile"><TriangleAlert size={16} aria-hidden="true" className="rw-warn" /><span>행 누락</span><strong>{c.missing_rows.facility_days} <small>설비·일</small></strong></div>
             </div>
             {c.missing_rows.items.length > 0 && <p className="rw-muted">행 누락: {c.missing_rows.items.map((x) => `${md(x.date)} ${x.facility_id}`).join(", ")}</p>}
           </section>
@@ -119,7 +119,7 @@ export default function ReportAppendix({ body, docId }) {
         <section className="rw-box">
           <h3 className="rw-title">추정 정산 산식 및 유의사항</h3>
           <div className="rw-box rm-notice">
-            <span className="rw-mini__icon"><Calculator size={20} aria-hidden="true" /></span>
+            <span className="rw-mini__icon"><Calculator size={16} aria-hidden="true" /></span>
             <div>
               <b>추정 정산 산식</b>
               <ul>
@@ -129,7 +129,7 @@ export default function ReportAppendix({ body, docId }) {
             </div>
           </div>
           <div className="rw-box rm-notice">
-            <span className="rw-mini__icon"><FileText size={20} aria-hidden="true" /></span>
+            <span className="rw-mini__icon"><FileText size={16} aria-hidden="true" /></span>
             <div>
               <b>주요 한계 및 유의사항</b>
               <ul>
@@ -141,8 +141,8 @@ export default function ReportAppendix({ body, docId }) {
               </ul>
             </div>
           </div>
-          <button type="button" className="h-btn h-btn--primary rm-basisbtn" onClick={() => navigate(`/reports/${encodeURIComponent(docId)}/basis`)}>
-            <FileText size={20} aria-hidden="true" />계산 · 검증 근거
+          <button type="button" className="h-btn h-btn--outline rm-basisbtn" onClick={() => navigate(`/reports/${encodeURIComponent(docId)}/basis`)}>
+            <FileText size={16} aria-hidden="true" />계산 · 검증 근거
           </button>
         </section>
       </div>

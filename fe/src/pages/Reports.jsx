@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK } from "../api/queries.js";
+import DocsTabs from "../components/DocsTabs.jsx";
 import ReportCreate from "../components/ReportCreate.jsx";
 import ReportList from "../components/ReportList.jsx";
 
@@ -32,7 +33,7 @@ function Criteria({ replay }) {
       <ul>
         {rows.map((row) => (
           <li key={row.title}>
-            <span className="r-circle"><row.Icon size={22} aria-hidden="true" /></span>
+            <span className="r-circle"><row.Icon size={18} aria-hidden="true" /></span>
             <div><strong>{row.title}</strong><p>{row.text}</p></div>
           </li>
         ))}
@@ -56,6 +57,7 @@ export default function Reports() {
 
   return (
     <div className="w-page r-page">
+      <DocsTabs />
       <header className="r-head">
         <div>
           <h1>운영보고서</h1>
@@ -75,13 +77,13 @@ export default function Reports() {
       <ReportList query={query} onQuery={(patch) => setParams(toParams({ ...query, ...patch }))} reloadKey={created} highlight={created} />
 
       <section className="w-card r-auto" aria-label="자동 보고서">
-        <span className="r-circle r-circle--lg"><Settings size={24} aria-hidden="true" /></span>
+        <span className="r-circle r-circle--lg"><Settings size={18} aria-hidden="true" /></span>
         <div className="r-auto__title">
           <strong>자동 보고서</strong>
           <p>리플레이 진행 후 보고서 채우기 명령 실행 · 현재 세대만 대상</p>
         </div>
         <div className="r-auto__note">
-          <Info size={22} aria-hidden="true" />
+          <Info size={18} aria-hidden="true" />
           <p>자동 보고서는 수동 실행 후 리플레이가 완료되면 보고서 내용을 채웁니다.<br />현재 세대만을 대상으로 처리됩니다.</p>
         </div>
         <span className="r-auto__side">명령 실행 · 화면 버튼 없음</span>

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/client.js";
+import logo from "../assets/watt-logo.png";
 import { safeNext, useAuth } from "../lib/auth.js";
 
 // LOGIN: 관리자가 만든 아이디로 로그인. 공용 상단바·하단바 없이 과제명 글자만 위쪽에 둔다.
@@ -55,7 +56,10 @@ export default function Login() {
 
   return (
     <div className="login">
-      <p className="poc-title login__name">보령 태양광 근거형 질의응답 PoC</p>
+      <div className="login__brand">
+        <img src={logo} alt="WATT" height="56" />
+        <p className="login__name">보령 태양광 근거형 질의응답 PoC</p>
+      </div>
       <form className="poc-card login__card" onSubmit={submit} noValidate>
         {expired && <p className="poc-note poc-body-sm" style={{ margin: 0 }}>로그인이 만료되었습니다. 다시 로그인해 주세요</p>}
         <div style={{ display: "grid", gap: "var(--poc-space-1)" }}>
@@ -77,7 +81,7 @@ export default function Login() {
               style={{ paddingRight: 44 }} aria-invalid={error === "wrong"} />
             <button type="button" className="login__eye" onClick={() => setShow((v) => !v)}
               aria-label={show ? "비밀번호 숨기기" : "비밀번호 보이기"} aria-pressed={show}>
-              {show ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              {show ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             </button>
           </div>
           {error === "wrong" && <Alert>아이디 또는 비밀번호가 맞지 않습니다</Alert>}
