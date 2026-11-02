@@ -16,6 +16,7 @@ import LogDetail from "./pages/LogDetail.jsx";
 import Login from "./pages/Login.jsx";
 import LogsList from "./pages/LogsList.jsx";
 import Report from "./pages/Report.jsx";
+import ReportBasis from "./pages/ReportBasis.jsx";
 import Reports from "./pages/Reports.jsx";
 import Upcoming from "./pages/Upcoming.jsx";
 
@@ -91,6 +92,7 @@ export default function App() {
         <Route path="alarms" element={<Upcoming kind="alarms" />} />
         <Route path="reports" element={<Reports />} />
         <Route path="reports/:docId" element={<Report />} />
+        <Route path="reports/:docId/basis" element={<ReportBasis />} />
         <Route path="questions" element={
           <DSearch scope={scope} onScope={setScope} onBack={goBack} onAsk={(q) => ask(q)} />
         } />

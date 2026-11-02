@@ -213,6 +213,24 @@ export async function getDocument(id) {
   return request("GET", `/documents/${encodeURIComponent(id)}`);
 }
 
+// 보고서 실행 기록(BE 전달 자료 2-1 `GET /api/documents/{id}/events`): 시작·검증 완료·저장 완료·중복 건너뜀·출력 완료·실패.
+// 결과 [{ attempt_id, event, trigger, stage, error_code, message, detail, occurred_at }]. 계산·검증 근거 화면(⑦)이 쓴다.
+// be 에 경로가 아직 없으면(404 "Not Found"·405·501) not_implemented 로 바꾼다. 문서가 없는 404(not_found)는 그대로 둔다.
+export async function getReportEvents(id) {
+  if (USE_MOCK) {
+    await sleep(250);
+    return mockDocs.events(id);
+  }
+  try {
+    const res = await request("GET", `/documents/${encodeURIComponent(id)}/events`);
+    return Array.isArray(res) ? res : res?.items ?? [];
+  } catch (e) {
+    const routeMissing = e instanceof ApiError && ((e.status === 404 && e.code !== "not_found") || [405, 501].includes(e.status));
+    if (routeMissing) throw new ApiError(e.status, "not_implemented", "실행 기록 API 준비 중");
+    throw e;
+  }
+}
+
 // PDF 출력(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
 // 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절).
 export async function downloadPdf(id, title) {

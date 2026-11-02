@@ -194,6 +194,19 @@ export const mockDocs = {
     if (!doc) throw new ApiError(404, "not_found", "문서 없음");
     return doc;
   },
+  // 보고서 실행 기록(목업): 시작 → 저장 완료. 목업은 검증을 돌리지 않아 "검증 완료"를 남기지 않는다. 자동 주간 보고서는 PDF 출력 기록도 남긴다.
+  events(id) {
+    const doc = mockDocs.get(id);
+    if (doc.format !== "report") return [];
+    const at = (sec) => new Date(Date.parse(doc.created_at) + sec * 1000).toISOString();
+    const base = { attempt_id: `mock-attempt-${doc.id}`, trigger: doc.is_auto ? "backfill" : "manual", stage: null, error_code: null, message: null, detail: null };
+    const out = [
+      { ...base, event: "started", occurred_at: at(-4) },
+      { ...base, event: "saved", occurred_at: at(0) },
+    ];
+    if (doc.is_auto && doc.report_kind === "weekly") out.push({ ...base, event: "exported", occurred_at: at(95), detail: { format: "pdf" } });
+    return out;
+  },
   // D1: 범위(all·team·mine)·분류(category)·형식(format)·보고서 종류(report_kind)·생성 일시·제목 검색·10행 페이지.
   // 목업에는 작성자가 없어 mine 은 이 브라우저에서 만든 문서만, team·all 은 전체로 본다.
   // answer_scope 는 be 에 요청한 목록 칸(BE 전달 자료 9-3)이라 목업 목록에 미리 넣는다. data_basis 도 같이 넣는다.

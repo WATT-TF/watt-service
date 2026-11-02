@@ -1,8 +1,14 @@
 import { Bell, CalendarDays, ChartColumn, ChevronLeft, Database, FileText, FileX2, Info, Percent, Printer, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { IS_MOCK, PDF_ERROR_TEXT, downloadPdf, getDocument, printPage } from "../api/queries.js";
+import MonthlyHq from "../components/report/MonthlyHq.jsx";
+import ReportAppendix from "../components/report/ReportAppendix.jsx";
+import MonthlySummary from "../components/report/MonthlySummary.jsx";
+import WeeklyChecks from "../components/report/WeeklyChecks.jsx";
+import WeeklySummary from "../components/report/WeeklySummary.jsx";
+import { periodShort } from "../components/report/reportText.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
 import { reportKind } from "../lib/reportPeriods.js";
@@ -17,43 +23,48 @@ const DESC = {
   monthly: "월간 발전 실적과 추정 정산액(주간 SMP 기준 근사)을 한눈에 확인할 수 있습니다.", // v2.1 9-3 #2 확정 문구
 };
 
-// 제목 옆 기간: 주간 "2025.04.14 - 04.20", 월간 "2025년 04월"
-function periodShort(kind, p) {
-  if (!p) return "";
-  if (kind === "monthly") return `${p.start.slice(0, 4)}년 ${p.start.slice(5, 7)}월`;
-  const s = p.start.replaceAll("-", ".");
-  return p.start.slice(0, 4) === p.end.slice(0, 4) ? `${s} - ${p.end.slice(5).replace("-", ".")}` : `${s} - ${p.end.replaceAll("-", ".")}`;
-}
-
-// 카드 아래 줄: 보조 값("정보 6건 별도") 또는 첫 비교("전주 188.108MWh · ▼ −6.12%"). 증감은 ▲▼ + 부호, 색 없음(BE 전달 자료 5절).
-function KpiSub({ kpi, comparisons }) {
-  if (kpi.secondary) return <em>{kpi.secondary.label} {kpi.secondary.value.display}{kpi.secondary.value.display_unit} 별도</em>;
-  const c = kpi.compare?.[0];
+// 카드 아래 줄. 증감은 ▲▼ + 부호, 색 없음(BE 전달 자료 5절).
+// 주간(시안 ②): 평균 이용률에만 "전주 18.31% ▼", 확인 요청은 "정보 6건 별도".
+// 월간(시안 ④): 월간 발전량 "▲ +9.14% (전월 총량 대비)", 연 누계 "▲ +13.16% (전년 동일 누계 대비)".
+function KpiSub({ kpi, comparisons, kind }) {
+  if (kpi.secondary) return kind === "weekly" ? <em>{kpi.secondary.label} {kpi.secondary.value.display}{kpi.secondary.value.display_unit} 별도</em> : null;
+  const c = kpi.compare?.find((x) => x.basis === "total");
   if (!c) return null;
   const label = comparisons.find((x) => x.key === c.to)?.label ?? c.to;
-  const ch = c.change?.value;
-  const arrow = ch > 0 ? "▲ " : ch < 0 ? "▼ " : "";
-  return <em>{label} {c.value.display}{c.value.display_unit}{c.change ? ` · ${arrow}${c.change.display}${c.change.display_unit}` : ""}</em>;
+  const arrow = c.change?.value > 0 ? "▲" : c.change?.value < 0 ? "▼" : "";
+  const base = c.facility_basis === "common" ? " · 공통 설비" : "";
+  if (kind === "weekly") {
+    if (kpi.key !== "capacity_factor") return null;
+    return <em>{label} {c.value.display}{c.value.value == null ? "" : c.value.display_unit} {arrow}</em>;
+  }
+  if (kpi.key !== "generation" && kpi.key !== "ytd_generation") return null;
+  if (c.change.value == null) return <em>{label} 비교 불가</em>;
+  return <em>{arrow} {c.change.display}{c.change.display_unit} ({label}{kpi.key === "generation" ? " 총량" : ""} 대비{base})</em>;
 }
 
-function KpiCard({ kpi, comparisons }) {
+function KpiCard({ kpi, comparisons, kind }) {
   const Icon = KPI_ICON[kpi.key] ?? Bell;
+  // 월간 확인 요청 칸은 시안 ④처럼 "확인 요청 / 정보 · 1건 / 6건"
+  const both = kind === "monthly" && kpi.key === "alerts" && kpi.secondary;
   return (
     <div className={`rv-kpi${kpi.key === "alerts" ? " rv-kpi--warn" : ""}`}>
       <div className="rv-kpi__head">
         <span className="rv-kpi__icon"><Icon size={20} aria-hidden="true" /></span>
-        <span><b>{kpi.label}</b>{kpi.label_note && <small>{kpi.label_note}</small>}</span>
+        <span><b>{both ? `${kpi.label} / ${kpi.secondary.label}` : kpi.label}</b>{kpi.label_note && <small>{kpi.label_note}</small>}</span>
       </div>
-      <strong>{kpi.value?.display ?? "—"}<small>{kpi.value?.display_unit ?? ""}</small></strong>
-      <KpiSub kpi={kpi} comparisons={comparisons} />
+      {both
+        ? <strong>{kpi.value.display}<small>건</small> / {kpi.secondary.value.display}<small>건</small></strong>
+        : <strong>{kpi.value?.display ?? "—"}<small>{kpi.value?.value == null ? "" : kpi.value?.display_unit ?? ""}</small></strong>}
+      <KpiSub kpi={kpi} comparisons={comparisons} kind={kind} />
     </div>
   );
 }
 
 // 운영보고서 보기(/reports/:docId). 머리·버튼·지표 카드·탭은 채택 시안 ②(주간)·④(월간) 구성을 따른다.
-// 칸 안 값은 본문 JSON 의 display 를 그대로 쓴다(다시 계산하지 않음). 탭 본문(②③·④⑤⑥)과 ⑦은 다음 작업에서 채운다.
+// 칸 안 값은 본문 JSON 의 display 를 그대로 쓴다(다시 계산하지 않음). 탭 본문 ②~⑥은 components/report, ⑦은 pages/ReportBasis.
 export default function Report() {
   const { docId } = useParams();
+  const navigate = useNavigate();
   const doc = useLoad(() => getDocument(docId), docId);
   const [tab, setTab] = useState(0);
   const [pdfError, setPdfError] = useState(null);
@@ -70,8 +81,6 @@ export default function Report() {
 
   return (
     <div className="w-page r-page">
-      <Link to="/reports" className="rv-back"><ChevronLeft size={18} aria-hidden="true" />운영보고서 목록</Link>
-
       {doc.status === "loading" && <p className="w-loading" role="status">보고서를 불러오는 중이에요.</p>}
       {doc.status === "error" && (
         <section className="w-card" role="alert">
@@ -83,7 +92,10 @@ export default function Report() {
       {d && (
         <header className="rv-head">
           <div className="rv-head__main">
-            <p className="rv-basis">자료 기준 {basis.until ?? "—"} · {basis.mode === "replay" ? "리플레이" : "일반"}</p>
+            <p className="rv-basis">
+              <Link to="/reports" className="rv-back"><ChevronLeft size={16} aria-hidden="true" />운영보고서 목록</Link>
+              <span>자료 기준 {basis.until ?? "—"} · {basis.mode === "replay" ? "리플레이" : "일반"}</span>
+            </p>
             <div className="rv-titlerow">
               <h1>{reportKind(d.report_kind).name}</h1>
               <span>{v1 ? periodShort(kind, body.period) : ""}</span>
@@ -94,7 +106,7 @@ export default function Report() {
           <div className="rv-head__side">
             {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
             <div className="rv-actions">
-              <button type="button" className="h-btn h-btn--outline" disabled title="계산·검증 근거 화면(⑦)은 다음 작업에서 연결돼요"><FileText size={18} aria-hidden="true" />계산 · 검증 근거</button>
+              <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={() => navigate(`/reports/${encodeURIComponent(d.id)}/basis`)}><FileText size={18} aria-hidden="true" />계산 · 검증 근거</button>
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={18} aria-hidden="true" />브라우저 인쇄</button>
               <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={18} aria-hidden="true" />PDF 내려받기</button>
               <button type="button" className="h-btn h-btn--plain" disabled><FileX2 size={18} aria-hidden="true" />한글(HWPX) 추후 제공</button>
@@ -104,8 +116,8 @@ export default function Report() {
         </header>
       )}
 
-      {d && v1 && (
-        <div className="rv-kpis">{(body.kpis ?? []).map((k) => <KpiCard key={k.key} kpi={k} comparisons={body.comparisons ?? []} />)}</div>
+      {d && v1 && tab === 0 && ( // 지표 카드는 첫 탭에서만(시안 ③은 확인사항 4칸 요약을 따로 둔다)
+        <div className="rv-kpis">{(body.kpis ?? []).map((k) => <KpiCard key={k.key} kpi={k} comparisons={body.comparisons ?? []} kind={kind} />)}</div>
       )}
 
       {d && v1 && (
@@ -115,10 +127,11 @@ export default function Report() {
               <button key={t} type="button" role="tab" aria-selected={tab === i} className={tab === i ? "is-on" : ""} onClick={() => setTab(i)}>{t}</button>
             ))}
           </div>
-          {tab === 0 && body.summary_sentences?.length > 0 && (
-            <ol className="w-lines" aria-label="요약 3문장">{body.summary_sentences.map((t) => <li key={t}>{t}</li>)}</ol>
-          )}
-          <p className="w-info"><Info size={18} aria-hidden="true" />{TABS[kind][tab]} 화면(그래프·표)은 다음 작업에서 이 자리에 채워요.</p>
+          {kind === "weekly" && tab === 0 && <WeeklySummary body={body} onMore={() => setTab(1)} />}
+          {kind === "weekly" && tab === 1 && <WeeklyChecks body={body} />}
+          {kind === "monthly" && tab === 0 && <MonthlySummary body={body} />}
+          {kind === "monthly" && tab === 1 && <MonthlyHq body={body} onAppendix={() => setTab(2)} />}
+          {tab === 2 && <ReportAppendix body={body} docId={d.id} />}
         </section>
       )}
 
