@@ -96,11 +96,6 @@ def test_period_outside_data_is_refused_with_zero_row_evidence(frames):
     assert schema_errors(answer) == []
 
 
-def test_summary_has_no_digits_until_a05(frames):
-    answer = run("Q6", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames).answer
-    assert not any(ch.isdigit() for ch in answer["answer_summary"])
-
-
 def test_answer_with_unknown_top_level_field_fails_schema(frames):
     """검증기 task: 06 스키마는 additionalProperties=false라 계약 밖 필드(예: missing_facilities)는 스키마 검증에서 막힌다."""
     answer = run("Q7", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames).answer
@@ -112,7 +107,7 @@ def test_validation_failure_blocks_without_replanning(frames, monkeypatch):
     """검증 실패는 계획 문제가 아니다: 재계획 없이 차단하고 사유를 남긴다."""
     from watt_ai.core import pipeline
 
-    monkeypatch.setattr(pipeline, "summarize", lambda status, caveats: "합계는 9,999,999 kWh입니다.")
+    monkeypatch.setattr(pipeline, "summarize", lambda *_: "합계는 9,999,999 kWh입니다.")
     planner = Scripted([gen("2025-01", "2025-01")])
     with pytest.raises(PipelineError) as caught:
         run("Q9", "합성 질문", planner, frames)
