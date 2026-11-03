@@ -17,21 +17,28 @@ uv sync
 ```
 
 1. **제공 데이터 배치** — 「교육생 PoC용 자료」의 파일을 `data/provided/`에 그대로 복사한다(또는 `WATT_DATA_DIR`에 그 폴더 경로 지정). 확인: `uv run python -m watt_data.paths --verify`
-2. **환경변수** — `cp .env.example .env` 후 값을 채운다(LLM 접속정보 등). 기준 모델은 Ollama `gemma4:e4b`다(`ollama pull gemma4:e4b`, `LLM_MODEL=gemma4:e4b`, 근거 [DEC-20261027-03 #2](docs/decisions/DEC-20261027-03-P1-질의해석-LLM-도구호출.md)).
+2. **LLM 접속정보** — 기준 모델은 Ollama `gemma4:e4b`다(`ollama pull gemma4:e4b`, 근거 [DEC-20261027-03 #2](docs/decisions/DEC-20261027-03-P1-질의해석-LLM-도구호출.md)). 채점 코드는 **환경변수** `LLM_BASE_URL`·`LLM_MODEL`(필요하면 `LLM_API_KEY`·`LLM_TEMPERATURE`)만 읽고 `.env` 파일은 읽지 않는다.
+   - 호스트에서 실행할 때: 아래처럼 셸에 넘긴다
+   - Docker로 실행할 때: `cp .env.example .env`(compose가 이 파일을 읽는다. `LLM_BASE_URL`을 비우면 `http://host.docker.internal:11434/v1`)
+   - `LLM_BASE_URL`·`LLM_MODEL`이 비어 있으면 LLM 없이 규칙 해석기로만 답한다. 출력 JSON의 `meta.model`이 `none`이면 이 경우다
 3. **1문항 실행**
 
 ```bash
+export LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=gemma4:e4b
 uv run python run_batch.py --input <질문 1건.jsonl> --output <출력 폴더>
 ```
 
 입력은 `{"query_id": "...", "question": "..."}` 한 줄. 출력 폴더에 `<query_id>.json`이 생긴다. 오류는 0이 아닌 종료 코드와 stderr의 JSON 한 줄로 알린다.
 
-**Docker로 실행 (DB 없음)**
+**Docker로 실행 (DB 없음)** — 입력·출력 폴더를 컨테이너에 붙인다(`-v`). 제공 데이터는 compose가 `data/provided/`(또는 `.env`의 `WATT_DATA_HOST_DIR`)를 붙인다.
 
 ```bash
+mkdir -p in out && cp <질문 1건.jsonl> in/q.jsonl
 docker compose build agent
-docker compose run --rm agent python run_batch.py --input /app/in/q.jsonl --output /app/out
+docker compose run --rm --user "$(id -u):$(id -g)" -v "$PWD/in:/app/in:ro" -v "$PWD/out:/app/out" agent python run_batch.py --input /app/in/q.jsonl --output /app/out
 ```
+
+`make compose-one`(공개 질문 N번째 줄, `N=1` 기본)도 같은 방식으로 1건을 돌린다.
 
 ## 저장소 구조
 
