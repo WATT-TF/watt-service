@@ -129,7 +129,9 @@ def test_settlement_always_uses_weekday_average_column():
 def test_omitted_period_is_passed_as_null_for_sql_default():
     _, conn = overview(row())
     assert conn.params["start"] is None and conn.params["end"] is None
-    assert "COALESCE(%(end)s::date, c.public_until)" in conn.sql
+    assert "WHEN %(end)s::date IS NOT NULL THEN %(end)s::date" in conn.sql  # 끝을 주면 그대로
+    assert "ELSE d.full_end END AS end_day" in conn.sql  # 둘 다 생략 = 최근 완료월
+    assert "COALESCE(%(start)s::date, date_trunc('month', e.end_day)::date)" in conn.sql  # 시작 생략 = 끝 달 1일
 
 
 def test_facility_ids_sorted_unique_and_unknown_rejected():

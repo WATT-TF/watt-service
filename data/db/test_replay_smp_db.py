@@ -4,7 +4,7 @@ scripts/replay_pg16_check.sh 가 test_replay_home_db.py 다음에 부른다(같�
 환경변수(없으면 건너뜀): REPLAY_TEST_REPLAY_URL, REPLAY_TEST_APP_URL, REPLAY_TEST_READONLY_URL, REPLAY_TEST_ADMIN_URL,
 WATT_DATA_DIR(제공 00~04).
 
-확인: 기간 생략 = 공개 상한부터 한 달, 일별·요약·전년 비교·정산시간별 평균 = 제공 03 CSV에서 다시 계산한 값,
+확인: 기간 생략 = 최근 완료월(끝난 달이 없으면 이번 달 1일 ~ 공개 상한), 끝만 주면 그 달 1일부터, 일별·요약·전년 비교·정산시간별 평균 = 제공 03 CSV에서 다시 계산한 값,
 추정 정산액 = 채점 도구 get_settlement(전체·설비 지정), 공개 상한 뒤 거부, 공개 안 된 설비 거부, 전년 일부만 있으면 비교 안 함.
 기대값을 적어 두지 않고 매번 CSV에서 다시 계산한다.
 """
@@ -90,7 +90,7 @@ class ReplaySmpDbTest(unittest.TestCase):
     def test_01_default_period_and_values(self):
         self.move("reset", "--start", "2025-09-01")  # 공개 상한 2025-08-31
         got = self.overview()
-        start, end = D("2025-08-01"), D("2025-08-31")  # 생략 = 끝의 한 달 전 다음 날 ~ 공개 상한
+        start, end = D("2025-08-01"), D("2025-08-31")  # 생략 = 최근 완료월(공개 상한이 말일이라 그달)
         self.assertEqual((got["request"]["start"], got["request"]["end"]), (start.isoformat(), end.isoformat()))
         self.assertEqual(got["status"], "ok")
         mean = self.check_series(got, "SMP_주간평균_07to18", start, end)
@@ -128,6 +128,20 @@ class ReplaySmpDbTest(unittest.TestCase):
         last = self.overview()
         self.assertEqual(last["request"]["end"], "2026-08-31")
         self.assertEqual(last["request"]["start"], (D("2026-07-31") + timedelta(1)).isoformat())
+
+    def test_04_default_period_mid_month_and_no_whole_month(self):
+        self.move("reset", "--start", "2025-03-21")  # 공개 상한 03-20(그달 말일이 아님)
+        got = self.overview()
+        self.assertEqual((got["request"]["start"], got["request"]["end"]), ("2025-02-01", "2025-02-28"))  # 전달
+        self.check_series(got, "SMP_주간평균_07to18", D("2025-02-01"), D("2025-02-28"))
+        only_end = self.overview(end="2025-03-20")
+        self.assertEqual(only_end["request"]["start"], "2025-03-01")  # 끝만 주면 그 달 1일부터
+        cut = self.overview(start="2025-02-21", end="2025-03-20")
+        self.assertEqual([m["change_pct"] for m in cut["monthly"]], [None, None])  # 며칠짜리 달끼리 비교하지 않음
+        self.move("reset", "--start", "2023-11-16")  # 공개 상한 2023-11-15: 자료 시작(2023-11-01) 뒤 끝난 달이 없다
+        early = self.overview()
+        self.assertEqual((early["request"]["start"], early["request"]["end"]), ("2023-11-01", "2023-11-15"))
+        self.assertEqual(early["status"], "ok")
 
 
 if __name__ == "__main__":
