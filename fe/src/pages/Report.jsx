@@ -1,8 +1,8 @@
-import { Bell, CalendarDays, ChartColumn, ChevronLeft, ClipboardCopy, Database, FileText, FileX2, Info, Percent, Printer, TriangleAlert } from "lucide-react";
+import { Bell, CalendarDays, ChartColumn, ChevronLeft, ClipboardCopy, Database, FileDown, FileText, Info, Percent, Printer, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { IS_MOCK, PDF_ERROR_TEXT, downloadPdf, getDocument, printPage } from "../api/queries.js";
+import { HWPX_ERROR_TEXT, IS_MOCK, PDF_ERROR_TEXT, downloadHwpx, downloadPdf, getDocument, printPage } from "../api/queries.js";
 import MonthlyHq from "../components/report/MonthlyHq.jsx";
 import ReportAppendix from "../components/report/ReportAppendix.jsx";
 import MonthlySummary from "../components/report/MonthlySummary.jsx";
@@ -68,7 +68,7 @@ export default function Report() {
   const navigate = useNavigate();
   const doc = useLoad(() => getDocument(docId), docId);
   const [tab, setTab] = useState(0);
-  const [pdfError, setPdfError] = useState(null);
+  const [fileError, setFileError] = useState(null); // PDF·HWPX 내려받기 실패 안내
   const [brief, setBrief] = useState(false);
   const d = doc.data;
   const body = d?.body;
@@ -77,8 +77,14 @@ export default function Report() {
   const basis = v1 ? { until: body.basis.data_until, mode: body.basis.mode } : { until: d?.data_basis?.public_until, mode: d?.data_basis?.mode };
 
   function pdf() {
-    setPdfError(null);
-    downloadPdf(d.id, d.title, { report: true }).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
+    setFileError(null);
+    downloadPdf(d.id, d.title, { report: true }).catch((e) => setFileError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
+  }
+
+  // 한글(HWPX): be 공문형 월간 양식(report_hwpx). 주간은 양식이 없어 버튼을 끈다.
+  function hwpx() {
+    setFileError(null);
+    downloadHwpx(d.id, d.title).catch((e) => setFileError(HWPX_ERROR_TEXT[e.code] ?? HWPX_ERROR_TEXT.export_failed));
   }
 
   return (
@@ -112,9 +118,11 @@ export default function Report() {
               <button type="button" className="h-btn h-btn--outline" disabled={!v1} aria-expanded={brief} onClick={() => setBrief(!brief)}><ClipboardCopy size={16} aria-hidden="true" />보고용 문구</button>
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />브라우저 인쇄</button>
               <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
-              <button type="button" className="h-btn h-btn--plain" disabled><FileX2 size={16} aria-hidden="true" />한글(HWPX) 추후 제공</button>
+              {kind === "monthly" && v1
+                ? <button type="button" className="h-btn h-btn--outline" onClick={hwpx}><FileDown size={16} aria-hidden="true" />한글(HWPX) 내려받기</button>
+                : <button type="button" className="h-btn h-btn--plain" disabled title="한글(HWPX) 공문형 양식은 월간 보고서만 있어요"><FileDown size={16} aria-hidden="true" />한글(HWPX) 월간만</button>}
             </div>
-            {pdfError && <span className="r-status r-status--warn" role="alert">{pdfError}</span>}
+            {fileError && <span className="r-status r-status--warn" role="alert">{fileError}</span>}
           </div>
         </header>
       )}
