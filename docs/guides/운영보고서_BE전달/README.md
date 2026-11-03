@@ -364,6 +364,23 @@ FE PR #91에서 보관함·질문과 근거·검증로그 목록·상세를 새�
 - FE는 PDF 실패를 브라우저 인쇄로 숨기지 않도록 고쳤다(2-3절). 404·405·501은 "be 연결 뒤 제공", 그 밖은 "만들지 못함"으로 보이고 인쇄는 별도 버튼이다.
 - "이 문서로 질문"은 Q1 `references`(`{type: report|scrap, id}`)로 보내고 `scope`는 함께 보내지 않는다(be `queries.py` 규칙과 같음).
 
+### 9-3. SMP 현황 `GET /api/smp/overview?smp_kind=&start=&end=&facility_ids=`
+
+화면 명세 S1(`fe/design-ref/v0/spec/01_화면기준_API명세초안_v2.1.md` 110·450행)의 경로·인자를 따른다. 홈 요약(9-1)처럼 채점 경로 도구는 쓰지 않고 DB를 읽는다.
+
+- **들어감(P3-D07):** `repository.get_smp_overview(conn, mode="replay", smp_kind="weekday_avg", start=None, end=None, facility_ids=None, load_id=None)` → 응답 모양 그대로(dict). 비상 경로는 9-1과 같이 `mode="normal", load_id=…`.
+  - `smp_kind`: `weekday_avg`·`kpx_weighted`·`simple_avg`·`max`·`min` → 03 `SMP_주간평균_07to18`·`SMP_일가중평균_KPX`·`SMP_단순평균`·`SMP_최대`·`SMP_최소`. 모르는 값은 `ValueError`(be는 Literal로 먼저 막는다).
+  - 기간 기본값은 fe 기간 선택기의 "최근 완료월"과 같다: 둘 다 생략 = 최근 완료월(공개 상한이 그달 말일이면 그달, 아니면 전달, 자료 시작 뒤 끝난 달이 없으면 그 달 1일 ~ 공개 상한), 끝만 주면 그 달 1일부터, 시작만 주면 공개 상한까지. `SmpOverviewRequestError`(422): `.code` = `out_of_range`(시작·끝이 공개 상한 뒤이거나 시작이 제공 데이터 시작 2023-11-01 전, be 질문 API와 같은 규칙) · `bad_period`(시작 > 끝) · `unknown_facility`(공개 자료에 없는 설비). 리플레이 초기화 전 = `ReplayNotInitializedError`(503).
+  - 기준일·일별·시간별·정산을 SQL 문 하나로 읽는다(리플레이 진행 중에도 섞이지 않음).
+- **응답** — 예시(가짜 값): `contract/smp_overview_fake.json`
+  - `data_basis`·`calc_version`·`source`는 9-1과 같은 틀, `request`는 실제로 쓴 종류·열·기간·설비(`null` = 전체)
+  - `status`(`ok`|`no_data` + `reason`), `summary`(날짜 단순평균·최고일·최저일(동률이면 이른 날 + `tie`)·관측/빠진 일수)
+  - `yoy`: 전년 같은 기간 평균과 증감률. 전년 기간은 1년 전 같은 날부터, 끝날이 그달 말일이면 전년 그달 말일까지(2025-02 → 2024-02-01~02-29). 전년 기간에 빈 날이 있으면 `no_data` + `prev_incomplete`(03은 2023-11-01부터라 2024-11-01 전이 걸리는 기간), 없으면 `no_prev`
+  - `daily`·`prev_daily`(전년 같은 기간, 차트 비교선)·`monthly`(기간에 걸친 달, 최고·최저도 고른 종류의 일별 값, `change_pct`는 그 달과 앞 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만)·`top5`·`bottom5`
+  - `hourly`: 정산시간 1~24별 평균(시간별 `SMP` 열이라 `smp_kind`와 무관, 9-1 시간 표기와 같음)
+  - `settlement`: `smp_kind`와 관계없이 01 `발전량_kWh` × 03 `SMP_주간평균_07to18` 합(`get_settlement`와 같은 값, 04 `추정정산액_원`은 행마다 반올림이라 쓰지 않음). `smp_missing_days`(SMP 없어 뺀 날)·`blank_generation_rows`(발전량이 빈 행, 0으로 치지 않음)·`settlement_basis`(화면이 정산액 옆에 고정할 문구)
+  - 값은 반올림하지 않는다. 계산은 data가 하고 be·FE는 표시만 한다.
+
 ## 10. 확인한 범위
 
 - 한 것:
