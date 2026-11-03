@@ -6,14 +6,14 @@ import { formatDateTime } from "../lib/dates.js";
 import { CAVEAT_LABEL, formatPeriod, formatRaw } from "../lib/labels.js";
 import { docKind } from "./docKind.js";
 
-// 보관함 아래 미리보기: 요약 정보(수치) + 본문 요약. 값은 문서 본문 그대로(다시 계산하지 않음).
+// 보관함 아래 미리보기: 제목 + 생성일·대상 기간(제목 옆에 기간을 겹쳐 쓰지 않음) + 요약 정보(수치) + 본문 요약. 값은 문서 본문 그대로(다시 계산하지 않음).
 // 보고서 = 운영보고서 본문 계약 v1.0(kpis·summary_sentences), 질문 스크랩 = 06 답, 알림 스크랩 = 알림 상세.
 export default function DocPreview({ doc, onOpen, onAsk }) {
   const [pdfError, setPdfError] = useState(null);
   if (doc.status === "loading") return <section className="w-card"><p className="w-loading">문서를 불러오는 중이에요.</p></section>;
   if (doc.status === "error") return <section className="w-card"><p className="w-loading">문서를 불러오지 못했어요.</p></section>;
   const d = doc.data;
-  const kind = docKind(d);
+  const { Icon } = docKind(d);
   const period = d.answer_scope?.period ?? d.body?.period;
   const { kpis, lines } = previewParts(d);
 
@@ -25,9 +25,11 @@ export default function DocPreview({ doc, onOpen, onAsk }) {
   return (
     <section className="w-card" aria-label="문서 미리보기">
       <div className="w-card__title">
-        <h2><span className="w-tile__icon" style={{ width: 28, height: 28 }}><kind.Icon size={18} aria-hidden="true" /></span>{d.title}
-          <small>{period ? formatPeriod(period.start, period.end) : ""}</small></h2>
-        <span className="h-muted">{kind.label} · 생성 {formatDateTime(d.created_at)}</span>
+        <h2><span className="w-tile__icon" style={{ width: 28, height: 28 }}><Icon size={18} aria-hidden="true" /></span>{d.title}</h2>
+        <dl className="w-docmeta">
+          <div><dt>생성일</dt><dd>{formatDateTime(d.created_at).slice(0, 10)}</dd></div>
+          {period && <div><dt>대상 기간</dt><dd>{formatPeriod(period.start, period.end)}</dd></div>}
+        </dl>
       </div>
       <div className="w-split">
         <div style={{ display: "grid", gap: 12, alignContent: "start" }}>

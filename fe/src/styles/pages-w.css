@@ -18,6 +18,12 @@
 .w-card__title { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .w-card__title h2 { margin: 0; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .w-card__title h2 small { font-size: 13px; font-weight: 400; color: var(--w-text-subtle); }
+.w-docmeta { margin: 0; display: flex; align-items: center; gap: 0; font-size: 13px; white-space: nowrap; }
+.w-docmeta > div { display: flex; gap: 6px; padding: 0 12px; }
+.w-docmeta > div + div { border-left: 1px solid var(--w-line); }
+.w-docmeta > div:last-child { padding-right: 0; }
+.w-docmeta dt { color: var(--w-text-subtle); }
+.w-docmeta dd { margin: 0; color: var(--w-text); font-variant-numeric: tabular-nums; }
 
 /* 필터 묶음 */
 .w-filters { display: flex; flex-wrap: wrap; gap: 14px 0; }
