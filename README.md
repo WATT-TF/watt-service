@@ -2,7 +2,7 @@
 
 보령·신보령 태양광 설비의 일별 발전량·기상·SMP 데이터만 근거로, 현업 담당자의 자연어 질의에 **출처·수치·데이터 한계**를 밝혀 답하고 정해진 JSON 스키마(06)로 출력한다. 팀 WATT-TF · 에임위드 PoC.
 
-- 수치 계산은 코드가 하고 LLM은 서술만 한다.
+- 수치 계산은 코드가 한다. LLM은 질의 해석(어떤 도구를 어떤 인자로 부를지)만 하고, 숫자를 만들지 않는다.
 - 데이터에 없는 수치는 만들지 않는다(`partial`·`refused`).
 - 모든 답은 스키마 검증을 통과해야 출력된다.
 
@@ -17,8 +17,24 @@ uv sync
 ```
 
 1. **제공 데이터 배치** — 「교육생 PoC용 자료」의 파일을 `data/provided/`에 그대로 복사한다(또는 `WATT_DATA_DIR`에 그 폴더 경로 지정). 확인: `uv run python -m watt_data.paths --verify`
-2. **환경변수** — `cp .env.example .env` 후 값을 채운다(LLM 접속정보 등). 기준 모델은 Ollama `gemma4:e4b`다(`ollama pull gemma4:e4b`, `LLM_MODEL=gemma4:e4b`, 근거 [DEC-20261027-03 #2](docs/decisions/DEC-20261027-03-P1-질의해석-LLM-도구호출.md)).
-3. **1문항 실행**
+2. **모델 준비(Ollama)** — 채점용 모델은 `watt-mistral-lora:12b-q4km-ctx8192`(Mistral-Nemo 12B LoRA, GGUF Q4_K_M) 하나다. 아래 [모델 구성](#모델-구성) 참고.
+   - 팀 노트북에는 이미 만들어져 있다. 확인: `ollama list`의 ID `2bc29880928a`, `ollama show watt-mistral-lora:12b-q4km-ctx8192 --modelfile`의 `FROM` blob 이름이 GGUF sha256과 같다.
+   - 새로 만들 때: GGUF는 저장소에 없다(팀 HF 비공개 저장소에서 받는다, 절차는 DEC-20261102-02 "태그 재현"). 파일을 `ai/finetune/ollama/watt-mistral-lora-q4km.gguf`에 두고 지문을 확인한 뒤 만든다. 다시 만든 태그는 `ollama list` ID가 다르게 나올 수 있다. 같은 모델인지는 GGUF sha256으로 확인한다.
+
+     ```bash
+     sha256sum ai/finetune/ollama/watt-mistral-lora-q4km.gguf
+     # 5414b41083f996467460e778c15c351de25f899f99e283d3b1f9b1c6beda7e57
+     ollama create watt-mistral-lora:12b-q4km-ctx8192 -f ai/finetune/ollama/watt-mistral-lora.Modelfile
+     ```
+3. **환경변수** — `cp .env.example .env` 후 값을 채운다. 채점용은 아래 넷만 쓰고 `LLM_COMPOSER_MODEL`은 **비워 둔다**(답 요약은 코드 템플릿).
+
+   ```bash
+   LLM_BASE_URL=http://localhost:11434/v1
+   LLM_MODEL=watt-mistral-lora:12b-q4km-ctx8192
+   LLM_API_KEY=ollama        # Ollama는 값을 보지 않는다. 비워도 된다
+   LLM_TEMPERATURE=0
+   ```
+4. **1문항 실행**
 
 ```bash
 uv run python run_batch.py --input <질문 1건.jsonl> --output <출력 폴더>
@@ -32,6 +48,25 @@ uv run python run_batch.py --input <질문 1건.jsonl> --output <출력 폴더>
 docker compose build agent
 docker compose run --rm agent python run_batch.py --input /app/in/q.jsonl --output /app/out
 ```
+
+## 모델 구성
+
+근거: [DEC-20261103-02](docs/decisions/DEC-20261103-02-LLM-서술-대-템플릿-채택.md)(측정 표·선택 이유), [DEC-20261102-02](docs/decisions/DEC-20261102-02-비교-모델-선정.md)(최종 평가 모델·태그 재현). 도구 계획 모델과 서술 모델을 나누는 것은 멘토가 허용했다([DEC-20261027-02](docs/decisions/DEC-20261027-02-1차-멘토링-확인사항.md) #1).
+
+| 용도 | 도구 계획 | 답 요약 | 설정 |
+|---|---|---|---|
+| **채점용**(`run_batch.py`) | `watt-mistral-lora:12b-q4km-ctx8192` | 코드 템플릿 | `LLM_MODEL`만 지정, `LLM_COMPOSER_MODEL` 비움 |
+| **확장용**(시연·서비스) | `watt-mistral-lora:12b-q4km-ctx8192` | LLM 서술 `watt-gemma4-e2b-g20` | 시연 앱: `EXT_LLM_MODEL`·`EXT_LLM_COMPOSER_MODEL` |
+
+- **확장용 서술 모델 만들기:** `gemma4:e2b`의 35층 중 20층만 GPU에 올린 태그다. 8GB GPU에서 도구 계획 모델과 함께 메모리에 올라가 문항마다 모델을 바꿔 싣지 않는다.
+
+  ```bash
+  ollama pull gemma4:e2b
+  ollama create watt-gemma4-e2b-g20 -f ai/finetune/ollama/watt-gemma4-e2b-g20.Modelfile
+  ```
+- **서술은 숫자를 만들지 않는다.** 템플릿 요약의 결과 문장에서 수치·날짜·설비 ID를 가려 넘기고, 다시 쓴 문장이 검사(항목 이름·기호·주장 어휘·06 스키마·숫자 추적)를 하나라도 못 넘으면 템플릿 문장을 그대로 쓴다. 문항별 결과는 `logs/run.jsonl`의 `narration`(`llm` · `template:<사유>`)에 남는다.
+- **확장용 서술 켜기:** `run_batch.py`·`make public`은 `LLM_COMPOSER_MODEL`, 시연 앱(`make up`·`make api`)은 `EXT_LLM_COMPOSER_MODEL`로 준다. 절차는 [확장용 모델 올리기](docs/guides/확장용_모델_올리기.md).
+- 두 모델을 같은 GPU로 함께 쓰는 측정은 다른 Ollama 작업이 없을 때 한다. 다른 실행과 겹치면 응답시간이 크게 늘어난다.
 
 ## 저장소 구조
 

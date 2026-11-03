@@ -90,12 +90,15 @@ class ExtAgent:
         self.run_log: dict[str, Any] | None = None
 
     def ask(self, query_id: str, question: str) -> dict[str, Any]:
+        from watt_ai.core.config import llm_settings
+        from watt_ai.core.service import composer_for
         from watt_ai.ext.devcore.run import ask, build_planner
         from watt_data.query.frames import load_frames
 
         frames = load_frames()
         planner = build_planner(frames, self._settings, self._prompt_version or None)
-        item = ask(query_id, question, planner, frames)
+        # 답 요약 서술은 InProcessAgent(answer_run)와 같은 설정을 쓴다: LLM_COMPOSER_MODEL이 비면 템플릿
+        item = ask(query_id, question, planner, frames, composer=composer_for(llm_settings()))
         attempts = item["attempts"]
         self.run_log = {
             "planner": "llm",

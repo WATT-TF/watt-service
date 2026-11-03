@@ -64,6 +64,23 @@ def test_planned_call_goes_through_core_pipeline(frames):
     assert item["attempts"][0]["source"] == "tool_calls" and item["attempts"][0]["calls"][0]["tool"] == "get_generation"
     assert item["replans"] == 0 and item["tool_errors"] == []
     assert item["trace"]["plans"][0]["calls"][0]["tool"] == "get_generation"  # 실행된 호출(백엔드 검증로그용)
+    assert item["trace"]["narration"] is None  # 서술기를 안 주면 템플릿
+
+
+class EchoComposer:
+    """가린 초안을 그대로 돌려주는 서술기(검사를 넘는다)."""
+
+    model = "writer"
+    prompt_version = "compose_test"
+
+    def compose(self, question, status, draft):
+        return draft.text
+
+
+def test_composer_is_passed_to_core_pipeline(frames):
+    item = ask("Q1", "합성 질문", _planner(_reply(GEN)), frames, composer=EchoComposer())
+    assert item["trace"]["narration"] == "llm"
+    assert item["answer"]["meta"]["model"] == "fake-model+writer"
 
 
 def test_tool_error_is_replanned_once(frames):

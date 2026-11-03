@@ -1,0 +1,6 @@
+# 확장용 서술 모델: gemma4:e2b 35층 중 20층만 GPU에 올린다 — DEC-20261103-02
+# 8GB GPU에서 채점용 도구 계획 모델(watt-mistral-lora)과 함께 메모리에 올려 두어 문항마다 모델을 바꿔 싣지 않게 한다.
+#   ollama pull gemma4:e2b
+#   ollama create watt-gemma4-e2b-g20 -f ai/finetune/ollama/watt-gemma4-e2b-g20.Modelfile
+FROM gemma4:e2b
+PARAMETER num_gpu 20

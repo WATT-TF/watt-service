@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
+from watt_ai.core.composer import Composer
 from watt_ai.core.pipeline import PipelineError, run
 from watt_data.query import registry
 from watt_data.query.frames import Frames
@@ -44,12 +45,14 @@ def _reply_record(reply: Any) -> dict[str, Any]:
     }
 
 
-def ask(query_id: str, question: str, planner: ExtLLMPlanner, frames: Frames) -> dict[str, Any]:
-    """한 문항. 실패해도 예외 대신 `error_code`가 있는 기록을 돌려준다."""
+def ask(
+    query_id: str, question: str, planner: ExtLLMPlanner, frames: Frames, composer: Composer | None = None
+) -> dict[str, Any]:
+    """한 문항. 실패해도 예외 대신 `error_code`가 있는 기록을 돌려준다. `composer`: 답 요약 서술기(없으면 템플릿)."""
     started = time.perf_counter()
     item: dict[str, Any] = {"query_id": query_id, "status": None, "error_code": None, "error": None}
     try:
-        result = run(query_id, question, planner, frames)
+        result = run(query_id, question, planner, frames, composer=composer)
         item |= {"status": result.answer["status"], "replans": result.replans, "answer": result.answer}
         item["trace"] = result.trace.to_dict()  # 실행된 도구 호출(백엔드 검증로그가 쓴다)
         item["tool_errors"] = [
