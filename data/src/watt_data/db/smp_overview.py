@@ -4,8 +4,11 @@
 계약: `docs/guides/운영보고서_BE전달/contract/smp_overview_fake.json`. 계산(순수 함수)은 `smp_stats.py`.
 - 모드는 홈 요약(`home_summary.py`)과 같다. 리플레이(기본) = `replay.v_*`(현재 세대·공개 상한 이하 뷰),
   비상 경로(off) = `provided.*` 중 be가 `get_active_load()`로 받은 `load_id` 적재본(공개 상한 = 데이터 끝).
-- 기간을 생략하면 끝 = 공개 상한, 시작 = 끝의 한 달 전 다음 날. 끝이 공개 상한 뒤이거나 시작이 끝보다 늦으면
-  `SmpOverviewRequestError`(422). 공개된 적 없는 설비 ID도 422.
+- 기간 기본값(fe 기간 선택기의 "최근 완료월"과 같은 규칙):
+  - 둘 다 생략 = 최근 완료월(공개 상한이 그달 말일이면 그달, 아니면 전달). 그 달이 자료 시작일 전에 끝나 끝난 달이
+    없으면 공개 상한이 든 달 1일 ~ 공개 상한.
+  - 끝만 주면 시작 = 그 달 1일, 시작만 주면 끝 = 공개 상한.
+  끝이 공개 상한 뒤이거나 시작이 끝보다 늦으면 `SmpOverviewRequestError`(422). 공개된 적 없는 설비 ID도 422.
 - 기준일·일별·시간별·정산을 **SQL 문 하나**로 읽어 리플레이가 도중에 진행돼도 섞이지 않는다.
 - `smp_kind`(영문 키, 화면 명세의 SMP 종류) → 03 열. 요약·일별·월별·상하위·전년 비교는 고른 열을 쓰고,
   정산시간별 평균은 시간별 `SMP` 열이라 종류와 관계없다.
@@ -65,9 +68,9 @@ class SmpOverviewRequestError(ValueError):
 def sql(mode: str, column: str) -> str:
     daily, hourly, generation = _TABLES[mode]
 
-    def own(alias: str) -> str:  # 비상 경로는 적재본 하나만, 둘 다 공개 상한 이하만
-        load = f"{alias}.load_id = b.load_id AND " if mode == "normal" else ""
-        return f'{load}{alias}."일자" <= b.public_until'
+    def own(alias: str, base: str = "b") -> str:  # 비상 경로는 적재본 하나만, 둘 다 공개 상한 이하만
+        load = f"{alias}.load_id = {base}.load_id AND " if mode == "normal" else ""
+        return f'{load}{alias}."일자" <= {base}.public_until'
 
     def within(alias: str, lo: str = "b.start_day", hi: str = "b.end_day") -> str:
         return f'{own(alias)} AND {alias}."일자" BETWEEN {lo} AND {hi}'
@@ -95,8 +98,14 @@ def sql(mode: str, column: str) -> str:
     no_price = f'NOT EXISTS (SELECT 1 FROM {daily} p WHERE {own("p")} AND p."일자" = g."일자" AND p."{SETTLEMENT_COLUMN}" IS NOT NULL)'
     return (
         f"WITH c AS ({_BASE[mode]}),\n"
-        "e AS (SELECT c.*, COALESCE(%(end)s::date, c.public_until) AS end_day FROM c),\n"
-        "b AS (SELECT e.*, COALESCE(%(start)s::date, (e.end_day - interval '1 month')::date + 1) AS start_day FROM e)\n"
+        # 최근 완료월의 끝(full_end)과 자료 시작일(first_day). 기본값 규칙은 모듈 설명
+        "d AS (SELECT c.*, CASE WHEN c.public_until + 1 = date_trunc('month', c.public_until + 1)::date\n"
+        "                       THEN c.public_until ELSE date_trunc('month', c.public_until)::date - 1 END AS full_end,\n"
+        f'             (SELECT min(s."일자") FROM {daily} s WHERE {own("s", "c")}) AS first_day FROM c),\n'
+        "e AS (SELECT d.*, CASE WHEN %(end)s::date IS NOT NULL THEN %(end)s::date\n"
+        "                       WHEN %(start)s::date IS NOT NULL OR d.full_end < d.first_day THEN d.public_until\n"
+        "                       ELSE d.full_end END AS end_day FROM d),\n"
+        "b AS (SELECT e.*, COALESCE(%(start)s::date, date_trunc('month', e.end_day)::date) AS start_day FROM e)\n"
         f"SELECT b.generation, b.load_id, b.as_of_date, b.public_until, b.start_day, b.end_day, {_PREV[0]}, {_PREV[1]},\n"
         f"       {series(day)}, {series(value)}, {series(day, *_PREV)}, {series(value, *_PREV)},\n"
         f"       {by_hour(hour)}, {by_hour(mean)}, {by_hour('count(*)')},\n"
@@ -197,7 +206,7 @@ def get_smp_overview(
         "yoy": st.year_over_year(current, previous, prev_start, prev_end),
         "daily": st.daily(current),
         "prev_daily": st.daily(previous),
-        "monthly": st.monthly(current),
+        "monthly": st.monthly(current, start_day, end_day),
         "top5": st.ranked(current, high=True),
         "bottom5": st.ranked(current, high=False),
         "hourly": st.hourly(row[12], row[13], row[14]),

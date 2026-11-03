@@ -3083,7 +3083,7 @@
                 "type": "null"
               }
             ],
-            "description": "바로 앞 달이 목록에 있을 때만 그 달 평균 대비(%)",
+            "description": "그 달과 앞 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만 앞 달 평균 대비(%)",
             "title": "Change Pct"
           },
           "max": {
@@ -3296,7 +3296,7 @@
             "type": "string"
           },
           "end": {
-            "description": "실제로 쓴 끝날(생략했으면 공개 상한)",
+            "description": "실제로 쓴 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)",
             "title": "End",
             "type": "string"
           },
@@ -3327,7 +3327,7 @@
             "type": "string"
           },
           "start": {
-            "description": "실제로 쓴 시작일(생략했으면 끝의 한 달 전 다음 날)",
+            "description": "실제로 쓴 시작일(생략했으면 끝날이 든 달 1일)",
             "title": "Start",
             "type": "string"
           }
@@ -6254,7 +6254,7 @@
             }
           },
           {
-            "description": "YYYY-MM-DD",
+            "description": "YYYY-MM-DD. 생략 = 끝날이 든 달 1일",
             "in": "query",
             "name": "start",
             "required": false,
@@ -6268,12 +6268,12 @@
                   "type": "null"
                 }
               ],
-              "description": "YYYY-MM-DD",
+              "description": "YYYY-MM-DD. 생략 = 끝날이 든 달 1일",
               "title": "Start"
             }
           },
           {
-            "description": "YYYY-MM-DD, 공개 상한 이하",
+            "description": "YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월",
             "in": "query",
             "name": "end",
             "required": false,
@@ -6287,7 +6287,7 @@
                   "type": "null"
                 }
               ],
-              "description": "YYYY-MM-DD, 공개 상한 이하",
+              "description": "YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월",
               "title": "End"
             }
           },
@@ -6355,7 +6355,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "SMP 현황: 기간 요약·전년 비교·일별·월별·상하위 5일·정산시간별 평균·추정 정산액(기간 생략 = 공개 상한부터 한 달)",
+        "summary": "SMP 현황: 기간 요약·전년 비교·일별·월별·상하위 5일·정산시간별 평균·추정 정산액(기간 생략 = 최근 완료월)",
         "tags": [
           "smp"
         ]

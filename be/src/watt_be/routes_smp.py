@@ -27,8 +27,8 @@ SmpKind = Literal["weekday_avg", "kpx_weighted", "simple_avg", "max", "min"]
 class SmpRequest(BaseModel):
     smp_kind: SmpKind
     column: str = Field(description="smp_kind 에 해당하는 03 원본 열 이름")
-    start: str = Field(description="실제로 쓴 시작일(생략했으면 끝의 한 달 전 다음 날)")
-    end: str = Field(description="실제로 쓴 끝날(생략했으면 공개 상한)")
+    start: str = Field(description="실제로 쓴 시작일(생략했으면 끝날이 든 달 1일)")
+    end: str = Field(description="실제로 쓴 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)")
     facility_ids: list[str] | None = Field(description="추정 정산액 대상 설비. null = 전체")
 
 
@@ -73,7 +73,9 @@ class SmpMonth(BaseModel):
     max: float = Field(description="그 달 일별 값 중 최고(03 SMP_최대 열이 아님)")
     min: float
     observed_days: int
-    change_pct: float | None = Field(description="바로 앞 달이 목록에 있을 때만 그 달 평균 대비(%)")
+    change_pct: float | None = Field(
+        description="그 달과 앞 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만 앞 달 평균 대비(%)"
+    )
 
 
 class SmpHourMean(BaseModel):
@@ -120,15 +122,15 @@ class SmpOverview(BaseModel):
     "/api/smp/overview",
     response_model=SmpOverview,
     responses={code: {"model": ErrorBody} for code in (401, 422, 503)},
-    summary="SMP 현황: 기간 요약·전년 비교·일별·월별·상하위 5일·정산시간별 평균·추정 정산액(기간 생략 = 공개 상한부터 한 달)",
+    summary="SMP 현황: 기간 요약·전년 비교·일별·월별·상하위 5일·정산시간별 평균·추정 정산액(기간 생략 = 최근 완료월)",
 )
 def smp_overview(
     catalog: Annotated[DataCatalog | None, Depends(get_catalog)],
     clock: Annotated[basis.Clock, Depends(get_clock)],
     _user: Annotated[User, Depends(get_current_user)],
     smp_kind: Annotated[SmpKind, Query(description="요약·추이에 쓸 SMP 종류")] = "weekday_avg",
-    start: Annotated[date | None, Query(description="YYYY-MM-DD")] = None,
-    end: Annotated[date | None, Query(description="YYYY-MM-DD, 공개 상한 이하")] = None,
+    start: Annotated[date | None, Query(description="YYYY-MM-DD. 생략 = 끝날이 든 달 1일")] = None,
+    end: Annotated[date | None, Query(description="YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월")] = None,
     facility_ids: Annotated[list[str] | None, Query(description="추정 정산액 대상(반복). 생략 = 전체")] = None,
 ) -> dict[str, Any]:
     if catalog is None:
