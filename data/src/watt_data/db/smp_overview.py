@@ -8,7 +8,9 @@
   - 둘 다 생략 = 최근 완료월(공개 상한이 그달 말일이면 그달, 아니면 전달). 그 달이 자료 시작일 전에 끝나 끝난 달이
     없으면 공개 상한이 든 달 1일 ~ 공개 상한.
   - 끝만 주면 시작 = 그 달 1일, 시작만 주면 끝 = 공개 상한.
-  끝이 공개 상한 뒤이거나 시작이 끝보다 늦으면 `SmpOverviewRequestError`(422). 공개된 적 없는 설비 ID도 422.
+  `SmpOverviewRequestError`(422): 시작·끝이 공개 상한 뒤이거나 시작이 제공 데이터 시작(2023-11-01, `SUPPORTED_START`)
+  전이면 `out_of_range`(be 질문 API와 같은 규칙), 시작이 끝보다 늦으면 `bad_period`, 공개된 적 없는 설비면 `unknown_facility`.
+- 전년 같은 기간은 1년 전 같은 날부터. 끝날이 그달 말일이면 전년 그달 말일까지(윤년 2/29 포함).
 - 기준일·일별·시간별·정산을 **SQL 문 하나**로 읽어 리플레이가 도중에 진행돼도 섞이지 않는다.
 - `smp_kind`(영문 키, 화면 명세의 SMP 종류) → 03 열. 요약·일별·월별·상하위·전년 비교는 고른 열을 쓰고,
   정산시간별 평균은 시간별 `SMP` 열이라 종류와 관계없다.
@@ -54,7 +56,13 @@ _TABLES = {
     "replay": ("replay.v_smp_daily", "replay.v_smp_hourly", "replay.v_generation_daily"),
     "normal": ("provided.smp_daily", "provided.smp_hourly", "provided.generation_daily"),
 }
-_PREV = ("(b.start_day - interval '1 year')::date", "(b.end_day - interval '1 year')::date")
+# 전년 같은 기간. 끝날이 그달 말일이면 전년 그달 말일까지(2025-02-28 → 2024-02-29, 윤년 2/29를 빠뜨리지 않는다)
+_PREV = (
+    "(b.start_day - interval '1 year')::date",
+    "CASE WHEN b.end_day + 1 = date_trunc('month', b.end_day + 1)::date"
+    " THEN (date_trunc('month', b.end_day - interval '1 year') + interval '1 month')::date - 1"
+    " ELSE (b.end_day - interval '1 year')::date END",
+)
 
 
 class SmpOverviewRequestError(ValueError):
@@ -135,11 +143,17 @@ def _settlement(row: tuple, facilities: list[str] | None) -> dict:
     }
 
 
-def _check(row: tuple, facilities: list[str] | None) -> None:
+def _check(row: tuple, facilities: list[str] | None, floor: date) -> None:
+    """범위 밖(공개 상한 뒤·자료 시작 전)을 먼저 거르고, 그다음 시작 > 끝. be 질문 API(_check_period)와 같은 규칙."""
     public_until, start_day, end_day = row[3], row[4], row[5]
-    if end_day > public_until:
+    late = max(start_day, end_day)
+    if late > public_until:
         raise SmpOverviewRequestError(
-            "out_of_range", f"공개 상한 {public_until.isoformat()} 뒤 날짜: {end_day.isoformat()}"
+            "out_of_range", f"공개 상한 {public_until.isoformat()} 뒤 날짜: {late.isoformat()}"
+        )
+    if start_day < floor:
+        raise SmpOverviewRequestError(
+            "out_of_range", f"제공 데이터 시작 {floor.isoformat()} 전 날짜: {start_day.isoformat()}"
         )
     if start_day > end_day:
         raise SmpOverviewRequestError("bad_period", f"시작 {start_day.isoformat()}이 끝 {end_day.isoformat()}보다 늦음")
@@ -169,7 +183,7 @@ def get_smp_overview(
     if smp_kind not in KINDS:
         raise ValueError(f"smp_kind는 {'|'.join(KINDS)}: {smp_kind!r}")
     # 공개 상한은 채점 경로와 같은 상수. watt_data.query는 무거워 함수 안에서 불러온다(home_summary와 같은 이유)
-    from watt_data.query.selection import SUPPORTED_END
+    from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
     start = date.fromisoformat(start) if isinstance(start, str) else start
     end = date.fromisoformat(end) if isinstance(end, str) else end
@@ -181,7 +195,7 @@ def get_smp_overview(
         row = cur.fetchone()
     if row is None:
         raise ReplayNotInitializedError("리플레이가 초기화되지 않음(replay.v_clock 없음)")
-    _check(row, facilities)
+    _check(row, facilities, SUPPORTED_START)
     generation, load, as_of_date, public_until, start_day, end_day, prev_start, prev_end = row[:8]
     current, previous = _days(row[8], row[9]), _days(row[10], row[11])
     return {
