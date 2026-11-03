@@ -1,7 +1,7 @@
 import { BarChart3, FileText } from "lucide-react";
 import { useState } from "react";
 
-import { figureFacilities, figurePeriods, highlightParts, resultView, sourceLabel } from "../lib/answerParts.js";
+import { figureFacilities, figurePeriods, highlightParts, resultView, sourceLabel, splitAnswer } from "../lib/answerParts.js";
 import { CAVEAT_LABEL, formatFigure, formatPeriod, formatRaw } from "../lib/labels.js";
 
 // 질문과 근거 화면의 답 조각. 수치는 06 응답 값을 소수점 3자리로만 표시하고 원본은 title 로 보인다(다시 계산하지 않음).
@@ -9,12 +9,22 @@ const isEstimate = (f, caveats) => f.unit === "원" && caveats.includes("ESTIMAT
 const FigureValue = ({ f }) => <span title={`${formatRaw(f.value)} ${f.unit ?? ""}`}>{formatFigure(f.value)}<small>{f.unit}</small></span>;
 const facilityText = (ids) => (ids.length <= 3 ? ids.join(", ") : `${ids.slice(0, 3).join(", ")} 외 ${ids.length - 3}기`);
 
-// 답 문장: figures 값과 글자가 같은 숫자만 파랗게
+// 답 문장: 결과 문장은 크게, 산식·조건·한계 절은 아래 "라벨 | 내용" 줄로(splitAnswer). figures 값과 글자가 같은 숫자만 강조
+// 설비 ID(BR-PV04)가 "-" 에서 줄이 갈리지 않게 묶는다
+const keepIds = (t) => t.split(/([A-Z]{2}-PV\d{2})/).map((x, i) => (i % 2 ? <span key={i} className="qa-id">{x}</span> : x));
+
 export function AnswerText({ text, figures }) {
+  const { main, items } = splitAnswer(text);
+  const hl = (t) => highlightParts(t, figures).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{keepIds(p.text)}</span>));
   return (
-    <p className="qa-answer__text">
-      {highlightParts(text, figures).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
-    </p>
+    <div className="qa-answer__body">
+      {main && <p className="qa-answer__text">{hl(main)}</p>}
+      {items.length > 0 && (
+        <dl className="qa-answer__basis">
+          {items.map((it, i) => <div key={i}><dt>{it.label ?? ""}</dt><dd>{hl(it.body)}</dd></div>)}
+        </dl>
+      )}
+    </div>
   );
 }
 

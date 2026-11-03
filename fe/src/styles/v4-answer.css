@@ -25,8 +25,16 @@
 .qa-chip { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--v4-line); border-radius: 15px; background: var(--v4-surface-sub); font-size: 13px; color: var(--v4-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qa-question { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.5; color: var(--v4-ink); overflow-wrap: anywhere; }
 .qa-divider { margin: 6px 0; border: 0; border-top: 1px solid var(--v4-line); }
-.qa-answer__text { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.65; color: var(--v4-ink); overflow-wrap: anywhere; }
-.qa-answer__text b { color: var(--v4-primary); font-weight: 700; }
+.qa-answer__body { display: grid; gap: 14px; }
+.qa-answer__text { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.7; color: var(--v4-ink); overflow-wrap: anywhere; }
+.qa-answer__text b { color: var(--v4-primary-ink); font-weight: 700; }
+/* 산식·적용 조건 · 포함 설비 · 데이터 한계 줄: 근거와 한계 표와 같은 "라벨 | 내용" 모양 */
+.qa-answer__basis { margin: 0; padding: 12px 16px; display: grid; gap: 6px; border-radius: var(--v4-r-sm); background: var(--v4-surface-sub); font-size: 14px; line-height: 1.6; color: var(--v4-ink-2); }
+.qa-answer__basis > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
+.qa-answer__basis dt { font-size: 13px; font-weight: 700; color: var(--v4-ink-3); }
+.qa-answer__basis dd { margin: 0; overflow-wrap: anywhere; }
+.qa-answer__basis dd b { color: var(--v4-ink); font-weight: 600; }
+.qa-id { white-space: nowrap; }
 .qa-answer__note { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--v4-ink-2); line-height: 1.6; }
 .qa-answer__waitrow { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px 0; } /* 답 자리 가운데 */
 .qa-answer__waitrow .v4-solar--inline { margin: 0; padding: 0; flex: none; }
@@ -90,5 +98,6 @@
   .qa-card { padding: 20px 18px; }
   .qa-chips { margin-left: 0; width: 100%; }
   .qa-question { font-size: 18px; }
-  .qa-answer__text { font-size: 17px; }
+  .qa-answer__text { font-size: 16px; }
+  .qa-answer__basis > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
