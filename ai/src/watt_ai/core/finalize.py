@@ -77,3 +77,12 @@ def validate(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: F
     if not checks["caveats_applied"]:
         rules = tuple(checks["rule_errors"])
         raise AnswerInvalid("caveats_invalid", "; ".join(rules), rules)
+
+
+def passes(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: Frames) -> bool:
+    """`validate`를 넘는지만 본다(서술기 문장 채택 판단용)."""
+    try:
+        validate(answer, plan, judgement, frames)
+    except AnswerInvalid:
+        return False
+    return True

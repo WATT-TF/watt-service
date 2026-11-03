@@ -1,0 +1,139 @@
+"""LLM 서술(`core.composer`)과 흐름 연결. 가짜 클라이언트·합성 CSV만 쓴다."""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+from watt_ai.core.composer import LLMComposer, apply_narration, narrate
+from watt_ai.core.config import LLMSettings
+from watt_ai.core.llm import LLMError, ToolCallReply
+from watt_ai.core.pipeline import run
+from watt_ai.core.planning import Plan, PlannedCall
+from watt_ai.core.service import composer_for
+from watt_contracts import schema_errors
+
+
+def _fakes():
+    path = Path(__file__).with_name("assembly_fakes.py")
+    spec = importlib.util.spec_from_file_location("assembly_fakes", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("assembly_fakes", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+fx = _fakes()
+DAYS = [f"2025-01-{d:02d}" for d in range(1, 32)]
+
+
+class FakeClient:
+    """받은 초안의 자리표시자를 `rewrite`로 다시 쓴다. 받은 메시지를 기록한다."""
+
+    def __init__(self, rewrite, model: str = "writer") -> None:
+        self.rewrite, self._model, self.messages = rewrite, model, []
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    def complete(self, messages, tools, *, timeout_s=None):
+        self.messages.append(messages)
+        if isinstance(self.rewrite, Exception):
+            raise self.rewrite
+        draft = messages[-1]["content"].split("요약 초안: ", 1)[1]
+        return ToolCallReply((), "none", self._model, 0.0, self.rewrite(draft))
+
+
+class OnePlan:
+    def plan(self, question, feedback=()):
+        call = PlannedCall(
+            "get_generation", {"start_date": "2025-01", "end_date": "2025-01", "facility_ids": ["BR-PV01"]}
+        )
+        return Plan((call,), "llm", "planner", "plan_v2")
+
+
+@pytest.fixture
+def frames(tmp_path):
+    return fx.synthetic_frames(tmp_path, DAYS)
+
+
+def _answer(summary: str) -> dict:
+    return {
+        "question": "합성 질문",
+        "status": "answered",
+        "answer_summary": summary,
+        "meta": {"model": "planner", "prompt_version": "plan_v2"},
+    }
+
+
+def test_narrate_uses_rewritten_text_when_accepted():
+    composer = LLMComposer.from_client(FakeClient(lambda d: "정리하면 " + d))
+    narration = narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: True)
+    assert (narration.summary, narration.outcome) == ("정리하면 합계 1,234 kWh입니다.", "llm")
+
+
+@pytest.mark.parametrize(
+    ("rewrite", "outcome"),
+    [
+        (lambda d: "합계 약 1,200 kWh입니다.", "template:stray_digit"),
+        (lambda d: "합계를 확인했습니다.", "template:dropped_placeholder"),
+        (LLMError("timeout", "느림"), "template:timeout"),
+    ],
+)
+def test_narrate_falls_back_to_template(rewrite, outcome):
+    composer = LLMComposer.from_client(FakeClient(rewrite))
+    narration = narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: True)
+    assert (narration.summary, narration.outcome, narration.model) == ("합계 1,234 kWh입니다.", outcome, None)
+
+
+def test_narrate_falls_back_when_validation_rejects():
+    composer = LLMComposer.from_client(FakeClient(lambda d: d))
+    assert narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: False).outcome == "template:rejected"
+
+
+def test_composer_sees_no_digits_but_placeholders():
+    client = FakeClient(lambda d: d)
+    narrate(_answer("2025년 1월 BR-PV01 합계 1,234 kWh입니다."), LLMComposer.from_client(client), lambda a: True)
+    draft = client.messages[0][-1]["content"].split("요약 초안: ", 1)[1]
+    assert not re.search(r"\d", re.sub(r"\[\[\d+\]\]", "", draft))
+    assert "1,234" not in draft and "BR-PV01" not in draft and "[[4]]" in draft
+
+
+def test_apply_narration_records_composer_model_and_prompt():
+    answer = _answer("x")
+    narration = narrate(answer, LLMComposer.from_client(FakeClient(lambda d: d)), lambda a: True)
+    assert apply_narration(answer, narration) == "llm"
+    assert answer["meta"] == {"model": "planner+writer", "prompt_version": "plan_v2+compose_v0"}
+
+
+def test_pipeline_answer_with_composer_passes_schema_and_trace(frames):
+    composer = LLMComposer.from_client(FakeClient(lambda d: "요청하신 결과입니다. " + d))
+    result = run("Q1", "합성 질문", OnePlan(), frames, composer=composer)
+    answer = result.answer
+    assert result.trace.narration == "llm" and answer["answer_summary"].startswith("요청하신 결과입니다. ")
+    assert schema_errors(answer) == [] and answer["validation"]["figures_traceable"]
+    assert answer["meta"]["prompt_version"] == "plan_v2+compose_v0"
+
+
+def test_pipeline_keeps_template_when_composer_fails(frames):
+    template = run("Q1", "합성 질문", OnePlan(), frames).answer["answer_summary"]
+    composer = LLMComposer.from_client(FakeClient(lambda d: "발전량은 99 kWh입니다."))
+    result = run("Q1", "합성 질문", OnePlan(), frames, composer=composer)
+    assert result.trace.narration == "template:stray_digit"
+    assert result.answer["answer_summary"] == template and result.answer["meta"]["prompt_version"] == "plan_v2"
+
+
+def _settings(composer: str) -> LLMSettings:
+    return LLMSettings("http://llm", "base", "", 0.0, 60.0, {"tool": "", "composer": composer, "verifier": ""})
+
+
+def test_composer_only_when_composer_model_is_set():
+    assert composer_for(_settings("")) is None
+    composer = composer_for(_settings("writer"))
+    assert composer is not None and composer.model == "writer"

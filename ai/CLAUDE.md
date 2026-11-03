@@ -50,6 +50,8 @@ watt_ai/core/
 ├─ summary.py        템플릿 3문장 요약(status별 문장 구성)
 ├─ summary_basis.py  요약의 계산 기준 절(산식·누락/포함 설비·조건·관측 기준·도구 안내)
 ├─ summary_format.py 요약 표시 형식(단위별 자릿수·쉼표·기간 표기)
+├─ composer.py       LLM 서술(P2-A02 실험, `LLM_COMPOSER_MODEL` 지정 시만): 숫자 가린 템플릿 요약을 다시 쓰고, 검증 실패면 템플릿
+├─ narration.py      서술 숫자 가림·복원(`[[n]]` 자리표시자, 자리표시자 밖 숫자 → 버림). 순수 함수
 ├─ refusal_text.py   거부 사유·대안 문장(제공 데이터 메타정보에서만)
 ├─ answers.py        06 검증 진입점(스키마·수치 추적·caveat 일관성 묶음)
 ├─ trace.py          요약 숫자 추적(계산 수치 반올림 일치·기간/설비는 요청 인자·evidence·데이터 기간)

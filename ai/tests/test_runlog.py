@@ -12,6 +12,7 @@ NOW = datetime(2026, 1, 2, 3, 4, 5, 678000, tzinfo=UTC)
 FIELDS = {
     "follow_ups",
     "follow_up_failed",
+    "narration",
     "log_version",
     "ts",
     "query_id",

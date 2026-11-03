@@ -18,6 +18,7 @@
 - 최종 계획을 실행한 설비가 질문의 "N기" 설비를 다 덮지 못하면 일부 설비 합계를 답으로 내지 않고 차단한다(`scope_gap`).
 - 조립한 답이 검증(06 스키마·source_ref·요약 숫자 추적·caveat 일관성)을 못 넘으면 재계획 없이 차단한다.
 - 인자 검증(`check`)은 재계획 기회가 남은 LLM 계획에만 적용한다. 지적된 호출은 실행하지 않고 재계획에 넘긴다.
+- 서술기(`composer`)가 있으면 템플릿 요약을 LLM이 다시 쓴다. 다시 쓴 답이 검증을 못 넘으면 템플릿으로 둔다(차단하지 않는다).
 - `validation`은 실측이다. `meta.retry_count`는 06 출력 스키마 재시도 수라 0이고, 계획 재시도 수는 `PipelineRun`에 남긴다(L4).
 파일·로그 입출력은 하지 않는다(`cli`·`runlog` 몫). 실패에도 시도 기록을 `PipelineError.trace`로 넘긴다.
 """
@@ -37,8 +38,9 @@ from watt_data.query.judgement import FACILITIES, CallRecord, Judgement, judge
 
 from .attempts import Attempt, Trace
 from .block_reason import DROPPED_REQUEST, SCOPE_INCOMPLETE
+from .composer import Composer, apply_narration, narrate
 from .execution import ExecutedCall, Runner, execute, feedback
-from .finalize import AnswerInvalid, build, validate
+from .finalize import AnswerInvalid, build, passes, validate
 from .followup import FollowUp, MissingMetrics, RuleFollow, follow_up
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
@@ -103,6 +105,7 @@ def run(
     missing: MissingMetrics | None = None,
     rule_follow: RuleFollow | None = None,
     repair: PlanFix | None = None,
+    composer: Composer | None = None,
     clock: Callable[[], float] = time.perf_counter,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> PipelineRun:
@@ -134,6 +137,9 @@ def run(
         )
     clauses = (TIE_NOTE,) if step.tie else ()
     answer = build(query_id, question, final.plan, final.executed, judgement, frames, generated_at, clauses)
+    if composer is not None:
+        narration = narrate(answer, composer, lambda a: passes(a, final.plan, judgement, frames))
+        trace = replace(trace, narration=apply_narration(answer, narration))
     answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
     try:
         validate(answer, final.plan, judgement, frames)
