@@ -11,7 +11,7 @@
     8 no_calls               실패한 호출 없이 계획이 빔
 
 LLM 설정(`LLM_BASE_URL`·`LLM_MODEL`)이 비면 주 계획기는 접속 실패(`connection`)로 끝나고 예비 경로로 간다.
-요약 서술 LLM은 `LLM_COMPOSER_MODEL`을 지정했을 때만 쓴다(서술 비교 실험). 비면 템플릿 요약이다.
+요약 서술 LLM은 `LLM_COMPOSER_MODEL`을 지정했을 때만 쓴다(확장용 구성). 비면 템플릿 요약이다(채점용 구성).
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def llm_planner(frames: Frames, settings: LLMSettings) -> Planner:
 
 
 def composer_for(settings: LLMSettings) -> Composer | None:
-    """`LLM_COMPOSER_MODEL`이 비면 None(템플릿). 기본 모델로 대신하지 않는다 — 평가자 4변수만으로는 템플릿이다."""
+    """`LLM_COMPOSER_MODEL`이 비면 None(템플릿). 기본 모델로 대신하지 않는다 — 채점용 구성은 템플릿(DEC-20261103-02)."""
     if not (settings.enabled and settings.role_models.get("composer")):
         return None
     return LLMComposer.from_client(OpenAIChatClient(settings, role="composer"))

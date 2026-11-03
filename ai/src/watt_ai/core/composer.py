@@ -1,6 +1,7 @@
 """LLM 서술: 템플릿 요약을 LLM이 다시 쓰고, 숫자 가림·검증을 통과할 때만 그 문장을 쓴다.
 
-`LLM_COMPOSER_MODEL`을 지정했을 때만 켠다(`service.composer_for`). 평가자가 `LLM_*` 4개만 넘기면 템플릿 그대로다.
+`LLM_COMPOSER_MODEL`을 지정했을 때만 켠다(`service.composer_for`). 채점용 구성은 비워 두어 템플릿이고,
+확장용 구성이 서술을 켠다(DEC-20261103-02).
 LLM에는 요청 결과 문장(`SummaryParts.head`)을 숫자를 가려(`narration.mask`) 넘긴다. 계산 기준·결론·데이터 한계
 (`tail`)는 넘기지 않고 그대로 붙인다. figures·caveat는 바꾸지 않는다. 다음이면 템플릿을 쓴다.
 
