@@ -54,7 +54,7 @@ export default function SmpOverview() {
           </div>
         </div>
         {res.status === "loading" && <p className="w-loading">불러오는 중…</p>}
-        {res.status === "error" && <ErrorNote error={res.error} onRetry={res.reload} />}
+        {res.status === "error" && <ErrorNote error={res.error} publicUntil={basis.publicUntil} onRetry={res.reload} />}
         {d?.status === "no_data" && <p className="w-empty">{periodLabel(period)}에는 SMP 자료가 없어요.</p>}
         {d?.summary && <Kpis d={d} />}
       </section>
@@ -165,11 +165,21 @@ function Settlement({ s }) {
   );
 }
 
-function ErrorNote({ error, onRetry }) {
-  const text = error?.code === "not_implemented" ? "SMP 현황 API 준비 중이에요." : error?.status === 422 ? error.message : "SMP 현황을 불러오지 못했어요.";
+// 422 는 조건 문제라 다시 불러와도 같다: 코드별 안내만 보이고 다시 불러오기는 두지 않는다.
+function errorText(error, publicUntil) {
+  if (error?.code === "not_implemented") return "SMP 현황 API 준비 중이에요.";
+  if (error?.code === "out_of_range") return `조회할 수 있는 기간은 ${DATA_MIN} ~ ${publicUntil}이에요. 기간을 다시 골라 주세요.`;
+  if (error?.code === "bad_period") return "시작일이 종료일보다 늦어요. 기간을 다시 골라 주세요.";
+  if (error?.code === "unknown_facility") return "공개 자료에 없는 설비가 들어 있어요.";
+  if (error?.status === 422) return "조회 조건을 확인해 주세요.";
+  return "SMP 현황을 불러오지 못했어요.";
+}
+
+function ErrorNote({ error, publicUntil, onRetry }) {
+  const retry = error?.code !== "not_implemented" && error?.status !== 422;
   return (
     <p className="w-info w-info--warn" role="alert">
-      <Info size={16} aria-hidden="true" /> {text} {error?.code !== "not_implemented" && <button type="button" className="h-link" onClick={onRetry}>다시 불러오기</button>}
+      <Info size={16} aria-hidden="true" /> {errorText(error, publicUntil)} {retry && <button type="button" className="h-link" onClick={onRetry}>다시 불러오기</button>}
     </p>
   );
 }
