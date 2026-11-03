@@ -12,7 +12,7 @@ export default function AuthShell({ children }) {
           <img src={wordmark} alt="WATT" height="19" />
           <span className="v4-top__ver">V1</span>
           <span className="v4-vdiv" aria-hidden="true" />
-          <span className="v4-top__service">보령 태양광 근거형 질의응답</span>
+          <span className="v4-top__service">보령 태양광 근거형 질의응답 Agent</span>
         </span>
       </header>
 
