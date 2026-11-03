@@ -3483,6 +3483,7 @@
             "title": "Change Pct"
           },
           "end": {
+            "description": "전년 같은 기간 끝(조회 끝날이 그달 말일이면 전년 그달 말일, 윤년 2/29 포함)",
             "title": "End",
             "type": "string"
           },
@@ -3514,7 +3515,7 @@
             "title": "Reason"
           },
           "start": {
-            "description": "전년 같은 기간 시작",
+            "description": "전년 같은 기간 시작(1년 전 같은 날)",
             "title": "Start",
             "type": "string"
           },
@@ -6254,7 +6255,7 @@
             }
           },
           {
-            "description": "YYYY-MM-DD. 생략 = 끝날이 든 달 1일",
+            "description": "YYYY-MM-DD, 제공 데이터 시작(2023-11-01) 이후. 생략 = 끝날이 든 달 1일",
             "in": "query",
             "name": "start",
             "required": false,
@@ -6268,7 +6269,7 @@
                   "type": "null"
                 }
               ],
-              "description": "YYYY-MM-DD. 생략 = 끝날이 든 달 1일",
+              "description": "YYYY-MM-DD, 제공 데이터 시작(2023-11-01) 이후. 생략 = 끝날이 든 달 1일",
               "title": "Start"
             }
           },

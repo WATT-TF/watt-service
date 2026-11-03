@@ -49,8 +49,8 @@ class SmpSummary(BaseModel):
 class SmpYoy(BaseModel):
     status: Literal["ok", "no_data"]
     reason: str | None = Field(description="no_data 사유: no_prev | no_current | prev_incomplete(전년 기간에 빈 날)")
-    start: str = Field(description="전년 같은 기간 시작")
-    end: str
+    start: str = Field(description="전년 같은 기간 시작(1년 전 같은 날)")
+    end: str = Field(description="전년 같은 기간 끝(조회 끝날이 그달 말일이면 전년 그달 말일, 윤년 2/29 포함)")
     observed_days: int
     mean: float | None
     change_pct: float | None = Field(description="(기간 평균 − 전년 평균) / 전년 평균 × 100")
@@ -129,7 +129,9 @@ def smp_overview(
     clock: Annotated[basis.Clock, Depends(get_clock)],
     _user: Annotated[User, Depends(get_current_user)],
     smp_kind: Annotated[SmpKind, Query(description="요약·추이에 쓸 SMP 종류")] = "weekday_avg",
-    start: Annotated[date | None, Query(description="YYYY-MM-DD. 생략 = 끝날이 든 달 1일")] = None,
+    start: Annotated[
+        date | None, Query(description="YYYY-MM-DD, 제공 데이터 시작(2023-11-01) 이후. 생략 = 끝날이 든 달 1일")
+    ] = None,
     end: Annotated[date | None, Query(description="YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월")] = None,
     facility_ids: Annotated[list[str] | None, Query(description="추정 정산액 대상(반복). 생략 = 전체")] = None,
 ) -> dict[str, Any]:
