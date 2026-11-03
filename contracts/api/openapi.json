@@ -5383,7 +5383,8 @@
               "default": "pdf",
               "enum": [
                 "html",
-                "pdf"
+                "pdf",
+                "hwpx"
               ],
               "title": "Format",
               "type": "string"
@@ -5393,10 +5394,11 @@
         "responses": {
           "200": {
             "content": {
+              "application/hwp+zip": {},
               "application/pdf": {},
               "text/html": {}
             },
-            "description": "HTML 또는 PDF"
+            "description": "HTML·PDF·한글(HWPX, 월간만)"
           },
           "401": {
             "content": {
@@ -5459,7 +5461,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf 는 내려받는다",
+        "summary": "보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf·hwpx 는 내려받는다. hwpx 는 월간만(주간 501)",
         "tags": [
           "reports"
         ]
