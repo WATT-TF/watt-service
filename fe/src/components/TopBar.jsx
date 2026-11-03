@@ -8,12 +8,13 @@ import { useAuth } from "../lib/auth.js";
 import { useDismiss } from "../lib/hooks.js";
 
 // COM_01 공용 상단바(MAIN v4 light): 워드마크·서비스명 + 메뉴 + [발전 표시(장식 애니메이션) | 자료 상태] 한 칸 + 소속·이름 + 로그아웃.
-// 메뉴는 화면이 있는 것만 둔다(시안의 발전소 현황·SMP 현황은 화면이 없어 뺐다).
+// 메뉴는 화면이 있는 것만 둔다(시안의 발전소 현황은 화면이 없어 뺐다).
 // 운영보고서는 확정 홈 메뉴에 없어서 보관함 아래 하위 메뉴로 둔다(보관함 화면의 탭과 같다).
 // 알림함 미확인 개수 배지는 미확인 개수를 주는 API 가 없어 표시하지 않는다(전체 알림 수를 대신 쓰지 않는다).
 const MENU = [
   { to: "/", label: "질문하기", match: (p) => p === "/" || p.startsWith("/questions") },
   { to: "/alarms", label: "알림함", match: (p) => p.startsWith("/alarms") },
+  { to: "/smp", label: "SMP 현황", match: (p) => p.startsWith("/smp") },
   { to: "/docs", label: "보관함", match: (p) => p.startsWith("/docs") || p.startsWith("/reports"), children: DOCS_TABS },
   { to: "/logs", label: "검증로그", match: (p) => p.startsWith("/logs") },
 ];

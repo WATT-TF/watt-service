@@ -12,7 +12,8 @@
 - 기준일·알림 출처는 지금 시계(basis.Clock)를 따른다. 리플레이면 mode="replay"·as_of=가상 기준일(공개 상한 = 기준일 − 1),
   알림은 리플레이 뷰. 비상 경로(off)면 mode="normal", 알림은 서비스 적재.
 
-출력(export)은 저장된 본문을 그대로 그린다(report_export). 출력마다 새 attempt_id 로 exported | failed(export_html·export_pdf).
+출력(export)은 저장된 본문을 그대로 그린다(HTML·PDF = report_export, 한글 HWPX = report_hwpx 월간 개조식 보고서).
+출력마다 새 attempt_id 로 exported | failed(export_html·export_pdf·export_hwpx).
 저장된 본문은 출력이 실패해도 그대로 둔다.
 """
 
@@ -28,11 +29,12 @@ from uuid import UUID, uuid4
 from watt_contracts import report_body_errors
 from watt_data.report import ReportCheckFailed, ReportRequestError, build_report_body
 
-from . import report_export
+from . import report_export, report_hwpx
 from .basis import Clock
 from .doc_builders import report_document
 from .documents import StoredDocument
 from .report_alerts import ReportAlertSource
+from .report_hwpx_fields import Author
 from .report_store import ReportEvent, ReportStore
 from .users import User
 
@@ -76,7 +78,7 @@ class ExportFile:
 
 
 BuildBody = Callable[..., dict]
-EXPORT_FORMATS = ("html", "pdf")
+EXPORT_FORMATS = ("html", "pdf", "hwpx")
 
 
 def _with_duplicate_check(body: Mapping[str, Any], auto: bool) -> dict[str, Any]:
@@ -93,12 +95,13 @@ class ReportService:
         build: BuildBody = build_report_body,
         render_html: Callable[[Mapping[str, Any]], str] = report_export.render_html,
         render_pdf: Callable[[str], bytes] = report_export.render_pdf,
+        render_hwpx: Callable[[Mapping[str, Any], Author], bytes] = report_hwpx.render_hwpx,
     ) -> None:
         self._store, self._alerts, self._build = store, alerts, build
-        self._render_html, self._render_pdf = render_html, render_pdf
+        self._render_html, self._render_pdf, self._render_hwpx = render_html, render_pdf, render_hwpx
 
     def export(self, doc: StoredDocument, fmt: str, user: User, *, preview: bool = False) -> ExportFile:
-        """저장된 보고서 1건 → HTML 또는 PDF. 형식은 라우터가 html·pdf 로 거른다.
+        """저장된 보고서 1건 → HTML·PDF·HWPX. 형식은 라우터가 EXPORT_FORMATS 로 거른다. HWPX 담당자·부서 = 문서 작성자.
 
         preview(화면 미리 보기)는 exported 를 남기지 않는다. 실패는 남기되 detail.preview 로 출력 실패와 구별한다.
         """
@@ -106,22 +109,28 @@ class ReportService:
         period = (body.get("period") or {}).get("start")
         base = ReportEvent(uuid4(), "exported", "export", doc.report_kind, date.fromisoformat(period) if period else None,
                            (doc.source or {}).get("report_key"), doc.id, user.id)  # fmt: skip
-        stage = "export_html"
+        hwpx = fmt == "hwpx"
+        stage = "export_hwpx" if hwpx else "export_html"
+        version = report_hwpx.TEMPLATE_VERSION if hwpx else report_export.TEMPLATE_VERSION
         try:
-            html = self._render_html(body)
-            content, media = html.encode("utf-8"), "text/html; charset=utf-8"
+            if hwpx:
+                content = self._render_hwpx(body, Author(doc.author_name, doc.author_team))
+                media = report_hwpx.MEDIA_TYPE
+            else:
+                html = self._render_html(body)
+                content, media = html.encode("utf-8"), "text/html; charset=utf-8"
             if fmt == "pdf":
                 stage = "export_pdf"
                 content, media = self._render_pdf(html), "application/pdf"
         except report_export.UnsupportedReport as exc:
-            raise ReportFailure(501, "not_implemented", f"{exc} 보고서 출력은 아직 없습니다") from exc
+            raise ReportFailure(501, "not_implemented", f"{exc} 보고서의 {fmt.upper()} 출력은 아직 없습니다") from exc
         except Exception as exc:
             log.exception("보고서 출력 실패 document=%s format=%s", doc.id, fmt)
             self._event(replace(base, event="failed", stage=stage, error_code="export_failed", message=type(exc).__name__,
                                 detail={"format": fmt, "preview": True} if preview else {"format": fmt}))  # fmt: skip
             raise ReportFailure(500, "export_failed", "보고서를 출력하지 못했습니다") from exc
         if not preview:
-            self._event(replace(base, detail={"format": fmt, "template_version": report_export.TEMPLATE_VERSION,
+            self._event(replace(base, detail={"format": fmt, "template_version": version,
                                               "bytes": len(content)}))  # fmt: skip
         return ExportFile(content, media, report_export.filename(body, fmt))
 

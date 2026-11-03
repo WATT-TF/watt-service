@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from watt_ai.core.assembly import call_figures
-from watt_ai.core.derived import derived_figures
+from watt_ai.core.derived import derived_figures, display_unit
 from watt_data.query.common import ValueRow
 
 
@@ -165,3 +165,25 @@ def test_same_request_with_a_facility_missing_on_one_side_is_not_derived(tmp_pat
     mar = call("2025-03", 5.0, ("BR-PV01", "BR-PV03"))
     assert derived_figures([jan, mar], [0, 1], frames) == []
     assert len(derived_figures([jan, feb], [0, 1], frames)) == 3  # 양쪽에서 같은 설비가 빠지면 파생한다
+
+
+def _rate(start: str, value: float) -> object:
+    args = {"start_date": start, "end_date": start, "facility_ids": ["BR-PV01"]}
+    period = _month(start)
+    row = fx.total(value, unit="%", label="기간 평균 이용률", period=period)
+    return fx.executed("get_capacity_factor", args, fx.result([row], period=period, tool="get_capacity_factor"))
+
+
+def test_percent_difference_is_named_percent_point_but_keeps_unit(frames):
+    # 결정 2 보완: %인 값끼리 뺀 값은 뜻이 %p다. 06 enum에 %p가 없어 unit은 %, 이름과 요약에 %p
+    figures = derived_figures([_rate("2025-01", 12.5), _rate("2025-02", 15.0)], [0, 1], frames)
+    diff, *ratios = figures
+    assert (diff.unit, diff.value) == ("%", pytest.approx(2.5))
+    assert diff.name == f"기간 평균 이용률 절대차(%p, {FEB} > {JAN})"
+    assert display_unit(diff.to_dict()) == "%p"
+    assert all(r.unit == "배" and "%p" not in r.name for r in ratios)
+
+
+def test_display_unit_keeps_other_units():
+    assert display_unit({"name": "기간 합계 절대차(a > b)", "unit": "kWh"}) == "kWh"
+    assert display_unit({"name": "기간 평균 이용률", "unit": "%"}) == "%"  # 절대차가 아닌 % 값

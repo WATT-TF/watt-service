@@ -130,15 +130,16 @@ def _report(docs: DocumentStore | None, document_id: str) -> StoredDocument:
 
 
 @router.get("/{document_id}/export", response_class=Response,
-            responses={200: {"content": {"text/html": {}, "application/pdf": {}}, "description": "HTML 또는 PDF"},
+            responses={200: {"content": {"text/html": {}, "application/pdf": {}, "application/hwp+zip": {}},
+                             "description": "HTML·PDF·한글(HWPX, 월간만)"},
                        **{code: {"model": ErrorBody} for code in (401, 404, 422, 500, 501, 503)}},
-            summary="보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf 는 내려받는다")  # fmt: skip
+            summary="보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf·hwpx 는 내려받는다. hwpx 는 월간만(주간 501)")  # fmt: skip
 def export_report(
     document_id: str,
     docs: Annotated[DocumentStore | None, Depends(get_documents)],
     service: Annotated[ReportService | None, Depends(get_report_service)],
     user: Annotated[User, Depends(get_current_user)],
-    fmt: Annotated[Literal["html", "pdf"], Query(alias="format")] = "pdf",
+    fmt: Annotated[Literal["html", "pdf", "hwpx"], Query(alias="format")] = "pdf",
     preview: Annotated[bool, Query(description="화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다")] = False,
 ) -> Response:
     if preview and fmt != "html":
@@ -152,7 +153,7 @@ def export_report(
         file = service.export(doc, fmt, user, preview=preview)
     except ReportFailure as exc:
         raise _failure(exc) from exc
-    disposition = "attachment" if fmt == "pdf" else "inline"
+    disposition = "inline" if fmt == "html" else "attachment"
     headers = {
         "Content-Disposition": f"{disposition}; filename=\"report.{fmt}\"; filename*=UTF-8''{quote(file.filename)}"
     }

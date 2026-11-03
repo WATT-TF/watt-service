@@ -26,8 +26,8 @@
   --rpt-neutral-text: #475569;
   /* 증감: 색을 쓰지 않고 ▲▼ + 부호로 표시(확인 요청 색과 겹치지 않게) */
   --rpt-delta: #0f172a;
-  /* 글꼴: Pretendard(OFL) 우선, 서버에 없으면 나눔고딕. be 이미지에 둘 중 하나는 설치 */
-  --rpt-font: "Pretendard", "Pretendard Variable", "NanumGothic", "Nanum Gothic", "Noto Sans KR", sans-serif;
+  /* 글꼴: Pretendard(OFL) 우선, 서버에 없으면 나눔고딕. be 이미지에는 Pretendard GOV(화면과 같은 글꼴)를 설치 */
+  --rpt-font: "Pretendard GOV", "Pretendard", "Pretendard Variable", "NanumGothic", "Nanum Gothic", "Noto Sans KR", sans-serif;
   --rpt-size-min: 9pt;          /* = 12px. 각주·축 글자 포함 이보다 작게 쓰지 않는다 */
   --rpt-size-body: 10pt;
   --rpt-size-h2: 12.5pt;

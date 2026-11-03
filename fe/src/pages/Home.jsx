@@ -1,4 +1,4 @@
-import { FileText, Search, X } from "lucide-react";
+import { FileText, Info, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 
@@ -9,7 +9,6 @@ import PeriodChip from "../components/PeriodChip.jsx";
 import PresetBar from "../components/PresetBar.jsx";
 import PresetEditor from "../components/PresetEditor.jsx";
 import SmpDrawer from "../components/SmpDrawer.jsx";
-import SolarMotion from "../components/SolarMotion.jsx";
 import UnitSelect from "../components/UnitSelect.jsx";
 import { useAuth } from "../lib/auth.js";
 import { lastCompleteMonth, minDay } from "../lib/dataDates.js";
@@ -104,7 +103,7 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
         <UnitSelect list={facilities} selected={units} onChange={(next) => onCondition({ ...condition, units: next })} />
         <PeriodChip value={period} min={DATA_MIN} max={publicUntil} onChange={(p) => onCondition({ ...condition, period: p })} />
         {hasCondition && <button type="button" className="v4-link-muted" onClick={() => onCondition(EMPTY_CONDITION)}>초기화</button>}
-        <span className="v4-cond__hint">{hasCondition ? "지정한 조건이 질문보다 우선 적용됩니다" : "지정하지 않으면 질문 문장의 조건을 사용합니다"}</span>
+        <span className="v4-cond__hint"><Info size={15} aria-hidden="true" />{hasCondition ? "지정한 조건이 질문보다 우선 적용됩니다" : "지정하지 않으면 질문 문장의 조건을 사용합니다"}</span>
       </section>
 
       <form className="v4-search" onSubmit={submit} role="search">
@@ -134,7 +133,6 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
         onRetry={summary.reload} onOpenSmp={() => setSmpOpen(true)} onAskWeather={askWeatherPeriod} />
 
       {editing && <PresetEditor initial={presets.items} onSave={save} onClose={closeEditor} />}
-      <SolarMotion />
 
       {smpOpen && smp?.status === "ok" && <SmpDrawer smp={smp} onClose={closeSmp} />}
     </div>

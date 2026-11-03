@@ -35,9 +35,11 @@ class FakeService:
         self.exports.append((doc.id, fmt, user) + (("preview",) if preview else ()))
         if self.error is not None:
             raise self.error
-        media = "application/pdf" if fmt == "pdf" else "text/html; charset=utf-8"
+        media = {"pdf": "application/pdf", "hwpx": "application/hwp+zip"}.get(fmt, "text/html; charset=utf-8")
         return ExportFile(
-            b"%PDF-" if fmt == "pdf" else "<p>합성</p>".encode(), media, f"운영보고서_주간_2025-04-14.{fmt}"
+            {"pdf": b"%PDF-", "hwpx": b"PK"}.get(fmt, "<p>합성</p>".encode()),
+            media,
+            f"운영보고서_주간_2025-04-14.{fmt}",
         )
 
     def create(self, req, user, data_basis, clock):
@@ -147,6 +149,15 @@ def test_export_pdf_is_attachment_with_korean_filename():
     assert service.exports == [(3, "pdf", ME)]
 
 
+def test_export_hwpx_is_attachment():
+    service = FakeService()
+    response = client(service).get("/api/documents/doc_3/export", params={"format": "hwpx"})
+    assert response.status_code == 200 and response.headers["content-type"] == "application/hwp+zip"
+    disposition = response.headers["content-disposition"]
+    assert disposition.startswith('attachment; filename="report.hwpx"') and ".hwpx" in disposition.rsplit("''", 1)[1]
+    assert service.exports == [(3, "hwpx", ME)]
+
+
 def test_export_html_is_inline_and_default_is_pdf():
     c = client(FakeService())
     html = c.get("/api/documents/doc_3/export", params={"format": "html"})
@@ -164,12 +175,13 @@ def test_export_preview_is_inline_html_only():
     pdf = c.get("/api/documents/doc_3/export", params={"format": "pdf", "preview": "true"})
     assert (pdf.status_code, pdf.json()["detail"]["error_code"]) == (422, "bad_request")
     assert c.get("/api/documents/doc_3/export", params={"preview": "true"}).status_code == 422  # 기본 형식은 pdf
+    assert c.get("/api/documents/doc_3/export", params={"format": "hwpx", "preview": "true"}).status_code == 422
     assert service.exports == [(3, "html", ME, "preview")]
 
 
 def test_export_errors():
     c = client(FakeService())
-    assert c.get("/api/documents/doc_3/export", params={"format": "hwpx"}).status_code == 422
+    assert c.get("/api/documents/doc_3/export", params={"format": "docx"}).status_code == 422
     scrap = c.get("/api/documents/doc_4/export")  # 문서는 있지만 출력은 보고서만
     assert (scrap.status_code, scrap.json()["detail"]["error_code"]) == (501, "not_implemented")
     assert c.get("/api/documents/doc_9/export").status_code == 404
