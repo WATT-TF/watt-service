@@ -13,7 +13,9 @@
     named_months         질문이 나열한 달을 한 호출이 두 달 이상 합쳤다 → 달마다 호출. 범위·제외·부분 기간이면 하지 않는다
     fill_named_months    같은 지표 호출 한 종류가 나열한 달 일부만 덮었다 → 빠진 달을 채운다
     fit_scope            "N기"를 생략·초과했거나, 모든 설비 ID를 나열했거나, 전체를 묻는데 일부 ID만 넣었다 → 질문 범위
+    fill_install_types   설치유형 둘 이상을 비교하는데 한 유형만 불렀다 → 빠진 유형의 같은 호출(`repair_types`)
     add_missing_metrics  질문이 말한 지표의 호출이 없다 → 같은 기간으로 더한다. 설비 범위를 읽지 못하거나 설치유형·제외를 말하면 설비 지표는 더하지 않는다
+    add_reason_weather   이유를 묻고 설비 실적·효율 두 기간을 비교한다 → 두 기간의 기상 비교 호출(`repair_reason`)
 """
 
 from __future__ import annotations
@@ -34,6 +36,8 @@ from .follow_rules import LINKED, UNSURE_SCOPE, period_call
 from .metric_cover import question_metrics, uncalled_metrics
 from .repair_months import PERIOD_TOOLS, Calls, _dedupe, _span, _with, _without, fill_named_months, named_months
 from .repair_rank import rank_condition, rank_order
+from .repair_reason import add_reason_weather
+from .repair_types import fill_install_types
 from .rules import GROUPINGS, METRICS, OPERATIONS
 from .rules_plan import GENERATION, METRIC_LABELS, OTHER_SMP_KINDS, SETTLEMENT, SMP, UTILIZATION
 
@@ -76,6 +80,7 @@ class Context:
     text: str
     scope: FacilityScope
     all_ids: frozenset[str]
+    install_types: frozenset[str] = frozenset()
 
     @property
     def facilities(self) -> list[str] | None:
@@ -208,7 +213,9 @@ RULES: tuple[Rule, ...] = (
     named_months,
     fill_named_months,
     fit_scope,
+    fill_install_types,
     add_missing_metrics,
+    add_reason_weather,
 )
 
 
@@ -218,16 +225,22 @@ class PlanRepair:
 
     aliases: FacilityAliases
     all_ids: frozenset[str]
+    install_types: frozenset[str] = frozenset()
 
     @classmethod
     def from_frames(cls, frames: Frames) -> PlanRepair:
-        return cls(build_aliases(frames.master), frozenset(f.facility_id for f in frames.facilities))
+        facilities = frames.facilities
+        return cls(
+            build_aliases(frames.master),
+            frozenset(f.facility_id for f in facilities),
+            frozenset(f.install_type for f in facilities),
+        )
 
     def __call__(self, question: str, plan: Plan) -> Plan:
         if plan.source != "llm" or not plan.calls or any(c.tool == REFUSE for c in plan.calls):
             return plan
         text = unicodedata.normalize("NFKC", question)
-        ctx = Context(text, resolve_scope(question, self.aliases), self.all_ids)
+        ctx = Context(text, resolve_scope(question, self.aliases), self.all_ids, self.install_types)
         calls = plan.calls
         for rule in RULES:
             calls = rule(ctx, calls)

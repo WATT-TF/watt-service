@@ -94,3 +94,27 @@ def test_order_follows_the_only_direction_word():
 def test_order_is_left_alone_when_unsure(text):
     calls = (rank(n=1),)
     assert rank_order(Ctx(text), calls) == calls
+
+
+def conditioned(**args):
+    return rank(**{"n": 4, "condition_metric": "일조시간", "operator": ">=", "threshold": 6, **args})
+
+
+def test_condition_ranking_order_reads_only_after_the_threshold():
+    (low,) = rank_order(Ctx("2099년 일조가 넉넉한(6시간 이상) 날인데 발전량이 처졌던, 즉 적었던 4일"), (conditioned(),))
+    assert low.args["order"] == "bottom"
+    (high,) = rank_order(Ctx("2099년 일조 6시간 이상 되는 날 중 발전량 많았던 4일"), (conditioned(order="bottom"),))
+    assert "order" not in high.args
+
+
+@pytest.mark.parametrize(
+    ("text", "call"),
+    [
+        ("2099년 일조 많은 날 중 발전량 4일", conditioned()),  # 기준값이 질문에 없다(방향 어휘는 조건 쪽)
+        ("2099년 일조 6시간 이상 되는 날 중 발전량 높은 날과 낮은 날", conditioned()),  # 기준값 뒤 두 방향
+        ("2099년 일조 6시간 이상, 발전량 적었던 4일", conditioned(threshold="6")),  # 기준값이 숫자가 아님
+        ("2099년 일조 낮은 날 6시간 이상 중 발전량 4일", conditioned()),  # 방향 어휘가 기준값 앞에만 있다
+    ],
+)
+def test_condition_ranking_order_is_left_alone_when_unsure(text, call):
+    assert rank_order(Ctx(text), (call,)) == (call,)

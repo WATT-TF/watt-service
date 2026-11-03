@@ -73,8 +73,9 @@ def summarize(
     judgement: Judgement,
     frames: Frames,
     clauses: Sequence[str] = (),
+    supporting: frozenset[str] = frozenset(),
 ) -> str:
-    """`clauses`: 흐름이 더하는 계산 기준 문구(후속 단계의 경계 동률)."""
+    """`clauses`: 흐름이 더하는 계산 기준 문구(후속 단계의 경계 동률). `supporting`: 해석 근거로만 부른 도구(넘치면 일수 다음으로 미룬다)."""
     status, figures, caveats = assembled.status, assembled.figures, assembled.caveats
     analysis = assembled.contribution
     capacity = [CAPACITY_NOTE] if analysis and analysis.capacity_changed and analysis.values else []
@@ -93,7 +94,7 @@ def summarize(
         second = conclusion or ("; ".join(basis) + "." if basis else "")
         rest = (second, _limits([*(_CAVEAT[c] for c in caveats), *capacity]))
     room = MAX_SUMMARY_CHARS - len(_join(*rest)) - 1
-    return _join(_result(figures, executed, status, room), *rest)
+    return _join(_result(figures, executed, status, room, supporting), *rest)
 
 
 def _join(*sentences: str) -> str:
@@ -111,7 +112,13 @@ def _gap_caveats(judgement: Judgement) -> list[str]:
     return [c for c in judgement.caveats if c in gaps]
 
 
-def _result(figures: Sequence[Mapping[str, Any]], executed: Sequence[ExecutedCall], status: str, room: int) -> str:
+def _result(
+    figures: Sequence[Mapping[str, Any]],
+    executed: Sequence[ExecutedCall],
+    status: str,
+    room: int,
+    supporting: frozenset[str] = frozenset(),
+) -> str:
     """`{기간} {설비} {지표} {이름} {값}`. 모든 수치에 같은 기간·설비·지표는 맨 앞에 한 번만 쓴다."""
     if not figures:
         return _NO_FIGURES[status]
@@ -132,8 +139,18 @@ def _result(figures: Sequence[Mapping[str, Any]], executed: Sequence[ExecutedCal
     text = ", ".join(parts)
     if len(prefix) + len(text) + len(_ENDING) <= room:
         return f"{prefix}{text}{_ENDING}"
-    # 다 못 쓰면 일수(계산 근거)를 먼저 수치 항목으로 미뤄 물은 값을 남긴다
-    values = [p for p, f in zip(parts, figures, strict=True) if f["unit"] != DAY_UNIT] or parts
+    # 다 못 쓰면 일수(계산 근거)와 해석 근거 값을 먼저 수치 항목으로 미뤄 물은 값을 남긴다
+    tools = _call_tools(executed)
+    kept = [
+        (p, f)
+        for p, f in zip(parts, figures, strict=True)
+        if f["unit"] != DAY_UNIT and tools[f["source_ref"]] not in supporting
+    ] or list(zip(parts, figures, strict=True))
+    # 그래도 넘치면 설비 내역 줄(이름이 설비 ID인 줄)을 미루고 나머지를 남긴다. 나머지가 없으면 그대로 둔다
+    totals = [p for p, f in kept if not f.get("facility_id") or f["name"] != f["facility_id"]]
+    values = [p for p, _ in kept]
+    if totals and len(prefix) + len(", ".join(values)) + len(_ENDING) > room:
+        values = totals
     return f"{prefix}{', '.join(_ends_within(values, room - len(prefix) - len(_MORE_FIGURES)))}{_MORE_FIGURES}"
 
 
@@ -163,6 +180,11 @@ def _call_metrics(executed: Sequence[ExecutedCall]) -> list[str]:
             names = item.result.usage.metrics
             metrics += [names[0] if names else ""] * len(item.result.evidence)  # 조건 호출은 대상 지표가 앞이다
     return metrics
+
+
+def _call_tools(executed: Sequence[ExecutedCall]) -> list[str]:
+    """evidence 줄마다 그 줄을 낸 호출의 도구(`_call_metrics`와 같은 순서)."""
+    return [item.call.tool for item in executed if isinstance(item.result, ToolResult) for _ in item.result.evidence]
 
 
 def _scope(figure: Mapping[str, Any], metrics: Sequence[str]) -> tuple[str, str, str]:

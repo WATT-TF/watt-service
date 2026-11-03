@@ -226,3 +226,28 @@ def test_unit_with_digit_is_not_a_number():
 def test_wrong_value_with_digit_unit_is_caught():
     answer = {"answer_summary": "합계 3 MJ/m2입니다.", "figures": [figure(value=1.5, unit="MJ/m2")], "evidence": []}
     assert untraced_numbers(answer) == ["3"]
+
+
+def _overflowing(supporting):
+    """넘치는 요약: 기간 전체 값 1개 + 설비 내역 줄 + 해석 근거(기상) 줄."""
+    gen_call = ExecutedCall(PlannedCall("get_generation", {}), fx.result([], used=("BR-PV01",)))
+    wx_call = ExecutedCall(
+        PlannedCall("get_weather", {}), fx.result([], used=(), facility_tool=False, tool="get_weather")
+    )
+    rows = [figure("기간 합계", 9876.5, facility=None)]
+    rows += [figure(f"XQ-{i:02d}", 100.0 + i, facility=f"XQ-{i:02d}") for i in range(40)]
+    rows += [{**figure("평균", 21.5, "°C", facility=None), "source_ref": 1}]
+    judged = Judgement("answered", (), (), 0)
+    return summarize(Assembled("answered", tuple(rows), (), ()), (gen_call, wx_call), judged, None, (), supporting)
+
+
+def test_overflow_defers_breakdown_rows_and_supporting_values():
+    text = _overflowing(frozenset({"get_weather"}))
+    assert len(text) <= MAX_SUMMARY_CHARS
+    assert "9,876.5 kWh" in text
+    assert "XQ-" not in text and "21.5" not in text
+    assert "나머지는 수치 항목에 있습니다" in text
+
+
+def test_overflow_keeps_weather_values_when_they_are_not_supporting():
+    assert "21.5°C" in _overflowing(frozenset())

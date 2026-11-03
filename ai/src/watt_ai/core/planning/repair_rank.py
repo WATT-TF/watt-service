@@ -2,8 +2,9 @@
 
 rank_condition  "<조건 지표> <숫자><단위> 이상·이하·초과·미만…인 날 중 <지표> 상위·하위 N일"을 읽었는데 같은 조건의 순위 호출이 없다
                 → 그 순위 호출 하나. 조건 절·순위 절이 하나씩이 아니거나, 기간·설비 범위를 읽지 못하거나, 다른 지표도 물으면 하지 않는다
-rank_order      조건 없는 순위 호출의 방향이 질문의 방향 어휘(하위·낮은·적은… / 상위·높은·많은…)와 반대다 → 질문 방향.
-                두 방향 어휘가 함께 있거나 "~인 날 중"처럼 조건을 말하면 하지 않는다
+rank_order      순위 호출의 방향이 질문의 방향 어휘(하위·낮은·적은… / 상위·높은·많은…)와 반대다 → 질문 방향.
+                조건 없는 순위: 두 방향 어휘가 함께 있거나 "~인 날 중"처럼 조건을 말하면 하지 않는다.
+                조건 순위: 질문에 적힌 조건 기준값 뒤 문장만 본다. 기준값이 질문에 없거나 그 뒤에 두 방향이 함께 있으면 하지 않는다
 """
 
 from __future__ import annotations
@@ -152,11 +153,31 @@ def _same_condition(call: PlannedCall, wanted: dict) -> bool:
 
 
 def rank_order(ctx: RankContext, calls: Calls) -> Calls:
-    bottom, top = bool(_BOTTOM.search(ctx.text)), bool(_TOP.search(ctx.text))
-    if bottom == top or _IN_CONDITION.search(ctx.text):
-        return calls
-    want = "bottom" if bottom else "top"
-    return tuple(_order(c, want) if c.tool == RANKING and not c.args.get("condition_metric") else c for c in calls)
+    return tuple(_ordered(ctx.text, c) if c.tool == RANKING else c for c in calls)
+
+
+def _ordered(text: str, call: PlannedCall) -> PlannedCall:
+    """조건 없는 순위는 질문 전체, 조건 순위는 질문 속 조건 기준값 뒤 문장의 방향 어휘로 정한다(조건 쪽 어휘를 섞지 않게)."""
+    if call.args.get("condition_metric"):
+        tail = _after_threshold(text, call.args.get("threshold"))
+        want = _direction(tail) if tail is not None else None
+    else:
+        want = None if _IN_CONDITION.search(text) else _direction(text)
+    return _order(call, want) if want else call
+
+
+def _direction(text: str) -> str | None:
+    bottom, top = bool(_BOTTOM.search(text)), bool(_TOP.search(text))
+    return None if bottom == top else "bottom" if bottom else "top"
+
+
+def _after_threshold(text: str, threshold: object) -> str | None:
+    """질문에 적힌 조건 기준값의 마지막 위치 뒤 문장. 기준값이 숫자가 아니거나 질문에 없으면 None."""
+    if isinstance(threshold, bool) or not isinstance(threshold, int | float):
+        return None
+    shown = str(int(threshold)) if float(threshold).is_integer() else str(threshold)
+    found = list(re.finditer(rf"(?<![\d.]){re.escape(shown)}(?:\.0+)?(?![\d.])", text))
+    return text[found[-1].end() :] if found else None
 
 
 def _order(call: PlannedCall, want: str) -> PlannedCall:
