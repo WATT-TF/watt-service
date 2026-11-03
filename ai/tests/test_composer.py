@@ -47,7 +47,9 @@ class FakeClient:
         self.messages.append(messages)
         if isinstance(self.rewrite, Exception):
             raise self.rewrite
-        draft = messages[-1]["content"].rsplit(": ", 1)[1]
+        # 초안은 user 틀의 `<이름>: {draft}` 줄 중 마지막 것(틀 뒤에 `출력:` 같은 빈 칸이 올 수 있다)
+        line = next(x for x in reversed(messages[-1]["content"].splitlines()) if ": " in x)
+        draft = line.split(": ", 1)[1]
         return ToolCallReply((), "none", self._model, 0.0, self.rewrite(draft))
 
 
@@ -107,9 +109,9 @@ def test_narrate_falls_back_when_validation_rejects():
 def test_composer_sees_no_digits_but_placeholders():
     client = FakeClient(lambda d: d)
     _narrate(_answer("2025년 1월 BR-PV01 합계 1,234 kWh입니다."), LLMComposer.from_client(client))
-    draft = client.messages[0][-1]["content"].rsplit(": ", 1)[1]
-    assert not re.search(r"\d", re.sub(r"\[\[\d+\]\]", "", draft))
-    assert "1,234" not in draft and "BR-PV01" not in draft and "[[4]]" in draft
+    user = client.messages[0][-1]["content"]
+    assert not re.search(r"\d", re.sub(r"\[\[\d+\]\]", "", user))
+    assert "1,234" not in user and "BR-PV01" not in user and "[[1]] 합계 [[2]]입니다." in user
 
 
 def test_tail_is_kept_verbatim_and_not_sent():
@@ -140,7 +142,7 @@ def test_apply_narration_marks_configuration_whatever_the_outcome(rewrite, outco
     answer = _answer("합계 1 kWh입니다.")
     composer = LLMComposer.from_client(FakeClient(rewrite))
     assert apply_narration(answer, _narrate(answer, composer), composer) == outcome
-    assert answer["meta"] == {"model": "planner+writer", "prompt_version": "plan_v2+compose_v1"}
+    assert answer["meta"] == {"model": "planner+writer", "prompt_version": "plan_v2+compose_v2"}
 
 
 def test_pipeline_answer_with_composer_passes_schema_and_trace(frames):
@@ -149,7 +151,7 @@ def test_pipeline_answer_with_composer_passes_schema_and_trace(frames):
     answer = result.answer
     assert result.trace.narration == "llm" and "합계는 " in answer["answer_summary"]
     assert schema_errors(answer) == [] and answer["validation"]["figures_traceable"]
-    assert answer["meta"]["prompt_version"] == "plan_v2+compose_v1"
+    assert answer["meta"]["prompt_version"] == "plan_v2+compose_v2"
 
 
 def test_pipeline_keeps_template_when_composer_fails(frames):

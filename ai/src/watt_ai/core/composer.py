@@ -24,7 +24,7 @@ from .llm import ChatClient, LLMError
 from .narration import Masked, mask, restore
 from .summary import MAX_SUMMARY_CHARS, SummaryParts
 
-CURRENT_COMPOSE = "compose_v1"
+CURRENT_COMPOSE = "compose_v2"
 _USER_SPLIT = "\n---user---\n"
 LLM_OUTCOME = "llm"
 REJECTED = "rejected"
