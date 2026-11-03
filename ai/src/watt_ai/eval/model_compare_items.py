@@ -1,4 +1,4 @@
-"""Per-question rows of the model comparison (P2-A03, mentor 2026-11-04).
+"""Per-question rows of the model comparison (mentor 2026-11-04).
 
 For each required item and each run: numeric match, status, caveats, schema first pass,
 latency — taken from the scorer's per-item judgements, never recomputed.  Rendered as one

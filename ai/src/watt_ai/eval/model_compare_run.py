@@ -1,4 +1,4 @@
-"""Run the public 20 once per (model tag, repeat) on one Ollama host and record serving facts (P2-A03).
+"""Run the public 20 once per (model tag, repeat) on one Ollama host and record serving facts.
 
     LLM_BASE_URL=http://localhost:11434/v1 uv run python -m watt_ai.eval.model_compare_run \
         --tags watt-a:tag watt-b:tag --runs 2 --out out/p2a03

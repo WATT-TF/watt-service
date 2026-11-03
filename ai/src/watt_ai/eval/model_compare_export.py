@@ -1,4 +1,4 @@
-"""Write the per-model submission set of the model comparison (P2-A03).
+"""Write the per-model submission set of the model comparison.
 
     uv run python -m watt_ai.eval.model_compare_export --runs out/p2a03 \
         --meta out/p2a03/meta.json --dest out/p2a03-submit

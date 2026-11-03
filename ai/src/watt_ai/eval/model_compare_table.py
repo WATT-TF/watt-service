@@ -1,4 +1,4 @@
-"""Join scorer results with serving records into one model comparison table (P2-A03).
+"""Join scorer results with serving records into one model comparison table.
 
     uv run python -m watt_ai.eval.model_compare_table --score out/p2a03/score.json \
         --meta out/p2a03/meta.json --out out/p2a03/compare
