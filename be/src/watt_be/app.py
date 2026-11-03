@@ -34,6 +34,7 @@ from . import (
     routes_logs,
     routes_queries,
     routes_reports,
+    routes_smp,
 )
 from .api_common import (  # get_agent·get_current_user 는 테스트가 여기서 가져다 바꿔 끼운다
     ErrorBody,
@@ -161,6 +162,7 @@ def create_app() -> FastAPI:
     app.include_router(routes_logs.router)
     app.include_router(routes_alarms.router)
     app.include_router(routes_dashboard.router)
+    app.include_router(routes_smp.router)
 
     @app.get("/api/health", tags=["system"])
     def health() -> dict[str, str]:
