@@ -13,6 +13,7 @@ from watt_data.query.judgement import Judgement
 from .answers import validate_answer
 from .assembly import assemble
 from .execution import ExecutedCall
+from .interpretation import interpret, reason_calls
 from .planning import Plan
 from .summary import SummaryParts, summary_parts
 from .validation_context import build_context
@@ -38,7 +39,9 @@ def build(
 ) -> tuple[dict[str, Any], SummaryParts]:
     """답과 요약 조각(서술기가 다시 쓸 `head`와 그대로 둘 `tail`)."""
     assembled = assemble(executed, judgement, frames)
-    parts = summary_parts(assembled, executed, judgement, frames, clauses)
+    interpretation = interpret(question, executed)
+    supporting = reason_calls(question, executed) if interpretation else frozenset()
+    parts = summary_parts(assembled, executed, judgement, frames, clauses, supporting)
     answer = {
         "query_id": query_id,
         "question": question,
@@ -47,7 +50,7 @@ def build(
         "figures": list(assembled.figures),
         "evidence": list(assembled.evidence),
         "data_caveats": list(assembled.caveats),
-        "interpretation": None,
+        "interpretation": interpretation,
         "chart": None,
         "meta": {
             "model": plan.model,

@@ -23,6 +23,7 @@ AlertNotFound = repository.AlertNotFoundError
 AlertFilterError = ValueError  # 데이터 쪽이 모르는 필터 키·값
 ReplayNotInitialized = home_summary.ReplayNotInitializedError  # 리플레이 시계 없음(reset 전)
 DashboardRequestError = home_summary.DashboardRequestError  # 공개 상한 뒤 날짜(code = out_of_range)
+SmpOverviewRequestError = repository.SmpOverviewRequestError  # 422(code = out_of_range·bad_period·unknown_facility)
 BEFORE_AFTER_DAYS = 7  # 전후 비교 구간 일수(ALERT_API.md 기본값)
 MAX_COMPARE_DAYS = 31  # 데이터 쪽 비교 함수가 받는 최대 일수
 
@@ -79,6 +80,12 @@ class DataCatalog(Protocol):
 
     def dashboard_summary(self, mode: str, day: date | None) -> dict[str, Any]:
         """홈 요약(전일 SMP·기상, 계약 모양 그대로). mode = replay | normal(비상 경로, 활성 적재본)."""
+        ...
+
+    def smp_overview(
+        self, mode: str, smp_kind: str, start: date | None, end: date | None, facility_ids: list[str] | None
+    ) -> dict[str, Any]:
+        """SMP 현황(기간 요약·추이·정산시간별·추정 정산액, 계약 모양 그대로). mode 는 dashboard_summary 와 같다."""
         ...
 
 
@@ -158,3 +165,12 @@ class PgDataCatalog:
         with connect(self._db) as conn:
             load_id = self._active(conn) if mode == "normal" else None
             return home_summary.get_dashboard_summary(conn, mode=mode, day=day, load_id=load_id)
+
+    def smp_overview(
+        self, mode: str, smp_kind: str, start: date | None, end: date | None, facility_ids: list[str] | None
+    ) -> dict[str, Any]:
+        with connect(self._db) as conn:
+            load_id = self._active(conn) if mode == "normal" else None
+            return repository.get_smp_overview(
+                conn, mode=mode, smp_kind=smp_kind, start=start, end=end, facility_ids=facility_ids, load_id=load_id
+            )

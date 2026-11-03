@@ -162,6 +162,17 @@ def run_question(
         raise AnswerError(code, reason.text, classify(question), exit_code, error.trace.to_dict(), reason) from error
 
 
+def pipeline_options(frames: Frames) -> dict[str, Any]:
+    """채점 경로가 `run_question`에 넘기는 판정·후속·바로잡기 구성(평가 도구가 같은 구성으로 기준 답을 만들 때도 쓴다)."""
+    return {
+        "check": HintCheck(),
+        "scope_gap": CountCheck(),
+        "missing": missing_metrics,
+        "rule_follow": rule_follow(frames),
+        "repair": PlanRepair.from_frames(frames),
+    }
+
+
 def answer_run(
     query_id: str,
     question: str,
@@ -178,17 +189,7 @@ def answer_run(
             planner = timer = TimedPlanner(planner)
         fallback = RulesPlanner.from_frames(frames)
         result = run_question(
-            query_id,
-            question,
-            frames,
-            planner,
-            fallback,
-            check=HintCheck(),
-            scope_gap=CountCheck(),
-            missing=missing_metrics,
-            rule_follow=rule_follow(frames),
-            repair=PlanRepair.from_frames(frames),
-            composer=composer_for(settings),
+            query_id, question, frames, planner, fallback, **pipeline_options(frames), composer=composer_for(settings)
         )
         return AnswerRun(result.answer, result.trace.to_dict(), timer.latency_ms if timer else None)
     except AnswerError as error:

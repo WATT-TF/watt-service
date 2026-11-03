@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK, getLogSummary, listLogs } from "../api/queries.js";
+import FilterSheet from "../components/FilterSheet.jsx";
 import WPager from "../components/WPager.jsx";
 import { AnswerChip, ResultChip } from "../components/WChips.jsx";
 import { PASS_NOTE, RESULT_CHIP } from "../lib/chips.js";
@@ -85,6 +86,8 @@ export default function LogsList() {
       {summary.status === "error" && <p className="w-info"><Info size={16} aria-hidden="true" /> 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다.</p>}
 
       <section className="w-card">
+        <FilterSheet count={[query.result.length, query.model, query.start || query.end, query.q].filter(Boolean).length}
+          resultText={list.data ? `${list.data.total}건 보기` : "결과 보기"}>
         <div className="w-toolbar" role="group" aria-label="검증로그 조회 조건">
           <div className="w-toolbar__group">
             <span className="w-toolbar__label">검증 결과</span>
@@ -112,6 +115,7 @@ export default function LogsList() {
             <label className="w-searchbox"><Search size={16} aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="질문 검색" aria-label="질문 검색" /></label>
           </form>
         </div>
+        </FilterSheet>
 
         <div className="w-table" role="table" aria-label="검증로그 목록">
           <div className="w-row w-row--head logs-w-cols" role="row">
