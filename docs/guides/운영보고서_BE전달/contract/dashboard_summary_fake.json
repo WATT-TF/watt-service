@@ -6,7 +6,7 @@
     "replay_generation": 1
   },
   "requested_date": "2026-08-31",
-  "calc_version": "dash-v1",
+  "calc_version": "dash-v2",
   "smp": {
     "status": "ok",
     "date": "2026-08-31",
@@ -146,12 +146,45 @@
     }
   },
   "weather": {
-    "status": "no_data",
+    "status": "ok",
     "date": "2026-08-31",
     "station": "보령(235)",
     "last_available": "2025-12-31",
-    "reason": "NO_WEATHER_2026",
-    "fields": null,
+    "reason": null,
+    "fields": {
+      "avg_temp_c": {
+        "value": 20.0,
+        "reason": null
+      },
+      "max_temp_c": {
+        "value": 25.0,
+        "reason": null
+      },
+      "min_temp_c": {
+        "value": 15.0,
+        "reason": null
+      },
+      "rain_mm": {
+        "value": 0.0,
+        "reason": null
+      },
+      "sunshine_hr": {
+        "value": 5.0,
+        "reason": null
+      },
+      "irradiance_mj": {
+        "value": 10.0,
+        "reason": null
+      }
+    },
+    "supplement": {
+      "id": "kma-asos235-2026-v1",
+      "label": "기상청 API 보완(제공 데이터 아님)",
+      "source": "기상청 API허브 ASOS 보령(235) 시간자료",
+      "rule": "제공 02와 같은 일 집계 규칙",
+      "observed_hours": 24,
+      "missing_hours": []
+    },
     "source": {
       "mode": "replay",
       "replay_generation": 1,

@@ -120,12 +120,15 @@ function wx(field, d, unit) {
 function WeatherCard({ weather, onAsk }) {
   const ok = weather?.status === "ok";
   const f = weather?.fields ?? {};
+  // 2026년(제공 02 없음)은 기상청 API 보완값일 수 있다(DEC-20261103-01). 그때는 출처를 머리 칩과 아래 줄로 밝힌다
+  const sup = ok ? weather?.supplement : null;
   return (
     <article className="v4-card v4-card--col">
       <div className="v4-card__head">
         <span className="v4-card__title">전일 날씨</span>
         {weather?.date && <span className="v4-mono-meta">{weather.date}</span>}
         <span className="v4-tag-neutral v4-ml-auto" title={weather?.station ?? undefined}>보령 ASOS</span>
+        {sup && <span className="v4-tag-caution" title={`${sup.source} · ${sup.rule}`}>API 보완</span>}
       </div>
       {!ok ? (
         <div className="v4-wx-empty">
@@ -152,6 +155,12 @@ function WeatherCard({ weather, onAsk }) {
             <div className="v4-mini-stat"><div className="v4-mini-stat__label">일사</div><div className="v4-mini-stat__value">{wx(f.irradiance_mj, 2)}</div></div>
           </div>
           <div className="v4-wx-data__foot">전일 하루 합계 · 일사 MJ/m²</div>
+          {sup && (
+            <div className="v4-wx-data__foot v4-wx-data__sup">
+              {sup.label} · 질문 답변에는 쓰지 않습니다
+              {typeof sup.observed_hours === "number" && sup.observed_hours < 24 && <> · 관측 {sup.observed_hours}시간 기준</>}
+            </div>
+          )}
         </div>
       )}
     </article>

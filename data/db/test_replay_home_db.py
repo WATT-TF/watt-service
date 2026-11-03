@@ -22,6 +22,8 @@ except ImportError:  # pragma: no cover
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from home_expect import check_smp, check_weather  # noqa: E402
 
+from watt_data.db.weather_supplement import SUPPLEMENT_ID  # noqa: E402
+
 URLS = {k: os.environ.get(f"REPLAY_TEST_{k.upper()}_URL") for k in ("replay", "app", "readonly", "admin")}
 READY = bool(psycopg and all(URLS.values()) and os.environ.get("WATT_DATA_DIR"))
 D = date.fromisoformat
@@ -90,10 +92,10 @@ class ReplayHomeDbTest(unittest.TestCase):
         self.assert_basis(got)
         self.assertEqual(got["requested_date"], "2026-08-31")
         check_smp(self, got["smp"], self.folder, D("2026-08-31"))
-        weather = got["weather"]
+        weather = got["weather"]  # 02에 없는 2026년 = 기상청 API 보완값(DEC-20261103-01), 마지막 제공일은 02 기준
         self.assertEqual(
-            (weather["status"], weather["reason"], weather["last_available"], weather["fields"]),
-            ("no_data", "NO_WEATHER_2026", "2025-12-31", None),
+            (weather["status"], weather["reason"], weather["last_available"], weather["supplement"]["id"]),
+            ("ok", None, "2025-12-31", SUPPLEMENT_ID),
         )
         check_weather(self, self.summary("2025-12-31")["weather"], self.folder, D("2025-12-31"))
 

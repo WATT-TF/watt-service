@@ -77,6 +77,15 @@ class WeatherField(BaseModel):
     reason: str | None = Field(description="값이 없을 때만: before_observation | missing. 0으로 채우지 않는다")
 
 
+class WeatherSupplement(BaseModel):
+    id: str = Field(description="보완 자료 판(예: kma-asos235-2026-v1)")
+    label: str = Field(description="화면 표시 글자. 제공 데이터가 아님을 밝힌다")
+    source: str
+    rule: str = Field(description="일 집계 규칙(제공 02와 같은 규칙)")
+    observed_hours: int | None = Field(description="그날 묶은 시간 수(24 미만이면 빠진 시간이 있음)")
+    missing_hours: list[str] = Field(description="API 응답에 없던 시각(HH)")
+
+
 class WeatherCard(BaseModel):
     status: Literal["ok", "no_data"]
     date: str
@@ -85,6 +94,10 @@ class WeatherCard(BaseModel):
     reason: str | None = Field(description="no_data 사유(NO_WEATHER_2026 | no_row). ok 면 null")
     fields: dict[str, WeatherField] | None = Field(
         description="avg_temp_c·max_temp_c·min_temp_c·rain_mm·sunshine_hr·irradiance_mj. no_data 면 null"
+    )
+    supplement: WeatherSupplement | None = Field(
+        default=None,
+        description="2026년 기상청 API 보완값이면 출처(DEC-20261103-01). 제공 02 값·자료 없음이면 null. 홈 카드 전용",
     )
     source: CardSource
 
