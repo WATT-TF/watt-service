@@ -3,16 +3,17 @@
 템플릿 요약의 수량(부호·숫자·배수·단위를 한 덩어리로)·날짜 조각·설비 ID를 `[[n]]` 자리표시자로 가려 LLM에 넘기고,
 LLM이 다시 쓴 문장에 원래 문자열을 되돌려 넣는다. 숫자와 그 단위는 템플릿(코드)에서만 온다(과제 규칙 1).
 자리표시자는 템플릿과 같은 순서로 한 번씩만 쓴다(설비·수치 짝, 기간 시작·끝이 바뀌지 않게).
-`데이터 한계:` 문장은 LLM에 넘기지 않고 코드가 그대로 붙인다(한계 문장이 빠지지 않게).
+넘기는 것은 요청 결과 문장(`SummaryParts.head`)뿐이다. 계산 기준·결론·데이터 한계는 코드가 그대로 붙인다(`composer`).
 다음이면 서술을 버리고 템플릿을 쓴다.
 
     stray_digit          자리표시자 밖에 숫자 문자(유니코드 숫자 계열 전체)가 있다
     number_word          템플릿에 없던 수사·배수어("두 배", "절반", "%")가 생겼다
+    claim_word           비교·순위·증감·인과·예측 어휘("가장", "증가", "영향", "예측")가 템플릿과 다르게 생기거나 빠졌다
     unknown_placeholder  넘기지 않은 번호의 자리표시자가 있다
     dropped_placeholder  넘긴 자리표시자가 빠졌다(수치·기간을 잃는다)
     reordered            자리표시자 순서가 템플릿과 다르거나 같은 자리표시자를 두 번 썼다
     glued                자리표시자를 띄우지 않고 붙여 썼다(새 숫자처럼 읽힌다)
-    too_long             되돌린 문장이 06 스키마 상한을 넘는다
+    too_long             되돌린 문장이 남은 길이(`room`)를 넘는다
     empty                서술이 비었다
 """
 
@@ -20,11 +21,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 
 from watt_contracts import UNITS
 
-from .summary import LIMITS_PREFIX, MAX_SUMMARY_CHARS
 from .trace import FACILITY_SHAPE
 
 _UNIT = "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))
@@ -42,15 +43,19 @@ _SINO = "[일이삼사오육칠팔구]?[십백천만억]+|[일이삼사오육칠
 _NUMBER_WORD = re.compile(
     rf"(?<![가-힣])(?:{_NATIVE})\s*(?:{_COUNTER})|(?<![가-힣])(?:{_SINO})|절반|퍼센트|%|(?<![가-힣])배(?![가-힣])"
 )
+# 숫자 없이도 뜻을 바꾸는 주장 어휘(일반어). 템플릿과 어휘별 횟수가 같아야 한다
+_CLAIM_WORD = re.compile(
+    "가장|최고|최저|최대|최소|높았|높은|높습|높게|낮았|낮은|낮습|낮게|증가|감소|늘었|늘어|줄었|줄어|상승|하락|"
+    "영향|때문|원인|기여|예측|전망|추세|추정|대비|보다|비해|크게|많았|적었|순위"
+)
 
 
 @dataclass(frozen=True)
 class Masked:
-    """`text`: LLM에 넘길 가린 문장, `tail`: 코드가 그대로 붙일 뒷부분(데이터 한계 문장)."""
+    """`text`: LLM에 넘길 가린 문장."""
 
     text: str
     spans: tuple[str, ...]  # 자리표시자 n(1부터)의 원래 문자열
-    tail: str = ""
 
 
 @dataclass(frozen=True)
@@ -61,26 +66,29 @@ class Restored:
     reason: str | None = None
 
 
-def mask(summary: str) -> Masked:
-    head, sep, rest = summary.partition(LIMITS_PREFIX)
+def mask(sentence: str) -> Masked:
     spans: list[str] = []
 
     def replace(match: re.Match[str]) -> str:
         spans.append(match.group(0))
         return f"[[{len(spans)}]]"
 
-    return Masked(_SPAN.sub(replace, head.strip()), tuple(spans), f"{sep}{rest}" if sep else "")
+    return Masked(_SPAN.sub(replace, sentence.strip()), tuple(spans))
 
 
-def restore(reply: str, masked: Masked) -> Restored:
+def restore(reply: str, masked: Masked, room: int) -> Restored:
+    """`room`: 되돌린 문장에 허용하는 길이(06 상한에서 코드가 붙일 뒷부분을 뺀 값)."""
     text = " ".join(_THINK.sub("", reply).split())
     if not text:
         return Restored(None, "empty")
     bare = _PLACEHOLDER.sub(" ", text)
     if any(unicodedata.category(c).startswith("N") for c in bare):
         return Restored(None, "stray_digit")
-    if len(_NUMBER_WORD.findall(bare)) > len(_NUMBER_WORD.findall(_PLACEHOLDER.sub(" ", masked.text))):
+    template = _PLACEHOLDER.sub(" ", masked.text)
+    if len(_NUMBER_WORD.findall(bare)) > len(_NUMBER_WORD.findall(template)):
         return Restored(None, "number_word")
+    if Counter(_CLAIM_WORD.findall(bare)) != Counter(_CLAIM_WORD.findall(template)):
+        return Restored(None, "claim_word")
     used = [int(n) for n in _PLACEHOLDER.findall(text)]
     if any(n < 1 or n > len(masked.spans) for n in used):
         return Restored(None, "unknown_placeholder")
@@ -90,8 +98,7 @@ def restore(reply: str, masked: Masked) -> Restored:
         return Restored(None, "reordered")
     if not set(_GLUED.findall(text)) <= set(_GLUED.findall(masked.text)):
         return Restored(None, "glued")
-    body = _PLACEHOLDER.sub(lambda m: masked.spans[int(m.group(1)) - 1], text)
-    restored = f"{body} {masked.tail}" if masked.tail else body
-    if len(restored) > MAX_SUMMARY_CHARS:
+    restored = _PLACEHOLDER.sub(lambda m: masked.spans[int(m.group(1)) - 1], text)
+    if len(restored) > room:
         return Restored(None, "too_long")
     return Restored(restored)

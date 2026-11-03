@@ -136,9 +136,9 @@ def run(
             SCOPE_INCOMPLETE, f"질문의 설비 중 계산에서 빠짐: {', '.join(missing)}", trace, rule_errors=missing
         )
     clauses = (TIE_NOTE,) if step.tie else ()
-    answer = build(query_id, question, final.plan, final.executed, judgement, frames, generated_at, clauses)
+    answer, parts = build(query_id, question, final.plan, final.executed, judgement, frames, generated_at, clauses)
     if composer is not None:
-        narration = narrate(answer, composer, lambda a: passes(a, final.plan, judgement, frames))
+        narration = narrate(answer, parts, composer, lambda a: passes(a, final.plan, judgement, frames))
         trace = replace(trace, narration=apply_narration(answer, narration, composer))
     answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
     try:

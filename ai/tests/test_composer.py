@@ -15,6 +15,7 @@ from watt_ai.core.llm import LLMError, ToolCallReply
 from watt_ai.core.pipeline import run
 from watt_ai.core.planning import Plan, PlannedCall
 from watt_ai.core.service import composer_for
+from watt_ai.core.summary import SummaryParts
 from watt_contracts import schema_errors
 
 
@@ -46,7 +47,7 @@ class FakeClient:
         self.messages.append(messages)
         if isinstance(self.rewrite, Exception):
             raise self.rewrite
-        draft = messages[-1]["content"].split("요약 초안: ", 1)[1]
+        draft = messages[-1]["content"].rsplit(": ", 1)[1]
         return ToolCallReply((), "none", self._model, 0.0, self.rewrite(draft))
 
 
@@ -72,9 +73,15 @@ def _answer(summary: str) -> dict:
     }
 
 
+def _narrate(answer: dict, composer, accepts=lambda a: True, tail: str = ""):
+    """요약 전체가 `head`(+ `tail`)인 답으로 서술한다."""
+    head = answer["answer_summary"].removesuffix(tail).strip()
+    return narrate(answer, SummaryParts(head, tail), composer, accepts)
+
+
 def test_narrate_uses_rewritten_text_when_accepted():
     composer = LLMComposer.from_client(FakeClient(lambda d: "정리하면 " + d))
-    narration = narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: True)
+    narration = _narrate(_answer("합계 1,234 kWh입니다."), composer)
     assert (narration.summary, narration.outcome) == ("정리하면 합계 1,234 kWh입니다.", "llm")
 
 
@@ -88,35 +95,41 @@ def test_narrate_uses_rewritten_text_when_accepted():
 )
 def test_narrate_falls_back_to_template(rewrite, outcome):
     composer = LLMComposer.from_client(FakeClient(rewrite))
-    narration = narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: True)
+    narration = _narrate(_answer("합계 1,234 kWh입니다."), composer)
     assert (narration.summary, narration.outcome) == ("합계 1,234 kWh입니다.", outcome)
 
 
 def test_narrate_falls_back_when_validation_rejects():
     composer = LLMComposer.from_client(FakeClient(lambda d: d))
-    assert narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: False).outcome == "template:rejected"
+    assert _narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: False).outcome == "template:rejected"
 
 
 def test_composer_sees_no_digits_but_placeholders():
     client = FakeClient(lambda d: d)
-    narrate(_answer("2025년 1월 BR-PV01 합계 1,234 kWh입니다."), LLMComposer.from_client(client), lambda a: True)
-    draft = client.messages[0][-1]["content"].split("요약 초안: ", 1)[1]
+    _narrate(_answer("2025년 1월 BR-PV01 합계 1,234 kWh입니다."), LLMComposer.from_client(client))
+    draft = client.messages[0][-1]["content"].rsplit(": ", 1)[1]
     assert not re.search(r"\d", re.sub(r"\[\[\d+\]\]", "", draft))
     assert "1,234" not in draft and "BR-PV01" not in draft and "[[4]]" in draft
 
 
-def test_limits_sentence_is_kept_verbatim_and_not_sent():
+def test_tail_is_kept_verbatim_and_not_sent():
     client = FakeClient(lambda d: "정리하면 " + d)
-    template = "합계 1,234 kWh입니다. 데이터 한계: 정산액은 실제 정산액이 아닌 추정치입니다."
-    narration = narrate(_answer(template), LLMComposer.from_client(client), lambda a: True)
-    assert "데이터 한계" not in client.messages[0][-1]["content"]
-    assert narration.summary == "정리하면 합계 1,234 kWh입니다. 데이터 한계: 정산액은 실제 정산액이 아닌 추정치입니다."
+    tail = "산식: 합계. 데이터 한계: 정산액은 실제 정산액이 아닌 추정치입니다."
+    narration = _narrate(_answer(f"합계 1,234 kWh입니다. {tail}"), LLMComposer.from_client(client), tail=tail)
+    assert "산식" not in client.messages[0][-1]["content"] and "데이터 한계" not in client.messages[0][-1]["content"]
+    assert narration.summary == f"정리하면 합계 1,234 kWh입니다. {tail}"
+
+
+def test_question_is_not_sent_by_current_prompt():
+    client = FakeClient(lambda d: d)
+    _narrate({**_answer("합계 1 kWh입니다."), "question": "합성 질문 2025년"}, LLMComposer.from_client(client))
+    assert "합성 질문" not in client.messages[0][-1]["content"]
 
 
 @pytest.mark.parametrize("status", ["partial", "refused"])
 def test_partial_and_refused_keep_template_without_calling(status):
     client = FakeClient(lambda d: d)
-    narration = narrate({**_answer("사유입니다."), "status": status}, LLMComposer.from_client(client), lambda a: True)
+    narration = _narrate({**_answer("사유입니다."), "status": status}, LLMComposer.from_client(client))
     assert (narration.summary, narration.outcome, client.messages) == ("사유입니다.", "template:skipped", [])
 
 
@@ -126,8 +139,8 @@ def test_partial_and_refused_keep_template_without_calling(status):
 def test_apply_narration_marks_configuration_whatever_the_outcome(rewrite, outcome):
     answer = _answer("합계 1 kWh입니다.")
     composer = LLMComposer.from_client(FakeClient(rewrite))
-    assert apply_narration(answer, narrate(answer, composer, lambda a: True), composer) == outcome
-    assert answer["meta"] == {"model": "planner+writer", "prompt_version": "plan_v2+compose_v0"}
+    assert apply_narration(answer, _narrate(answer, composer), composer) == outcome
+    assert answer["meta"] == {"model": "planner+writer", "prompt_version": "plan_v2+compose_v1"}
 
 
 def test_pipeline_answer_with_composer_passes_schema_and_trace(frames):
@@ -136,7 +149,7 @@ def test_pipeline_answer_with_composer_passes_schema_and_trace(frames):
     answer = result.answer
     assert result.trace.narration == "llm" and answer["answer_summary"].startswith("요청하신 결과입니다. ")
     assert schema_errors(answer) == [] and answer["validation"]["figures_traceable"]
-    assert answer["meta"]["prompt_version"] == "plan_v2+compose_v0"
+    assert answer["meta"]["prompt_version"] == "plan_v2+compose_v1"
 
 
 def test_pipeline_keeps_template_when_composer_fails(frames):

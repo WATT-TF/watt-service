@@ -9,15 +9,14 @@ import pytest
 from watt_ai.core.narration import mask, restore
 from watt_ai.core.summary import MAX_SUMMARY_CHARS
 
-DRAFT = "2025년 1월 BR-PV01 발전량 합계 1,234.5 kWh입니다. 데이터 한계: 단위 보정 구간의 보정값을 썼습니다."
-TAIL = "데이터 한계: 단위 보정 구간의 보정값을 썼습니다."
+DRAFT = "2025년 1월 BR-PV01 발전량 합계 1,234.5 kWh입니다."
+ROOM = MAX_SUMMARY_CHARS
 
 
-def test_mask_hides_quantities_with_units_and_keeps_limits_out():
+def test_mask_hides_quantities_with_units():
     masked = mask(DRAFT)
     assert masked.spans == ("2025년", "1월", "BR-PV01", "1,234.5 kWh")
     assert masked.text == "[[1]] [[2]] [[3]] 발전량 합계 [[4]]입니다."
-    assert masked.tail == TAIL
     assert not re.search(r"\d", re.sub(r"\[\[\d+\]\]", "", masked.text))
 
 
@@ -33,10 +32,10 @@ def test_mask_keeps_sign_scale_and_unit_in_one_span(text, spans):
     assert mask(text).spans == spans
 
 
-def test_restore_puts_original_strings_back_and_appends_limits():
+def test_restore_puts_original_strings_back():
     masked = mask(DRAFT)
-    restored = restore("[[1]] [[2]] [[3]] 설비의 발전량은 모두 [[4]]입니다.", masked)
-    assert restored.text == f"2025년 1월 BR-PV01 설비의 발전량은 모두 1,234.5 kWh입니다. {TAIL}"
+    restored = restore("[[1]] [[2]] [[3]] 설비의 발전량은 모두 [[4]]입니다.", masked, ROOM)
+    assert restored.text == "2025년 1월 BR-PV01 설비의 발전량은 모두 1,234.5 kWh입니다."
 
 
 @pytest.mark.parametrize(
@@ -54,23 +53,31 @@ def test_restore_puts_original_strings_back_and_appends_limits():
         ("[[1]] [[2]] [[3]] 발전량은 [[4]], 다시 말해 [[4]]입니다.", "reordered"),
         ("[[1]] [[2]] [[3]] 발전량은 [[4]][[4]]입니다.", "reordered"),
         ("[[1]][[2]] [[3]] 발전량은 [[4]]입니다.", "glued"),
+        ("[[1]] [[2]] [[3]] 발전량은 가장 많은 [[4]]입니다.", "claim_word"),
+        ("[[1]] [[2]] [[3]] 발전량은 일사 영향으로 [[4]]입니다.", "claim_word"),
     ],
 )
 def test_restore_rejects(reply, reason):
-    result = restore(reply, mask(DRAFT))
+    result = restore(reply, mask(DRAFT), ROOM)
     assert (result.text, result.reason) == (None, reason)
 
 
 def test_restore_allows_glue_that_was_in_template():
     masked = mask("2024-03-01~2024-03-31 합계 10 kWh입니다.")
     assert (
-        restore("[[1]]~[[2]] 기간 합계는 [[3]]입니다.", masked).text
+        restore("[[1]]~[[2]] 기간 합계는 [[3]]입니다.", masked, ROOM).text
         == "2024-03-01~2024-03-31 기간 합계는 10 kWh입니다."
     )
 
 
 def test_restore_strips_thinking_and_rejects_empty_or_long():
     masked = mask("값이 없습니다.")
-    assert restore("<think>생각</think>  값이 없습니다. ", masked).text == "값이 없습니다."
-    assert restore("<think>생각</think>", masked).reason == "empty"
-    assert restore("가" * (MAX_SUMMARY_CHARS + 1), masked).reason == "too_long"
+    assert restore("<think>생각</think>  값이 없습니다. ", masked, ROOM).text == "값이 없습니다."
+    assert restore("<think>생각</think>", masked, ROOM).reason == "empty"
+    assert restore("가" * 11, masked, 10).reason == "too_long"
+
+
+def test_claim_word_kept_from_template_is_allowed():
+    masked = mask("2025년 1월 발전량 최고일 10 kWh입니다.")
+    assert restore("[[1]] [[2]] 발전량 최고일은 [[3]]입니다.", masked, ROOM).reason is None
+    assert restore("[[1]] [[2]] 발전량은 [[3]]입니다.", masked, ROOM).reason == "claim_word"

@@ -14,7 +14,7 @@ from .answers import validate_answer
 from .assembly import assemble
 from .execution import ExecutedCall
 from .planning import Plan
-from .summary import summarize
+from .summary import SummaryParts, summary_parts
 from .validation_context import build_context
 
 
@@ -35,13 +35,15 @@ def build(
     frames: Frames,
     generated_at: datetime,
     clauses: Sequence[str] = (),
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], SummaryParts]:
+    """답과 요약 조각(서술기가 다시 쓸 `head`와 그대로 둘 `tail`)."""
     assembled = assemble(executed, judgement, frames)
-    return {
+    parts = summary_parts(assembled, executed, judgement, frames, clauses)
+    answer = {
         "query_id": query_id,
         "question": question,
         "status": assembled.status,
-        "answer_summary": summarize(assembled, executed, judgement, frames, clauses),
+        "answer_summary": parts.text,
         "figures": list(assembled.figures),
         "evidence": list(assembled.evidence),
         "data_caveats": list(assembled.caveats),
@@ -56,6 +58,7 @@ def build(
         },
         "validation": {"schema_ok": False, "figures_traceable": False, "caveats_applied": False, "rule_errors": []},
     }
+    return answer, parts
 
 
 def validate(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: Frames) -> None:

@@ -7,6 +7,7 @@
 | refused | 답할 수 없는 사유 | 거부 대안(`refusal_text`) | 데이터 한계 |
 
 숫자를 계산하지 않는다. 값은 figures를 표시 자릿수로 옮기고 날짜·설비는 figure 기간·설비만 쓴다.
+1문장(요청 결과)은 `SummaryParts.head`, 나머지는 `tail`이다. 서술기(`composer`)는 `head`만 다시 쓴다.
 2·3문장을 먼저 만들고 스키마 600자에서 남은 길이를 1문장에 준다. 수치를 다 못 쓰면 앞쪽(주 결과)과 뒤쪽
 (최고·최저, 파생 차·비율)을 절반씩 남기고 가운데를 수치 항목으로 안내한다.
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -30,7 +32,6 @@ from .summary_contribution import CAPACITY_NOTE, conclusion_sentence, reason_sen
 from .summary_format import korean_period, quantity
 
 MAX_SUMMARY_CHARS = 600  # 06 스키마 answer_summary 상한
-LIMITS_PREFIX = "데이터 한계:"  # 한계 문장 머리. 서술기(`narration`)는 이 뒤를 고치지 않는다
 DAY_UNIT = "일"
 MAX_NAME_CHARS = 60
 _NAME_DETAIL = re.compile(r"\(.*\)$")
@@ -68,6 +69,18 @@ _ENDING = "입니다."
 _MORE_FIGURES = " 등이며 나머지는 수치 항목에 있습니다."
 
 
+@dataclass(frozen=True)
+class SummaryParts:
+    """`head`: 요청 결과 문장(서술기가 다시 쓸 수 있다), `tail`: 계산 기준·결론·사유·데이터 한계(코드가 그대로 둔다)."""
+
+    head: str
+    tail: str = ""
+
+    @property
+    def text(self) -> str:
+        return _join(self.head, self.tail)
+
+
 def summarize(
     assembled: Assembled,
     executed: Sequence[ExecutedCall],
@@ -75,6 +88,16 @@ def summarize(
     frames: Frames,
     clauses: Sequence[str] = (),
 ) -> str:
+    return summary_parts(assembled, executed, judgement, frames, clauses).text
+
+
+def summary_parts(
+    assembled: Assembled,
+    executed: Sequence[ExecutedCall],
+    judgement: Judgement,
+    frames: Frames,
+    clauses: Sequence[str] = (),
+) -> SummaryParts:
     """`clauses`: 흐름이 더하는 계산 기준 문구(후속 단계의 경계 동률)."""
     status, figures, caveats = assembled.status, assembled.figures, assembled.caveats
     analysis = assembled.contribution
@@ -82,7 +105,7 @@ def summarize(
     if status == "refused":
         notes = [_CAVEAT[c] for c in caveats if c != "OUT_OF_SCOPE"]  # 범위 밖은 사유 문장이 이미 말한다
         alternative = refusal_alternative(executed, assembled.evidence, frames)
-        return _join(refusal_reason(executed), alternative, _limits(notes))
+        return SummaryParts("", _join(refusal_reason(executed), alternative, _limits(notes)))
     if status == "partial":
         gaps = _gap_caveats(judgement)
         limits = [_CAVEAT[c] for c in caveats if c not in gaps]
@@ -94,7 +117,7 @@ def summarize(
         second = conclusion or ("; ".join(basis) + "." if basis else "")
         rest = (second, _limits([*(_CAVEAT[c] for c in caveats), *capacity]))
     room = MAX_SUMMARY_CHARS - len(_join(*rest)) - 1
-    return _join(_result(figures, executed, status, room), *rest)
+    return SummaryParts(_result(figures, executed, status, room), _join(*rest))
 
 
 def _join(*sentences: str) -> str:
@@ -188,4 +211,4 @@ def _gap(caveats: Sequence[str]) -> str:
 
 
 def _limits(phrases: Sequence[str]) -> str:
-    return f"{LIMITS_PREFIX} {', '.join(phrases)}." if phrases else ""
+    return f"데이터 한계: {', '.join(phrases)}." if phrases else ""
