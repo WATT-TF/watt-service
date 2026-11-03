@@ -160,13 +160,23 @@
   .w-row.docs-w-cols > :nth-child(5) { grid-area: more; }
 
   /* 검증로그: [검증 결과] [답 상태] … [응답시간]  /  [질문]  /  [실행 일시] */
-  .w-row.logs-w-cols { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "res st . lat" "q q q q" "at at at at"; }
-  .w-row.logs-w-cols > :nth-child(1) { grid-area: at; color: var(--v4-ink-3); font-size: var(--fs-caption); }
-  .w-row.logs-w-cols > :nth-child(2) { grid-area: q; font-weight: 500; }
+  /* 검증로그 필터 시트: 상태 구분 설명을 바로 보인다 */
+  .m-help dl { margin: 0; display: grid; gap: 10px; }
+  .m-help dl > div { display: grid; gap: 4px; }
+  .m-help dd { margin: 0; font-size: var(--fs-caption); line-height: 1.5; color: var(--v4-ink-3); }
+  .m-help dl { gap: 8px; }
+  .m-filters .w-toolbar__group:has(.m-help) { order: 9; padding-top: 14px; border-top: 1px solid var(--v4-line-soft); }
+  /* 검증로그: 2줄 카드 — 질문 ······ 검증 결과 / 실행 일시 · 응답시간 (답 상태는 있을 때만) */
+  .w-row.logs-w-cols { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "q q q res" "at lat st st"; gap: 4px 0; padding: 12px 0; align-items: start; }
+  .w-row.logs-w-cols > :nth-child(1) { grid-area: at; color: var(--v4-ink-3); font-size: var(--fs-label); }
+  .w-row.logs-w-cols > :nth-child(2) { grid-area: q; padding-right: 10px; font-size: var(--fs-body); font-weight: 600; color: var(--v4-ink); }
   .w-row.logs-w-cols > :nth-child(3) { display: none; }
-  .w-row.logs-w-cols > :nth-child(4) { grid-area: st; display: block; }
-  .w-row.logs-w-cols > :nth-child(5) { grid-area: res; }
-  .w-row.logs-w-cols > :nth-child(6) { grid-area: lat; color: var(--v4-ink-2); font-size: var(--fs-label); }
+  .w-row.logs-w-cols > :nth-child(4) { grid-area: st; display: block; margin-left: 8px; justify-self: start; }
+  .w-row.logs-w-cols > :nth-child(4).is-empty { display: none; }
+  .w-row.logs-w-cols > :nth-child(5) { grid-area: res; justify-self: end; }
+  .w-row.logs-w-cols .w-chip { height: 22px; padding: 0 6px; font-size: 12px; }
+  .w-row.logs-w-cols > :nth-child(6) { grid-area: lat; color: var(--v4-ink-3); font-size: var(--fs-label); }
+  .w-row.logs-w-cols > :nth-child(6)::before { content: "·"; margin: 0 6px; color: var(--v4-ink-4); }
 
   /* 메인: 질문 입력을 맨 위로. 로고만 질문창 위에 작게 두고 문구는 뺀다 */
   .v4-main { padding: 16px 16px 28px; align-items: stretch; }
