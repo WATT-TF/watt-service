@@ -15,6 +15,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .report_charts import change_step as _step
+from .report_charts import pct_tick as _tick
 from .report_hwpx_fields import Bar
 
 DPI = 300
@@ -33,18 +35,6 @@ def _font(path: Path, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont
         return ImageFont.truetype(str(path), size)
     except OSError:
         return ImageFont.load_default(size)
-
-
-def _step(top: float) -> float:
-    """눈금 간격: 1·2·2.5·5 × 10ⁿ 중 최댓값을 4칸 안에 담는 가장 작은 값."""
-    raw = max(top, 1e-9) / 4
-    base = 10 ** math.floor(math.log10(raw))
-    return next(m * base for m in (1, 2, 2.5, 5, 10) if m * base >= raw)
-
-
-def _tick(v: float) -> str:
-    text = f"{abs(v):g}%"
-    return "0%" if v == 0 else f"+{text}" if v > 0 else f"−{text}"
 
 
 def bar_chart_png(bars: Sequence[Bar]) -> bytes:

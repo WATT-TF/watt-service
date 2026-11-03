@@ -8,10 +8,12 @@ A4 폭에서 9pt 라벨이 겹치지 않게, 묶음(이번·비교)이면 이번
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-CURRENT, COMPARE, LINE = "#1466db", "#b7c0cd", "#0052eb"
+CURRENT, COMPARE, LINE, LIGHT = "#1466db", "#b7c0cd", "#0052eb", "#a9cdf5"
+COMPARE_STRONG = "#8592a6"  # 13개월 전년 동월 막대(옅은 달 막대와 구별)
+UP, DOWN, MUTED = "#c8423a", "#2f62b8", "#64748b"  # 증감 그림: 증가 빨강 · 감소 파랑(한글 보고서 그림과 같음)
 TOP_PAD, BOTTOM_PAD, LEFT = 16, 26, 60
 
 
@@ -31,6 +33,7 @@ class Text:
     text: str
     anchor: str = "middle"
     current: bool = False  # 이번 값 라벨(굵게)
+    color: str | None = None  # 글자색(없으면 템플릿 기본색)
 
 
 @dataclass(frozen=True)
@@ -66,9 +69,11 @@ def bar_chart(
     width: int = 695,
     height: int = 150,
     label_at: Collection[int] | None = None,
+    highlight: Mapping[int, str] | None = None,
 ) -> Chart:
     """막대 그래프. compare 가 있으면 이번·비교 묶음, 값이 없는 날은 가운점(·)만 찍는다.
-    label_at 이 있으면 그 위치에만 값 라벨을 단다(13개월처럼 막대가 좁을 때. 모든 값은 표에 있다)."""
+    label_at 이 있으면 그 위치에만 값 라벨을 단다(13개월처럼 막대가 좁을 때. 모든 값은 표에 있다).
+    highlight 가 있으면 그 위치 막대만 그 색으로, 나머지는 옅은 색으로 그린다(13개월: 당월·전년 동월만 진하게)."""
     values = [v for v in [*current, *(compare or [])] if v is not None and v > 0]
     top = nice_top(max(values) * 1.12) if values else 1.0
     plot_h = height - BOTTOM_PAD - TOP_PAD
@@ -92,8 +97,8 @@ def bar_chart(
                 continue
             h = plot_h * max(value, 0) / top
             tallest = max(tallest, h)
-            chart.bars.append(Bar(round(x, 1), round(TOP_PAD + plot_h - h, 1), round(bar_w, 1), round(h, 1),
-                                  COMPARE if j == 1 else CURRENT))  # fmt: skip
+            color = COMPARE if j == 1 else CURRENT if highlight is None else highlight.get(i, LIGHT)
+            chart.bars.append(Bar(round(x, 1), round(TOP_PAD + plot_h - h, 1), round(bar_w, 1), round(h, 1), color))
         if current[i] is not None and (label_at is None or i in label_at):
             y = TOP_PAD + plot_h - tallest - 4
             chart.texts.append(Text(round(LEFT + group_w * i + group_w / 2, 1), round(y, 1), current_display[i],
@@ -135,7 +140,78 @@ def line_chart(
         chart.dots.append(point)
         if label_at is None or i in label_at:
             anchor, dx = ("start", 4) if i == 0 else ("end", -4) if i == n - 1 else ("middle", 0)
-            chart.texts.append(Text(round(x + dx, 1), round(point[1] - 7, 1), displays[i], anchor, current=True))
+            # 양 끝 값 글자: 이웃 점이 더 높으면 선이 글자 자리를 지나가므로 점 아래에 둔다(아래 축과 겹치면 위)
+            near = values[1] if i == 0 and n > 1 else values[i - 1] if i == n - 1 and n > 1 else None
+            y = point[1] + 15 if near is not None and near > value else point[1] - 7
+            if y > height - BOTTOM_PAD - 2:
+                y = point[1] - 7
+            chart.texts.append(Text(round(x + dx, 1), round(y, 1), displays[i], anchor, current=True))
     if run:
         chart.lines.append(run)
+    return chart
+
+
+@dataclass(frozen=True)
+class ChangeChart:
+    """가로 막대 증감률 그림. 0% 세로선 왼쪽은 감소, 오른쪽은 증가."""
+
+    width: int
+    height: int
+    plot: tuple[float, float]  # 막대 영역 위·아래 y
+    zero: float  # 0% 세로선 x
+    ticks: list[tuple[float, str]] = field(default_factory=list)  # (x, 눈금 글자) 세로 보조선
+    labels: list[Text] = field(default_factory=list)  # 막대 이름(왼쪽 칸)
+    bars: list[Bar] = field(default_factory=list)
+    values: list[Text] = field(default_factory=list)  # 막대 끝 값(display 그대로)
+
+
+def change_step(span: float) -> float:
+    """증감률 눈금 간격: 1·2·2.5·5 × 10ⁿ 중 범위를 4칸 안에 담는 가장 작은 값(한글 그림과 같음)."""
+    raw = max(span, 1e-9) / 4
+    base = 10 ** math.floor(math.log10(raw))
+    return next(m * base for m in (1, 2, 2.5, 5, 10) if m * base >= raw)
+
+
+def pct_tick(v: float) -> str:
+    text = f"{abs(v):g}%"
+    return "0%" if v == 0 else f"+{text}" if v > 0 else f"−{text}"
+
+
+def change_chart(
+    rows: Sequence[tuple[str, float | None, str]],
+    width: int = 695,
+    label_w: int = 210,
+    row_h: int = 25,
+) -> ChangeChart:
+    """(이름, 증감 값, 표시 글자) → 가로 막대 좌표. 막대 길이는 값에 비례, 끝 글자는 표시 글자 그대로.
+    값이 없으면(비교 불가) 막대 없이 0% 옆에 글자만 둔다. 눈금은 가장 작은 값~가장 큰 값(0% 포함)을 간격으로 올림."""
+    values = [v for _, v, _ in rows if v is not None]
+    negative = any(v < 0 for v in values)
+    room = 62  # 막대 끝 값 글자 자리(9pt "+12.86%")
+    x_lo, x_hi = label_w + (room if negative else 8), width - room
+    hi_v, lo_v = max([0.0, *values]), min([0.0, *values])
+    step = change_step(hi_v - lo_v or 4)
+    lo, top = math.floor(lo_v / step) * step, math.ceil(hi_v / step) * step
+    if top == lo:
+        top = step
+
+    def x(v: float) -> float:
+        return round(x_lo + (v - lo) / (top - lo) * (x_hi - x_lo), 1)
+
+    plot_top, plot_bottom = 4, 4 + row_h * len(rows)
+    chart = ChangeChart(width, plot_bottom + 20, (plot_top, plot_bottom), x(0))
+    for i in range(round((top - lo) / step) + 1):
+        v = lo + i * step
+        chart.ticks.append((x(v), pct_tick(v)))
+    for i, (label, value, display) in enumerate(rows):
+        mid = plot_top + row_h * (i + 0.5)
+        chart.labels.append(Text(0, round(mid + 4, 1), label, "start"))
+        if value is None:
+            chart.values.append(Text(round(x(0) + 8, 1), round(mid + 4, 1), display, "start", color=MUTED))
+            continue
+        color = UP if value > 0 else DOWN if value < 0 else MUTED
+        x0, x1 = sorted((x(0), x(value)))
+        chart.bars.append(Bar(x0, round(mid - 7, 1), round(x1 - x0, 1), 14, color))
+        end, anchor = (x1 + 6, "start") if value >= 0 else (x0 - 6, "end")
+        chart.values.append(Text(round(end, 1), round(mid + 4, 1), display, anchor, current=True, color=color))
     return chart

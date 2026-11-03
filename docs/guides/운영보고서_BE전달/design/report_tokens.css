@@ -1,21 +1,29 @@
-/* 운영보고서 색·글꼴 토큰 v0.1 (11/01 채택 화면에서 추출). FE 새 색 파일과 같은 값을 쓴다. 키트 색(청록)은 쓰지 않는다.
+/* 운영보고서 색·글꼴 토큰 v0.2 (11/04: 한글(HWPX) 월간 보고서와 같은 남색·표 선·증감 색으로 맞춤). 키트 색(청록)은 쓰지 않는다.
    대비는 흰 배경 기준 WCAG 계산값. 글자는 4.5:1 이상인 색만 쓴다. */
 :root {
   /* 바탕 */
   --rpt-page: #ffffff;          /* 인쇄 바탕 */
-  --rpt-surface: #f5f8fd;       /* 표 머리·요약 상자 */
+  --rpt-surface: #f5f8fd;       /* 요약 상자 */
   --rpt-surface-info: #ebf2fe;  /* 안내 상자(화면 추출) */
   --rpt-line: #d5dde8;
+  /* 문서 틀(한글 보고서와 같은 값) */
+  --rpt-navy: #1b3a5c;          /* 제목·□ 제목·표 위아래 굵은 선 11.6:1 */
+  --rpt-title-fill: #f3f6fa;    /* 제목 상자 바탕 */
+  --rpt-head-fill: #e9eef4;     /* 표 머리 줄 바탕 */
+  --rpt-rule-head: #404040;     /* 표 머리 줄 아래 선 */
+  --rpt-rule-thin: #b4bcc8;     /* 표 안쪽 가는 선(면 전용) */
+  --rpt-note: #404040;          /* ※ 참고 글자 10.4:1 */
   /* 글자 */
   --rpt-text: #0f172a;          /* 본문 17.9:1 */
   --rpt-text-muted: #475569;    /* 보조 7.6:1 */
   --rpt-text-subtle: #64748b;   /* 각주 4.8:1 — 이보다 연한 글자 금지 */
   /* 브랜드·그래프 */
-  --rpt-primary: #0052eb;       /* 강조·제목 막대 6.16:1 (화면 기본 버튼) */
-  --rpt-series-current: #1466db;/* 이번 기간 막대 5.31:1 */
+  --rpt-primary: #0052eb;       /* 강조 6.16:1 (화면 기본 버튼) */
+  --rpt-series-current: #1466db;/* 이번 기간·당월 막대 5.31:1 */
   --rpt-series-compare: #b7c0cd;/* 비교 기간 막대(그래프 면 전용, 글자 금지 1.84:1) */
+  --rpt-series-compare-strong: #8592a6; /* 13개월 전년 동월 막대(면 전용 3.15:1) */
   --rpt-series-compare-label: #475569; /* 비교 막대 값 라벨 */
-  --rpt-series-light: #98c8fc;  /* 13개월 이전 달 막대(면 전용) */
+  --rpt-series-light: #a9cdf5;  /* 13개월 그 밖의 달 막대(면 전용) */
   /* 상태: 색 + 아이콘 + 단어. 정상 상태(미제공·미적용·미실행·비교 불가)는 회색 */
   --rpt-warn-bg: #fef3d4;       /* 확인 요청 바탕 */
   --rpt-warn-text: #b45309;     /* 확인 요청 글자 4.54:1(바탕 위) */
@@ -24,12 +32,14 @@
   --rpt-info-text: #0052eb;     /* 정보 5.48:1(바탕 위) */
   --rpt-neutral-bg: #eef1f5;
   --rpt-neutral-text: #475569;
-  /* 증감: 색을 쓰지 않고 ▲▼ + 부호로 표시(확인 요청 색과 겹치지 않게) */
-  --rpt-delta: #0f172a;
+  /* 증감: ▲▼ + 부호 + 색(증가 빨강 · 감소 파랑, 화면 fe·한글 보고서와 같음). 확인 요청(주황 바탕)과 겹치지 않는다 */
+  --rpt-up: #c8423a;            /* 증가 4.89:1 */
+  --rpt-down: #2f62b8;          /* 감소 5.90:1 */
+  --rpt-delta: #0f172a;         /* 0 · 비교 불가 */
   /* 글꼴: Pretendard(OFL) 우선, 서버에 없으면 나눔고딕. be 이미지에는 Pretendard GOV(화면과 같은 글꼴)를 설치 */
   --rpt-font: "Pretendard GOV", "Pretendard", "Pretendard Variable", "NanumGothic", "Nanum Gothic", "Noto Sans KR", sans-serif;
   --rpt-size-min: 9pt;          /* = 12px. 각주·축 글자 포함 이보다 작게 쓰지 않는다 */
   --rpt-size-body: 10pt;
-  --rpt-size-h2: 12.5pt;
-  --rpt-size-h1: 18pt;
+  --rpt-size-h2: 13.5pt;
+  --rpt-size-h1: 20pt;
 }

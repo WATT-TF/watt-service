@@ -208,9 +208,11 @@ def stored(body, number=5):
 
 
 def exporter(store, html=None, pdf=None, hwpx=None, authors=None):
-    def render_html(body):
+    def render_html(body, author=None):
         if isinstance(html, Exception):
             raise html
+        if authors is not None:
+            authors.append(author)
         return "<p>합성</p>"
 
     def render_pdf(text):
@@ -252,6 +254,16 @@ def test_export_hwpx_records_format_and_passes_document_author():
     assert authors == [Author(ME.name, ME.team)]
     (event,) = store.events
     assert event.detail == {"format": "hwpx", "template_version": "report-hwpx-0.2", "bytes": len(b"PK synthetic")}
+
+
+@pytest.mark.parametrize("fmt", ["html", "pdf"])
+def test_export_html_and_pdf_pass_document_author(fmt):
+    """PDF·HTML 머리의 작성자 줄도 한글 보고서와 같은 문서 작성자다(출력한 사람이 아니다)."""
+    from watt_be.report_hwpx_fields import Author
+
+    authors = []
+    exporter(FakeStore(), authors=authors).export(stored(fake_body()), fmt, ME)
+    assert authors == [Author(ME.name, ME.team)]
 
 
 def test_export_hwpx_failure_and_unsupported_kind():
