@@ -5,7 +5,7 @@ scripts/replay_pg16_check.sh 가 test_replay_home_db.py 다음에 부른다(같�
 WATT_DATA_DIR(제공 00~04).
 
 확인: 기간 생략 = 최근 완료월(끝난 달이 없으면 이번 달 1일 ~ 공개 상한), 끝만 주면 그 달 1일부터, 일별·요약·전년 비교·정산시간별 평균 = 제공 03 CSV에서 다시 계산한 값,
-추정 정산액 = 채점 도구 get_settlement(전체·설비 지정), 공개 상한 뒤 거부, 공개 안 된 설비 거부, 전년 일부만 있으면 비교 안 함.
+추정 정산액 = 채점 도구 get_settlement(전체·설비 지정), 공개 상한 뒤·자료 시작 전 거부, 윤년 전년 2/29 포함, 공개 안 된 설비 거부, 전년 일부만 있으면 비교 안 함.
 기대값을 적어 두지 않고 매번 CSV에서 다시 계산한다.
 """
 
@@ -134,6 +134,19 @@ class ReplaySmpDbTest(unittest.TestCase):
         got = self.overview()
         self.assertEqual((got["request"]["start"], got["request"]["end"]), ("2025-02-01", "2025-02-28"))  # 전달
         self.check_series(got, "SMP_주간평균_07to18", D("2025-02-01"), D("2025-02-28"))
+        leap = _series(self.smp, "SMP_주간평균_07to18", D("2024-02-01"), D("2024-02-29"))  # 전년 2월은 29일까지
+        self.assertEqual(
+            (got["yoy"]["status"], got["yoy"]["end"], got["yoy"]["observed_days"]), ("ok", "2024-02-29", 29)
+        )
+        self.assertAlmostEqual(got["yoy"]["mean"], float(sum(v for _, v in leap) / len(leap)), places=9)
+        self.assertEqual(got["prev_daily"][-1]["date"], "2024-02-29")
+        for kw in (
+            {"start": "2023-10-31", "end": "2023-11-30"},
+            {"start": "2025-04-01"},
+        ):  # 자료 시작 전 · 공개 상한 뒤
+            with self.assertRaises(self.repo.SmpOverviewRequestError) as err:
+                self.overview(**kw)
+            self.assertEqual(err.exception.code, "out_of_range", kw)
         only_end = self.overview(end="2025-03-20")
         self.assertEqual(only_end["request"]["start"], "2025-03-01")  # 끝만 주면 그 달 1일부터
         cut = self.overview(start="2025-02-21", end="2025-03-20")
