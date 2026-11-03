@@ -58,5 +58,7 @@ make web                   # 화면 개발 서버 (Vite, :5173, /api → :8000) 
 make up                    # 확장 경로 전체(docker): api·web·postgres·minio
 ```
 
+시연 앱(확장 경로)을 새 PC에 처음부터 세우는 순서(DB 적재·리플레이·계정·보고서)는 [docs/guides/시연앱_새PC_설치.md](docs/guides/시연앱_새PC_설치.md).
+
 작업 규칙은 [CLAUDE.md](CLAUDE.md)(사람·에이전트 공통), 담당자별 사용법은 [docs/guides/하네스_사용법.md](docs/guides/하네스_사용법.md), 지금 할 일은 [로드맵](docs/guides/로드맵.md), 결정 기록은 [docs/decisions/](docs/decisions/).
 이전 저장소: [WATT-TF/WATT_SERVICE](https://github.com/WATT-TF/WATT_SERVICE) (2026-10-27 이전 이력).
