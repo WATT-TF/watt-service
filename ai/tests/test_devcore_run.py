@@ -63,6 +63,7 @@ def test_planned_call_goes_through_core_pipeline(frames):
     assert schema_errors(item["answer"]) == [] and item["answer"]["meta"]["model"] == "fake-model"
     assert item["attempts"][0]["source"] == "tool_calls" and item["attempts"][0]["calls"][0]["tool"] == "get_generation"
     assert item["replans"] == 0 and item["tool_errors"] == []
+    assert item["trace"]["plans"][0]["calls"][0]["tool"] == "get_generation"  # 실행된 호출(백엔드 검증로그용)
 
 
 def test_tool_error_is_replanned_once(frames):

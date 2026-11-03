@@ -1,7 +1,8 @@
 """ai 영역과의 경계. 백엔드는 이 인터페이스로만 질의응답을 부른다.
 
-- InProcessAgent: 같은 프로세스에서 watt_ai.core 규칙 기반 해석기를 부른다(LLM 없음, meta.model=none).
+- InProcessAgent: 같은 프로세스에서 watt_ai.core 를 부른다(LLM_* 가 있으면 core 의 LLM 계획기, 없으면 규칙 기반).
 - ExtAgent: 확장 LLM 계획기(watt_ai.ext.devcore) + core.pipeline. 1단계 계획이 실패하면 InProcessAgent 로 답한다.
+두 구현 모두 ask 뒤 run_log 에 core 추적 기록(계획·도구 호출, tool_trace.py)을 남긴다. 검증로그(L3) 도구 호출 표가 이것을 쓴다.
 ai 를 별도 서비스로 떼어내면 같은 인터페이스의 HTTP 어댑터만 추가하면 된다(라우터·화면은 그대로).
 """
 
@@ -9,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
+
+from . import tool_trace
 
 if TYPE_CHECKING:
     from watt_ai.ext.config import ExtLLMSettings
@@ -42,12 +45,15 @@ class InProcessAgent:
     run_log: dict[str, Any] | None = None
 
     def ask(self, query_id: str, question: str) -> dict[str, Any]:
-        from watt_ai.core.cli import AnswerError, answer
+        from watt_ai.core.cli import AnswerError, answer_run
 
         try:
-            return dict(answer(query_id, question))
+            run = answer_run(query_id, question)
         except AnswerError as exc:
+            self.run_log = tool_trace.run_log(exc.trace)  # 답을 못 냈어도 어디까지 계획·호출했는지 남긴다
             raise AgentFailure(exc.code, exc.message) from exc
+        self.run_log = tool_trace.run_log(run.trace)
+        return dict(run.answer)
 
 
 # 규칙 해석기로 넘기는 1단계 계획 실패(DEC-20261027-03 "예비 경로 발동 조건"):
@@ -93,10 +99,15 @@ class ExtAgent:
                 "validate": None,
             },
         }
+        self.run_log |= tool_trace.run_log(item.get("trace"))
         code = item["error_code"]
         if code in FALLBACK_CODES:
             self.run_log |= {"planner": "rules", "fallback": {"error_code": code, "error": item["error"]}}
-            return self._fallback.ask(query_id, question)
+            try:
+                return self._fallback.ask(query_id, question)
+            finally:  # 답에 쓰인 것은 규칙 기반 계획이라 도구 호출 표를 그쪽 기록으로 바꾼다(LLM 시도는 attempts 에 남음)
+                fallback_log = run_log_of(self._fallback) or {}
+                self.run_log |= {k: fallback_log[k] for k in ("plans", "tool_calls") if k in fallback_log}
         if code:
             raise AgentFailure(code, item["error"])
         return item["answer"]

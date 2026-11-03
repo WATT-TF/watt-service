@@ -144,3 +144,48 @@ def test_unknown_prompt_version_stops_llm_startup(monkeypatch):
         check_startup(load_settings())
     _env(monkeypatch, EXT_PLAN_PROMPT_VERSION="plan_v9")
     check_startup(load_settings())
+
+
+# 도구 호출 표(검증로그 L3): core 추적 기록을 run_log 에 남긴다
+OK_CALL = {"tool": "get_generation", "arguments": {"start_date": "2025-01-01"}, "ok": True}
+TRACE = {"plan_source": "llm", "plans": [{"source": "llm", "calls": [OK_CALL]}], "follow_ups": 0}
+RULE_TRACE = {"plan_source": "rules", "plans": [{"source": "rules", "calls": [{**OK_CALL, "tool": "get_utilization"}]}]}
+
+
+def test_llm_trace_becomes_tool_calls(devcore):
+    devcore["item"] = _item(status="answered", replans=0, answer=ANSWER, tool_errors=[], trace=TRACE)
+    agent = ExtAgent(settings=None, fallback=RuleAgent())
+    agent.ask("q1", "질문")
+    log = run_log_of(agent)
+    assert [c["tool"] for c in log["tool_calls"]] == ["get_generation"] and log["plans"] == TRACE["plans"]
+    assert log["attempts"] == [ATTEMPT]  # LLM 응답 기록은 그대로
+
+
+def test_fallback_tool_calls_come_from_rules_run(devcore):
+    devcore["item"] = _item(error_code="no_calls", error="빈 계획", trace=TRACE)
+    rule = RuleAgent()
+    rule.run_log = {"plans": RULE_TRACE["plans"], "tool_calls": [{"tool": "get_utilization"}]}
+    agent = ExtAgent(settings=None, fallback=rule)
+    agent.ask("q1", "질문")
+    log = run_log_of(agent)
+    assert log["tool_calls"] == [{"tool": "get_utilization"}] and log["plans"] == RULE_TRACE["plans"]
+    assert log["planner"] == "rules" and log["attempts"] == [ATTEMPT]
+
+
+def test_in_process_agent_keeps_trace(monkeypatch):
+    import watt_ai.core.cli as core_cli
+    from watt_ai.core.cli import AnswerError
+
+    monkeypatch.setattr(core_cli, "answer_run", lambda q, text: SimpleNamespace(answer=RULE_ANSWER, trace=RULE_TRACE))
+    agent = InProcessAgent()
+    assert agent.ask("q1", "질문") == RULE_ANSWER
+    assert [c["tool"] for c in run_log_of(agent)["tool_calls"]] == ["get_utilization"]
+
+    def fail(q, text):
+        raise AnswerError("tool_error", "합성 실패", None, 6, trace=RULE_TRACE)
+
+    monkeypatch.setattr(core_cli, "answer_run", fail)
+    failing = InProcessAgent()
+    with pytest.raises(AgentFailure):
+        failing.ask("q1", "질문")
+    assert run_log_of(failing)["plans"] == RULE_TRACE["plans"]  # 실패해도 어디까지 했는지 남긴다
