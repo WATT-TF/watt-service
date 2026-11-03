@@ -64,7 +64,7 @@ export default function AlarmsList() {
       </header>
 
       <section className="w-card w-stats-card" aria-label="알림 요약">
-        <dl className="w-stats">
+        <dl className="w-stats w-stats--center">
           <div><dt>전체</dt><dd>{empty ? 0 : dash(s?.total)}<small>건</small></dd></div>
           <div><dt>확인 요청</dt><dd>{empty ? 0 : dash(s ? s.by_level["확인 요청"] ?? 0 : null)}<small>건</small></dd></div>
           <div><dt>정보</dt><dd>{empty ? 0 : dash(s ? s.by_level["정보"] ?? 0 : null)}<small>건</small></dd><em>확인이 필요한 건수가 아닙니다</em></div>
