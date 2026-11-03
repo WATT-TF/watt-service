@@ -37,13 +37,13 @@
 /* 조회 조건 줄 */
 .v4-cond { margin-top: 40px; width: min(1040px, 100%); display: flex; align-items: center; gap: 8px; padding: 0 4px 14px; font-size: 14px; position: relative; flex-wrap: wrap; white-space: nowrap; }
 .v4-cond.is-off { opacity: .45; pointer-events: none; }
-.v4-cond-chip { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 16px; border: 1px solid var(--v4-line-strong); border-radius: 19px; background: var(--v4-surface); color: var(--v4-ink-2); }
+.v4-cond-chip { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border: 0; background: none; color: var(--v4-ink-2); } /* 테두리·바탕 없이 글자만 */
+.v4-cond-chip:hover, .v4-cond-chip__value:hover { color: var(--v4-ink); }
 .v4-cond-chip__label { font-size: 11px; font-weight: 800; color: var(--v4-ink); }
 .v4-cond-chip__value { display: flex; align-items: center; gap: 8px; }
-.v4-cond-chip__clear { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--v4-primary-ink); background: #fff; font-size: 12px; }
-.v4-cond-chip.is-active { border-color: var(--v4-primary); background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 600; }
+.v4-cond-chip__clear { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--v4-primary-ink); background: var(--v4-primary-weak); font-size: 12px; }
+.v4-cond-chip.is-active { color: var(--v4-primary-ink); font-weight: 600; }
 .v4-cond-chip.is-active .v4-cond-chip__label { color: var(--v4-primary-ink); }
-.v4-cond-chip--unit.is-active { background: var(--v4-surface); } /* 설비 버튼은 열림·선택 때 테두리만 파랑 */
 .v4-unit { display: contents; }
 .v4-unit-chip { height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 12px; border: 1px solid var(--v4-primary); border-radius: 15px; background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 600; font-size: 12px; }
 .v4-unit-chip__plant { font-weight: 400; color: var(--v4-plant-ink); }
