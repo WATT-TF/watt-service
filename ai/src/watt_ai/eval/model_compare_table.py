@@ -96,6 +96,13 @@ def _gpu_short(gpu: str | None) -> str:
     return name.replace("NVIDIA GeForce ", "").strip() + size
 
 
+def _latency(row: dict[str, Any]) -> str:
+    """채점기 평균(답이 나온 문항만). 답 없는 문항이 있으면 몇 건을 뺐는지 붙인다."""
+    if row["mean_latency_s"] is None:
+        return "-"
+    return f"{row['mean_latency_s']:.1f}" + (f" (답 없음 {row['failed']}건 제외)" if row["failed"] else "")
+
+
 def _review(metric: dict[str, Any]) -> str:
     return f" (+확인 {metric['review']})" if metric.get("review") else ""
 
@@ -112,8 +119,8 @@ COLUMNS = (
     ("한계 명시", lambda r, meta: r["limit"]),
     ("거부", lambda r, meta: r["refusal"] + (f" (과잉 {r['over_refusals']})" if r["over_refusals"] else "")),
     ("스키마 1차", lambda r, meta: r["schema_first"]),
-    ("평균 응답(s)", lambda r, meta: "-" if r["mean_latency_s"] is None else f"{r['mean_latency_s']:.1f}"),
-    ("계획 LLM(s)", lambda r, meta: f"{r['mean_llm_s']:.1f}"),
+    ("평균 응답(s)", lambda r, meta: _latency(r)),
+    ("계획 LLM(s, 13건)", lambda r, meta: f"{r['mean_llm_s']:.1f}"),
     ("재계획·예비", lambda r, meta: f"{r['replanned']}·{r['fallback']}"),
     ("비교", lambda r, meta: "O" if r["comparable"] else "X " + ",".join(r["issues"])),
 )
