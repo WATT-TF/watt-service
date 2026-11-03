@@ -51,7 +51,7 @@ METRICS = (
     ("temperature", r"기온|온도"),
     ("weather", r"기상|날씨"),
     ("smp", r"SMP|전력시장가격|시장가격"),
-    ("settlement_estimate", r"추정\s*정산|정산액"),
+    ("settlement_estimate", r"추정\s*정산|정산액|정산\s*금액"),
 )
 OPERATIONS = (
     ("average", r"평균|평균값|평균적인"),
