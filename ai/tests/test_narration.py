@@ -78,6 +78,9 @@ def test_restore_puts_original_strings_back():
         ("[[1]] 발전량 합계이상 [[2]]입니다.", "claim_word"),
         ("[[1]] 합계 발전량 [[2]]입니다.", "relabeled"),  # 구간 안 순서
         ("[[1]] 발전량 합계 발전량 [[2]]입니다.", "relabeled"),  # 같은 이름 두 번
+        ("[[1]]. 발전량 합계는 [[2]]입니다.", "relabeled"),  # 문장을 나눔
+        ("[[1]] 발전량 합계는 각각 [[2]]입니다.", "relabeled"),  # 수량·범위 뜻의 말
+        ("[[1]] 발전량 합계도 [[2]]입니다.", "relabeled"),
     ],
 )
 def test_restore_rejects(reply, reason):
@@ -112,6 +115,24 @@ def test_labels_may_take_particles_and_connectives():
     masked = mask(PAIRS_DRAFT)
     assert restore("[[1]] 발전량 기간 합계는 [[2]]이며, 일 평균은 [[3]], [[4]]입니다.", masked, ROOM).reason is None
     assert restore("[[1]] 발전량 기간 합계는 [[2]]이었고, 일 평균 [[3]], [[4]]이었습니다.", masked, ROOM).reason is None
+
+
+def test_final_period_is_optional_but_symbols_keep_their_places():
+    masked = mask("발전량 절대차(BR-PV01 > BR-PV02) 10 kWh입니다.")
+    assert masked.text == "발전량 절대차([[1]] > [[2]]) [[3]]입니다."
+    assert restore("발전량 절대차([[1]] > [[2]])는 [[3]]입니다", masked, ROOM).reason is None
+    for reply in (
+        "발전량 절대차([[1]] [[2]]) [[3]]입니다.",  # 기호를 지움
+        "발전량 절대차([[1]] [[2]]) >[[3]]입니다.",  # 기호를 옮김
+        "발전량 절대차([[1]] > [[2]]) > [[3]]입니다.",  # 기호를 더 씀
+    ):
+        assert restore(reply, masked, ROOM).reason == "relabeled"
+
+
+def test_motion_particle_after_value_is_rejected_unless_in_template():
+    masked = mask(PAIRS_DRAFT)
+    reply = "[[1]] 발전량 기간 합계는 [[2]]에서, 일 평균은 [[3]]로, [[4]]입니다."
+    assert restore(reply, masked, ROOM).reason == "relabeled"
 
 
 @pytest.mark.parametrize(

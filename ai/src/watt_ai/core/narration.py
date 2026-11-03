@@ -16,8 +16,8 @@ LLM이 다시 쓴 문장에 원래 문자열을 되돌려 넣는다. 숫자와 �
     reordered            자리표시자 순서가 템플릿과 다르거나 같은 자리표시자를 두 번 썼다
     glued                자리표시자를 띄우지 않고 붙여 썼다(새 숫자처럼 읽힌다)
     relabeled            자리표시자 사이 구간의 항목 이름이 템플릿과 다르다(빠짐·다른 구간으로 밀림·새 이름·
-                         순서 바뀜·조사·어미 목록 밖 꼬리), 또는 쉼표가 있던 구간에서 빠지거나 없던 구간에 생겼다
-                         (설비·항목과 값의 짝이 흐려진다)
+                         순서 바뀜·조사·어미 목록 밖 꼬리·`각각`·`모두`·`도` 같은 새 말), 쉼표·마침표·기호의 자리나
+                         수가 다르다(짝이 흐려지거나 문장이 나뉜다), 또는 값 바로 뒤에 `에서`·`로`가 새로 붙었다
     too_long             되돌린 문장이 남은 길이(`room`)를 넘는다
     empty                서술이 비었다
 """
@@ -53,12 +53,16 @@ _NUMBER_WORD = re.compile(
 _WORD = re.compile(r"[가-힣A-Za-z]+")
 # 서술에 늘 써도 되는 문자. 나머지 기호는 템플릿에 있던 것만 쓴다(부호·배수·방향을 기호로 들이지 않게)
 _PLAIN = re.compile(r"[가-힣A-Za-z\s.,]")
-# 구간에 새로 써도 되는 연결 어미·조사(항목 이름이 아닌 말). 나머지 새 단어는 항목 이름으로 보고 버린다
+# 구간에 새로 써도 되는 연결 어미·조사(항목 이름이 아닌 말). 나머지 새 단어는 항목 이름으로 보고 버린다.
+# `각각`·`모두`·`및`·`도`처럼 수량·범위 뜻이 있는 말은 넣지 않는다(템플릿에 있으면 항목 이름처럼 그대로 둔다)
 _ENDINGS = "이며 이고 이었고 이었으며 였고 였으며 입니다 이었습니다 였습니다"
-_PARTICLES = "은 는 이 가 의 을 를 도 와 과 로 으로 에 에서"
-_CONNECTIVES = frozenset(f"{_ENDINGS} {_PARTICLES} 및 그리고 각각 모두 또한".split())
+_PARTICLES = "은 는 이 가 의 을 를 와 과 로 으로 에 에서"
+_CONNECTIVES = frozenset(f"{_ENDINGS} {_PARTICLES}".split())
 # 항목 이름 뒤에 붙여 써도 되는 꼬리. 목록 밖(`이상`, `두배는`)은 항목 이름을 바꾼 것으로 본다
 _TAILS = frozenset(["", *_ENDINGS.split(), *_PARTICLES.split()])
+# 자리표시자 바로 뒤에 새로 붙이면 값의 출발·도착(증감)처럼 읽히는 조사
+_MOTION = frozenset("에서 로 으로".split())
+_TOKEN = re.compile(r"[가-힣A-Za-z]+|[^\s가-힣A-Za-z]")
 # 숫자 없이도 뜻을 바꾸는 주장 어휘(일반어). 템플릿과 어휘별 횟수가 같아야 한다
 _CLAIM_WORD = re.compile(
     "가장|최고|최저|최대|최소|높았|높은|높습|높게|낮았|낮은|낮습|낮게|증가|감소|늘었|늘어|줄었|줄어|상승|하락|"
@@ -126,15 +130,27 @@ def restore(reply: str, masked: Masked, room: int) -> Restored:
 
 def _same_labels(template: list[str], reply: list[str]) -> bool:
     """자리표시자 사이 구간마다: 템플릿 단어가 같은 순서로 한 번씩 조사·어미만 붙어 남고(`A 대비 B`를 뒤집지 않게),
-    새 단어는 연결 어미·조사뿐이며, 쉼표가 항목 이름 앞뒤 같은 자리에 있다(연결 어미는 자리 비교에서 뺀다)."""
-    for before, after in zip(template, reply, strict=True):
+    새 단어는 연결 어미·조사뿐이며, 쉼표·마침표·기호가 항목 이름 앞뒤 같은 자리에 같은 수만큼 있다.
+    문장 끝 마침표만은 있어도 없어도 된다."""
+    last = len(template) - 1
+    for i, (before, after) in enumerate(zip(template, reply, strict=True)):
+        if i == last:
+            before, after = before.rstrip(" ."), after.rstrip(" .")
         if _shape(before) != _shape(after):
             return False
         kept = [k for k in _WORD.findall(before) if k not in _CONNECTIVES]  # 템플릿의 어미(`입니다`)는 바꿔도 된다
         labels = [_label_of(w, kept) for w in _WORD.findall(after) if w not in _CONNECTIVES]
         if labels != kept:
             return False
+        if i > 0 and _attached(after) in _MOTION and _attached(after) != _attached(before):
+            return False
     return True
+
+
+def _attached(segment: str) -> str:
+    """자리표시자 바로 뒤에 띄우지 않고 붙은 단어. 없으면 빈 문자열."""
+    match = _WORD.match(segment)
+    return match.group(0) if match else ""
 
 
 def _label_of(word: str, kept: list[str]) -> str | None:
@@ -144,10 +160,11 @@ def _label_of(word: str, kept: list[str]) -> str | None:
 
 
 def _shape(segment: str) -> tuple[str, ...]:
-    """구간의 모양: 항목 이름 덩어리(`W`)와 쉼표의 순서. 연결 어미·조사는 뺀다."""
+    """구간의 모양: 항목 이름 덩어리(`W`)와 문장부호·기호 하나하나의 순서. 연결 어미·조사는 뺀다."""
     shape: list[str] = []
-    for token in re.findall(r"[가-힣A-Za-z]+|,", segment):
-        mark = token if token == "," else ("" if token in _CONNECTIVES else "W")
-        if mark and (not shape or shape[-1] != mark):
-            shape.append(mark)
+    for token in _TOKEN.findall(segment):
+        mark = "W" if _WORD.fullmatch(token) else token
+        if token in _CONNECTIVES or (mark == "W" and shape and shape[-1] == "W"):
+            continue
+        shape.append(mark)
     return tuple(shape)
