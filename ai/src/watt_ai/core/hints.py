@@ -128,9 +128,7 @@ def resolve_scope(question: str, table: FacilityAliases) -> FacilityScope:
         whole = bool(counted) and not _MAY_NARROW.search(unicodedata.normalize("NFKC", question))
         return FacilityScope(counted, everything=not counted, counted=bool(counted), whole=whole)
     text = compact(rest)
-    groups = tuple(g for g in table.groups if compact(g) and compact(g) in text)
-    for group in groups:
-        text = text.replace(compact(group), " ")
+    groups, text = _groups_in(text, table)
     units = {int(n) for n in _UNIT_MENTION.findall(rest)}
     picked = tuple(f for f in counted if _unit_of(f, table) in units)
     if picked:  # "N기 중 #3": 묶음 안의 특정 설비를 물었다
@@ -144,6 +142,16 @@ def resolve_scope(question: str, table: FacilityAliases) -> FacilityScope:
     return FacilityScope(aliases, groups)
 
 
+def _groups_in(text: str, table: FacilityAliases) -> tuple[tuple[str, ...], str]:
+    """본문에 나온 본부와 그 이름을 지운 본문. 긴 이름부터 지워, 다른 본부 이름 안에 든 짧은 이름이 잡히지 않게 한다."""
+    found: set[str] = set()
+    for group in sorted(table.groups, key=lambda g: len(compact(g)), reverse=True):
+        if compact(group) and compact(group) in text:
+            found.add(group)
+            text = text.replace(compact(group), " ")
+    return tuple(g for g in table.groups if g in found), text
+
+
 def _unit_of(facility_id: str, table: FacilityAliases) -> int | None:
     match = _UNIT_MENTION.search(table.names.get(facility_id, ""))
     return int(match.group(1)) if match else None
@@ -153,9 +161,7 @@ def _scope_without_count(question: str, table: FacilityAliases) -> FacilityScope
     """개수 표현을 지운 문장의 범위. 지운 자리에 본부 줄임 이름이 남지 않게 표현 전체를 뺀다."""
     _, rest = _counted(unicodedata.normalize("NFKC", question), table)
     text = compact(rest)
-    groups = tuple(g for g in table.groups if compact(g) and compact(g) in text)
-    for group in groups:
-        text = text.replace(compact(group), " ")
+    groups, text = _groups_in(text, table)
     return FacilityScope(_aliases_in(text, table), groups)
 
 

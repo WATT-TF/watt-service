@@ -39,7 +39,7 @@ from .attempts import Attempt, Trace
 from .block_reason import DROPPED_REQUEST, SCOPE_INCOMPLETE
 from .execution import ExecutedCall, Runner, execute, feedback
 from .finalize import AnswerInvalid, build, validate
-from .followup import FollowUp, MissingMetrics, follow_up
+from .followup import FollowUp, MissingMetrics, RuleFollow, follow_up
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
 from .substitution import drops_request, substitute
@@ -48,6 +48,7 @@ MAX_PLANS = 2
 NOT_IMPLEMENTED = "not_implemented"
 TIE_NOTE = "순위 경계값과 같은 날을 포함해 집계했다"
 REFUSE = "refuse"
+PlanFix = Callable[[str, Plan], Plan]
 PlanCheck = Callable[[str, Plan, Frames], Mapping[int, ToolError]]
 ScopeGap = Callable[[str, Sequence[Sequence[str]], Frames], tuple[str, ...]]
 
@@ -100,18 +101,20 @@ def run(
     check: PlanCheck | None = None,
     scope_gap: ScopeGap | None = None,
     missing: MissingMetrics | None = None,
+    rule_follow: RuleFollow | None = None,
+    repair: PlanFix | None = None,
     clock: Callable[[], float] = time.perf_counter,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> PipelineRun:
     started, generated_at = clock(), now()
     attempts: list[Attempt] = []
-    reason = _plan_and_execute(question, planner, frames, runner, check, attempts)
+    reason = _plan_and_execute(question, planner, frames, runner, check, attempts, repair)
     trace = Trace(tuple(attempts))
     records: list[CallRecord]
     step = FollowUp()
     if reason is None:
         first = attempts[-1]
-        step = follow_up(question, planner, first, frames, runner, MAX_PLANS - len(attempts), missing)
+        step = follow_up(question, planner, first, frames, runner, MAX_PLANS - len(attempts), missing, rule_follow)
         attempts += step.attempts
         trace = Trace(tuple(attempts), follow_ups=len(step.attempts), follow_up_failed=step.failed)
         final = _with_follow_up(first, step)
@@ -157,13 +160,19 @@ def _used_facilities(attempt: Attempt) -> list[tuple[str, ...]]:
 
 
 def _plan_and_execute(
-    question: str, planner: Planner, frames: Frames, runner: Runner, check: PlanCheck | None, attempts: list[Attempt]
+    question: str,
+    planner: Planner,
+    frames: Frames,
+    runner: Runner,
+    check: PlanCheck | None,
+    attempts: list[Attempt],
+    repair: PlanFix | None = None,
 ) -> str | None:
     """주 계획기 단계. 예비 경로 발동 사유를 돌려준다(None = 발동 없음, 마지막 시도로 판정한다)."""
     hints: tuple[ToolFeedback, ...] = ()
     for number in range(MAX_PLANS):
         try:
-            plan = planner.plan(question, hints)
+            plan = repair(question, planner.plan(question, hints)) if repair else planner.plan(question, hints)
         except PlanUnavailable as unavailable:
             return unavailable.reason
         if not plan.calls:

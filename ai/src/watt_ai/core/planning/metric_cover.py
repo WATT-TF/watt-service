@@ -1,7 +1,7 @@
 """질문이 말한 지표 중 계획의 어느 호출도 다루지 않은 것을 찾는다.
 
 규칙 해석기 어휘표(`METRICS`)로 질문을 읽고, 호출의 지표 인자·도구 고유 지표와 대조한다. 값을 정하지 않고 재계획·후속 계획을
-부를지만 정한다. 어휘가 넓어 뜻이 갈리는 지표(기온·일조·막연한 기상)는 대조하지 않는다 — 놓치면 지금과 같고, 잘못 잡으면 필요 없는
+부를지만 정한다. 어휘가 넓어 뜻이 갈리는 지표(기온·일조)는 대조하지 않고, 막연한 기상 어휘는 기상 항목 하나면 된다 — 놓치면 지금과 같고, 잘못 잡으면 필요 없는
 재계획이 생기기 때문이다.
 """
 
@@ -11,11 +11,14 @@ import re
 import unicodedata
 from collections.abc import Sequence
 
+from watt_data.query.metrics import WEATHER_OUTPUT_METRICS
+
 from .base import PlannedCall
 from .rules import METRICS
 from .rules_plan import METRIC_LABELS
 
 _CHECKED = frozenset({"generation", "utilization", "settlement_estimate", "smp", "irradiance", "precipitation"})
+_WEATHER_ITEMS = frozenset(m.name for m in WEATHER_OUTPUT_METRICS)
 _METRIC_ARGS = ("metric", "target_metric", "condition_metric")
 _TOOL_METRIC = {
     "get_generation": METRIC_LABELS["generation"],
@@ -40,4 +43,8 @@ def uncalled_metrics(metrics: Sequence[str], calls: Sequence[PlannedCall]) -> tu
     called |= {_TOOL_METRIC[c.tool] for c in calls if c.tool in _TOOL_METRIC and not c.args.get("metric")}
     if called & _EFFICIENCY:
         called |= _EFFICIENCY_COVERS
-    return tuple(METRIC_LABELS[m] for m in metrics if m in _CHECKED and METRIC_LABELS[m] not in called)
+    missing = [METRIC_LABELS[m] for m in metrics if m in _CHECKED and METRIC_LABELS[m] not in called]
+    # 막연한 기상 어휘는 기상 항목을 하나라도 다루면 된다
+    if "weather" in metrics and not called & _WEATHER_ITEMS and not any(c.tool == "get_weather" for c in calls):
+        missing.append(METRIC_LABELS["weather"])
+    return tuple(missing)

@@ -33,8 +33,14 @@ def test_efficiency_metric_covers_its_inputs():
     assert uncalled_metrics(("utilization", "irradiance", "generation"), calls) == ()
 
 
-def test_broad_weather_vocabulary_is_not_checked():
-    assert uncalled_metrics(("weather", "temperature", "sunshine"), [monthly("발전량")]) == ()
+def test_ambiguous_weather_items_are_not_checked():
+    assert uncalled_metrics(("temperature", "sunshine"), [monthly("발전량")]) == ()
+
+
+def test_vague_weather_word_needs_any_weather_item():
+    assert uncalled_metrics(("weather",), [monthly("발전량")]) == ("일사량·강수량·평균기온",)
+    assert uncalled_metrics(("weather",), [monthly("평균풍속")]) == ()
+    assert uncalled_metrics(("weather",), [PlannedCall("get_weather", {})]) == ()
 
 
 def _hints(*metrics: str) -> QuestionHints:
