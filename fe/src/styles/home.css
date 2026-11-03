@@ -3,13 +3,13 @@
 /* 상단바 자료 상태 창(TopBar ModeSelect) */
 .w-status { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 8px; font-size: 14px; }
 .w-status dt { color: var(--w-text-muted); }
-.w-status dd { margin: 0; font-weight: 600; }
+.w-status dd { margin: 0; font-weight: 500; }
 
 .h-muted { color: var(--w-text-muted); font-size: 13px; }
 .h-icon-accent { color: var(--w-primary); }
 
 /* 버튼·입력 */
-.h-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--w-radius-sm); border: 1px solid transparent; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.h-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--w-radius-sm); border: 1px solid transparent; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .h-btn:disabled { opacity: .45; cursor: not-allowed; }
 .h-btn--primary { background: var(--w-primary); color: var(--w-on-primary); }
 .h-btn--primary:not(:disabled):hover { background: var(--w-primary-hover); }
@@ -23,7 +23,7 @@
 .h-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--w-radius-sm); background: none; color: var(--w-text-muted); cursor: pointer; }
 .h-iconbtn:hover:not(:disabled) { background: var(--w-surface-sunken); color: var(--w-text); }
 .h-iconbtn:disabled { opacity: .35; cursor: default; }
-.h-link { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--w-primary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 2px; }
+.h-link { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--w-primary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; padding: 4px 2px; }
 .h-modal :focus-visible { outline: none; box-shadow: var(--w-focus); border-radius: 6px; }
 
 /* 조회 조건·자주 하는 질문 */
@@ -33,8 +33,8 @@
 .h-select--date { min-width: 240px; }
 .h-chip { height: 32px; padding: 0 12px; border: 1px solid var(--w-line-strong); border-radius: var(--w-radius-sm); background: var(--w-surface); color: var(--w-text-muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .h-chip:hover { border-color: var(--w-primary); color: var(--w-text); }
-.h-chip.is-on { background: var(--w-primary-soft-2); border-color: var(--w-primary); color: var(--w-primary-ink); font-weight: 600; }
-.h-chip--token { height: 30px; border-color: var(--w-primary); color: var(--w-primary-ink); font-weight: 600; }
+.h-chip.is-on { background: var(--w-primary-soft-2); border-color: var(--w-primary); color: var(--w-primary-ink); font-weight: 500; }
+.h-chip--token { height: 30px; border-color: var(--w-primary); color: var(--w-primary-ink); font-weight: 500; }
 .h-more.is-open, .h-more:hover { border-color: var(--w-line); background: var(--w-surface); color: var(--w-primary); }
 
 /* 팝오버 */
@@ -43,11 +43,11 @@
 .h-panel--date { width: 380px; }
 .h-panel--presets { left: auto; right: 0; width: 600px; padding: 20px 0 0; gap: 0; }
 .h-panel--status { left: auto; right: 0; width: 280px; }
-.h-panel__title { margin: 0; font-weight: 700; }
+.h-panel__title { margin: 0; font-weight: 600; }
 .h-panel__head { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 12px; border-bottom: 1px solid var(--w-line); font-size: 18px; }
 .h-panel__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--w-line); }
 .h-panel__note { margin: 0; padding: 14px 20px; }
-.h-count { color: var(--w-primary); font-weight: 700; }
+.h-count { color: var(--w-primary); font-weight: 600; }
 .h-search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--w-line-strong); border-radius: var(--w-radius-sm); color: var(--w-text-muted); }
 .h-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 14px; color: var(--w-text); }
 .h-check { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; cursor: pointer; }
@@ -71,14 +71,14 @@
 .h-cal__day { height: 32px; border: 0; background: none; color: var(--w-text); font: inherit; font-size: 13px; cursor: pointer; border-radius: 999px; }
 .h-cal__day.is-out { color: var(--w-text-subtle); }
 .h-cal__day.is-range { background: var(--w-primary-soft); border-radius: 0; }
-.h-cal__day.is-edge { background: var(--w-primary); color: var(--w-on-primary); font-weight: 600; }
+.h-cal__day.is-edge { background: var(--w-primary); color: var(--w-on-primary); font-weight: 500; }
 .h-cal__day:disabled { color: var(--w-text-subtle); opacity: .45; cursor: default; text-decoration: line-through; }
 .h-cal__day:not(:disabled):not(.is-edge):hover { background: var(--w-surface-sunken); }
 
 /* 자료 한눈에 보기 */
-.h-subtitle { margin: 0; font-size: 16px; font-weight: 600; }
+.h-subtitle { margin: 0; font-size: 16px; font-weight: 500; }
 .h-kpi { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; margin: 0; }
-.h-kpi__value { font-size: 38px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.h-kpi__value { font-size: 38px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .h-kpi__value--xl { font-size: 46px; }
 .h-kpi__unit { font-size: 18px; color: var(--w-text-muted); }
 .h-kpi__delta .h-muted { font-size: 15px; font-weight: 500; }
@@ -93,7 +93,7 @@
 .h-modal--drawer { place-items: stretch end; padding: 0; background: #0f172a40; }
 .h-dialog { width: min(720px, 100%); max-height: calc(100vh - 48px); overflow: auto; background: var(--w-surface); border-radius: var(--w-radius); box-shadow: var(--w-shadow-pop); padding: 24px; display: grid; gap: 20px; font-size: 14px; }
 .h-dialog__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.h-dialog__head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+.h-dialog__head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
 .h-dialog__head p { margin: 0; }
 .h-dialog__body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; }
 .h-dialog__foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
@@ -108,13 +108,13 @@
 .h-editform { display: grid; gap: 16px; align-content: start; }
 .h-field { display: grid; gap: 6px; font-size: 14px; }
 .h-field small { justify-self: end; color: var(--w-text-muted); font-size: 12px; }
-.h-field > span { font-weight: 600; }
+.h-field > span { font-weight: 500; }
 .h-tokens { display: flex; gap: 8px; }
 .h-errors { margin: 0; padding-left: 18px; color: var(--w-danger); font-size: 14px; }
 .h-error-text { margin-right: auto; color: var(--w-danger); font-size: 14px; }
 .h-drawer { width: min(560px, 100vw); height: 100vh; overflow: auto; background: var(--w-surface); box-shadow: var(--w-shadow-pop); padding: 24px 28px; display: grid; gap: 4px; align-content: start; color: var(--w-text); font-size: 14px; }
 .h-drawer__head { display: flex; justify-content: space-between; align-items: center; }
-.h-drawer__head h2 { margin: 0; font-size: 22px; font-weight: 700; }
+.h-drawer__head h2 { margin: 0; font-size: 22px; font-weight: 600; }
 .h-drawer__date { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; padding-bottom: 16px; border-bottom: 1px solid var(--w-line); font-size: 14px; }
 .h-drawer__sec { display: grid; gap: 12px; padding: 18px 0; border-bottom: 1px solid var(--w-line); }
 .h-drawer__sec:last-child { border-bottom: 0; }
@@ -123,7 +123,7 @@
 .h-stats > div { display: grid; gap: 4px; padding: 0 16px; border-left: 1px solid var(--w-line); }
 .h-stats > div:first-child { padding-left: 0; border-left: 0; }
 .h-stats span { font-size: 12px; color: var(--w-text-muted); }
-.h-stats strong { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.h-stats strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .h-stats small { font-size: 12px; font-weight: 500; color: var(--w-text-subtle); }
 .h-stats em { font-style: normal; font-size: 12px; color: var(--w-text-subtle); }
 

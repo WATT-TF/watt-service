@@ -7,7 +7,7 @@
 .qa-crumb a { color: var(--v4-ink-3); text-decoration: none; }
 .qa-crumb a:hover { color: var(--v4-primary-ink); }
 .qa-crumb span { color: var(--v4-ink-2); }
-.qa-head h1 { margin: 0; display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; color: var(--v4-ink); }
+.qa-head h1 { margin: 0; display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--v4-ink); }
 .qa-head h1 svg { color: var(--v4-primary); }
 
 .qa-item { scroll-margin-top: 16px; }
@@ -16,17 +16,25 @@
 /* 질문·답변 카드 */
 .qa-card { background: var(--v4-surface); border: 1px solid var(--v4-line); border-radius: var(--v4-r-card); padding: 24px 28px; display: grid; gap: 14px; min-width: 0; }
 .qa-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.qa-row__label { font-size: 16px; font-weight: 700; color: var(--v4-ink); }
+.qa-row__label { font-size: 16px; font-weight: 600; color: var(--v4-ink); }
 .qa-row__label--a { color: var(--v4-primary-ink); }
-.qa-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; font-size: 15px; }
+.qa-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 600; font-size: 15px; }
 .qa-avatar--q { border: 1px solid var(--v4-line); background: var(--v4-primary-weak-2); color: var(--v4-primary); }
 .qa-avatar--a { background: var(--v4-primary); color: #fff; }
 .qa-chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .qa-chip { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--v4-line); border-radius: 15px; background: var(--v4-surface-sub); font-size: 13px; color: var(--v4-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.qa-question { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.5; color: var(--v4-ink); overflow-wrap: anywhere; }
+.qa-question { margin: 0; font-size: 21px; font-weight: 500; line-height: 1.5; color: var(--v4-ink); overflow-wrap: anywhere; }
 .qa-divider { margin: 6px 0; border: 0; border-top: 1px solid var(--v4-line); }
-.qa-answer__text { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.65; color: var(--v4-ink); overflow-wrap: anywhere; }
-.qa-answer__text b { color: var(--v4-primary); font-weight: 700; }
+.qa-answer__body { display: grid; gap: 14px; }
+.qa-answer__text { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.7; color: var(--v4-ink); overflow-wrap: anywhere; }
+.qa-answer__text b { color: var(--v4-primary-ink); font-weight: 600; }
+/* 산식·적용 조건 · 포함 설비 · 데이터 한계 줄: 근거와 한계 표와 같은 "라벨 | 내용" 모양 */
+.qa-answer__basis { margin: 0; padding: 12px 16px; display: grid; gap: 6px; border-radius: var(--v4-r-sm); background: var(--v4-surface-sub); font-size: 14px; line-height: 1.6; color: var(--v4-ink-2); }
+.qa-answer__basis > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
+.qa-answer__basis dt { font-size: 13px; font-weight: 600; color: var(--v4-ink-3); }
+.qa-answer__basis dd { margin: 0; overflow-wrap: anywhere; }
+.qa-answer__basis dd b { color: var(--v4-ink); font-weight: 500; }
+.qa-id { white-space: nowrap; }
 .qa-answer__note { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--v4-ink-2); line-height: 1.6; }
 .qa-answer__waitrow { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px 0; } /* 답 자리 가운데 */
 .qa-answer__waitrow .v4-solar--inline { margin: 0; padding: 0; flex: none; }
@@ -47,7 +55,7 @@
 .qa-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .qa-panel { background: var(--v4-surface); border: 1px solid var(--v4-line); border-radius: var(--v4-r-card); padding: 22px 24px; display: grid; gap: 16px; min-width: 0; align-content: start; }
 .qa-panel__head { display: flex; align-items: center; gap: 14px; }
-.qa-panel__head h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; color: var(--v4-ink); }
+.qa-panel__head h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; color: var(--v4-ink); }
 .qa-panel__head p { margin: 2px 0 0; font-size: 13px; color: var(--v4-ink-3); }
 .qa-iconbox { width: 48px; height: 48px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--v4-primary-weak-2); border: 1px solid var(--v4-line); color: var(--v4-primary); }
 
@@ -62,24 +70,24 @@
 .qa-headlines { display: flex; flex-wrap: wrap; gap: 12px 28px; padding-bottom: 14px; border-bottom: 1px dashed var(--v4-line-strong); }
 .qa-headline { display: grid; gap: 4px; min-width: 0; }
 .qa-headline > span { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--v4-ink-3); }
-.qa-headline strong { font-size: 26px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qa-headline strong { font-size: 26px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qa-headline strong small, .qa-bars strong small { margin-left: 3px; font-size: 13px; font-weight: 500; color: var(--v4-ink-3); }
 .qa-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .qa-bars li { display: grid; grid-template-columns: minmax(80px, 120px) minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-.qa-bars__name { font-size: 14px; font-weight: 600; color: var(--v4-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qa-bars__name { font-size: 14px; font-weight: 500; color: var(--v4-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qa-bars__track { height: 18px; border-radius: 4px; background: var(--v4-line-soft); overflow: hidden; }
 .qa-bars__track i { display: block; height: 100%; border-radius: 4px; background: var(--v4-primary-weak-line); }
 .qa-bars__track i.is-top { background: var(--v4-primary); }
-.qa-bars strong { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qa-bars strong { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qa-formula { display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--v4-r-card); background: var(--v4-surface-sub); }
 .qa-formula span { font-size: 12px; color: var(--v4-ink-3); }
-.qa-formula code { font: 600 13px/1.6 var(--v4-font-mono); color: var(--v4-ink); overflow-wrap: anywhere; }
+.qa-formula code { font: 500 13px/1.6 var(--v4-font-mono); color: var(--v4-ink); overflow-wrap: anywhere; }
 
 /* 이어서 질문하기 */
 .qa-follow { gap: 14px; }
 .qa-cond { margin-top: 0; width: 100%; padding: 0; }
 .qa-cands { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
-.qa-cands > span { font-size: 12px; font-weight: 600; color: var(--v4-ink-3); }
+.qa-cands > span { font-size: 12px; font-weight: 500; color: var(--v4-ink-3); }
 .qa-cands small { font-size: 12px; color: var(--v4-ink-3); }
 .qa-search { width: 100%; height: 60px; padding-left: 22px; }
 .qa-search .v4-search__submit { height: 46px; padding: 0 24px; font-size: 15px; }
@@ -90,5 +98,6 @@
   .qa-card { padding: 20px 18px; }
   .qa-chips { margin-left: 0; width: 100%; }
   .qa-question { font-size: 18px; }
-  .qa-answer__text { font-size: 17px; }
+  .qa-answer__text { font-size: 16px; }
+  .qa-answer__basis > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

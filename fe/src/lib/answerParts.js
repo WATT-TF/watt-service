@@ -53,6 +53,22 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // 답 문장에서 figures 값과 글자가 같은 부분만 강조한다. 값의 소수 0~3자리 표기(쉼표 포함)와 바로 뒤 단위를 찾는다.
 // 한 글자 숫자는 강조하지 않는다("6기" 같은 말에 걸리지 않게). 결과: [{ text, hit }]
+// 답 요약을 화면에서 나눠 보인다(글자는 바꾸거나 빼지 않음): 결과 문장 + "라벨: 내용" 줄들.
+// ai 요약은 결과 문장 · 기준 절("; "로 잇고 끝 ".") · "데이터 한계: …." 를 공백으로 잇는다(watt_ai/core/summary.py).
+// 문장 끝(". ")·절 끝("; ") 바로 뒤의 "라벨: " 부터를 기준 줄로 본다. 라벨이 없는 절은 라벨 없이 이어 보인다.
+const LABEL = /^([가-힣·][가-힣·\s]{0,18}): ([\s\S]*)$/;
+export function splitAnswer(text = "") {
+  const first = text.search(/(?:^|(?<=[.;]) )[가-힣·][가-힣·\s]{0,18}: /);
+  if (first < 0) return { main: text, items: [] };
+  const main = text.slice(0, first).trim();
+  const items = text.slice(first).trim().split(/(?<=[.;])\s+/).map((part) => {
+    const t = part.replace(/;$/, "");
+    const m = t.match(LABEL);
+    return m ? { label: m[1], body: m[2] } : { label: null, body: t };
+  });
+  return { main, items };
+}
+
 export function highlightParts(text = "", figures = []) {
   const alts = [];
   for (const f of figures.filter(numeric)) {

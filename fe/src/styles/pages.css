@@ -21,22 +21,22 @@
 .seg { display: inline-flex; border: 1px solid var(--poc-border); border-radius: var(--poc-radius-md); overflow: hidden; }
 .seg__btn { height: var(--poc-control-sm); padding: 0 var(--poc-space-3); border: 0; border-left: 1px solid var(--poc-border); background: var(--poc-surface-raised); color: var(--poc-ink); font: inherit; font-size: var(--poc-body-sm-size); cursor: pointer; white-space: nowrap; }
 .seg__btn:first-child { border-left: 0; }
-.seg__btn.is-active { background: var(--poc-accent); color: var(--poc-on-accent); font-weight: 700; }
+.seg__btn.is-active { background: var(--poc-accent); color: var(--poc-on-accent); font-weight: 600; }
 .list { display: grid; }
 .list__row { display: grid; align-items: center; gap: var(--poc-space-3); min-height: 44px; padding: 0 var(--poc-space-2); border: 0; border-bottom: 1px solid var(--poc-line); background: none; color: inherit; font: inherit; font-size: var(--poc-body-sm-size); text-align: left; }
-.list__row--head { border-bottom-color: var(--poc-border); font-weight: 700; color: var(--poc-ink-muted); }
+.list__row--head { border-bottom-color: var(--poc-border); font-weight: 600; color: var(--poc-ink-muted); }
 .list__row--link { cursor: pointer; width: 100%; }
 .list__row--link:hover { background: var(--poc-accent-soft); }
 .list__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .docs-cols { grid-template-columns: 120px minmax(0, 1fr) 160px; }
-.list-empty { padding: var(--poc-space-12) var(--poc-space-4); border: 2px dashed var(--poc-line); border-radius: var(--poc-radius-md); margin-top: var(--poc-space-3); text-align: center; color: var(--poc-ink-muted); font-weight: 700; }
+.list-empty { padding: var(--poc-space-12) var(--poc-space-4); border: 2px dashed var(--poc-line); border-radius: var(--poc-radius-md); margin-top: var(--poc-space-3); text-align: center; color: var(--poc-ink-muted); font-weight: 600; }
 .list-note { margin: 0; padding: var(--poc-space-6) var(--poc-space-2); }
-.kind-chip { display: inline-block; padding: 2px var(--poc-space-2); border-radius: var(--poc-radius-sm); font-size: var(--poc-caption-size); font-weight: 700; background: var(--poc-surface-sunken); color: var(--poc-ink); }
+.kind-chip { display: inline-block; padding: 2px var(--poc-space-2); border-radius: var(--poc-radius-sm); font-size: var(--poc-caption-size); font-weight: 600; background: var(--poc-surface-sunken); color: var(--poc-ink); }
 .kind-chip--report { background: var(--poc-accent-soft); color: var(--poc-accent); }
 .pager { display: flex; align-items: center; gap: var(--poc-space-1); }
 .pager__btn { min-width: 32px; height: 32px; padding: 0 var(--poc-space-2); border: 1px solid var(--poc-line); border-radius: var(--poc-radius-sm); background: var(--poc-surface-raised); color: var(--poc-ink); font: inherit; font-size: var(--poc-body-sm-size); cursor: pointer; }
 .pager__btn:disabled { color: var(--poc-ink-muted); cursor: default; opacity: .5; }
-.pager__btn.is-active { background: var(--poc-ink); color: var(--poc-surface-raised); border-color: var(--poc-ink); font-weight: 700; }
+.pager__btn.is-active { background: var(--poc-ink); color: var(--poc-surface-raised); border-color: var(--poc-ink); font-weight: 600; }
 .list-search { display: flex; justify-content: center; gap: var(--poc-space-2); }
 .list-search__box { flex: 1; max-width: 480px; display: flex; align-items: center; gap: var(--poc-space-2); height: var(--poc-control-md); padding: 0 var(--poc-space-3); border: 1px solid var(--poc-border); border-radius: var(--poc-radius-md); background: var(--poc-surface-raised); color: var(--poc-ink-muted); }
 .list-search__input { flex: 1; border: 0; outline: none; background: none; font: inherit; color: var(--poc-ink); }
@@ -55,7 +55,7 @@
 .tile__value { font-size: var(--poc-heading-size); }
 .logs-cols { grid-template-columns: 140px minmax(0, 1fr) 140px 130px 80px; }
 .final { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--poc-space-2) var(--poc-space-3); margin: 0; font-size: var(--poc-body-sm-size); }
-.final dt { font-weight: 700; color: var(--poc-ink-muted); }
+.final dt { font-weight: 600; color: var(--poc-ink-muted); }
 .final dd { margin: 0; }
 .final--blocked { grid-template-columns: 1fr; padding: var(--poc-space-4); border: 2px dashed var(--poc-line); border-radius: var(--poc-radius-md); }
 @media (max-width: 720px) {

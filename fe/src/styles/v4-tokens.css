@@ -1,7 +1,7 @@
 /* WATT V1 디자인 토큰(MAIN v4 시안 design-system/tokens.css). 다른 화면 변수와 겹치지 않게 --v4- 를 붙였다.
    글꼴은 main.jsx 에서 npm 패키지로 불러온다(내부망에서 CDN 을 쓰지 않음). */
 :root {
-  --v4-font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --v4-font-sans: "Pretendard GOV Variable", "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
   --v4-font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 
   --v4-surface-page: #FFFFFF; /* 11/03 화면 바탕 전체 흰색(이전 #F4F7FB) */
