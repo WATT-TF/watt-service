@@ -44,7 +44,9 @@ export function runLabel(event) {
 }
 
 // 출력 이력: 출력 완료(exported)와 출력 실패(failed, stage export_*). 시각 순.
-export const exportRuns = (events) => events.filter((e) => e.event === "exported" || (e.event === "failed" && e.trigger === "export"));
+// 화면 미리 보기 실패(detail.preview, be #163)는 출력이 아니라 뺀다(미리 보기 성공은 be 가 기록하지 않는다).
+export const exportRuns = (events) =>
+  events.filter((e) => e.event === "exported" || (e.event === "failed" && e.trigger === "export" && !e.detail?.preview));
 
 // PDF 내려받기 성공 횟수에 드는 기록(HTML 출력·실패는 빼고 센다)
 export const pdfExports = (events) => events.filter((e) => e.event === "exported" && e.detail?.format === "pdf");
