@@ -1,6 +1,7 @@
 """운영보고서 API(BE 전달 자료 2-1절). 생성·출력은 reports.ReportService, 저장된 보고서 조회는 보관함 API(routes_documents)가 한다.
 
 출력은 저장된 본문으로 그린다(HTML 은 화면에서 열고, PDF 는 내려받기). FE 는 PDF 실패를 브라우저 인쇄로 숨기지 않는다(2-3절).
+화면 미리 보기(preview, html 만)는 출력이 아니어서 출력 완료 기록을 남기지 않는다.
 """
 
 from __future__ import annotations
@@ -131,7 +132,7 @@ def _report(docs: DocumentStore | None, document_id: str) -> StoredDocument:
 @router.get("/{document_id}/export", response_class=Response,
             responses={200: {"content": {"text/html": {}, "application/pdf": {}, "application/hwp+zip": {}},
                              "description": "HTML·PDF·한글(HWPX, 월간만)"},
-                       **{code: {"model": ErrorBody} for code in (401, 404, 500, 501, 503)}},
+                       **{code: {"model": ErrorBody} for code in (401, 404, 422, 500, 501, 503)}},
             summary="보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf·hwpx 는 내려받는다. hwpx 는 월간만(주간 501)")  # fmt: skip
 def export_report(
     document_id: str,
@@ -139,14 +140,17 @@ def export_report(
     service: Annotated[ReportService | None, Depends(get_report_service)],
     user: Annotated[User, Depends(get_current_user)],
     fmt: Annotated[Literal["html", "pdf", "hwpx"], Query(alias="format")] = "pdf",
+    preview: Annotated[bool, Query(description="화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다")] = False,
 ) -> Response:
+    if preview and fmt != "html":
+        raise http_error(422, "bad_request", "미리 보기는 format=html 만 됩니다")
     doc = _document(docs, document_id)
     if doc.format != "report":
         raise http_error(501, "not_implemented", "스크랩은 출력을 지원하지 않습니다(보고서만)")
     if service is None:
         raise http_error(503, "history_disabled", "DB 설정 없음")
     try:
-        file = service.export(doc, fmt, user)
+        file = service.export(doc, fmt, user, preview=preview)
     except ReportFailure as exc:
         raise _failure(exc) from exc
     disposition = "inline" if fmt == "html" else "attachment"

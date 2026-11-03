@@ -31,8 +31,8 @@ class FakeService:
     def __init__(self, error=None):
         self.error, self.calls, self.exports = error, [], []
 
-    def export(self, doc, fmt, user):
-        self.exports.append((doc.id, fmt, user))
+    def export(self, doc, fmt, user, *, preview=False):
+        self.exports.append((doc.id, fmt, user) + (("preview",) if preview else ()))
         if self.error is not None:
             raise self.error
         media = {"pdf": "application/pdf", "hwpx": "application/hwp+zip"}.get(fmt, "text/html; charset=utf-8")
@@ -165,6 +165,18 @@ def test_export_html_is_inline_and_default_is_pdf():
         "inline"
     )
     assert c.get("/api/documents/doc_3/export").headers["content-type"] == "application/pdf"
+
+
+def test_export_preview_is_inline_html_only():
+    service = FakeService()
+    c = client(service)
+    html = c.get("/api/documents/doc_3/export", params={"format": "html", "preview": "true"})
+    assert html.status_code == 200 and html.headers["content-disposition"].startswith("inline")
+    pdf = c.get("/api/documents/doc_3/export", params={"format": "pdf", "preview": "true"})
+    assert (pdf.status_code, pdf.json()["detail"]["error_code"]) == (422, "bad_request")
+    assert c.get("/api/documents/doc_3/export", params={"preview": "true"}).status_code == 422  # 기본 형식은 pdf
+    assert c.get("/api/documents/doc_3/export", params={"format": "hwpx", "preview": "true"}).status_code == 422
+    assert service.exports == [(3, "html", ME, "preview")]
 
 
 def test_export_errors():
