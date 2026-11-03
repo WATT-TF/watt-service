@@ -99,9 +99,10 @@
 <div class="tnote">용량은 보고서 종료일 이하 마지막 기록값입니다. 첫 기록일 이전 날짜는 기록일수에 넣지 않습니다. 표시값 반올림으로 합계와 다를 수 있습니다.</div>
 {%- endmacro %}
 
+{#- WeasyPrint는 바깥 CSS(svg.chart text·var())를 SVG 글자에 적용하지 않는다. 글꼴은 속성으로 준다(tokens.css --rpt-font와 같은 순서) -#}
 {%- macro chart_svg(ch) -%}
 {%- if ch.legend %}<div class="legend">{% for color, name in ch.legend %}<span><i style="background:{{ color }}"></i>{{ name }}</span>{% endfor %}</div>{% endif -%}
-<svg class="chart" viewBox="0 0 {{ ch.width }} {{ ch.height }}" role="img">
+<svg class="chart" viewBox="0 0 {{ ch.width }} {{ ch.height }}" role="img" font-family="Pretendard GOV, Pretendard, Pretendard Variable, NanumGothic, Nanum Gothic, Noto Sans KR, sans-serif">
 {%- for y, ty, label in ch.grid %}<line x1="60" x2="{{ ch.width - 4 }}" y1="{{ y }}" y2="{{ y }}" stroke="#e2e8f0"/><text x="54" y="{{ ty }}" text-anchor="end">{{ label }}</text>{% endfor -%}
 {%- for r in ch.bars %}<rect x="{{ r.x }}" y="{{ r.y }}" width="{{ r.w }}" height="{{ r.h }}" fill="{{ r.color }}" rx="1.5"/>{% endfor -%}
 {%- for run in ch.lines %}<polyline fill="none" stroke="#0052eb" stroke-width="2" points="{% for x, y in run %}{{ x }},{{ y }} {% endfor %}"/>{% endfor -%}

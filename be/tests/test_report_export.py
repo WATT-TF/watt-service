@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -105,6 +106,13 @@ def test_filename():
 def test_style_copies_match_design():
     tokens = (HANDOFF / "design/report_tokens.css").read_text(encoding="utf-8")
     assert (TEMPLATES / "tokens.css").read_text(encoding="utf-8") == tokens
+
+
+def test_chart_font_follows_tokens():  # SVG 글자는 바깥 CSS를 받지 않아 속성으로 같은 글꼴 순서를 준다
+    tokens = (TEMPLATES / "tokens.css").read_text(encoding="utf-8")
+    families = re.search(r"--rpt-font: ([^;]+);", tokens).group(1)
+    expected = ", ".join(f.strip().strip('"') for f in families.split(","))
+    assert f'font-family="{expected}"' in render_html(example("weekly_fake"))
 
 
 def test_pdf_has_three_a4_pages():
