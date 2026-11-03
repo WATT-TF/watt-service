@@ -251,7 +251,7 @@ def test_export_hwpx_records_format_and_passes_document_author():
     )
     assert authors == [Author(ME.name, ME.team)]
     (event,) = store.events
-    assert event.detail == {"format": "hwpx", "template_version": "report-hwpx-0.1", "bytes": len(b"PK synthetic")}
+    assert event.detail == {"format": "hwpx", "template_version": "report-hwpx-0.2", "bytes": len(b"PK synthetic")}
 
 
 def test_export_hwpx_failure_and_unsupported_kind():

@@ -130,7 +130,7 @@ def _report(docs: DocumentStore | None, document_id: str) -> StoredDocument:
 
 @router.get("/{document_id}/export", response_class=Response,
             responses={200: {"content": {"text/html": {}, "application/pdf": {}, "application/hwp+zip": {}},
-                             "description": "HTML·PDF·한글(HWPX, 월간 공문형만)"},
+                             "description": "HTML·PDF·한글(HWPX, 월간만)"},
                        **{code: {"model": ErrorBody} for code in (401, 404, 500, 501, 503)}},
             summary="보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf·hwpx 는 내려받는다. hwpx 는 월간만(주간 501)")  # fmt: skip
 def export_report(

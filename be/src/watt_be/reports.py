@@ -12,7 +12,7 @@
 - 기준일·알림 출처는 지금 시계(basis.Clock)를 따른다. 리플레이면 mode="replay"·as_of=가상 기준일(공개 상한 = 기준일 − 1),
   알림은 리플레이 뷰. 비상 경로(off)면 mode="normal", 알림은 서비스 적재.
 
-출력(export)은 저장된 본문을 그대로 그린다(HTML·PDF = report_export, 한글 HWPX = report_hwpx 공문형 월간 양식).
+출력(export)은 저장된 본문을 그대로 그린다(HTML·PDF = report_export, 한글 HWPX = report_hwpx 월간 개조식 보고서).
 출력마다 새 attempt_id 로 exported | failed(export_html·export_pdf·export_hwpx).
 저장된 본문은 출력이 실패해도 그대로 둔다.
 """
