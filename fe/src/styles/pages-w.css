@@ -212,8 +212,13 @@
 .al-typerow .w-seg__btn.is-on b { color: inherit; }
 .al-cols { grid-template-columns: 110px minmax(0, 1.2fr) minmax(0, 1fr) 90px 120px 56px; }
 .al-more { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--w-primary-ink); font-size: 13px; font-weight: 600; }
-.al-notes { list-style: none; margin: -8px 0 0; padding: 0 4px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--w-text-subtle); }
-.al-notes li::before { content: "· "; }
+.al-rules { border: 1px solid var(--w-line); border-radius: var(--w-radius); background: var(--w-surface-sunken); padding: 16px 20px; }
+.al-rules__title { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--w-text); }
+.al-rules__list { margin: 0; display: grid; gap: 6px; }
+.al-rules__list > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.al-rules__list dt { font-size: 12px; font-weight: 700; color: var(--w-text-muted); }
+.al-rules__list dd { margin: 0; font-size: 13px; line-height: 1.5; color: var(--w-text); }
+@media (max-width: 480px) { .al-rules__list > div { grid-template-columns: 1fr; gap: 0; } }
 .al-ongoing { display: block; font-style: normal; font-size: 12px; color: var(--w-warn-text); }
 .al-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .al-head .w-head h1 { font-size: 26px; }
