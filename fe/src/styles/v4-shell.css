@@ -24,25 +24,20 @@
 .v4-top__logout { margin-left: 8px; }
 .v4-top__logout:hover { color: var(--v4-topbar-ink); }
 
-/* 발전 표시(☀ 발전 중 ●): 해는 천천히 돌며 빛나고, 글자는 빛이 지나가고, 점은 퍼지며 깜박인다. 움직임 줄이기 설정이면 멈춘다 */
-.v4-gen { height: 30px; padding: 0 12px 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--v4-gen-line); border-radius: 15px; background: var(--v4-gen-weak); font-size: 13px; font-weight: 600; }
+/* 발전 표시 | 자료 상태: 테두리 한 칸 안에 구분선으로 나눈다. 해는 천천히 돌며 빛나고 점은 퍼지며 깜박인다(움직임 줄이기면 멈춤) */
+.v4-status { height: 34px; display: flex; align-items: center; border: 1px solid var(--v4-topbar-edge); border-radius: var(--v4-r-sm); color: var(--v4-topbar-ink-2); }
+.v4-status .h-pop { height: 100%; }
+.v4-status__div { width: 1px; height: 16px; background: var(--v4-topbar-edge); flex: none; }
+.v4-gen { height: 100%; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; }
 .v4-gen__sun { color: var(--v4-sun); flex: none; animation: v4-sun-spin 10s linear infinite, v4-sun-glow 2.4s ease-in-out infinite; }
-.v4-gen__text { background: linear-gradient(90deg, var(--v4-gen-ink) 0%, var(--v4-gen-ink) 40%, #6FD39A 50%, var(--v4-gen-ink) 60%, var(--v4-gen-ink) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: v4-gen-shine 3s linear infinite; }
 .v4-gen__dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--v4-gen); flex: none; margin-left: 2px; }
 .v4-gen__dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--v4-gen); animation: v4-gen-ping 1.8s ease-out infinite; }
 @keyframes v4-sun-spin { to { transform: rotate(360deg); } }
 @keyframes v4-sun-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(245, 165, 36, 0)); } 50% { filter: drop-shadow(0 0 3px rgba(245, 165, 36, .9)); } }
-@keyframes v4-gen-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @keyframes v4-gen-ping { 0% { transform: scale(1); opacity: .6; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .v4-gen__sun, .v4-gen__text, .v4-gen__dot::after { animation: none; }
-  .v4-gen__text { background: none; color: var(--v4-gen-ink); }
-}
+@media (prefers-reduced-motion: reduce) { .v4-gen__sun, .v4-gen__dot::after { animation: none; } }
 
-.v4-mode { height: 34px; padding: 0 12px; border: 1px solid var(--v4-topbar-edge); border-radius: var(--v4-r-sm); display: flex; align-items: center; gap: 8px; color: var(--v4-topbar-ink-2); }
-.v4-mode__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--v4-sky); flex: none; }
-.v4-mode__dot--replay { background: var(--v4-primary); }
-.v4-mode__dot--offline { background: var(--v4-critical); }
+.v4-mode { height: 100%; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: inherit; }
 .v4-caret { font-size: 9px; color: var(--v4-ink-3); }
 
 .v4-foot { background: var(--v4-topbar-bg); border-top: 1px solid var(--v4-topbar-edge); color: var(--v4-topbar-ink-3); padding: 14px 32px; font-size: 12px; display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
