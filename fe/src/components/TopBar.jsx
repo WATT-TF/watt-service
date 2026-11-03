@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Sun } from "lucide-react";
 
-import wordmark from "../assets/watt-wordmark-navy.png";
 import { DOCS_TABS } from "./docsMenu.js";
+import Wordmark from "./Wordmark.jsx";
 import { useAuth } from "../lib/auth.js";
 import { useDismiss } from "../lib/hooks.js";
 
@@ -24,7 +24,7 @@ export default function TopBar({ data }) {
   return (
     <header className="v4-top">
       <Link to="/" className="v4-top__brand" aria-label="WATT 메인으로">
-        <img src={wordmark} alt="WATT" height="19" />
+        <Wordmark />
         <span className="v4-top__ver">V1</span>
         <span className="v4-vdiv" aria-hidden="true" />
         <span className="v4-top__service">보령 태양광 근거형 질의응답 Agent</span>

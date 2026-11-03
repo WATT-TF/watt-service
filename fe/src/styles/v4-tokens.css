@@ -41,6 +41,19 @@
   --v4-topbar-ink-3: #6B7686;
   --v4-topbar-active: #1668DC;
 
+  /* 랜딩(11/03 「랜딩 · 이미지 전면」 시안): 사진 위 어두운 덮개·글자 */
+  --v4-landing-bg: #0D1217;
+  --v4-landing-shade: rgba(5, 14, 28, .86);
+  --v4-landing-shade-mid: rgba(5, 14, 28, .62);
+  --v4-landing-shade-end: rgba(5, 14, 28, .08);
+  --v4-landing-shade-foot: rgba(5, 14, 28, .55);
+  --v4-landing-accent: #8DBCFF;
+  --v4-landing-ink: #FFFFFF;
+  --v4-landing-ink-2: #D4E0EE;
+  --v4-landing-chip: rgba(8, 30, 56, .86);
+  --v4-landing-chip-hover: #0B2A4D;
+  --v4-landing-chip-edge: rgba(255, 255, 255, .5);
+
   --v4-r-chip: 2px;
   --v4-r-sm: 4px;
   --v4-r-md: 6px;

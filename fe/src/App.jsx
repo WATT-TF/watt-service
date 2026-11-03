@@ -14,6 +14,7 @@ import DocsList from "./pages/DocsList.jsx";
 import DocViewer from "./pages/DocViewer.jsx";
 import DSearch from "./pages/DSearch.jsx";
 import Home from "./pages/Home.jsx";
+import Landing from "./pages/Landing.jsx";
 import LogDetail from "./pages/LogDetail.jsx";
 import Login from "./pages/Login.jsx";
 import LogsList from "./pages/LogsList.jsx";
@@ -101,6 +102,7 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/landing" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route element={layout}>

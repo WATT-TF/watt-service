@@ -42,12 +42,14 @@ export default function AuthProvider({ children }) {
 }
 
 // 로그인이 필요한 화면. 로그인 전·만료면 /login?next=<지금 경로> 로 보낸다(로그아웃은 next 없이).
+// 처음 들어와 첫 화면(/)을 열면 랜딩을 먼저 보여 준다. 로그아웃·세션 만료 뒤에는 로그인 화면으로 바로 간다.
 export function RequireAuth({ children }) {
-  const { status, loggedOut } = useAuth();
+  const { status, loggedOut, expired } = useAuth();
   const location = useLocation();
   if (status === "checking") return null;
   if (status === "out") {
     const next = `${location.pathname}${location.search}`;
+    if (next === "/" && !loggedOut && !expired) return <Navigate to="/landing" replace />;
     return <Navigate to={loggedOut || next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
   }
   return children;
