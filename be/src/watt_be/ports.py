@@ -2,7 +2,8 @@
 
 - InProcessAgent: 같은 프로세스에서 watt_ai.core 를 부른다(LLM_* 가 있으면 core 의 LLM 계획기, 없으면 규칙 기반).
 - ExtAgent: 확장 LLM 계획기(watt_ai.ext.devcore) + core.pipeline. 1단계 계획이 실패하면 InProcessAgent 로 답한다.
-두 구현 모두 ask 뒤 run_log 에 core 추적 기록(계획·도구 호출, tool_trace.py)을 남긴다. 검증로그(L3) 도구 호출 표가 이것을 쓴다.
+두 구현 모두 ask 뒤 run_log 에 core 추적 기록(계획·도구 호출, tool_trace.py)과 계획 LLM 시간(timing_ms.plan)을 남긴다.
+검증로그(L3) 도구 호출 표·처리 단계가 이것을 쓴다.
 ai 를 별도 서비스로 떼어내면 같은 인터페이스의 HTTP 어댑터만 추가하면 된다(라우터·화면은 그대로).
 """
 
@@ -39,6 +40,16 @@ def run_log_of(agent: AgentPort) -> dict[str, Any] | None:
     return getattr(agent, "run_log", None)
 
 
+def timing(plan_ms: int | None) -> dict[str, Any]:
+    """run_log 에 더할 화면(L3) 처리 단계 4칸. 지금 잴 수 있는 것은 계획 LLM 시간뿐이고 나머지는 ai 가 단계별 시간을 주면 채운다.
+
+    LLM 을 부르지 않았으면(plan_ms None) 칸을 두지 않는다. 0초로 보이지 않고 화면이 "단계 기록 없음"을 띄운다.
+    """
+    if plan_ms is None:
+        return {}
+    return {"timing_ms": {"plan": plan_ms, "tools": None, "compose": None, "validate": None}}
+
+
 class InProcessAgent:
     """watt_ai.core 를 같은 프로세스에서 호출한다."""
 
@@ -50,9 +61,10 @@ class InProcessAgent:
         try:
             run = answer_run(query_id, question)
         except AnswerError as exc:
-            self.run_log = tool_trace.run_log(exc.trace)  # 답을 못 냈어도 어디까지 계획·호출했는지 남긴다
+            # 답을 못 냈어도 어디까지 계획·호출했는지, 계획 LLM 에 쓴 시간을 남긴다
+            self.run_log = tool_trace.run_log(exc.trace) | timing(exc.llm_latency_ms)
             raise AgentFailure(exc.code, exc.message) from exc
-        self.run_log = tool_trace.run_log(run.trace)
+        self.run_log = tool_trace.run_log(run.trace) | timing(run.llm_latency_ms)
         return dict(run.answer)
 
 
@@ -91,14 +103,10 @@ class ExtAgent:
             "replans": item.get("replans"),
             "attempts": attempts,
             "tool_errors": item.get("tool_errors"),
-            # 화면(L3) 4칸. 지금 잴 수 있는 것은 LLM 계획 시간뿐이고 나머지는 ai 로그(X06)가 오면 채운다
-            "timing_ms": {
-                "plan": sum(a["latency_ms"] for a in attempts),
-                "tools": None,
-                "compose": None,
-                "validate": None,
-            },
         }
+        # LLM 응답 기록이 없으면(접속 전 실패 등) 계획 시간 칸을 0 이 아니라 비워 둔다
+        plan_ms = sum(a["latency_ms"] for a in attempts) if attempts else None
+        self.run_log |= timing(plan_ms)
         self.run_log |= tool_trace.run_log(item.get("trace"))
         code = item["error_code"]
         if code in FALLBACK_CODES:
@@ -108,6 +116,10 @@ class ExtAgent:
             finally:  # 답에 쓰인 것은 규칙 기반 계획이라 도구 호출 표를 그쪽 기록으로 바꾼다(LLM 시도는 attempts 에 남음)
                 fallback_log = run_log_of(self._fallback) or {}
                 self.run_log |= {k: fallback_log[k] for k in ("plans", "tool_calls") if k in fallback_log}
+                # 대체 경로도 core LLM 계획기를 불렀으면 그 시간까지 계획 시간에 더한다
+                fallback_ms = (fallback_log.get("timing_ms") or {}).get("plan")
+                if fallback_ms is not None:
+                    self.run_log |= timing((plan_ms or 0) + fallback_ms)
         if code:
             raise AgentFailure(code, item["error"])
         return item["answer"]

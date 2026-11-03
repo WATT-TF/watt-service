@@ -18,7 +18,7 @@ from ..common import Evidence, ExcludedDays, ToolResult, Usage, ValueRow
 from ..csv_io import number
 from ..date_series import period_filter
 from ..declaration import FACILITY_IDS, PERIOD, PERIOD_REQUIRED, Tool, ToolCall, ToolSpec, enum, frozen
-from ..efficiency import efficiency_days, efficiency_formula, ratio
+from ..efficiency import efficiency_days, efficiency_formula, facility_efficiency_formula, ratio
 from ..facility_days import (
     facility_coverage,
     facility_notes,
@@ -157,7 +157,7 @@ def _efficiency(call: ToolCall, frames: Frames, metric: m.Metric, rows: Sequence
         return ToolResult(SPEC.name, (), evidence, replace(usage, used_facilities=()), "none", call.members, notes)
     bounds = (call.window.start, call.window.end) if call.window else (None, None)
     unit, formula = metric.unit or "", efficiency_formula(metric.formula, per_capacity)
-    by_facility = efficiency_formula(f"{metric.formula} by {COL_FACILITY_ID}", per_capacity)
+    by_facility = facility_efficiency_formula(f"{metric.formula} by {COL_FACILITY_ID}", per_capacity)
     values = [ValueRow(f"기간 {metric.name}", total, unit, formula, None, *bounds, None, len(found.days))]
     per_facility = [(fid, ratio(found.days, per_capacity, fid)) for fid in included]
     ranked = sorted(((fid, v) for fid, v in per_facility if v is not None), key=lambda item: (-item[1], item[0]))

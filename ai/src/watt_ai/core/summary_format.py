@@ -8,7 +8,7 @@ from datetime import date
 # 단위별 표시 자릿수는 이 표 한 곳에서 정한다. 표에 없는 단위는 소수 1자리
 _DECIMALS = {"원": 0, "일": 0, "건": 0, "kWh/kW/MJ": 3}
 _DEFAULT_DECIMALS = 1
-_ATTACHED_UNITS = frozenset({"%", "원", "일", "건", "배", "할", "°C"})
+_ATTACHED_UNITS = frozenset({"%", "%p", "원", "일", "건", "배", "할", "°C"})
 
 
 def quantity(value: float, unit: str) -> str:

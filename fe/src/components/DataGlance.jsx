@@ -2,6 +2,7 @@ import { CalendarDays, Cloud, CloudRain, CloudSun, Droplets, RotateCw, Sun, SunM
 
 import { settleHoursShort } from "../lib/dataDates.js";
 import SmpSpark from "./SmpSpark.jsx";
+import SolarMotion from "./SolarMotion.jsx";
 
 const fmt = (v, d = 2) => (typeof v === "number" ? v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 // be 사유 코드 → 화면 글자(home_summary.py: 카드 no_row·NO_WEATHER_2026, 칸 before_observation·missing)
@@ -17,6 +18,7 @@ export default function DataGlance({ date, asOfDate, summary, mock, onRetry, onO
         <span className="v4-date-pill"><CalendarDays size={11} strokeWidth={2.5} aria-hidden="true" />{date}</span>
         <span className="v4-ink-3 v4-fs-12">자료 기준일의 전일</span>
         {mock && <span className="v4-badge-mock v4-ml-auto" title="VITE_USE_MOCK: 화면 확인용 가짜 값">목업 값</span>}
+        <SolarMotion inline />
       </div>
       <div className="v4-glance__grid">
         <Body summary={summary} onRetry={onRetry} onOpenSmp={onOpenSmp} onAskWeather={onAskWeather} />

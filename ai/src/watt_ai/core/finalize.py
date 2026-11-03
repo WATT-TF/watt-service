@@ -13,6 +13,7 @@ from watt_data.query.judgement import Judgement
 from .answers import validate_answer
 from .assembly import assemble
 from .execution import ExecutedCall
+from .interpretation import interpret, reason_calls
 from .planning import Plan
 from .summary import summarize
 from .validation_context import build_context
@@ -37,15 +38,17 @@ def build(
     clauses: Sequence[str] = (),
 ) -> dict[str, Any]:
     assembled = assemble(executed, judgement, frames)
+    interpretation = interpret(question, executed)
+    supporting = reason_calls(question, executed) if interpretation else frozenset()
     return {
         "query_id": query_id,
         "question": question,
         "status": assembled.status,
-        "answer_summary": summarize(assembled, executed, judgement, frames, clauses),
+        "answer_summary": summarize(assembled, executed, judgement, frames, clauses, supporting),
         "figures": list(assembled.figures),
         "evidence": list(assembled.evidence),
         "data_caveats": list(assembled.caveats),
-        "interpretation": None,
+        "interpretation": interpretation,
         "chart": None,
         "meta": {
             "model": plan.model,
