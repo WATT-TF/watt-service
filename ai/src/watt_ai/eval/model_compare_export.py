@@ -69,7 +69,8 @@ def identity(tag: str, meta: dict[str, str]) -> dict[str, Any]:
         "modelfile_source": _source(meta.get("modelfile")),
         "modelfile_source_path": meta.get("modelfile") if meta.get("modelfile", "").endswith("Modelfile") else None,
         "base_tag": base,
-        "base_ollama_id": _ollama_id(base) if base else None,
+        # 원본 태그를 지운 PC에서는 meta에 적은 기록값(출처 포함)을 쓴다
+        "base_ollama_id": (_ollama_id(base) if base else None) or meta.get("base_ollama_id"),
         "ollama_show_modelfile": shown,
         **{key: meta[key] for key in ("role", "quant", "thinking") if key in meta},
     }
