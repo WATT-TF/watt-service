@@ -1,4 +1,4 @@
-"""LLM 서술(P2-A02): 템플릿 요약을 LLM이 다시 쓰고, 숫자 가림·검증을 통과할 때만 그 문장을 쓴다.
+"""LLM 서술: 템플릿 요약을 LLM이 다시 쓰고, 숫자 가림·검증을 통과할 때만 그 문장을 쓴다.
 
 `LLM_COMPOSER_MODEL`을 지정했을 때만 켠다(`service.composer_for`). 평가자가 `LLM_*` 4개만 넘기면 템플릿 그대로다.
 LLM에는 숫자를 가린 초안(`narration.mask`)만 넘기고 figures·caveat는 바꾸지 않는다. 다음이면 템플릿을 쓴다.

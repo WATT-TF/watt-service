@@ -11,7 +11,7 @@
     8 no_calls               실패한 호출 없이 계획이 빔
 
 LLM 설정(`LLM_BASE_URL`·`LLM_MODEL`)이 비면 주 계획기는 접속 실패(`connection`)로 끝나고 예비 경로로 간다.
-요약 서술 LLM은 `LLM_COMPOSER_MODEL`을 지정했을 때만 쓴다(P2-A02 실험). 비면 템플릿 요약이다.
+요약 서술 LLM은 `LLM_COMPOSER_MODEL`을 지정했을 때만 쓴다(서술 비교 실험). 비면 템플릿 요약이다.
 """
 
 from __future__ import annotations
