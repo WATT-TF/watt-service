@@ -5,8 +5,8 @@
    - 모든 색은 의미 토큰으로 씁니다. 컴포넌트에 HEX 값을 직접 쓰지 않습니다.
    - 라이트가 기본, 다크는 OS 설정(prefers-color-scheme) 또는
      <html data-theme="dark"> 로 켭니다. data-theme="light" 는 라이트 고정.
-   - 서체: npm i pretendard 후
-     import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+   - 서체: npm i pretendard-gov 후(정부 디자인 시스템 KRDS 기본 서체 Pretendard GOV)
+     import "pretendard-gov/dist/web/variable/pretendardvariable-gov-dynamic-subset.css";
    ========================================================================== */
 
 :root {
@@ -65,7 +65,7 @@
   --poc-shadow-lg: 0 16px 40px -8px #0f1d2e33;                  /* 모달, 팝오버 */
 
   /* ---- 서체 ---- */
-  --poc-font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+  --poc-font-sans: "Pretendard GOV Variable", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
     "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --poc-font-mono: ui-monospace, "SFMono-Regular", Consolas, "D2Coding", monospace;
 

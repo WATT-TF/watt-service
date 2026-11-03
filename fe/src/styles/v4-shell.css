@@ -8,14 +8,14 @@
 .v4-top { height: 64px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); display: flex; align-items: center; gap: 20px; padding: 0 32px; color: var(--v4-topbar-ink); position: relative; z-index: 20; }
 .v4-top__brand { display: flex; align-items: center; gap: 10px; flex: none; color: inherit; text-decoration: none; }
 .v4-top__brand img { height: 19px; width: auto; display: block; }
-.v4-top__ver { font: 600 11px var(--v4-font-mono); color: var(--v4-topbar-ink-3); border: 1px solid var(--v4-topbar-edge); border-radius: 3px; padding: 1px 5px; }
-.v4-top__service { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.v4-top__ver { font: 500 11px var(--v4-font-mono); color: var(--v4-topbar-ink-3); border: 1px solid var(--v4-topbar-edge); border-radius: 3px; padding: 1px 5px; }
+.v4-top__service { font-size: 15px; font-weight: 500; white-space: nowrap; }
 .v4-vdiv { width: 1px; height: 20px; background: var(--v4-topbar-edge); margin: 0 8px; flex: none; }
 
 .v4-top__nav { display: flex; height: 100%; gap: 2px; flex: none; }
 .v4-top__nav > a, .v4-top__group > a { height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 15px; white-space: nowrap; color: var(--v4-topbar-ink-2); text-decoration: none; box-shadow: inset 0 -3px 0 transparent; }
 .v4-top__nav > a:hover, .v4-top__group > a:hover { color: var(--v4-topbar-ink); }
-.v4-top__nav > a.is-active, .v4-top__group > a.is-active { color: var(--v4-topbar-active); font-weight: 600; box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
+.v4-top__nav > a.is-active, .v4-top__group > a.is-active { color: var(--v4-topbar-active); font-weight: 500; box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
 
 .v4-top__right { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; white-space: nowrap; flex: none; }
 .v4-top__right .v4-vdiv { margin: 0; }
@@ -50,7 +50,7 @@
 .v4-top__group:hover .v4-top__sub, .v4-top__group:focus-within .v4-top__sub { display: grid; gap: 2px; }
 .v4-top__sub a { height: 36px; padding: 0 12px; display: flex; align-items: center; border-radius: var(--v4-r-sm); font-size: 14px; color: var(--v4-topbar-ink-2); text-decoration: none; white-space: nowrap; }
 .v4-top__sub a:hover { background: var(--v4-surface-sub); color: var(--v4-topbar-ink); }
-.v4-top__sub a.is-on { background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 600; }
+.v4-top__sub a.is-on { background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 500; }
 
 /* 키트 클래스 화면(상세 검색·문서 보기): 홈과 같은 색·모서리·높이로 키트 변수만 이 화면들 안에서 바꾼다 */
 .page {
