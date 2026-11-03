@@ -139,6 +139,11 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rv-tabs button { position: relative; padding: 10px 14px; border: 0; background: none; color: var(--w-text-muted); font: inherit; font-size: var(--fs-body); cursor: pointer; }
 .rv-tabs button.is-on { color: var(--w-primary-ink); font-weight: 500; }
 .rv-tabs button.is-on::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 2px; background: var(--w-primary); }
+/* 고를 수 있는 탭: 마우스를 올리면 글자 진하게 + 옅은 바탕 + 회색 밑줄, 키보드 이동은 포커스 테두리 */
+.rv-tabs button { border-radius: var(--w-radius-sm) var(--w-radius-sm) 0 0; transition: color .15s, background-color .15s; }
+.rv-tabs button:not(.is-on):hover { color: var(--w-text); background: var(--w-surface-sunken); }
+.rv-tabs button:not(.is-on):hover::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 2px; background: var(--w-line-strong); }
+.rv-tabs button:focus-visible { outline: none; box-shadow: var(--w-focus); }
 
 @media (max-width: 1200px) {
   .rv-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -258,6 +263,25 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-chart__dot { fill: var(--w-surface); stroke: var(--w-chart); stroke-width: 2; }
 .rw-chart__dot--last { fill: var(--w-chart); }
 .rw-chart__cat { fill: var(--w-text); font-size: var(--fs-label); font-weight: 500; }
+/* 13개월 추이 마우스 표시: 그 달 칸 바탕 · 진한 막대 · 세로 안내선 · 큰 점, 그리고 정보 카드(팝업이라 그림자) */
+.rw-chartwrap { position: relative; }
+.rw-chart__hit { fill: transparent; }
+.rw-chart__band { fill: var(--w-primary-soft-2); }
+.rw-chart__bar--hover { fill: var(--w-primary-hover); }
+.rw-chart__guide { stroke: var(--w-chart); stroke-width: 1; stroke-dasharray: 3 3; }
+.rw-chart__dot--hover { fill: var(--w-chart); stroke: var(--w-surface); stroke-width: 2; }
+.rw-chart__val--hover { font-weight: 700; fill: var(--w-primary-hover); }
+.rw-chart__axis--hover { fill: var(--w-primary-ink); font-weight: 600; }
+.rw-tip { position: absolute; z-index: 2; display: grid; gap: 6px; margin-left: 8px; padding: 10px 12px; border: 1px solid var(--w-line); border-radius: var(--w-radius); background: var(--w-surface); box-shadow: var(--w-shadow-pop); pointer-events: none; white-space: nowrap; font-size: var(--fs-caption); color: var(--w-text); }
+.rw-tip--left { margin-left: -8px; transform: translateX(-100%); }
+.rw-tip strong { font-size: var(--fs-label); font-weight: 600; }
+.rw-tip dl { display: grid; grid-template-columns: auto auto; gap: 3px 14px; margin: 0; }
+.rw-tip dt { color: var(--w-text-muted); }
+.rw-tip dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.rw-tip dd.is-main { color: var(--w-primary-ink); font-weight: 700; }
+.rw-tip p { margin: 0; color: var(--w-text-subtle); }
+@media (prefers-reduced-motion: reduce) { .rv-tabs button { transition: none; } }
+@media print { .rw-tip, .rw-chart__band, .rw-chart__guide { display: none !important; } }
 
 .rm-grid { grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); }
 .rm-grid--hq { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); }
