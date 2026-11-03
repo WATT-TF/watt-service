@@ -27,8 +27,8 @@ SmpKind = Literal["weekday_avg", "kpx_weighted", "simple_avg", "max", "min"]
 class SmpRequest(BaseModel):
     smp_kind: SmpKind
     column: str = Field(description="smp_kind 에 해당하는 03 원본 열 이름")
-    start: str = Field(description="실제로 쓴 시작일(생략했으면 끝날이 든 달 1일)")
-    end: str = Field(description="실제로 쓴 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)")
+    start: str = Field(description="적용한 시작일(생략했으면 끝날이 든 달 1일)")
+    end: str = Field(description="적용한 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)")
     facility_ids: list[str] | None = Field(description="추정 정산액 대상 설비. null = 전체")
 
 
