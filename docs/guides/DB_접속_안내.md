@@ -73,7 +73,7 @@ ssh -N watt-server
 - `172.17.0.1` 줄은 내 도커 컨테이너에서 공용 DB를 쓰기 위한 것이다. 도커가 꺼져 있으면 터널이 바로 끝나므로 도커를 먼저 켠다.
 - 터널을 `0.0.0.0`으로 열지 않는다. 내 노트북을 거쳐 다른 사람이 공용 DB에 닿을 수 있다.
 - 15432·18080을 쓰는 이유: 내 PC의 로컬 DB(5432)·웹(8080)과 겹치지 않게.
-- 시연 웹: 터널을 켠 채 브라우저에서 `http://localhost:18080`. 처음에는 개발 모드라 로그인 없이 열리고, 시연 전에 로그인을 켜면 전달받은 계정으로 들어간다. 터널 안이라 HTTP여도 오가는 내용은 암호화된다.
+- 시연 웹: 터널을 켠 채 브라우저에서 `http://localhost:18080`. 공용 앱은 로그인 모드(`session`)라 화면에서 회원가입하거나 전달받은 계정으로 들어간다. 가입한 계정과 질문 기록은 공용 DB에 남는다. 터널 안이라 HTTP여도 오가는 내용은 암호화된다.
 
 ### 2.3 접속 정보와 도구별 설정
 
@@ -198,6 +198,7 @@ make smoke
 | `Connection refused` / 시간 초과 (공용) | 터널(`ssh -N watt-server`)이 켜져 있는지 먼저 확인. 노트북이 잠들거나 Wi-Fi가 바뀌면 끊긴다. 터널이 안 켜지면 서버가 켜져 있는지 인프라에 문의 |
 | 터널을 켤 때 `Address already in use` / `cannot listen to port` | 15432·18080을 다른 프로그램이 쓰는 중이거나 터널이 이미 켜져 있다. `172.17.0.1` 줄에서 나면 도커를 먼저 켠다 |
 | 터널을 켤 때 `Permission denied (publickey)` | 공개 키가 서버에 등록됐는지 인프라에 확인 |
+| 터널을 켤 때 `kex_exchange_identification: Connection closed by remote host` | 서버까지는 닿았지만 서버 쪽 포트 전달이 끊긴 상태다(서버 재부팅 뒤 흔함). 내 PC 문제가 아니니 인프라에 알린다 |
 | `Connection refused` (로컬) | `make up`을 했는지, `docker compose --profile app ps`에서 postgres가 healthy인지 |
 | `password authentication failed` | 계정 이름과 비밀번호. 로컬은 `.env` 값, 공용은 전달받은 값 |
 | `database "watt_poc" does not exist` (로컬) | 로컬 DB 이름은 `watt_local`이다 |
