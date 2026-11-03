@@ -48,7 +48,7 @@ const FollowUp = forwardRef(function FollowUp({ first = false, facilities, cond,
   // 휴대폰 화면: 조건 칩(설비 여러 개 · 기간)을 입력창 위 한 줄 요약으로 접고, 누르면 시트에서 고친다
   const summary = has
     ? [cond.units.length ? `설비 ${cond.units.length}기` : null, cond.period ? formatPeriod(cond.period.start, cond.period.end) : null].filter(Boolean).join(" · ")
-    : "조건 지정 안 함 · 질문 문장대로";
+    : "지정 안 함 · 질문 문장대로";
 
   return (
     <section className={`qa-panel qa-follow${mobile ? " m-follow" : ""}`} aria-label={first ? "질문하기" : "이어서 질문하기"}>
@@ -59,9 +59,9 @@ const FollowUp = forwardRef(function FollowUp({ first = false, facilities, cond,
       {mobile ? (
         <div className="m-follow__cond">
           <button type="button" className={`m-follow__sum${has ? " is-on" : ""}`} aria-haspopup="dialog" onClick={() => setSheet(true)}>
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            <span>{summary}</span>
-            <ChevronUp size={15} aria-hidden="true" />
+            <SlidersHorizontal size={13} aria-hidden="true" />
+            <span><b>조건</b> {summary}</span>
+            <ChevronUp size={13} aria-hidden="true" />
           </button>
           {has && <button type="button" className="v4-link-muted" onClick={onNew}>새 질문</button>}
         </div>
