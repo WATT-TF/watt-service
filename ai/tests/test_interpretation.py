@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from watt_ai.core.interpretation import MAX_CHARS, interpret
+from watt_ai.core.interpretation import MAX_CHARS, interpret, reason_calls
 
 
 def _fakes():
@@ -81,3 +81,10 @@ def test_lower_period_that_is_not_hotter_does_not_blame_heat():
 )
 def test_no_interpretation_when_not_asked_or_not_comparable(question, items):
     assert interpret(question, items) is None
+
+
+def test_reason_calls_are_only_the_weather_calls_used_for_the_interpretation():
+    other = weather(WINTER, "평균습도", 60.0, "%")  # 해석에 쓰지 않는 기상 호출
+    items = [*calls(), other]
+    assert reason_calls("원인은?", items) == frozenset({2, 3, 4, 5})
+    assert reason_calls("겨울과 가을 발전량 비교", items) == frozenset()

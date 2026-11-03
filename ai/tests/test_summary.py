@@ -242,12 +242,12 @@ def _overflowing(supporting):
 
 
 def test_overflow_defers_breakdown_rows_and_supporting_values():
-    text = _overflowing(frozenset({"get_weather"}))
+    text = _overflowing(frozenset({1}))
     assert len(text) <= MAX_SUMMARY_CHARS
     assert "9,876.5 kWh" in text
     assert "XQ-" not in text and "21.5" not in text
     assert "나머지는 수치 항목에 있습니다" in text
 
 
-def test_overflow_keeps_weather_values_when_they_are_not_supporting():
+def test_overflow_keeps_weather_values_of_calls_not_used_for_interpretation():
     assert "21.5°C" in _overflowing(frozenset())

@@ -62,8 +62,26 @@ def interpret(question: str, executed: Sequence[ExecutedCall]) -> str | None:
     else:
         reason = f"{temperature}높지 않았습니다. {_NOT_HEAT}"
     weather_line = _other_weather(weather, low, high, periods[low])
-    text = " ".join(part for part in (head, reason, weather_line, _LIMIT) if part)
-    return text if len(text) <= MAX_CHARS else " ".join((head, reason, _LIMIT))[:MAX_CHARS]
+    # 넘치면 문장 단위로 줄인다(글자로 자르면 숫자가 끊긴다). 그래도 넘치면 해석을 내지 않는다
+    for parts in ((head, reason, weather_line, _LIMIT), (head, reason, _LIMIT)):
+        text = " ".join(part for part in parts if part)
+        if len(text) <= MAX_CHARS:
+            return text
+    return None
+
+
+def reason_calls(question: str, executed: Sequence[ExecutedCall]) -> frozenset[int]:
+    """해석 근거로 쓴 기상 호출의 `executed` 위치. 해석을 쓰지 않으면 비어 있다(요약이 넘칠 때 먼저 미룬다)."""
+    if interpret(question, executed) is None:
+        return frozenset()
+    ok = [e for e in executed if isinstance(e.result, ToolResult)]
+    spans = set(compared_spans([e.call for e in ok]))
+    metrics = {metric for metric, _ in REASON_WEATHER}
+    return frozenset(
+        i
+        for i, item in enumerate(executed)
+        if item.call.tool == WEATHER and item.call.args.get("metric") in metrics and _span(item.call) in spans
+    )
 
 
 def _representative(executed: Sequence[ExecutedCall], span: Span) -> ValueRow | None:

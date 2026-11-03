@@ -13,9 +13,8 @@ from watt_data.query.judgement import Judgement
 from .answers import validate_answer
 from .assembly import assemble
 from .execution import ExecutedCall
-from .interpretation import interpret
+from .interpretation import interpret, reason_calls
 from .planning import Plan
-from .planning.repair_reason import WEATHER as REASON_TOOL
 from .summary import summarize
 from .validation_context import build_context
 
@@ -40,7 +39,7 @@ def build(
 ) -> dict[str, Any]:
     assembled = assemble(executed, judgement, frames)
     interpretation = interpret(question, executed)
-    supporting = frozenset({REASON_TOOL}) if interpretation else frozenset()
+    supporting = reason_calls(question, executed) if interpretation else frozenset()
     return {
         "query_id": query_id,
         "question": question,
