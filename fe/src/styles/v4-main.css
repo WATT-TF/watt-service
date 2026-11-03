@@ -114,7 +114,7 @@
 .v4-kpi__delta span { font-weight: 400; color: var(--v4-ink-3); }
 .v4-mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .v4-mini-stat { border: 1px solid var(--v4-line); border-radius: var(--v4-r-sm); padding: 8px 10px; }
-.v4-mini-stat__label { font-size: 11px; color: var(--v4-ink-3); }
+.v4-mini-stat__label { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--v4-ink-3); }
 .v4-mini-stat__value { margin-top: 2px; font-size: 15px; font-weight: 700; }
 .v4-mini-stat__value small { font-size: 11px; font-weight: 500; color: var(--v4-ink-3); }
 .v4-mini-stat__value .v4-missing { font-size: 12px; font-weight: 500; color: var(--v4-ink-3); }
@@ -131,7 +131,17 @@
 .v4-wx-empty .v4-link-primary { margin-top: 8px; }
 .v4-wx-data { flex: 1; display: flex; flex-direction: column; gap: 14px; }
 .v4-wx-data__main { display: flex; align-items: center; gap: 14px; }
-.v4-wx-icon { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--v4-line-strong); display: flex; align-items: center; justify-content: center; color: var(--v4-ink); flex: none; }
+.v4-wx-icon { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--v4-line); background: var(--v4-surface-sub); display: flex; align-items: center; justify-content: center; color: var(--v4-ink-2); flex: none; }
+.v4-wx-icon--sun { background: #FFF7E8; border-color: #FBE3B8; color: var(--v4-sun); }
+.v4-wx-icon--rain { background: #EEF6FD; border-color: #CFE5F8; color: var(--v4-sky); }
+.v4-wx-icon--cloud { color: var(--v4-ink-3); }
+.v4-wx-sun { color: var(--v4-sun); }
+.v4-wx-rain { color: var(--v4-sky); }
+/* 최저~최고 기온 막대: 파랑→주황, 점 = 일평균 위치 */
+.v4-wx-range { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 11px; color: var(--v4-ink-3); }
+.v4-wx-range__end b { font-size: 12px; font-weight: 600; color: var(--v4-ink-2); font-variant-numeric: tabular-nums; }
+.v4-wx-range__bar { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #9CCBF2, #F8C97A); }
+.v4-wx-range__bar i { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; border: 2px solid var(--v4-ink-2); box-sizing: border-box; }
 .v4-wx-data__temp { font-size: 32px; font-weight: 700; line-height: 1; }
 .v4-wx-data__temp span { font-size: 13px; color: var(--v4-ink-3); font-weight: 500; }
 .v4-wx-data__foot { margin-top: auto; font-size: 11px; color: var(--v4-ink-3); }

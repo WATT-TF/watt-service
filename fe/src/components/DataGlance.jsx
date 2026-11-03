@@ -1,4 +1,4 @@
-import { CalendarDays, RotateCw, Thermometer } from "lucide-react";
+import { CalendarDays, Cloud, CloudRain, CloudSun, Droplets, RotateCw, Sun, SunMedium, Thermometer } from "lucide-react";
 
 import { settleHoursShort } from "../lib/dataDates.js";
 import SmpSpark from "./SmpSpark.jsx";
@@ -117,6 +117,30 @@ function wx(field, d, unit) {
   return <>{fmt(field.value, d)}{unit && <> <small>{unit}</small></>}</>;
 }
 
+// 카드 그림: 강수·일조 값으로만 고른다(날씨를 판정하지 않음, 글자 없이 그림만). 값이 없으면 온도계.
+// 강수 0.1mm 이상 → 비 / 일조 6시간 이상 → 해 / 2시간 이상 → 해·구름 / 그 밖 → 구름
+function WxIcon({ f }) {
+  const rain = f.rain_mm?.value, sun = f.sunshine_hr?.value;
+  const [Icon, tone] = typeof rain === "number" && rain >= 0.1 ? [CloudRain, "rain"]
+    : typeof sun !== "number" ? [Thermometer, "plain"]
+    : sun >= 6 ? [Sun, "sun"] : sun >= 2 ? [CloudSun, "sun"] : [Cloud, "cloud"];
+  return <span className={`v4-wx-icon v4-wx-icon--${tone}`} title="강수량·일조 값으로 고른 그림" aria-hidden="true"><Icon size={24} /></span>;
+}
+
+// 최저~최고 기온 막대와 평균 위치. 셋 중 하나라도 없으면 그리지 않는다(채우지 않음)
+function TempRange({ f }) {
+  const lo = f.min_temp_c?.value, hi = f.max_temp_c?.value, avg = f.avg_temp_c?.value;
+  if (![lo, hi, avg].every((v) => typeof v === "number") || hi < lo) return null;
+  const at = hi === lo ? 50 : Math.min(100, Math.max(0, ((avg - lo) / (hi - lo)) * 100));
+  return (
+    <div className="v4-wx-range" aria-label={`최저 ${fmt(lo, 1)}°C, 최고 ${fmt(hi, 1)}°C`}>
+      <span className="v4-wx-range__end">최저 <b>{fmt(lo, 1)}°</b></span>
+      <span className="v4-wx-range__bar"><i style={{ left: `${at}%` }} title={`일평균 ${fmt(avg, 1)}°C`} /></span>
+      <span className="v4-wx-range__end">최고 <b>{fmt(hi, 1)}°</b></span>
+    </div>
+  );
+}
+
 function WeatherCard({ weather, onAsk }) {
   const ok = weather?.status === "ok";
   const f = weather?.fields ?? {};
@@ -143,16 +167,17 @@ function WeatherCard({ weather, onAsk }) {
       ) : (
         <div className="v4-wx-data">
           <div className="v4-wx-data__main">
-            <span className="v4-wx-icon" aria-hidden="true"><Thermometer size={20} /></span>
+            <WxIcon f={f} />
             <div>
               <div className="v4-wx-data__temp">{typeof f.avg_temp_c?.value === "number" ? <>{fmt(f.avg_temp_c.value, 1)}<span> °C</span></> : wx(f.avg_temp_c, 1)}</div>
               <div className="v4-fs-12 v4-ink-3" style={{ marginTop: 4 }}>일평균 기온</div>
             </div>
           </div>
+          <TempRange f={f} />
           <div className="v4-mini-stats">
-            <div className="v4-mini-stat"><div className="v4-mini-stat__label">일조</div><div className="v4-mini-stat__value">{wx(f.sunshine_hr, 1, "h")}</div></div>
-            <div className="v4-mini-stat"><div className="v4-mini-stat__label">강수</div><div className="v4-mini-stat__value">{wx(f.rain_mm, 1, "mm")}</div></div>
-            <div className="v4-mini-stat"><div className="v4-mini-stat__label">일사</div><div className="v4-mini-stat__value">{wx(f.irradiance_mj, 2)}</div></div>
+            <div className="v4-mini-stat"><div className="v4-mini-stat__label"><Sun size={13} className="v4-wx-sun" aria-hidden="true" />일조</div><div className="v4-mini-stat__value">{wx(f.sunshine_hr, 1, "h")}</div></div>
+            <div className="v4-mini-stat"><div className="v4-mini-stat__label"><Droplets size={13} className="v4-wx-rain" aria-hidden="true" />강수</div><div className="v4-mini-stat__value">{wx(f.rain_mm, 1, "mm")}</div></div>
+            <div className="v4-mini-stat"><div className="v4-mini-stat__label"><SunMedium size={13} className="v4-wx-sun" aria-hidden="true" />일사</div><div className="v4-mini-stat__value">{wx(f.irradiance_mj, 2)}</div></div>
           </div>
           <div className="v4-wx-data__foot">전일 하루 합계 · 일사 MJ/m²</div>
           {sup && (
