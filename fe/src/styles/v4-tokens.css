@@ -32,6 +32,7 @@
   --v4-critical: #D92D20; --v4-critical-ink: #B42318; --v4-critical-weak: #FDF1EF;
   --v4-caution: #B86E00;  --v4-caution-ink: #8A5300;  --v4-caution-weak: #FFF6E5;
   --v4-resolved: #1F8A55;
+  --v4-gen: #22A05B; --v4-gen-ink: #1A7F47; --v4-gen-weak: #EFF9F2; --v4-gen-line: #CBEBD7; --v4-sun: #F5A524; /* 상단바 발전 표시 */
 
   --v4-topbar-bg: #FFFFFF;
   --v4-topbar-edge: #E3E8EF;

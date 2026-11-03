@@ -2,8 +2,8 @@ import { ChartColumn, ChevronRight, Database, FileText, Info, TriangleAlert, Use
 
 import HBars from "./HBars.jsx";
 import { md, shortType } from "./reportText.js";
+import Trend from "./Trend.jsx";
 
-const arrow = (n) => (n?.value > 0 ? "▲ " : n?.value < 0 ? "▼ " : "");
 
 function Card({ icon, label, value, note }) {
   const Glyph = icon;
@@ -50,7 +50,7 @@ export default function MonthlyHq({ body, onAppendix }) {
                     <td><b>{r.hq}</b></td>
                     <td className="n">{r.generation.display}</td>
                     <td className={`n${r.prev_generation.value == null ? " rw-na" : ""}`}>{r.prev_generation.display}</td>
-                    <td className={`n${r.change.value == null ? " rw-na" : ""}`}><b>{arrow(r.change)}{r.change.display}{r.change.value == null ? "" : r.change.display_unit}</b></td>
+                    <td className={`n${r.change.value == null ? " rw-na" : ""}`}><b><Trend change={r.change}>{r.change.display}{r.change.value == null ? "" : r.change.display_unit}</Trend></b></td>
                     <td className={`n${r.ytd_generation.value == null ? " rw-na" : ""}`}>{r.ytd_generation.display}</td>
                   </tr>
                 ))}

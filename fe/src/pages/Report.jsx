@@ -10,6 +10,7 @@ import ReportBrief from "../components/report/ReportBrief.jsx";
 import WeeklyChecks from "../components/report/WeeklyChecks.jsx";
 import WeeklySummary from "../components/report/WeeklySummary.jsx";
 import { briefText, periodShort } from "../components/report/reportText.js";
+import Trend from "../components/report/Trend.jsx";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
 import { reportKind } from "../lib/reportPeriods.js";
@@ -24,7 +25,7 @@ const DESC = {
   monthly: "월간 발전 실적과 추정 정산액(주간 SMP 기준 근사)을 한눈에 확인할 수 있습니다.", // v2.1 9-3 #2 확정 문구
 };
 
-// 카드 아래 줄. 증감은 ▲▼ + 부호, 색 없음(BE 전달 자료 5절).
+// 카드 아래 줄. 증감은 ▲▼ + 부호, 증가 빨강·감소 파랑(Trend).
 // 주간(시안 ②): 평균 이용률에만 "전주 18.31% ▼", 확인 요청은 "정보 6건 별도".
 // 월간(시안 ④): 월간 발전량 "▲ +9.14% (전월 총량 대비)", 연 누계 "▲ +13.16% (전년 동일 누계 대비)".
 function KpiSub({ kpi, comparisons, kind }) {
@@ -32,15 +33,14 @@ function KpiSub({ kpi, comparisons, kind }) {
   const c = kpi.compare?.find((x) => x.basis === "total");
   if (!c) return null;
   const label = comparisons.find((x) => x.key === c.to)?.label ?? c.to;
-  const arrow = c.change?.value > 0 ? "▲" : c.change?.value < 0 ? "▼" : "";
   const base = c.facility_basis === "common" ? " · 공통 설비" : "";
   if (kind === "weekly") {
     if (kpi.key !== "capacity_factor") return null;
-    return <em>{label} {c.value.display}{c.value.value == null ? "" : c.value.display_unit} {arrow}</em>;
+    return <em>{label} {c.value.display}{c.value.value == null ? "" : c.value.display_unit} <Trend change={c.change} /></em>;
   }
   if (kpi.key !== "generation" && kpi.key !== "ytd_generation") return null;
   if (c.change.value == null) return <em>{label} 비교 불가</em>;
-  return <em>{arrow} {c.change.display}{c.change.display_unit} ({label}{kpi.key === "generation" ? " 총량" : ""} 대비{base})</em>;
+  return <em><Trend change={c.change}>{c.change.display}{c.change.display_unit}</Trend> ({label}{kpi.key === "generation" ? " 총량" : ""} 대비{base})</em>;
 }
 
 function KpiCard({ kpi, comparisons, kind }) {

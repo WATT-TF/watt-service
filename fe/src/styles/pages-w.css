@@ -18,6 +18,12 @@
 .w-card__title { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .w-card__title h2 { margin: 0; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .w-card__title h2 small { font-size: 13px; font-weight: 400; color: var(--w-text-subtle); }
+.w-docmeta { margin: 0; display: flex; align-items: center; gap: 0; font-size: 13px; white-space: nowrap; }
+.w-docmeta > div { display: flex; gap: 6px; padding: 0 12px; }
+.w-docmeta > div + div { border-left: 1px solid var(--w-line); }
+.w-docmeta > div:last-child { padding-right: 0; }
+.w-docmeta dt { color: var(--w-text-subtle); }
+.w-docmeta dd { margin: 0; color: var(--w-text); font-variant-numeric: tabular-nums; }
 
 /* 필터 묶음 */
 .w-filters { display: flex; flex-wrap: wrap; gap: 14px 0; }
@@ -44,6 +50,8 @@
 .w-stats dd { margin: 0; font-size: 20px; font-weight: 700; white-space: nowrap; }
 .w-stats dd small { margin-left: 3px; font-size: 12px; font-weight: 500; color: var(--w-text-subtle); }
 .w-stats em { font-style: normal; font-size: 12px; color: var(--w-text-subtle); }
+/* 알림 조회 요약: 칸마다 가운데 정렬(좌우 여백도 같게) */
+.w-stats--center > div, .w-stats--center > div:first-child { justify-items: center; text-align: center; padding: 0 16px; }
 /* 도움말 펼침(상태 구분 등) */
 .w-help { position: relative; }
 .w-help > summary { list-style: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: var(--w-text-muted); cursor: pointer; }
@@ -212,8 +220,16 @@
 .al-typerow .w-seg__btn.is-on b { color: inherit; }
 .al-cols { grid-template-columns: 110px minmax(0, 1.2fr) minmax(0, 1fr) 90px 120px 56px; }
 .al-more { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--w-primary-ink); font-size: 13px; font-weight: 600; }
-.al-notes { list-style: none; margin: -8px 0 0; padding: 0 4px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--w-text-subtle); }
-.al-notes li::before { content: "· "; }
+.al-rules { border: 1px solid var(--w-line); border-radius: var(--w-radius); background: var(--w-surface-sunken); }
+.al-rules__title { display: flex; align-items: center; gap: 6px; padding: 14px 20px; font-size: 14px; font-weight: 700; color: var(--w-text); cursor: pointer; list-style: none; user-select: none; }
+.al-rules__title::-webkit-details-marker { display: none; }
+.al-rules__title svg { color: var(--w-text-muted); transition: transform .15s; }
+.al-rules[open] .al-rules__title svg { transform: rotate(180deg); }
+.al-rules__list { margin: 0; padding: 0 20px 16px; display: grid; gap: 6px; }
+.al-rules__list > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.al-rules__list dt { font-size: 12px; font-weight: 700; color: var(--w-text-muted); }
+.al-rules__list dd { margin: 0; font-size: 13px; line-height: 1.5; color: var(--w-text); }
+@media (max-width: 480px) { .al-rules__list > div { grid-template-columns: 1fr; gap: 0; } }
 .al-ongoing { display: block; font-style: normal; font-size: 12px; color: var(--w-warn-text); }
 .al-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .al-head .w-head h1 { font-size: 26px; }

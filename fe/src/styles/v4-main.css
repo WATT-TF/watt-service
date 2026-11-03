@@ -38,7 +38,7 @@
 .v4-cond { margin-top: 40px; width: min(1040px, 100%); display: flex; align-items: center; gap: 8px; padding: 0 4px 14px; font-size: 14px; position: relative; flex-wrap: wrap; white-space: nowrap; }
 .v4-cond.is-off { opacity: .45; pointer-events: none; }
 .v4-cond-chip { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 16px; border: 1px solid var(--v4-line-strong); border-radius: 19px; background: var(--v4-surface); color: var(--v4-ink-2); }
-.v4-cond-chip__label { font-size: 11px; font-weight: 600; color: var(--v4-ink-3); }
+.v4-cond-chip__label { font-size: 11px; font-weight: 800; color: var(--v4-ink); }
 .v4-cond-chip__value { display: flex; align-items: center; gap: 8px; }
 .v4-cond-chip__clear { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--v4-primary-ink); background: #fff; font-size: 12px; }
 .v4-cond-chip.is-active { border-color: var(--v4-primary); background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 600; }
@@ -84,7 +84,6 @@
 .v4-faq__title { font-weight: 700; margin-right: 6px; }
 .v4-faq-chip { padding: 7px 14px; border-radius: 16px; border: 1px solid var(--v4-line); background: #fff; display: flex; align-items: center; gap: 6px; }
 .v4-faq-chip:hover, .v4-faq-chip.is-open { background: var(--v4-primary-weak); color: var(--v4-primary-ink); }
-.v4-tag-estimate { font: 600 9px var(--v4-font-mono); color: var(--v4-primary); border: 1px dashed var(--v4-primary); padding: 0 3px; border-radius: 2px; }
 
 /* 자료 한눈에 보기 — 시안대로 94% 축소 */
 .v4-glance { margin-top: 72px; zoom: .94; display: flex; flex-direction: column; align-items: center; width: min(960px, 100%); }
