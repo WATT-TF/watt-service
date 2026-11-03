@@ -97,8 +97,11 @@ class ReportService:
         self._store, self._alerts, self._build = store, alerts, build
         self._render_html, self._render_pdf = render_html, render_pdf
 
-    def export(self, doc: StoredDocument, fmt: str, user: User) -> ExportFile:
-        """저장된 보고서 1건 → HTML 또는 PDF. 형식은 라우터가 html·pdf 로 거른다."""
+    def export(self, doc: StoredDocument, fmt: str, user: User, *, preview: bool = False) -> ExportFile:
+        """저장된 보고서 1건 → HTML 또는 PDF. 형식은 라우터가 html·pdf 로 거른다.
+
+        preview(화면 미리 보기)는 exported 를 남기지 않는다. 실패는 남기되 detail.preview 로 출력 실패와 구별한다.
+        """
         body = doc.body or {}
         period = (body.get("period") or {}).get("start")
         base = ReportEvent(uuid4(), "exported", "export", doc.report_kind, date.fromisoformat(period) if period else None,
@@ -115,10 +118,11 @@ class ReportService:
         except Exception as exc:
             log.exception("보고서 출력 실패 document=%s format=%s", doc.id, fmt)
             self._event(replace(base, event="failed", stage=stage, error_code="export_failed", message=type(exc).__name__,
-                                detail={"format": fmt}))  # fmt: skip
+                                detail={"format": fmt, "preview": True} if preview else {"format": fmt}))  # fmt: skip
             raise ReportFailure(500, "export_failed", "보고서를 출력하지 못했습니다") from exc
-        self._event(replace(base, detail={"format": fmt, "template_version": report_export.TEMPLATE_VERSION,
-                                          "bytes": len(content)}))  # fmt: skip
+        if not preview:
+            self._event(replace(base, detail={"format": fmt, "template_version": report_export.TEMPLATE_VERSION,
+                                              "bytes": len(content)}))  # fmt: skip
         return ExportFile(content, media, report_export.filename(body, fmt))
 
     def create(self, req: ReportRequest, user: User | None, data_basis: dict[str, Any], clock: Clock) -> ReportCreated:

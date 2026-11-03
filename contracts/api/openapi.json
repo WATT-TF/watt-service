@@ -4884,6 +4884,18 @@
               "title": "Format",
               "type": "string"
             }
+          },
+          {
+            "description": "화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다",
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다",
+              "title": "Preview",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -4918,11 +4930,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Entity"
           },
           "500": {
             "content": {

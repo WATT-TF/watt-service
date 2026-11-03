@@ -240,6 +240,18 @@ def test_export_failure_keeps_document_and_records_stage():
     assert [(e.event, e.stage, e.error_code) for e in store.events] == [("failed", "export_pdf", "export_failed")]
 
 
+def test_preview_records_no_exported_and_marks_failure():
+    store = FakeStore()
+    html = exporter(store).export(stored(fake_body()), "html", ME, preview=True)
+    assert html.content == "<p>합성</p>".encode() and store.events == []
+    with pytest.raises(ReportFailure) as err:
+        exporter(store, html=ValueError("빠진 칸")).export(stored(fake_body()), "html", ME, preview=True)
+    assert (err.value.status, err.value.code) == (500, "export_failed")
+    assert [(e.event, e.stage, e.detail) for e in store.events] == [
+        ("failed", "export_html", {"format": "html", "preview": True})
+    ]
+
+
 def test_export_of_unsupported_kind_is_501_without_event():
     from watt_be.report_export import UnsupportedReport
 
