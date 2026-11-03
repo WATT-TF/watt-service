@@ -10,6 +10,7 @@ figure 이름·산식만 정한다.
   (결정 8·9), 짝으로는 요청 설비가 같은데 넣은 설비가 다르지 않다(결정 10, 예: 보령 6기 2025-05 vs 2026-05).
 - 각 호출의 대표 값(`compare.representative`) 1개끼리만 계산한다. 여러 달 월별 시계열·순위는 대표 값이 없다.
 - 절대차는 하나(이름에 큰 쪽 `>`, 같으면 `=`), 비율은 양방향(이름에 분자 ÷ 분모). 값은 `compare.compare`가 낸다.
+- 단위가 %인 값의 절대차는 뜻이 %p다. unit은 %(06 enum에 %p 없음), 이름에 `절대차(%p, …)`, 요약은 `display_unit`으로 %p를 쓴다.
 - a = 계획 순서상 앞 호출. 파생 figure의 설비·기간은 null이다(두 근거에 걸친 값이라 한 근거 범위에 넣지 않는다).
   `source_ref`는 뒤 호출 대표 값의 근거 줄, 두 호출의 실제 계산 범위(`usage.start~end`, 요청 설비)는 `name`·`formula`에 적는다.
 """
@@ -31,6 +32,9 @@ from .execution import ExecutedCall
 from .figures import Figure
 
 SCOPE_ARGS = frozenset({"start_date", "end_date", "facility_ids"})
+# 단위가 %인 값끼리 뺀 값은 뜻이 %p다. 06 unit enum에 %p가 없어 unit은 %로 두고 이름·요약에 %p를 적는다(결정 2 보완)
+PERCENT, PERCENT_POINT = "%", "%p"
+_POINT_MARK = f"절대차({PERCENT_POINT}, "
 
 
 def derived_figures(executed: Sequence[ExecutedCall], offsets: Sequence[int], frames: Frames) -> list[Figure]:
@@ -65,7 +69,8 @@ def _figure(derived: Derived, label: str, formula: str, span: Mapping[str, str],
     if derived.kind == "difference":
         big, small = ("a", "b") if derived.larger == "a" else ("b", "a")
         mark = "=" if derived.larger == "same" else ">"
-        name = f"{label} 절대차({span[big]} {mark} {span[small]})"
+        point = f"{PERCENT_POINT}, " if derived.unit == PERCENT else ""
+        name = f"{label} 절대차({point}{span[big]} {mark} {span[small]})"
         how = f"|({span['b']}) − ({span['a']})| of {formula}"
     else:
         top = derived.numerator or "b"
@@ -73,6 +78,12 @@ def _figure(derived: Derived, label: str, formula: str, span: Mapping[str, str],
         name = f"{label} 비율({span[top]} ÷ {span[bottom]})"
         how = f"({span[top]}) ÷ ({span[bottom]}) of {formula}"
     return Figure(name, derived.value, derived.unit, how, None, None, None, ref)
+
+
+def display_unit(figure: Mapping[str, Any]) -> str:
+    """요약에 쓸 단위. %인 값의 절대차 figure는 %p, 나머지는 figure `unit` 그대로."""
+    unit = figure["unit"]
+    return PERCENT_POINT if unit == PERCENT and _POINT_MARK in str(figure.get("name", "")) else unit
 
 
 def _describe(item: ExecutedCall) -> str:

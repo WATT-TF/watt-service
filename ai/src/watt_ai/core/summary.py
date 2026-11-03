@@ -23,6 +23,7 @@ from watt_data.query.frames import Frames
 from watt_data.query.judgement import Judgement
 
 from .assembly import Assembled
+from .derived import display_unit
 from .execution import ExecutedCall
 from .refusal_text import refusal_alternative, refusal_reason
 from .summary_basis import basis_clauses, formula_clause
@@ -131,7 +132,7 @@ def _result(
             [
                 *(x for x, common in zip(scope, shared, strict=True) if x and not common),
                 *_label(figure),
-                quantity(figure["value"], figure["unit"]),
+                quantity(figure["value"], display_unit(figure)),
             ]
         )
         for figure, scope in zip(figures, scopes, strict=True)
