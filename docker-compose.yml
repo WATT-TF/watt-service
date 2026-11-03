@@ -57,7 +57,7 @@ services:
   api:
     profiles: ["app"]
     build: { context: ., dockerfile: be/Dockerfile }
-    image: watt-api:local
+    image: watt-api:${APP_IMAGE_TAG:-local}           # 같은 PC의 다른 프로젝트(.env.local 등)는 다른 태그로 이미지를 나눈다
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -102,7 +102,7 @@ services:
   web:
     profiles: ["app"]
     build: { context: ./fe }
-    image: watt-web:local
+    image: watt-web:${APP_IMAGE_TAG:-local}
     depends_on:
       api: { condition: service_healthy }
     ports:
