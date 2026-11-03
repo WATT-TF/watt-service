@@ -7,7 +7,14 @@ from dataclasses import dataclass
 import pytest
 
 from watt_ai.core.planning import PlannedCall
-from watt_ai.core.planning.repair_rank import conditions, rank_both, rank_condition, rank_extreme, rank_order
+from watt_ai.core.planning.repair_rank import (
+    conditions,
+    rank_both,
+    rank_condition,
+    rank_extreme,
+    rank_order,
+    rank_scope,
+)
 
 
 @dataclass(frozen=True)
@@ -167,3 +174,25 @@ def test_period_extreme_becomes_a_one_day_ranking_when_that_day_is_asked():
 )
 def test_period_extreme_is_left_alone_when_unsure(text, calls):
     assert rank_extreme(Ctx(text), calls) == calls
+
+
+@pytest.mark.parametrize("metric", ["일사량", "SMP", "최저기온"])
+def test_per_day_ranking_drops_facility_ids(metric):
+    call = rank(metric=metric, n=3, facility_ids=["XA-1", "XB-1"])
+    (fixed,) = rank_scope(Ctx("가람·나래 2099년 일사량 상위 3일의 이용률 평균"), (call,))
+    assert "facility_ids" not in fixed.args
+    assert {k: v for k, v in fixed.args.items()} == {k: v for k, v in call.args.items() if k != "facility_ids"}
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        rank(n=3, facility_ids=["XA-1"]),  # 설비 값 지표: 설비 범위가 순위를 바꾼다
+        rank(metric="이용률", n=3, facility_ids=["XA-1"], condition_metric="일사량", operator=">=", threshold=1),
+        rank(metric="kwh_per_mj", n=3, facility_ids=["XA-1"]),
+        rank(metric="일사량", n=3),  # 설비 인자 없음
+        PlannedCall("get_capacity_factor", {"start_date": "2099-01", "end_date": "2099-01", "facility_ids": ["XA-1"]}),
+    ],
+)
+def test_facility_scope_is_kept_where_it_matters(call):
+    assert rank_scope(Ctx("가람 #1 2099년 일사량 상위 3일의 이용률"), (call,)) == (call,)
