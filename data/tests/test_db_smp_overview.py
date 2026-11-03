@@ -163,6 +163,26 @@ def test_start_after_end_is_rejected():
     assert err.value.code == "bad_period"
 
 
+def test_before_data_start_is_out_of_range():
+    with pytest.raises(repository.SmpOverviewRequestError) as err:
+        overview(row(start="2023-10-31", end="2023-11-30"), start="2023-10-31", end="2023-11-30")
+    assert err.value.code == "out_of_range" and "2023-11-01" in str(err.value)
+    got, _ = overview(row(start="2023-11-01", end="2023-11-30"), start="2023-11-01", end="2023-11-30")
+    assert got["status"] == "ok"  # 자료 첫날부터는 받는다
+
+
+def test_start_after_public_until_is_out_of_range_not_bad_period():
+    late = row()[:4] + (D("2025-07-01"), D("2025-06-30")) + row()[6:]  # 시작만 줌 → 끝 = 공개 상한
+    with pytest.raises(repository.SmpOverviewRequestError) as err:
+        overview(late, start="2025-07-01")
+    assert err.value.code == "out_of_range"
+
+
+def test_previous_year_ends_on_month_end_when_period_does():
+    _, conn = overview(row())
+    assert "THEN (date_trunc('month', b.end_day - interval '1 year') + interval '1 month')::date - 1" in conn.sql
+
+
 def test_replay_not_initialized():
     with pytest.raises(repository.ReplayNotInitializedError):
         overview(None)
