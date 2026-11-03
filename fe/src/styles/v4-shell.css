@@ -5,7 +5,7 @@
 .v4-top :focus-visible { outline: 2px solid var(--v4-primary); outline-offset: -2px; border-radius: var(--v4-r-sm); box-shadow: none; }
 .v4-top__nav a.is-active:focus-visible { box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
 
-.v4-top { height: 64px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); display: flex; align-items: center; gap: 20px; padding: 0 32px; color: var(--v4-topbar-ink); position: relative; z-index: 20; }
+.v4-top { height: 64px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); display: flex; align-items: center; gap: 20px; padding: 0 max(32px, calc((100% - 1376px) / 2)); color: var(--v4-topbar-ink); position: relative; z-index: 20; }
 .v4-top__brand { display: flex; align-items: center; gap: 10px; flex: none; color: inherit; text-decoration: none; }
 .v4-top__brand img { height: 19px; width: auto; display: block; }
 .v4-top__ver { font: 500 11px var(--v4-font-mono); color: var(--v4-topbar-ink-3); border: 1px solid var(--v4-topbar-edge); border-radius: 3px; padding: 1px 5px; }
@@ -67,7 +67,10 @@
   .v4-top__brand { justify-self: start; }
   .v4-top__right { justify-self: end; margin-left: 0; }
 }
-@media (max-width: 1240px) { .v4-top__service, .v4-top__brand .v4-vdiv { display: none; } }
+/* 넓은 화면: 양끝을 조금 안쪽으로(내용 최대 1376px = 1440px 화면과 같은 폭), 메뉴와 양옆 묶음 사이는 48px 이상 띄운다 */
+@media (min-width: 1400px) { .v4-top { column-gap: 48px; } }
+/* 서비스명은 리플레이 문구까지 한 줄에 들어가는 폭에서만 보인다(그보다 좁으면 로그아웃이 잘렸다) */
+@media (max-width: 1320px) { .v4-top__service, .v4-top__brand .v4-vdiv { display: none; } }
 @media (max-width: 980px) {
   .v4-top { height: auto; flex-wrap: wrap; padding: 8px 16px 0; gap: 8px 16px; }
   .v4-top__nav { order: 3; width: 100%; height: 48px; overflow-x: auto; }
