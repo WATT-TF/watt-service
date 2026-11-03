@@ -2,6 +2,7 @@
 // 모양은 docs/guides/운영보고서_BE전달/contract/smp_overview_fake.json(README 9-3)을 따른다.
 // 목업 서버 역할이라 평균·최고·최저·월별·전년 비교를 여기서 만든다(화면 코드는 계산하지 않는다).
 import { addDays, lastCompleteMonth } from "../lib/dataDates.js";
+import { ApiError } from "./client.js";
 import { DATA_MIN } from "../lib/facilities.js";
 
 const COLUMNS = {
@@ -73,9 +74,13 @@ const ranked = (days, high) => [...days].sort((a, b) => (high ? b.value - a.valu
 
 export function mockSmpOverview({ smpKind = "weekday_avg", start, end, publicUntil = "2026-08-31" }) {
   const { start: first, end: last } = defaultPeriod(start, end, publicUntil);
+  // be 와 같은 거절 순서: 범위 밖(공개 상한 뒤·자료 시작 전) → 시작 > 끝
+  if ((first > last ? first : last) > publicUntil) throw new ApiError(422, "out_of_range", `공개 상한 ${publicUntil} 뒤 날짜`);
+  if (first < DATA_MIN) throw new ApiError(422, "out_of_range", `제공 데이터 시작 ${DATA_MIN} 전 날짜: ${first}`);
+  if (first > last) throw new ApiError(422, "bad_period", `시작 ${first}이 끝 ${last}보다 늦음`);
   const days = series(first, last, smpKind, publicUntil);
   const prevStart = yearBack(first);
-  const prevEnd = yearBack(last);
+  const prevEnd = monthEnd(last.slice(0, 7)) === last ? monthEnd(yearBack(last).slice(0, 7)) : yearBack(last); // 말일이면 전년 말일(윤년 2/29)
   const prev = series(prevStart, prevEnd, smpKind, publicUntil);
   const span = (Date.parse(prevEnd) - Date.parse(prevStart)) / 86_400_000 + 1;
   const curMean = days.length ? mean(days.map((d) => d.value)) : null;
