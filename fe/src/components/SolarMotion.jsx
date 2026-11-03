@@ -1,8 +1,8 @@
-// 메인 맨 아래 장식: 햇살이 패널에 닿고 전기가 오른쪽으로 흐르는 작은 그림(11/02 시안 코드).
+// 햇살이 패널에 닿고 전기가 오른쪽으로 흐르는 작은 그림(11/02 시안 코드). 메인 맨 아래 장식, 답변 기다리는 줄(inline).
 // 뜻을 전하지 않는 장식이라 화면 읽기에서 숨기고, 움직임 줄이기 설정이면 멈춘다(v4-main.css).
-export default function SolarMotion() {
+export default function SolarMotion({ inline = false }) {
   return (
-    <div className="v4-solar" aria-hidden="true">
+    <div className={`v4-solar${inline ? " v4-solar--inline" : ""}`} aria-hidden="true">
       <svg viewBox="0 0 74 45" fill="none">
         <g stroke="#EDAE37" strokeLinecap="round">
           <circle cx="12" cy="9" r="3" fill="#FFE4A0" />
