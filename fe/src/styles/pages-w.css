@@ -212,9 +212,12 @@
 .al-typerow .w-seg__btn.is-on b { color: inherit; }
 .al-cols { grid-template-columns: 110px minmax(0, 1.2fr) minmax(0, 1fr) 90px 120px 56px; }
 .al-more { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--w-primary-ink); font-size: 13px; font-weight: 600; }
-.al-rules { border: 1px solid var(--w-line); border-radius: var(--w-radius); background: var(--w-surface-sunken); padding: 16px 20px; }
-.al-rules__title { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--w-text); }
-.al-rules__list { margin: 0; display: grid; gap: 6px; }
+.al-rules { border: 1px solid var(--w-line); border-radius: var(--w-radius); background: var(--w-surface-sunken); }
+.al-rules__title { display: flex; align-items: center; gap: 6px; padding: 14px 20px; font-size: 14px; font-weight: 700; color: var(--w-text); cursor: pointer; list-style: none; user-select: none; }
+.al-rules__title::-webkit-details-marker { display: none; }
+.al-rules__title svg { color: var(--w-text-muted); transition: transform .15s; }
+.al-rules[open] .al-rules__title svg { transform: rotate(180deg); }
+.al-rules__list { margin: 0; padding: 0 20px 16px; display: grid; gap: 6px; }
 .al-rules__list > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: baseline; }
 .al-rules__list dt { font-size: 12px; font-weight: 700; color: var(--w-text-muted); }
 .al-rules__list dd { margin: 0; font-size: 13px; line-height: 1.5; color: var(--w-text); }

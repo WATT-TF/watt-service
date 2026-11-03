@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Info } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, Info } from "lucide-react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK, getAlarmSummary, listAlarms } from "../api/queries.js";
@@ -25,7 +25,7 @@ const toParams = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => 
 
 // ⑧ 알림 조회. 제공 데이터 점검 결과이며 원인은 판정하지 않는다. 처리 상태·담당자·읽음은 없다(be 1차 범위).
 // 유형 목록은 적재에서 읽고(A1 전체 요약), 외부 API 대조 알림은 빼고 보낸다(lib/alarms.js).
-// 화면 아래 "알림 규칙"(이름 · 내용). 자료 기준 줄은 모드에 따라 달라 화면에서 붙인다.
+// 화면 아래 "알림 규칙"(이름 · 내용, 기본 접힘). 자료 기준 줄은 모드에 따라 달라 화면에서 붙인다.
 const RULES = [
   ["건수와 일수", "알림 건수와 영향 일수는 다릅니다. 알림 한 건이 여러 날에 걸칠 수 있습니다."],
   ["빈 날", "행이 없는 날을 0으로 채우지 않습니다."],
@@ -141,15 +141,15 @@ export default function AlarmsList() {
         {list.data && items.length > 0 && <div className="w-tablefoot"><span className="h-muted">총 {list.data.total}건</span><WPager page={query.page} total={list.data.total} onPage={(page) => setParams(toParams({ ...query, page }))} /></div>}
       </section>
 
-      <section className="al-rules" aria-labelledby="al-rules-title">
-        <h2 id="al-rules-title" className="al-rules__title">알림 규칙</h2>
+      <details className="al-rules">
+        <summary className="al-rules__title">알림 규칙 <ChevronDown size={16} aria-hidden="true" /></summary>
         <dl className="al-rules__list">
           {RULES.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           <div><dt>자료 기준</dt><dd>{basis.replay
             ? `리플레이: 공개 상한 ${basis.publicUntil ?? ""}까지 공개된 알림만 보입니다.`
             : "일반 모드: 근거 생성 시각 기준 알림입니다."}</dd></div>
         </dl>
-      </section>
+      </details>
     </div>
   );
 }
