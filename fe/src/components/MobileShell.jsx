@@ -1,4 +1,4 @@
-import { Archive, Bell, ListChecks, Menu, MessagesSquare, Smartphone } from "lucide-react";
+import { Archive, Bell, ListChecks, MessagesSquare, Smartphone, UserRound } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -38,7 +38,7 @@ export function MobileTopBar({ data }) {
         <span className="m-top__dot" aria-hidden="true" />{statusText(data)}
       </span>
       <button type="button" className="m-top__menu" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Menu size={22} aria-hidden="true" />
+        <UserRound size={22} aria-hidden="true" />
       </button>
       {open && (
         <BottomSheet title="메뉴" onClose={close}>
