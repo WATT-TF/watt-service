@@ -8,8 +8,8 @@
     LLM_COMPOSER_MODEL   답변 서술(3문장 요약·해석). 숫자는 만들지 않는다
     LLM_VERIFIER_MODEL   서술 검증(선택)
 
-평가자는 LLM_BASE_URL·LLM_MODEL·LLM_API_KEY·LLM_TEMPERATURE 4개만 넘길 수 있으므로,
-역할별 값이 모두 비어 있어도 LLM_MODEL 하나로 동작해야 한다.
+역할별 값이 모두 비어 있어도 LLM_MODEL 하나로 동작한다. 서술은 LLM_COMPOSER_MODEL이 비면 템플릿이다
+(채점용 구성은 템플릿 — docs/decisions/DEC-20261103-02).
 LLM_BASE_URL·LLM_MODEL이 비면 도구 계획은 예비 경로(규칙 해석기)로 간다(`service.UnconfiguredPlanner`).
 """
 

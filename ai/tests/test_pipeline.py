@@ -106,8 +106,9 @@ def test_answer_with_unknown_top_level_field_fails_schema(frames):
 def test_validation_failure_blocks_without_replanning(frames, monkeypatch):
     """검증 실패는 계획 문제가 아니다: 재계획 없이 차단하고 사유를 남긴다."""
     from watt_ai.core import finalize
+    from watt_ai.core.summary import SummaryParts
 
-    monkeypatch.setattr(finalize, "summarize", lambda *_: "합계는 9,999,999 kWh입니다.")
+    monkeypatch.setattr(finalize, "summary_parts", lambda *_: SummaryParts("합계는 9,999,999 kWh입니다."))
     planner = Scripted([gen("2025-01", "2025-01")])
     with pytest.raises(PipelineError) as caught:
         run("Q9", "합성 질문", planner, frames)

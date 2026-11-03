@@ -50,8 +50,9 @@ export function resultView(figures = [], maxBars = 8) {
 }
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const DAY_UNIT = "일";
 
-// 답 문장에서 figures 값과 글자가 같은 부분만 강조한다. 값의 소수 0~3자리 표기(쉼표 포함)와 바로 뒤 단위를 찾는다.
+// 답 문장에서 figures 값과 글자가 같은 부분만 강조한다. 값의 소수 0~3자리 표기(쉼표 포함) + 바로 뒤 단위를 함께 찾는다(단위 있는 수치).
 // 한 글자 숫자는 강조하지 않는다("6기" 같은 말에 걸리지 않게). 결과: [{ text, hit }]
 // 답 요약을 화면에서 나눠 보인다(글자는 바꾸거나 빼지 않음): 결과 문장 + "라벨: 내용" 줄들.
 // ai 요약은 결과 문장 · 기준 절("; "로 잇고 끝 ".") · "데이터 한계: …." 를 공백으로 잇는다(watt_ai/core/summary.py).
@@ -72,10 +73,17 @@ export function splitAnswer(text = "") {
 export function highlightParts(text = "", figures = []) {
   const alts = [];
   for (const f of figures.filter(numeric)) {
-    const unit = f.unit ? `(?:\\s?${escape(f.unit)})?` : "";
-    for (let d = 0; d <= 3; d += 1) {
-      const num = f.value.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
-      if (num.replace(/\D/g, "").length >= 2) alts.push(`${escape(num)}${unit}`);
+    // 단위가 있는 수치는 단위까지 붙은 곳만 찾는다(ai 요약은 값마다 단위를 붙인다).
+    // 단위 없이 찾으면 "9월 10일"의 10이 일사량 10.26 MJ/m2의 소수 0자리 표기 "10"에 걸린다.
+    const unit = f.unit ? `\\s?${escape(f.unit)}` : "";
+    // 날 수(단위 "일") "30일"은 날짜 "11월 30일"과 글자가 같아 "월" 바로 뒤에서는 찾지 않는다
+    const notDate = f.unit === DAY_UNIT ? "(?<!월\\s?)" : "";
+    // 반올림 경계 값(4.35)은 ai 표기(파이썬 round → 4.3)와 브라우저 표기(4.4)가 다를 수 있어 양쪽을 다 찾는다
+    for (const v of [f.value * (1 - 1e-12), f.value * (1 + 1e-12)]) {
+      for (let d = 0; d <= 3; d += 1) {
+        const num = v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+        if (num.replace(/\D/g, "").length >= 2) alts.push(`${notDate}${escape(num)}${unit}`);
+      }
     }
   }
   if (!alts.length) return [{ text, hit: false }];

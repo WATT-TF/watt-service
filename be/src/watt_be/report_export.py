@@ -36,7 +36,7 @@ def _env() -> Environment:
     )
 
 
-def _title_parts(title: str) -> tuple[str, str | None]:
+def title_parts(title: str) -> tuple[str, str | None]:
     """'… 운영보고서 — 기간 [예시 · 가짜 값]' → (본 제목, 꼬리표)."""
     main, sep, tag = title.partition(" [")
     return main, tag.rstrip("]") if sep else None
@@ -139,7 +139,7 @@ def render_html(body: Mapping[str, Any]) -> str:
         template = _env().get_template(f"report/{kind}.html.j2")
     except TemplateNotFound as exc:
         raise UnsupportedReport(kind) from exc
-    main, tag = _title_parts(body["title"])
+    main, tag = title_parts(body["title"])
     view = {"title_main": main, "title_tag": tag, "alert_rows": alert_rows(body), **_VIEWS[kind](body)}
     return template.render(b=body, view=view)
 

@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK, getLogSummary, listLogs } from "../api/queries.js";
+import FilterSheet from "../components/FilterSheet.jsx";
 import WPager from "../components/WPager.jsx";
 import { AnswerChip, ResultChip } from "../components/WChips.jsx";
 import { PASS_NOTE, RESULT_CHIP } from "../lib/chips.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
 import { formatRaw } from "../lib/labels.js";
+import { useIsMobile } from "../lib/mobile.js";
 
 const RESULTS = Object.keys(RESULT_CHIP);
 const dash = (v, unit = "") => (v == null ? "—" : `${formatRaw(v)}${unit}`);
@@ -36,16 +38,21 @@ const HELP = [
   [TriangleAlert, "failed", "시스템 오류", "시간 초과·연결 실패 등으로 답을 만들지 못했습니다."],
 ];
 
-function StatusHelp() {
+// inline: 휴대폰 필터 시트 안에서는 접지 않고 목록으로 바로 보인다
+function StatusHelp({ inline = false }) {
+  const list = (
+    <dl>{HELP.map((h) => {
+      const [Icon, cls, label, text] = h;
+      return <div key={label}><dt><span className={`w-chip${cls ? ` w-chip--${cls}` : ""}`}><Icon aria-hidden="true" />{label}</span></dt><dd>{text}</dd></div>;
+    })}</dl>
+  );
+  if (inline) return <div className="m-help" role="note">{list}</div>;
   return (
     <details className="w-help">
       <summary aria-label="상태 구분 도움말"><CircleHelp size={16} aria-hidden="true" /></summary>
       <div className="w-help__panel" role="note">
         <strong>상태를 이렇게 구분합니다</strong>
-        <dl>{HELP.map((h) => {
-          const [Icon, cls, label, text] = h;
-          return <div key={label}><dt><span className={`w-chip${cls ? ` w-chip--${cls}` : ""}`}><Icon aria-hidden="true" />{label}</span></dt><dd>{text}</dd></div>;
-        })}</dl>
+        {list}
       </div>
     </details>
   );
@@ -55,6 +62,7 @@ function StatusHelp() {
 // 목록 응답에 답변 요약·답 상태가 아직 없어 그 칸은 "—"다(BE 요청).
 export default function LogsList() {
   const navigate = useNavigate();
+  const mobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
   const key = params.toString();
@@ -65,6 +73,13 @@ export default function LogsList() {
   const s = summary.data;
   const items = list.data?.items ?? [];
   const toggle = (r) => apply({ result: query.result.includes(r) ? query.result.filter((x) => x !== r) : [...query.result, r] });
+  // 검증 결과 버튼. 휴대폰 화면은 필터 버튼 옆 한 줄(옆으로 넘김)에 둔다
+  const resultSeg = (
+    <div className="w-seg al-typeseg">
+      <button type="button" className={`w-seg__btn${query.result.length === 0 ? " is-on" : ""}`} aria-pressed={query.result.length === 0} onClick={() => apply({ result: [] })}>전체</button>
+      {RESULTS.map((r) => <button key={r} type="button" className={`w-seg__btn${query.result.includes(r) ? " is-on" : ""}`} aria-pressed={query.result.includes(r)} onClick={() => toggle(r)}>{RESULT_CHIP[r].label}</button>)}
+    </div>
+  );
 
   return (
     <div className="w-page">
@@ -73,6 +88,17 @@ export default function LogsList() {
         <p>발전량·기상·SMP 데이터를 근거로 한 질문 이력과 검증 결과를 확인할 수 있습니다.</p>
       </header>
 
+      {mobile ? (
+        <section className="m-alsum" aria-label="검증 결과 요약">
+          <dl className="m-alsum__nums">
+            <div><dt>1차 검사 통과</dt><dd>{dash(s?.first_pass?.count)}<small>건</small></dd></div>
+            <div><dt>재시도 후 통과</dt><dd>{dash(s?.retry_pass?.count)}<small>건</small></dd></div>
+            <div className="is-warn"><dt>차단·오류</dt><dd>{s ? formatRaw(s.blocked + s.failed) : "—"}<small>건</small></dd></div>
+          </dl>
+          <p className="m-alsum__top">범위 밖 거절 <b>{dash(s?.refused)}</b>건 · 평균 응답 <b>{dash(s?.latency_s?.avg)}</b>초</p>
+          {s && <p className="m-alsum__note">1차 통과 {formatRaw(s.first_pass.pct)}% · 평균 재시도 {formatRaw(s.retry_pass.avg_retry)}회 · 차단 {s.blocked} · 오류 {s.failed} · 최대 {formatRaw(s.latency_s.max)}초. 범위 밖 거절은 정상 동작(데이터 밖 질문)입니다.</p>}
+        </section>
+      ) : (
       <section className="w-card w-stats-card" aria-label="검증 결과 요약">
         <dl className="w-stats">
           <div><dt>1차 검사 통과</dt><dd>{dash(s?.first_pass?.count)}<small>건</small></dd>{s && <em>{formatRaw(s.first_pass.pct)}% · 재시도 없이 통과</em>}</div>
@@ -82,17 +108,17 @@ export default function LogsList() {
           <div><dt>평균 응답시간</dt><dd>{dash(s?.latency_s?.avg)}<small>초</small></dd>{s && <em>최대 {formatRaw(s.latency_s.max)}초</em>}</div>
         </dl>
       </section>
+      )}
       {summary.status === "error" && <p className="w-info"><Info size={16} aria-hidden="true" /> 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다.</p>}
 
       <section className="w-card">
+        <FilterSheet count={[query.result.length, query.model, query.start || query.end, query.q].filter(Boolean).length}
+          resultText={list.data ? `${list.data.total}건 보기` : "결과 보기"} quick={resultSeg}>
         <div className="w-toolbar" role="group" aria-label="검증로그 조회 조건">
           <div className="w-toolbar__group">
-            <span className="w-toolbar__label">검증 결과</span>
-            <div className="w-seg">
-              <button type="button" className={`w-seg__btn${query.result.length === 0 ? " is-on" : ""}`} aria-pressed={query.result.length === 0} onClick={() => apply({ result: [] })}>전체</button>
-              {RESULTS.map((r) => <button key={r} type="button" className={`w-seg__btn${query.result.includes(r) ? " is-on" : ""}`} aria-pressed={query.result.includes(r)} onClick={() => toggle(r)}>{RESULT_CHIP[r].label}</button>)}
-            </div>
-            <StatusHelp />
+            <span className="w-toolbar__label">{mobile ? "상태 구분" : "검증 결과"}</span>
+            {!mobile && resultSeg}
+            <StatusHelp inline={mobile} />
           </div>
           <div className="w-toolbar__group">
             <span className="w-toolbar__label">모델</span>
@@ -112,6 +138,7 @@ export default function LogsList() {
             <label className="w-searchbox"><Search size={16} aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="질문 검색" aria-label="질문 검색" /></label>
           </form>
         </div>
+        </FilterSheet>
 
         <div className="w-table" role="table" aria-label="검증로그 목록">
           <div className="w-row w-row--head logs-w-cols" role="row">
@@ -127,7 +154,7 @@ export default function LogsList() {
               <span role="cell" className="w-num">{formatDateTime(row.at)}</span>
               <span role="cell" className="w-cut">{row.question}</span>
               <span role="cell" className="w-cut h-muted">{row.answer_summary ?? "—"}</span>
-              <span role="cell">{row.status ? <AnswerChip status={row.status} /> : "—"}</span>
+              <span role="cell" className={row.status ? undefined : "is-empty"}>{row.status ? <AnswerChip status={row.status} /> : "—"}</span>
               <span role="cell"><ResultChip result={row.result} /></span>
               <span role="cell" className="w-num">{dash(row.latency_s, "초")}</span>
             </button>

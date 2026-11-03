@@ -204,6 +204,7 @@ report-backfill:
 api:
 	EXT_LLM_BASE_URL=$${EXT_LLM_BASE_URL:-http://localhost:11434/v1} EXT_LLM_MODEL=$${EXT_LLM_MODEL:-qwen3.5:9b}; \
 	LLM_BASE_URL=$$EXT_LLM_BASE_URL LLM_MODEL=$$EXT_LLM_MODEL LLM_API_KEY=$${EXT_LLM_API_KEY:-ollama} \
+	LLM_COMPOSER_MODEL=$${EXT_LLM_COMPOSER_MODEL:-} \
 	EXT_LLM_BASE_URL=$$EXT_LLM_BASE_URL EXT_LLM_MODEL=$$EXT_LLM_MODEL \
 	$(UV) run --package watt-be uvicorn watt_be.app:app --reload
 

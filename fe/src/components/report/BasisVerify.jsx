@@ -1,7 +1,7 @@
-import { Calculator, CircleCheck, CircleDashed, CircleMinus, Database, FileText, Info, Printer, TriangleAlert, UserRound } from "lucide-react";
+import { Calculator, CircleCheck, CircleDashed, CircleMinus, Database, FileDown, FileText, Info, Printer, TriangleAlert, UserRound } from "lucide-react";
 import { useState } from "react";
 
-import { IS_MOCK, PDF_ERROR_TEXT, downloadPdf, printPage } from "../../api/queries.js";
+import { HWPX_ERROR_TEXT, IS_MOCK, PDF_ERROR_TEXT, downloadHwpx, downloadPdf, printPage } from "../../api/queries.js";
 import { formatDateTime } from "../../lib/dates.js";
 import { STAGE_LABEL, pdfExports, runLabel } from "../../lib/reportRun.js";
 
@@ -70,6 +70,11 @@ export default function BasisVerify({ doc, events }) {
     downloadPdf(doc.id, doc.title, { report: true }).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
   }
 
+  function hwpx() { // 한글(HWPX)은 월간 공문형 양식만
+    setPdfError(null);
+    downloadHwpx(doc.id, doc.title).catch((e) => setPdfError(HWPX_ERROR_TEXT[e.code] ?? HWPX_ERROR_TEXT.export_failed));
+  }
+
   return (
     <>
       <div className="rm-cards rb-cards">
@@ -84,11 +89,11 @@ export default function BasisVerify({ doc, events }) {
         <section className="rw-box">
           <h3 className="rw-title">검증 항목별 결과</h3>
           <div className="rw-tablewrap">
-            <table className="rw-table rb-table">
+            <table className="rw-table rb-table rb-verify">
               <thead><tr><th>검사 항목</th><th>검사 설명</th><th>결과 상세</th><th>상태</th></tr></thead>
               <tbody>
-                <tr><td><b>발전량 집계</b></td><td>제공 01 일별 합계</td><td className="n">{gen?.value.display} {gen?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
-                <tr><td><b>추정 정산액 집계</b></td><td>01 발전량 × 03 SMP 주간평균(일별)</td><td className="n">{settle?.value.display} {settle?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
+                <tr><td><b>발전량 집계</b></td><td>제공 01 일별 합계</td><td>{gen?.value.display} {gen?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
+                <tr><td><b>추정 정산액 집계</b></td><td>01 발전량 × 03 SMP 주간평균(일별)</td><td>{settle?.value.display} {settle?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
                 {body.verification.map((v) => {
                   const [name, desc] = splitLabel(v.check, v.label);
                   return (
@@ -147,6 +152,7 @@ export default function BasisVerify({ doc, events }) {
             <div className="rw-actions">
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />근거 화면 인쇄</button>
               <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
+              {doc.report_kind === "monthly" && <button type="button" className="h-btn h-btn--outline" onClick={hwpx}><FileDown size={16} aria-hidden="true" />한글(HWPX)</button>}
             </div>
             {pdfError && <span className="r-status r-status--warn" role="alert">{pdfError}</span>}
           </div>

@@ -207,7 +207,7 @@ def stored(body, number=5):
                           datetime(2026, 1, 1, tzinfo=UTC), {}, {"report_key": "c" * 64}, None, body, {})  # fmt: skip
 
 
-def exporter(store, html=None, pdf=None):
+def exporter(store, html=None, pdf=None, hwpx=None, authors=None):
     def render_html(body):
         if isinstance(html, Exception):
             raise html
@@ -218,7 +218,14 @@ def exporter(store, html=None, pdf=None):
             raise pdf
         return b"%PDF-1.7 synthetic"
 
-    return ReportService(store, FakeAlerts(), Builder(), render_html, render_pdf)
+    def render_hwpx(body, author):
+        if isinstance(hwpx, Exception):
+            raise hwpx
+        if authors is not None:
+            authors.append(author)
+        return b"PK synthetic"
+
+    return ReportService(store, FakeAlerts(), Builder(), render_html, render_pdf, render_hwpx)
 
 
 def test_export_records_exported_with_format():
@@ -232,12 +239,53 @@ def test_export_records_exported_with_format():
     assert html.media_type.startswith("text/html") and html.content == "<p>합성</p>".encode()
 
 
+def test_export_hwpx_records_format_and_passes_document_author():
+    from watt_be.report_hwpx_fields import Author
+
+    store, authors = FakeStore(), []
+    file = exporter(store, authors=authors).export(stored(fake_body()), "hwpx", ME)
+    assert (file.media_type, file.filename, file.content) == (
+        "application/hwp+zip",
+        "운영보고서_주간_2025-04-14.hwpx",
+        b"PK synthetic",
+    )
+    assert authors == [Author(ME.name, ME.team)]
+    (event,) = store.events
+    assert event.detail == {"format": "hwpx", "template_version": "report-hwpx-0.2", "bytes": len(b"PK synthetic")}
+
+
+def test_export_hwpx_failure_and_unsupported_kind():
+    from watt_be.report_export import UnsupportedReport
+
+    store = FakeStore()
+    with pytest.raises(ReportFailure) as err:
+        exporter(store, hwpx=ValueError("양식 칸 값 없음")).export(stored(fake_body()), "hwpx", ME)
+    assert [(e.event, e.stage, e.detail) for e in store.events] == [("failed", "export_hwpx", {"format": "hwpx"})]
+    weekly = FakeStore()
+    with pytest.raises(ReportFailure) as err:
+        exporter(weekly, hwpx=UnsupportedReport("weekly")).export(stored(fake_body()), "hwpx", ME)
+    assert (err.value.status, err.value.code, weekly.events) == (501, "not_implemented", [])
+    assert "HWPX" in err.value.message
+
+
 def test_export_failure_keeps_document_and_records_stage():
     store = FakeStore()
     with pytest.raises(ReportFailure) as err:
         exporter(store, pdf=OSError("pango")).export(stored(fake_body()), "pdf", ME)
     assert (err.value.status, err.value.code) == (500, "export_failed")
     assert [(e.event, e.stage, e.error_code) for e in store.events] == [("failed", "export_pdf", "export_failed")]
+
+
+def test_preview_records_no_exported_and_marks_failure():
+    store = FakeStore()
+    html = exporter(store).export(stored(fake_body()), "html", ME, preview=True)
+    assert html.content == "<p>합성</p>".encode() and store.events == []
+    with pytest.raises(ReportFailure) as err:
+        exporter(store, html=ValueError("빠진 칸")).export(stored(fake_body()), "html", ME, preview=True)
+    assert (err.value.status, err.value.code) == (500, "export_failed")
+    assert [(e.event, e.stage, e.detail) for e in store.events] == [
+        ("failed", "export_html", {"format": "html", "preview": True})
+    ]
 
 
 def test_export_of_unsupported_kind_is_501_without_event():

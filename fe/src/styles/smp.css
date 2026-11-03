@@ -1,0 +1,15 @@
+/* SMPV SMP 현황 */
+.smp-toolbar { padding-bottom: 0; border-bottom: 0; }
+.smp-kpis > div { padding-top: 4px; }
+.smp-kpis dd { font-size: 24px; }
+.smp-up { color: var(--w-danger); }
+.smp-down { color: var(--w-primary); }
+.smp-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--w-text-muted); }
+.smp-legend i { display: inline-block; width: 18px; height: 0; margin-left: 8px; border-top: 2px solid var(--w-chart); }
+.smp-legend i.smp-legend__prev { border-top: 2px dashed var(--w-chart-compare); }
+.smp-rank-cols { grid-template-columns: 60px minmax(0, 1fr) 120px; }
+.smp-rank-cols > :last-child, .smp-month-cols > .w-num { text-align: right; }
+.smp-month-cols { grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr)); }
+.smp-won { margin: 0; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.smp-won small { margin-left: 4px; font-size: 15px; font-weight: 500; color: var(--w-text-subtle); }
+@media (max-width: 720px) { .smp-kpis { grid-auto-flow: row; gap: 12px; } .smp-kpis > div { padding: 0; border-left: 0; } }

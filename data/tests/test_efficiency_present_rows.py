@@ -49,7 +49,23 @@ def test_per_facility_value_does_not_drop_days_because_another_facility_is_missi
     result = _call(frames, "get_capacity_factor", metric="kwh_per_mj")
     ranked = {v.facility_id: (v.value, v.observed_days) for v in result.values if v.rank is not None}
     assert ranked["XA-PV01"] == (pytest.approx(30 / 30), 3)  # XB가 빠진 08-02도 XA 값에는 들어간다
-    assert ranked["XB-PV01"] == (pytest.approx(120 / 20), 2)
+    assert ranked["XB-PV01"] == (pytest.approx(120 / 20), 2)  # 분모는 XB 행이 있는 이틀의 일사만(120/30이 아니다)
+
+
+@pytest.mark.parametrize(
+    ("metric", "denominator", "capacity_clause"),
+    [("kwh_per_mj", "일사", ""), ("kwh_per_kw_mj", "그 설비의 그날 설비용량 × 일사", ", 설비용량이 빈 행이 있는 날")],
+)
+def test_per_facility_formula_names_that_facilitys_days_as_denominator(frames, metric, denominator, capacity_clause):
+    # 설비별 값은 그 설비 행이 있는 날만 분모에 넣는다. 그룹 문구로는 기준이 읽히지 않아 따로 적는다(DEC-04 보완 8)
+    result = _call(frames, "get_capacity_factor", metric=metric)
+    group, *facilities = result.values
+    assert "대상 설비 행이 하나도 없는 날" in group.formula
+    for value in facilities:
+        assert value.formula.endswith(
+            f" by 설비ID, 분자·분모 모두 그 설비 01 행이 있는 날만 더함(분모 = {denominator}, 빈 발전량은 0), "
+            f"제외: 일사 결측·0인 날, 그 설비 행이 없는 날{capacity_clause}"
+        )
 
 
 def test_per_capacity_denominator_uses_only_the_capacity_of_facilities_with_rows(frames):

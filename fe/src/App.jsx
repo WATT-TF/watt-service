@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { getQueryResult, runQuery, scrapQuery } from "./api/queries.js";
 import { RequireAuth } from "./components/AuthProvider.jsx";
 import BottomBar from "./components/BottomBar.jsx";
+import { MobileTabBar, MobileTopBar, PcViewReturn } from "./components/MobileShell.jsx";
 import TopBar from "./components/TopBar.jsx";
 import { DEFAULT_SCOPE, EMPTY_CONDITION } from "./lib/facilities.js";
 import { useDataStatus } from "./lib/hooks.js";
+import { setPcView, useIsMobile, usePcView } from "./lib/mobile.js";
 import AlarmDetail from "./pages/AlarmDetail.jsx";
 import AlarmsList from "./pages/AlarmsList.jsx";
 import Answer from "./pages/Answer.jsx";
@@ -14,6 +16,7 @@ import DocsList from "./pages/DocsList.jsx";
 import DocViewer from "./pages/DocViewer.jsx";
 import DSearch from "./pages/DSearch.jsx";
 import Home from "./pages/Home.jsx";
+import Landing from "./pages/Landing.jsx";
 import LogDetail from "./pages/LogDetail.jsx";
 import Login from "./pages/Login.jsx";
 import LogsList from "./pages/LogsList.jsx";
@@ -21,17 +24,26 @@ import Report from "./pages/Report.jsx";
 import ReportBasis from "./pages/ReportBasis.jsx";
 import Reports from "./pages/Reports.jsx";
 import Signup from "./pages/Signup.jsx";
+import SmpOverview from "./pages/SmpOverview.jsx";
 
 // 로그인한 뒤의 공용 틀: 상단바(COM_01) · 본문 · 하단바(COM_02). 데이터 상태는 여기서 한 번만 부른다.
+// 휴대폰 화면(767px 이하)은 짧은 상단바 + 하단 탭바(MobileShell). 본문(Outlet)은 같은 자리라 폭이 바뀌어도 입력·필터가 남는다.
+// 운영보고서 "PC 화면으로 보기" 중에는 PC 틀을 그대로 쓰고, 보고서 화면을 벗어나면 PC 보기를 끈다.
 function Layout({ toast }) {
   const data = useDataStatus();
+  const mobile = useIsMobile();
+  const pcView = usePcView();
+  const { pathname } = useLocation();
+  useEffect(() => { if (pcView && !pathname.startsWith("/reports/")) setPcView(false); }, [pcView, pathname]);
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <TopBar data={data} />
+    <div className={mobile ? "m-app" : undefined} style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      {mobile ? <MobileTopBar data={data} /> : <TopBar data={data} />}
       <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <Outlet context={data} />
       </main>
       <BottomBar asOfDate={data.asOfDate} publicUntil={data.publicUntil} replay={data.replay} />
+      {mobile && <MobileTabBar />}
+      {pcView && !mobile && <PcViewReturn />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
@@ -101,6 +113,7 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/landing" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route element={layout}>
@@ -118,6 +131,7 @@ export default function App() {
         <Route path="questions/answer" element={
           <Answer cards={cards} scope={scope} onScope={setScope} onAsk={ask} onScrap={scrap} onRestore={restore} />
         } />
+        <Route path="smp" element={<SmpOverview />} />
         <Route path="docs" element={<DocsList />} />
         <Route path="docs/:docId" element={<DocViewer />} />
         <Route path="logs" element={<LogsList />} />

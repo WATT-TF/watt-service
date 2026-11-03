@@ -16,8 +16,8 @@
 
   --v4-ink: #0F1216;
   --v4-ink-2: #4A525D;
-  --v4-ink-3: #7B838E;
-  --v4-ink-4: #9AA1AB;
+  --v4-ink-3: #5F6977; /* 11/03 글자용 가장 연한 회색(5.6:1). 이전 #7B838E(3.8:1) */
+  --v4-ink-4: #9AA1AB; /* 선·아이콘·placeholder 전용(2.6:1), 글자에 쓰지 않는다 */
   --v4-ink-disabled: #B4BAC2;
 
   --v4-primary: #1668DC;
@@ -40,6 +40,31 @@
   --v4-topbar-ink-2: #2B3442;
   --v4-topbar-ink-3: #6B7686;
   --v4-topbar-active: #1668DC;
+
+  /* 랜딩(11/03 「랜딩 · 이미지 전면」 시안): 사진 위 어두운 덮개·글자 */
+  --v4-landing-bg: #0D1217;
+  --v4-landing-shade: rgba(5, 14, 28, .86);
+  --v4-landing-shade-mid: rgba(5, 14, 28, .62);
+  --v4-landing-shade-end: rgba(5, 14, 28, .08);
+  --v4-landing-shade-foot: rgba(5, 14, 28, .55);
+  --v4-landing-accent: #8DBCFF;
+  --v4-landing-ink: #FFFFFF;
+  --v4-landing-ink-2: #D4E0EE;
+  --v4-landing-chip: rgba(8, 30, 56, .86);
+  --v4-landing-chip-hover: #0B2A4D;
+  --v4-landing-chip-edge: rgba(255, 255, 255, .5);
+
+  /* 글자 단계(11/03 가독성): 가장 작은 글자 13px, 본문 15px. 화면 CSS는 px 대신 이 8단계만 쓴다.
+     상단바(v4-shell .v4-top*)·랜딩·로그인은 따로 확정된 크기라 이 단계를 쓰지 않는다. */
+  --fs-caption: 13px; /* 단위·태그·칩·표 머리·축·출처 줄 */
+  --fs-label: 14px;   /* 링크·보조 설명·근거 항목명 */
+  --fs-body: 15px;    /* 표 셀·문장·입력칸 */
+  --fs-title: 17px;   /* 카드 제목·작은 수치 */
+  --fs-section: 19px; /* 구역 제목·답변 문장 */
+  --fs-lead: 22px;    /* 질문 문장·지표 타일 숫자 */
+  --fs-h1: 28px;      /* 화면 제목 */
+  --fs-display: 34px; /* 홈 KPI·기온 */
+  --lh-body: 1.6;
 
   --v4-r-chip: 2px;
   --v4-r-sm: 4px;

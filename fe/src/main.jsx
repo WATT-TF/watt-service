@@ -15,6 +15,9 @@ import "./styles/v4-shell.css";
 import "./styles/v4-main.css";
 import "./styles/v4-answer.css";
 import "./styles/v4-login.css";
+import "./styles/v4-landing.css";
+import "./styles/smp.css";
+import "./styles/m-mobile.css"; // 휴대폰 화면(767px 이하) 틀·카드·바텀시트. 맨 마지막에 둔다
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

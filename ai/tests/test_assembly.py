@@ -129,6 +129,18 @@ def test_status_and_caveats_come_from_judgement(frames):
     assert (answer.status, answer.caveats) == ("partial", ("ZERO_OR_MISSING_DAYS",))
 
 
+def test_refused_answer_drops_day_count_figures(frames):
+    # 설비 데이터 기간 밖 조건 순위: 판정은 refused인데 일수(계산 0일·조건 만족일)가 남으면 06 일관성에서 막힌다
+    counts = (
+        DayCount("candidate", "계산한 날 수", 0, "count", 0),
+        DayCount("matched", "조건 만족 일수", 31, "count", 0),
+    )
+    res = fx.result([], day_counts=counts)
+    answer = assemble([fx.executed("get_daily_ranking", JAN, res)], fx.judgement("refused"), frames)
+    assert (answer.status, answer.figures) == ("refused", ())
+    assert answer.evidence  # 근거는 남긴다
+
+
 def test_no_status_is_not_assembled(frames):
     with pytest.raises(ValueError):
         assemble([fx.executed("get_generation", JAN, fx.result([fx.total(1.0)]))], fx.judgement(None), frames)
