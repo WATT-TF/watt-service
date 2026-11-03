@@ -51,6 +51,7 @@ def ask(query_id: str, question: str, planner: ExtLLMPlanner, frames: Frames) ->
     try:
         result = run(query_id, question, planner, frames)
         item |= {"status": result.answer["status"], "replans": result.replans, "answer": result.answer}
+        item["trace"] = result.trace.to_dict()  # 실행된 도구 호출(백엔드 검증로그가 쓴다)
         item["tool_errors"] = [
             {"attempt": n, "tool": e.call.tool, "error": e.result.to_dict()}
             for n, attempt in enumerate(result.attempts)
@@ -58,7 +59,7 @@ def ask(query_id: str, question: str, planner: ExtLLMPlanner, frames: Frames) ->
             if not e.ok
         ]
     except PipelineError as error:
-        item |= {"error_code": error.code, "error": str(error)}
+        item |= {"error_code": error.code, "error": str(error), "trace": error.trace.to_dict()}
     except LLMError as error:
         item |= {"error_code": "llm_error", "error": str(error)}
     except Exception as error:  # 개발용: 한 문항 실패로 전체 실행을 멈추지 않는다
