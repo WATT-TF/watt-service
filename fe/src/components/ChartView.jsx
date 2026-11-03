@@ -23,7 +23,7 @@ export default function ChartView({ chart }) {
         {[lo, (lo + hi) / 2, hi].map((t) => (
           <g key={t}>
             <line x1={P.l} x2={W - P.r} y1={py(t)} y2={py(t)} stroke="var(--w-chart-grid)" />
-            <text x={P.l - 6} y={py(t) + 4} textAnchor="end" fontSize="11" fill="var(--w-text-muted)">{Number(t.toPrecision(4)).toLocaleString("ko-KR")}</text>
+            <text x={P.l - 6} y={py(t) + 4} textAnchor="end" fontSize="13" fill="var(--w-text-muted)">{Number(t.toPrecision(4)).toLocaleString("ko-KR")}</text>
           </g>
         ))}
         {y.map((k, s) => {
@@ -39,8 +39,8 @@ export default function ChartView({ chart }) {
           const d = all.map(([cx, v], i) => (Number.isFinite(v) ? `${i && Number.isFinite(all[i - 1][1]) ? "L" : "M"}${cx.toFixed(1)},${py(v).toFixed(1)}` : "")).join(" ");
           return <path key={k} d={d} fill="none" stroke={color} strokeWidth="2" />;
         })}
-        <text x={P.l} y={H - 8} fontSize="11" fill="var(--w-text-muted)">{String(data[0][x] ?? "")}</text>
-        <text x={W - P.r} y={H - 8} textAnchor="end" fontSize="11" fill="var(--w-text-muted)">{String(data[n - 1][x] ?? "")}</text>
+        <text x={P.l} y={H - 8} fontSize="13" fill="var(--w-text-muted)">{String(data[0][x] ?? "")}</text>
+        <text x={W - P.r} y={H - 8} textAnchor="end" fontSize="13" fill="var(--w-text-muted)">{String(data[n - 1][x] ?? "")}</text>
       </svg>
       <p className="poc-caption poc-muted" style={{ margin: 0 }}>
         {y.map((k, s) => <span key={k} style={{ marginRight: "var(--poc-space-3)" }}><span style={{ color: COLORS[s % COLORS.length], fontWeight: 700 }}>■</span> {k}</span>)}
