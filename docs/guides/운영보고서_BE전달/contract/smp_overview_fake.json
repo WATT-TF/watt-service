@@ -1,0 +1,317 @@
+{
+  "_note": "가짜 값 예시(계약 모양만 본다). data watt_data.db.repository.get_smp_overview 결과 = be GET /api/smp/overview 응답",
+  "data_basis": {
+    "mode": "replay",
+    "as_of_date": "2026-08-03",
+    "public_until": "2026-08-02",
+    "replay_generation": 1
+  },
+  "calc_version": "smp-v1",
+  "request": {
+    "smp_kind": "weekday_avg",
+    "column": "SMP_주간평균_07to18",
+    "start": "2026-07-27",
+    "end": "2026-08-02",
+    "facility_ids": null
+  },
+  "status": "ok",
+  "reason": null,
+  "unit": "원/kWh",
+  "summary": {
+    "mean": 124.33571428571429,
+    "high": {
+      "value": 131.25,
+      "date": "2026-08-01",
+      "tie": false
+    },
+    "low": {
+      "value": 118.42,
+      "date": "2026-07-27",
+      "tie": false
+    },
+    "observed_days": 7,
+    "missing_days": 0
+  },
+  "yoy": {
+    "status": "ok",
+    "reason": null,
+    "start": "2025-07-27",
+    "end": "2025-08-02",
+    "observed_days": 7,
+    "mean": 101.45571428571428,
+    "change_pct": 22.551711513820244
+  },
+  "daily": [
+    {
+      "date": "2026-07-27",
+      "value": 118.42
+    },
+    {
+      "date": "2026-07-28",
+      "value": 121.07
+    },
+    {
+      "date": "2026-07-29",
+      "value": 124.66
+    },
+    {
+      "date": "2026-07-30",
+      "value": 119.3
+    },
+    {
+      "date": "2026-07-31",
+      "value": 126.91
+    },
+    {
+      "date": "2026-08-01",
+      "value": 131.25
+    },
+    {
+      "date": "2026-08-02",
+      "value": 128.74
+    }
+  ],
+  "prev_daily": [
+    {
+      "date": "2025-07-27",
+      "value": 101.2
+    },
+    {
+      "date": "2025-07-28",
+      "value": 99.85
+    },
+    {
+      "date": "2025-07-29",
+      "value": 103.4
+    },
+    {
+      "date": "2025-07-30",
+      "value": 100.12
+    },
+    {
+      "date": "2025-07-31",
+      "value": 98.76
+    },
+    {
+      "date": "2025-08-01",
+      "value": 104.55
+    },
+    {
+      "date": "2025-08-02",
+      "value": 102.31
+    }
+  ],
+  "monthly": [
+    {
+      "month": "2026-07",
+      "mean": 122.072,
+      "max": 126.91,
+      "min": 118.42,
+      "observed_days": 5,
+      "change_pct": null
+    },
+    {
+      "month": "2026-08",
+      "mean": 129.995,
+      "max": 131.25,
+      "min": 128.74,
+      "observed_days": 2,
+      "change_pct": 6.490431876269742
+    }
+  ],
+  "top5": [
+    {
+      "rank": 1,
+      "date": "2026-08-01",
+      "value": 131.25
+    },
+    {
+      "rank": 2,
+      "date": "2026-08-02",
+      "value": 128.74
+    },
+    {
+      "rank": 3,
+      "date": "2026-07-31",
+      "value": 126.91
+    },
+    {
+      "rank": 4,
+      "date": "2026-07-29",
+      "value": 124.66
+    },
+    {
+      "rank": 5,
+      "date": "2026-07-28",
+      "value": 121.07
+    }
+  ],
+  "bottom5": [
+    {
+      "rank": 1,
+      "date": "2026-07-27",
+      "value": 118.42
+    },
+    {
+      "rank": 2,
+      "date": "2026-07-30",
+      "value": 119.3
+    },
+    {
+      "rank": 3,
+      "date": "2026-07-28",
+      "value": 121.07
+    },
+    {
+      "rank": 4,
+      "date": "2026-07-29",
+      "value": 124.66
+    },
+    {
+      "rank": 5,
+      "date": "2026-07-31",
+      "value": 126.91
+    }
+  ],
+  "hourly": [
+    {
+      "hour": 1,
+      "mean": 95.5,
+      "days": 7
+    },
+    {
+      "hour": 2,
+      "mean": 96.0,
+      "days": 7
+    },
+    {
+      "hour": 3,
+      "mean": 96.5,
+      "days": 7
+    },
+    {
+      "hour": 4,
+      "mean": 97.0,
+      "days": 7
+    },
+    {
+      "hour": 5,
+      "mean": 97.5,
+      "days": 7
+    },
+    {
+      "hour": 6,
+      "mean": 98.0,
+      "days": 7
+    },
+    {
+      "hour": 7,
+      "mean": 98.5,
+      "days": 7
+    },
+    {
+      "hour": 8,
+      "mean": 99.0,
+      "days": 7
+    },
+    {
+      "hour": 9,
+      "mean": 129.5,
+      "days": 7
+    },
+    {
+      "hour": 10,
+      "mean": 130.0,
+      "days": 7
+    },
+    {
+      "hour": 11,
+      "mean": 130.5,
+      "days": 7
+    },
+    {
+      "hour": 12,
+      "mean": 131.0,
+      "days": 7
+    },
+    {
+      "hour": 13,
+      "mean": 131.5,
+      "days": 7
+    },
+    {
+      "hour": 14,
+      "mean": 132.0,
+      "days": 7
+    },
+    {
+      "hour": 15,
+      "mean": 132.5,
+      "days": 7
+    },
+    {
+      "hour": 16,
+      "mean": 133.0,
+      "days": 7
+    },
+    {
+      "hour": 17,
+      "mean": 133.5,
+      "days": 7
+    },
+    {
+      "hour": 18,
+      "mean": 134.0,
+      "days": 7
+    },
+    {
+      "hour": 19,
+      "mean": 104.5,
+      "days": 7
+    },
+    {
+      "hour": 20,
+      "mean": 105.0,
+      "days": 7
+    },
+    {
+      "hour": 21,
+      "mean": 105.5,
+      "days": 7
+    },
+    {
+      "hour": 22,
+      "mean": 106.0,
+      "days": 7
+    },
+    {
+      "hour": 23,
+      "mean": 106.5,
+      "days": 7
+    },
+    {
+      "hour": 24,
+      "mean": 107.0,
+      "days": 7
+    }
+  ],
+  "settlement": {
+    "status": "ok",
+    "total_won": 8123456.78,
+    "facility_ids": null,
+    "observed_days": 7,
+    "smp_missing_days": 0,
+    "blank_generation_rows": 0,
+    "settlement_basis": {
+      "smp_column": "SMP_주간평균_07to18",
+      "label": "추정 정산액 · 일별 발전량 × 주간평균 SMP(07~18시)의 합"
+    }
+  },
+  "source": {
+    "mode": "replay",
+    "replay_generation": 1,
+    "load_id": null,
+    "public_until": "2026-08-02",
+    "cap_applied": true
+  }
+}

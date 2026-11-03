@@ -1,0 +1,212 @@
+"""SMP 현황 읽기 — 기간 요약·전년 비교·일별·월별·상하위 5일·정산시간별 평균·추정 정산액. be `GET /api/smp/overview`가
+이 결과를 그대로 준다.
+
+계약: `docs/guides/운영보고서_BE전달/contract/smp_overview_fake.json`. 계산(순수 함수)은 `smp_stats.py`.
+- 모드는 홈 요약(`home_summary.py`)과 같다. 리플레이(기본) = `replay.v_*`(현재 세대·공개 상한 이하 뷰),
+  비상 경로(off) = `provided.*` 중 be가 `get_active_load()`로 받은 `load_id` 적재본(공개 상한 = 데이터 끝).
+- 기간을 생략하면 끝 = 공개 상한, 시작 = 끝의 한 달 전 다음 날. 끝이 공개 상한 뒤이거나 시작이 끝보다 늦으면
+  `SmpOverviewRequestError`(422). 공개된 적 없는 설비 ID도 422.
+- 기준일·일별·시간별·정산을 **SQL 문 하나**로 읽어 리플레이가 도중에 진행돼도 섞이지 않는다.
+- `smp_kind`(영문 키, 화면 명세의 SMP 종류) → 03 열. 요약·일별·월별·상하위·전년 비교는 고른 열을 쓰고,
+  정산시간별 평균은 시간별 `SMP` 열이라 종류와 관계없다.
+- 추정 정산액은 `smp_kind`와 관계없이 01 `발전량_kWh` × 03 `SMP_주간평균_07to18`(같은 일자)의 합이다.
+  04 `추정정산액_원`은 행마다 정수로 반올림한 값이라 쓰지 않는다(get_settlement와 같은 이유).
+  SMP가 없는 날은 빼고 그 일수를 세며, 발전량이 빈 행은 0으로 치지 않고 따로 센다. 설비를 생략하면 전체 설비.
+채점 경로 도구(`get_smp`·`get_settlement`)는 쓰지도 바꾸지도 않는다(도구 선언 해시 유지).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date
+
+from . import smp_stats as st
+from .report_alerts import ReplayNotInitializedError
+
+CALC_VERSION = "smp-v1"
+UNIT = "원/kWh"
+KINDS = {  # smp_kind → 03 열
+    "weekday_avg": "SMP_주간평균_07to18",
+    "kpx_weighted": "SMP_일가중평균_KPX",
+    "simple_avg": "SMP_단순평균",
+    "max": "SMP_최대",
+    "min": "SMP_최소",
+}
+SETTLEMENT_COLUMN = "SMP_주간평균_07to18"
+SETTLEMENT_BASIS = {
+    "smp_column": SETTLEMENT_COLUMN,
+    "label": "추정 정산액 · 일별 발전량 × 주간평균 SMP(07~18시)의 합",
+}
+_BASE = {
+    "replay": (
+        "SELECT c.replay_generation AS generation, NULL::text AS load_id, c.as_of_date, c.public_until\n"
+        "  FROM replay.v_clock c"
+    ),
+    "normal": (
+        "SELECT NULL::integer AS generation, %(load_id)s::text AS load_id, %(cap)s::date + 1 AS as_of_date,\n"
+        "       %(cap)s::date AS public_until"
+    ),
+}
+_TABLES = {
+    "replay": ("replay.v_smp_daily", "replay.v_smp_hourly", "replay.v_generation_daily"),
+    "normal": ("provided.smp_daily", "provided.smp_hourly", "provided.generation_daily"),
+}
+_PREV = ("(b.start_day - interval '1 year')::date", "(b.end_day - interval '1 year')::date")
+
+
+class SmpOverviewRequestError(ValueError):
+    """요청 오류(422): out_of_range(공개 상한 뒤) · bad_period(시작 > 끝) · unknown_facility."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(f"{code}: {message}")
+        self.code = code
+
+
+def sql(mode: str, column: str) -> str:
+    daily, hourly, generation = _TABLES[mode]
+
+    def own(alias: str) -> str:  # 비상 경로는 적재본 하나만, 둘 다 공개 상한 이하만
+        load = f"{alias}.load_id = b.load_id AND " if mode == "normal" else ""
+        return f'{load}{alias}."일자" <= b.public_until'
+
+    def within(alias: str, lo: str = "b.start_day", hi: str = "b.end_day") -> str:
+        return f'{own(alias)} AND {alias}."일자" BETWEEN {lo} AND {hi}'
+
+    def series(what: str, lo: str = "b.start_day", hi: str = "b.end_day") -> str:
+        return (
+            f'ARRAY(SELECT {what} FROM {daily} s WHERE {within("s", lo, hi)} AND s."{column}" IS NOT NULL '
+            'ORDER BY s."일자")'
+        )
+
+    def by_hour(what: str) -> str:
+        return (
+            f'ARRAY(SELECT {what} FROM {hourly} h WHERE {within("h")} AND h."SMP" IS NOT NULL '
+            'GROUP BY h."정산시간" ORDER BY h."정산시간")'
+        )
+
+    day, value = 's."일자"', f's."{column}"'
+    hour, mean = 'h."정산시간"', 'avg(h."SMP")'
+    picked = '(%(facilities)s::text[] IS NULL OR g."설비ID" = ANY(%(facilities)s::text[]))'
+    gen = f"{generation} g WHERE {within('g')} AND {picked}"
+    priced = (
+        f'{generation} g JOIN {daily} p ON {own("p")} AND p."일자" = g."일자" AND p."{SETTLEMENT_COLUMN}" IS NOT NULL\n'
+        f'   WHERE {within("g")} AND {picked} AND g."발전량_kWh" IS NOT NULL'
+    )
+    no_price = f'NOT EXISTS (SELECT 1 FROM {daily} p WHERE {own("p")} AND p."일자" = g."일자" AND p."{SETTLEMENT_COLUMN}" IS NOT NULL)'
+    return (
+        f"WITH c AS ({_BASE[mode]}),\n"
+        "e AS (SELECT c.*, COALESCE(%(end)s::date, c.public_until) AS end_day FROM c),\n"
+        "b AS (SELECT e.*, COALESCE(%(start)s::date, (e.end_day - interval '1 month')::date + 1) AS start_day FROM e)\n"
+        f"SELECT b.generation, b.load_id, b.as_of_date, b.public_until, b.start_day, b.end_day, {_PREV[0]}, {_PREV[1]},\n"
+        f"       {series(day)}, {series(value)}, {series(day, *_PREV)}, {series(value, *_PREV)},\n"
+        f"       {by_hour(hour)}, {by_hour(mean)}, {by_hour('count(*)')},\n"
+        f'       (SELECT sum(g."발전량_kWh" * p."{SETTLEMENT_COLUMN}") FROM {priced}),\n'
+        f'       (SELECT count(DISTINCT g."일자") FROM {priced}),\n'
+        f'       (SELECT count(DISTINCT g."일자") FROM {gen} AND g."발전량_kWh" IS NOT NULL AND {no_price}),\n'
+        f'       (SELECT count(*) FROM {gen} AND g."발전량_kWh" IS NULL),\n'
+        f'       ARRAY(SELECT DISTINCT g."설비ID" FROM {generation} g WHERE {own("g")} AND {picked} ORDER BY 1)\n'
+        "  FROM b"
+    )
+
+
+def _days(dates: Sequence[date], values: Sequence) -> list[st.Day]:
+    return [st.Day(d, v) for d, v in zip(dates, values, strict=True)]
+
+
+def _settlement(row: tuple, facilities: list[str] | None) -> dict:
+    total, priced_days, smp_missing, blank_rows = row[15], row[16], row[17], row[18]
+    return {
+        "status": "ok" if total is not None else "no_data",
+        "total_won": None if total is None else float(total),
+        "facility_ids": facilities,  # None = 전체 설비
+        "observed_days": priced_days,
+        "smp_missing_days": smp_missing,
+        "blank_generation_rows": blank_rows,
+        "settlement_basis": SETTLEMENT_BASIS,
+    }
+
+
+def _check(row: tuple, facilities: list[str] | None) -> None:
+    public_until, start_day, end_day = row[3], row[4], row[5]
+    if end_day > public_until:
+        raise SmpOverviewRequestError(
+            "out_of_range", f"공개 상한 {public_until.isoformat()} 뒤 날짜: {end_day.isoformat()}"
+        )
+    if start_day > end_day:
+        raise SmpOverviewRequestError("bad_period", f"시작 {start_day.isoformat()}이 끝 {end_day.isoformat()}보다 늦음")
+    unknown = sorted(set(facilities or ()) - set(row[19]))
+    if unknown:
+        raise SmpOverviewRequestError("unknown_facility", f"공개 자료에 없는 설비: {', '.join(unknown)}")
+
+
+def get_smp_overview(
+    conn,
+    *,
+    mode: str = "replay",
+    smp_kind: str = "weekday_avg",
+    start: date | str | None = None,
+    end: date | str | None = None,
+    facility_ids: Sequence[str] | None = None,
+    load_id: str | None = None,
+) -> dict:
+    """SMP 현황(계약 모양). `mode`: replay | normal(비상 경로 off). normal이면 `load_id`(활성 적재본)가 필요하다.
+
+    오류: ReplayNotInitializedError(503) / SmpOverviewRequestError(422) / ValueError(400, 잘못된 인자).
+    """
+    if mode not in _BASE:
+        raise ValueError(f"mode는 replay|normal: {mode!r}")
+    if mode == "normal" and not load_id:
+        raise ValueError("비상 경로는 load_id(get_active_load 결과)가 필요하다")
+    if smp_kind not in KINDS:
+        raise ValueError(f"smp_kind는 {'|'.join(KINDS)}: {smp_kind!r}")
+    # 공개 상한은 채점 경로와 같은 상수. watt_data.query는 무거워 함수 안에서 불러온다(home_summary와 같은 이유)
+    from watt_data.query.selection import SUPPORTED_END
+
+    start = date.fromisoformat(start) if isinstance(start, str) else start
+    end = date.fromisoformat(end) if isinstance(end, str) else end
+    facilities = sorted(set(facility_ids)) if facility_ids else None
+    params = {"start": start, "end": end, "facilities": facilities, "load_id": load_id, "cap": SUPPORTED_END}
+    column = KINDS[smp_kind]
+    with conn.cursor() as cur:
+        cur.execute(sql(mode, column), params)
+        row = cur.fetchone()
+    if row is None:
+        raise ReplayNotInitializedError("리플레이가 초기화되지 않음(replay.v_clock 없음)")
+    _check(row, facilities)
+    generation, load, as_of_date, public_until, start_day, end_day, prev_start, prev_end = row[:8]
+    current, previous = _days(row[8], row[9]), _days(row[10], row[11])
+    return {
+        "data_basis": {
+            "mode": mode,
+            "as_of_date": as_of_date.isoformat(),
+            "public_until": public_until.isoformat(),
+            "replay_generation": generation,
+        },
+        "calc_version": CALC_VERSION,
+        "request": {
+            "smp_kind": smp_kind,
+            "column": column,
+            "start": start_day.isoformat(),
+            "end": end_day.isoformat(),
+            "facility_ids": facilities,
+        },
+        "status": "ok" if current else "no_data",
+        "reason": None if current else "no_row",
+        "unit": UNIT,
+        "summary": st.summary(current, start_day, end_day),
+        "yoy": st.year_over_year(current, previous, prev_start, prev_end),
+        "daily": st.daily(current),
+        "prev_daily": st.daily(previous),
+        "monthly": st.monthly(current),
+        "top5": st.ranked(current, high=True),
+        "bottom5": st.ranked(current, high=False),
+        "hourly": st.hourly(row[12], row[13], row[14]),
+        "settlement": _settlement(row, facilities),
+        "source": {
+            "mode": mode,
+            "replay_generation": generation,
+            "load_id": load,
+            "public_until": public_until.isoformat(),
+            "cap_applied": True,
+        },
+    }
