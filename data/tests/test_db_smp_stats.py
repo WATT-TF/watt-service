@@ -44,15 +44,27 @@ def test_ranked_top_and_bottom_order_ties_by_date():
     assert [r["value"] for r in st.ranked(series, high=False)] == [90.0, 95.0, 100.0, 120.0, 130.0]
 
 
-def test_monthly_uses_daily_values_and_change_only_against_adjacent_month():
-    series = days("2025-01-30", 100, 110, 120, 140) + days("2025-04-01", 80)
-    got = st.monthly(series)
-    assert [m["month"] for m in got] == ["2025-01", "2025-02", "2025-04"]
-    jan, feb, apr = got
-    assert (jan["mean"], jan["max"], jan["min"], jan["observed_days"]) == (105.0, 110.0, 100.0, 2)
-    assert jan["change_pct"] is None  # 12월이 목록에 없다
-    assert feb["change_pct"] == pytest.approx((130 - 105) / 105 * 100)
-    assert apr["change_pct"] is None  # 3월이 비어 있으면 2월과 비교하지 않는다
+def test_monthly_uses_daily_values_and_change_only_between_whole_months():
+    series = days("2025-01-01", *([100] * 31), *([130] * 28)) + days("2025-03-01", 140, 150) + days("2025-05-01", 80)
+    got = st.monthly(series, D("2025-01-01"), D("2025-05-31"))
+    assert [m["month"] for m in got] == ["2025-01", "2025-02", "2025-03", "2025-05"]
+    jan, feb, mar, may = got
+    assert (jan["mean"], jan["max"], jan["min"], jan["observed_days"]) == (100.0, 100.0, 100.0, 31)
+    assert jan["change_pct"] is None  # 12월이 기간 밖
+    assert feb["change_pct"] == pytest.approx(30.0)  # 1·2월 모두 기간 안에 한 달 전체
+    assert mar["change_pct"] == pytest.approx((145 - 130) / 130 * 100)  # 빈 날이 있어도 달 전체가 기간 안이면 비교
+    assert may["change_pct"] is None  # 4월이 목록에 없다
+
+
+def test_monthly_partial_month_is_not_compared():
+    series = days("2025-08-31", 90) + days("2025-09-01", *([120] * 30))
+    got = st.monthly(series, D("2025-08-31"), D("2025-09-30"))  # 8월은 하루만 기간 안
+    assert [(m["month"], m["observed_days"], m["change_pct"]) for m in got] == [
+        ("2025-08", 1, None),
+        ("2025-09", 30, None),
+    ]
+    cut = st.monthly(days("2025-02-01", *([110] * 28)) + days("2025-03-01", 120), D("2025-02-01"), D("2025-03-01"))
+    assert cut[1]["change_pct"] is None  # 3월이 하루만 기간 안
 
 
 def test_year_over_year_ok():

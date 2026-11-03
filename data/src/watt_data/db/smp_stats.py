@@ -3,6 +3,7 @@
 - 입력은 `smp_kind`로 고른 열의 일별 값이다. 값이 빈 날은 이미 빠져 있고 0으로 채우지 않는다.
 - 기간 평균은 날짜 단순평균(`get_smp`와 같은 관례). 최고·최저는 동률이면 가장 이른 날이고 `tie`로 알린다.
 - 월별 최고·최저도 같은 일별 값에서 고른다(03 `SMP_최대`·`SMP_최소` 열이 아니다).
+- 월별 전월 대비는 두 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만 낸다(며칠짜리 달과 비교하지 않는다).
 - 값은 반올림하지 않는다(표시 반올림은 화면).
 """
 
@@ -10,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 TOP_N = 5
@@ -70,10 +71,17 @@ def _previous_month(month: str) -> str:
     return f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
 
 
-def monthly(days: Sequence[Day]) -> list[dict]:
-    """조회 기간에 걸친 달마다 평균·최고·최저. 기간 양끝 달은 기간 안의 날만 센다(`observed_days`).
+def _whole(month: str, start: date, end: date) -> bool:
+    """그 달 1일~말일이 조회 기간 안에 다 들어오는가."""
+    first = date(int(month[:4]), int(month[5:]), 1)
+    nxt = date(first.year + 1, 1, 1) if first.month == 12 else date(first.year, first.month + 1, 1)
+    return start <= first and nxt - timedelta(days=1) <= end
 
-    `change_pct`는 바로 앞 달이 목록에 있을 때만 그 달 평균 대비 증감률(%)이다.
+
+def monthly(days: Sequence[Day], start: date, end: date) -> list[dict]:
+    """조회 기간(start~end)에 걸친 달마다 평균·최고·최저. 기간 양끝 달은 기간 안의 날만 센다(`observed_days`).
+
+    `change_pct`는 그 달과 바로 앞 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만 앞 달 평균 대비 증감률(%)이다.
     """
     groups: dict[str, list[Decimal]] = {}
     for d in days:
@@ -81,7 +89,8 @@ def monthly(days: Sequence[Day]) -> list[dict]:
     means = {month: _mean(values) for month, values in groups.items()}
     rows = []
     for month, values in groups.items():
-        prev = means.get(_previous_month(month))
+        before = _previous_month(month)
+        prev = means.get(before) if _whole(month, start, end) and _whole(before, start, end) else None
         rows.append(
             {
                 "month": month,
