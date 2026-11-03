@@ -63,12 +63,13 @@ export default function TopBar({ data }) {
 }
 
 // 자료 상태 표시. 모드는 서버 설정이라 화면에서 바꾸지 않는다(눌러도 설명만 보인다).
+// 상단바가 본문 폭(1200px) 안에 들도록 버튼에는 날짜만 두고, "기준일" 이름은 눌렀을 때 창에서 보인다.
 function ModeSelect({ data }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useDismiss(box, open, () => setOpen(false));
   const { status, publicUntil, asOfDate, replayGeneration } = data;
-  const label = status === "offline" ? "연결 안 됨" : status === "replay" ? `리플레이 · 기준일 ${asOfDate ?? ""}` : "일반 모드";
+  const label = status === "offline" ? "연결 안 됨" : status === "replay" ? `리플레이 · ${asOfDate ?? ""}` : "일반 모드";
   return (
     <div className="h-pop" ref={box}>
       <button type="button" className="v4-mode" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>

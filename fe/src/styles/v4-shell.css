@@ -5,7 +5,8 @@
 .v4-top :focus-visible { outline: 2px solid var(--v4-primary); outline-offset: -2px; border-radius: var(--v4-r-sm); box-shadow: none; }
 .v4-top__nav a.is-active:focus-visible { box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
 
-.v4-top { height: 64px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); display: flex; align-items: center; gap: 20px; padding: 0 32px; color: var(--v4-topbar-ink); position: relative; z-index: 20; }
+/* 바탕·아래 선은 화면 끝까지, 안쪽 내용은 본문 카드 폭(.w-page 1200px)에 맞춰 가운데로 모은다 */
+.v4-top { height: 64px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); display: flex; align-items: center; gap: 16px; padding: 0 max(32px, calc((100% - 1200px) / 2)); color: var(--v4-topbar-ink); position: relative; z-index: 20; }
 .v4-top__brand { display: flex; align-items: center; gap: 10px; flex: none; color: inherit; text-decoration: none; }
 .v4-top__brand img { height: 19px; width: auto; display: block; }
 .v4-top__ver { font: 500 11px var(--v4-font-mono); color: var(--v4-topbar-ink-3); border: 1px solid var(--v4-topbar-edge); border-radius: 3px; padding: 1px 5px; }
@@ -13,11 +14,11 @@
 .v4-vdiv { width: 1px; height: 20px; background: var(--v4-topbar-edge); margin: 0 8px; flex: none; }
 
 .v4-top__nav { display: flex; height: 100%; gap: 2px; flex: none; }
-.v4-top__nav > a, .v4-top__group > a { height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 15px; white-space: nowrap; color: var(--v4-topbar-ink-2); text-decoration: none; box-shadow: inset 0 -3px 0 transparent; }
+.v4-top__nav > a, .v4-top__group > a { height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 15px; white-space: nowrap; color: var(--v4-topbar-ink-2); text-decoration: none; box-shadow: inset 0 -3px 0 transparent; }
 .v4-top__nav > a:hover, .v4-top__group > a:hover { color: var(--v4-topbar-ink); }
 .v4-top__nav > a.is-active, .v4-top__group > a.is-active { color: var(--v4-topbar-active); font-weight: 500; box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
 
-.v4-top__right { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; white-space: nowrap; flex: none; }
+.v4-top__right { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; white-space: nowrap; flex: none; }
 .v4-top__right .v4-vdiv { margin: 0; }
 .v4-top__team, .v4-top__logout { color: var(--v4-topbar-ink-3); }
 .v4-top__user { color: var(--v4-topbar-ink); }
