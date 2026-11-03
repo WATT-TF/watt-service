@@ -28,7 +28,7 @@
 .qa-answer__text { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.65; color: var(--v4-ink); overflow-wrap: anywhere; }
 .qa-answer__text b { color: var(--v4-primary); font-weight: 700; }
 .qa-answer__note { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--v4-ink-2); line-height: 1.6; }
-.qa-answer__waitrow { display: flex; align-items: center; gap: 14px; }
+.qa-answer__waitrow { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px 0; } /* 답 자리 가운데 */
 .qa-answer__waitrow .v4-solar--inline { margin: 0; padding: 0; flex: none; }
 .qa-answer__waitrow .v4-solar--inline svg { width: 64px; height: 39px; }
 .qa-answer__wait { margin: 0; font-size: 15px; color: var(--v4-ink-2); }

@@ -15,7 +15,7 @@ function Pending({ startedAt }) {
   return (
     <div className="qa-answer__waitrow">
       <SolarMotion inline />
-      <p className="qa-answer__wait"><strong>{sec}초 경과</strong> · 답과 검증이 끝나면 이 자리에 보여요. 120초가 넘으면 시간 초과로 바뀌어요.</p>
+      <p className="qa-answer__wait"><strong>{sec}초 경과</strong> · 최대 120초</p>
     </div>
   );
 }
