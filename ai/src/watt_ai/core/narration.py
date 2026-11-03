@@ -13,6 +13,8 @@ LLM이 다시 쓴 문장에 원래 문자열을 되돌려 넣는다. 숫자와 �
     dropped_placeholder  넘긴 자리표시자가 빠졌다(수치·기간을 잃는다)
     reordered            자리표시자 순서가 템플릿과 다르거나 같은 자리표시자를 두 번 썼다
     glued                자리표시자를 띄우지 않고 붙여 썼다(새 숫자처럼 읽힌다)
+    relabeled            자리표시자 사이 구간의 항목 이름이 템플릿과 다르다(빠짐·다른 구간으로 밀림·새 이름),
+                         또는 쉼표가 있던 구간에서 빠지거나 없던 구간에 생겼다(설비·항목과 값의 짝이 흐려진다)
     too_long             되돌린 문장이 남은 길이(`room`)를 넘는다
     empty                서술이 비었다
 """
@@ -43,6 +45,13 @@ _SINO = "[일이삼사오육칠팔구]?[십백천만억]+|[일이삼사오육칠
 _NUMBER_WORD = re.compile(
     rf"(?<![가-힣])(?:{_NATIVE})\s*(?:{_COUNTER})|(?<![가-힣])(?:{_SINO})|절반|퍼센트|%|(?<![가-힣])배(?![가-힣])"
 )
+_WORD = re.compile(r"[가-힣A-Za-z]+")
+# 구간에 새로 써도 되는 연결 어미·조사(항목 이름이 아닌 말). 나머지 새 단어는 항목 이름으로 보고 버린다
+_CONNECTIVES = frozenset(
+    "이며 이고 이었고 이었으며 였고 였으며 입니다 이었습니다 였습니다 와 과 및 그리고 각각 모두 또한 "
+    "은 는 이 가 의 로 으로 에 에서".split()
+)
+_PARTICLE_TAIL = re.compile(r"[가-힣]{0,3}")
 # 숫자 없이도 뜻을 바꾸는 주장 어휘(일반어). 템플릿과 어휘별 횟수가 같아야 한다
 _CLAIM_WORD = re.compile(
     "가장|최고|최저|최대|최소|높았|높은|높습|높게|낮았|낮은|낮습|낮게|증가|감소|늘었|늘어|줄었|줄어|상승|하락|"
@@ -98,7 +107,38 @@ def restore(reply: str, masked: Masked, room: int) -> Restored:
         return Restored(None, "reordered")
     if not set(_GLUED.findall(text)) <= set(_GLUED.findall(masked.text)):
         return Restored(None, "glued")
+    if not _same_labels(_PLACEHOLDER.split(masked.text)[::2], _PLACEHOLDER.split(text)[::2]):
+        return Restored(None, "relabeled")
     restored = _PLACEHOLDER.sub(lambda m: masked.spans[int(m.group(1)) - 1], text)
     if len(restored) > room:
         return Restored(None, "too_long")
     return Restored(restored)
+
+
+def _same_labels(template: list[str], reply: list[str]) -> bool:
+    """자리표시자 사이 구간마다: 템플릿 단어는 조사만 붙어 남고, 새 단어는 연결 어미·조사뿐이며,
+    쉼표가 항목 이름 앞뒤 같은 자리에 있다(연결 어미는 자리 비교에서 뺀다)."""
+    for before, after in zip(template, reply, strict=True):
+        if _shape(before) != _shape(after):
+            return False
+        kept, words = _WORD.findall(before), _WORD.findall(after)
+        if not all(any(_extends(w, k) for w in words) for k in kept):
+            return False
+        if not all(w in _CONNECTIVES or any(_extends(w, k) for k in kept) for w in words):
+            return False
+    return True
+
+
+def _extends(word: str, label: str) -> bool:
+    """`word`가 `label`에 조사·어미(한글 3자 이내)만 붙인 말인지."""
+    return word.startswith(label) and bool(_PARTICLE_TAIL.fullmatch(word[len(label) :]))
+
+
+def _shape(segment: str) -> tuple[str, ...]:
+    """구간의 모양: 항목 이름 덩어리(`W`)와 쉼표의 순서. 연결 어미·조사는 뺀다."""
+    shape: list[str] = []
+    for token in re.findall(r"[가-힣A-Za-z]+|,", segment):
+        mark = token if token == "," else ("" if token in _CONNECTIVES else "W")
+        if mark and (not shape or shape[-1] != mark):
+            shape.append(mark)
+    return tuple(shape)

@@ -80,9 +80,9 @@ def _narrate(answer: dict, composer, accepts=lambda a: True, tail: str = ""):
 
 
 def test_narrate_uses_rewritten_text_when_accepted():
-    composer = LLMComposer.from_client(FakeClient(lambda d: "정리하면 " + d))
+    composer = LLMComposer.from_client(FakeClient(lambda d: d.replace("합계 ", "합계는 ")))
     narration = _narrate(_answer("합계 1,234 kWh입니다."), composer)
-    assert (narration.summary, narration.outcome) == ("정리하면 합계 1,234 kWh입니다.", "llm")
+    assert (narration.summary, narration.outcome) == ("합계는 1,234 kWh입니다.", "llm")
 
 
 @pytest.mark.parametrize(
@@ -113,11 +113,11 @@ def test_composer_sees_no_digits_but_placeholders():
 
 
 def test_tail_is_kept_verbatim_and_not_sent():
-    client = FakeClient(lambda d: "정리하면 " + d)
+    client = FakeClient(lambda d: d.replace("합계 ", "합계는 "))
     tail = "산식: 합계. 데이터 한계: 정산액은 실제 정산액이 아닌 추정치입니다."
     narration = _narrate(_answer(f"합계 1,234 kWh입니다. {tail}"), LLMComposer.from_client(client), tail=tail)
     assert "산식" not in client.messages[0][-1]["content"] and "데이터 한계" not in client.messages[0][-1]["content"]
-    assert narration.summary == f"정리하면 합계 1,234 kWh입니다. {tail}"
+    assert narration.summary == f"합계는 1,234 kWh입니다. {tail}"
 
 
 def test_question_is_not_sent_by_current_prompt():
@@ -144,10 +144,10 @@ def test_apply_narration_marks_configuration_whatever_the_outcome(rewrite, outco
 
 
 def test_pipeline_answer_with_composer_passes_schema_and_trace(frames):
-    composer = LLMComposer.from_client(FakeClient(lambda d: "요청하신 결과입니다. " + d))
+    composer = LLMComposer.from_client(FakeClient(lambda d: d.replace("합계 ", "합계는 ")))
     result = run("Q1", "합성 질문", OnePlan(), frames, composer=composer)
     answer = result.answer
-    assert result.trace.narration == "llm" and answer["answer_summary"].startswith("요청하신 결과입니다. ")
+    assert result.trace.narration == "llm" and "합계는 " in answer["answer_summary"]
     assert schema_errors(answer) == [] and answer["validation"]["figures_traceable"]
     assert answer["meta"]["prompt_version"] == "plan_v2+compose_v1"
 
