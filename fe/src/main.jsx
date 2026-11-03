@@ -16,6 +16,7 @@ import "./styles/v4-main.css";
 import "./styles/v4-answer.css";
 import "./styles/v4-login.css";
 import "./styles/v4-landing.css";
+import "./styles/smp.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

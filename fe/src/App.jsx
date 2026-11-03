@@ -22,6 +22,7 @@ import Report from "./pages/Report.jsx";
 import ReportBasis from "./pages/ReportBasis.jsx";
 import Reports from "./pages/Reports.jsx";
 import Signup from "./pages/Signup.jsx";
+import SmpOverview from "./pages/SmpOverview.jsx";
 
 // 로그인한 뒤의 공용 틀: 상단바(COM_01) · 본문 · 하단바(COM_02). 데이터 상태는 여기서 한 번만 부른다.
 function Layout({ toast }) {
@@ -120,6 +121,7 @@ export default function App() {
         <Route path="questions/answer" element={
           <Answer cards={cards} scope={scope} onScope={setScope} onAsk={ask} onScrap={scrap} onRestore={restore} />
         } />
+        <Route path="smp" element={<SmpOverview />} />
         <Route path="docs" element={<DocsList />} />
         <Route path="docs/:docId" element={<DocViewer />} />
         <Route path="logs" element={<LogsList />} />
