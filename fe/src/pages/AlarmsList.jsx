@@ -2,6 +2,7 @@ import { CalendarDays, ChevronDown, ChevronRight, Info } from "lucide-react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK, getAlarmSummary, listAlarms } from "../api/queries.js";
+import FilterSheet from "../components/FilterSheet.jsx";
 import WPager from "../components/WPager.jsx";
 import { LevelChip } from "../components/WChips.jsx";
 import { ALARM_LEVELS, periodText, shownTypes, typeLabel } from "../lib/alarms.js";
@@ -89,6 +90,8 @@ export default function AlarmsList() {
             </div>
           </div>
         )}
+        <FilterSheet count={[query.level, query.facility, query.start || query.end].filter(Boolean).length}
+          resultText={list.data ? `${list.data.total}건 보기` : "결과 보기"}>
         <div className="w-filters">
           <label className="w-fgroup">
             <span>알림 레벨</span>
@@ -113,6 +116,7 @@ export default function AlarmsList() {
             <small className="h-muted">기간은 발생 기간과 하루라도 겹치면 포함합니다.</small>
           </div>
         </div>
+        </FilterSheet>
 
         <div className="w-card__title">
           <h2>{pickType ? typeLabel(pickType) : "전체 유형"} <small>· 검색 결과 {dash(list.data?.total)}건 / 전체 {dash(s?.total)}건</small></h2>

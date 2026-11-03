@@ -40,7 +40,7 @@
 .v4-mode { height: 100%; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: inherit; }
 .v4-caret { font-size: 9px; color: var(--v4-ink-3); }
 
-.v4-foot { background: var(--v4-topbar-bg); border-top: 1px solid var(--v4-topbar-edge); color: var(--v4-topbar-ink-3); padding: 14px 32px; font-size: 12px; display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.v4-foot { background: var(--v4-topbar-bg); border-top: 1px solid var(--v4-topbar-edge); color: var(--v4-topbar-ink-3); padding: 14px 32px; font-size: var(--fs-caption); display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
 .v4-foot__basis { font-family: var(--v4-font-mono); }
 
 /* 보관함 하위 메뉴(문서 목록 · 운영보고서): 마우스를 올리거나 키보드로 들어가면 펼친다 */
@@ -58,9 +58,9 @@
   --poc-surface: var(--v4-surface-sub); --poc-surface-raised: var(--v4-surface); --poc-surface-sunken: var(--v4-surface-sub);
   --poc-border: var(--v4-line-strong); --poc-line: var(--v4-line); --poc-ink: var(--v4-ink); --poc-ink-muted: var(--v4-ink-2);
   --poc-radius-md: var(--v4-r-sm); --poc-radius-lg: var(--v4-r-card); --poc-shadow-sm: none;
-  --poc-control-md: 38px; --poc-control-sm: 32px; --poc-label-size: 14px; --poc-body-size: 14px; --poc-body-lh: 22px;
+  --poc-control-md: 38px; --poc-control-sm: 32px; --poc-caption-size: var(--fs-caption); --poc-body-sm-size: var(--fs-label); --poc-label-size: var(--fs-label); --poc-body-size: var(--fs-body); --poc-body-lh: 24px;
 }
-.page { font-size: 14px; line-height: 1.55; letter-spacing: normal; }
+.page { font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: normal; }
 /* 메뉴는 상단바 가운데: 양옆 칸을 같은 비율로 두고 메뉴 칸만 내용 폭. 좁은 화면(980px 이하)은 아래 줄로 내린다 */
 @media (min-width: 981px) {
   .v4-top { display: grid; grid-template-columns: 1fr auto 1fr; }

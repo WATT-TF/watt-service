@@ -125,6 +125,19 @@ def efficiency_formula(base: str, per_capacity: bool) -> str:
     return f"{base}, {kept}, 제외: {dropped}"
 
 
+def facility_efficiency_formula(base: str, per_capacity: bool) -> str:
+    """설비별 효율 값의 `formula`. 분모에는 **그 설비 행이 있는 날**의 일사만 넣는다(`ratio`의 `facility_id`).
+
+    그룹 날짜를 모두 분모에 넣으면 그 설비 행이 없는 날을 발전량 0으로 채운 셈이라 데이터사전 "행이 없는 날은
+    보간하지 않는다"와 어긋난다(DEC-20261028-04 보완 8). 그룹 문구("대상 설비 행이 하나도 없는 날")로는 어느
+    기준인지 읽히지 않아 따로 적는다.
+    """
+    denominator = "그 설비의 그날 설비용량 × 일사" if per_capacity else "일사"
+    kept = f"분자·분모 모두 그 설비 01 행이 있는 날만 더함(분모 = {denominator}, 빈 발전량은 0)"
+    dropped = "일사 결측·0인 날, 그 설비 행이 없는 날" + (", 설비용량이 빈 행이 있는 날" if per_capacity else "")
+    return f"{base}, {kept}, 제외: {dropped}"
+
+
 def ratio(days: Sequence[EfficiencyDay], per_capacity: bool, facility_id: str | None = None) -> float | None:
     """기간 합계끼리의 비율. 설비를 주면 그 설비만. 분모가 영이거나 날이 없으면 None(영을 만들지 않는다)."""
     numerator = denominator = 0.0

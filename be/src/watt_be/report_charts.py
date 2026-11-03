@@ -63,7 +63,7 @@ def bar_chart(
     current_display: Sequence[str],
     compare: Sequence[float | None] | None = None,
     legend: Sequence[str] = (),
-    width: int = 720,
+    width: int = 695,
     height: int = 150,
     label_at: Collection[int] | None = None,
 ) -> Chart:
@@ -108,7 +108,7 @@ def line_chart(
     values: Sequence[float | None],
     displays: Sequence[str],
     label_at: Collection[int] | None = None,
-    width: int = 720,
+    width: int = 695,
     height: int = 150,
 ) -> Chart:
     """꺾은선 그래프. 값이 없는 칸(None)은 점을 찍지 않고 선을 끊는다(0으로 잇지 않음). 눈금은 3칸."""
