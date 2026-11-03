@@ -71,8 +71,8 @@ export function MobileTabBar() {
         const { to, label, Icon } = t;
         const on = t.match(pathname);
         return (
-          <Link key={to} to={to} className={on ? "is-on" : ""} aria-current={on ? "page" : undefined}>
-            <Icon size={22} strokeWidth={on ? 2.4 : 2} aria-hidden="true" />{label}
+          <Link key={to} to={to} className={on ? "is-on" : ""} aria-current={on ? "page" : undefined} aria-label={label} title={label}>
+            <Icon size={24} strokeWidth={on ? 2.4 : 2} aria-hidden="true" />
           </Link>
         );
       })}

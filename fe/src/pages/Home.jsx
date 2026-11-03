@@ -14,6 +14,7 @@ import { useAuth } from "../lib/auth.js";
 import { lastCompleteMonth, minDay } from "../lib/dataDates.js";
 import { DATA_MIN, EMPTY_CONDITION } from "../lib/facilities.js";
 import { useLoad, useScopeSync } from "../lib/hooks.js";
+import { useIsMobile } from "../lib/mobile.js";
 import { loadPresets, savePresets } from "../lib/presets.js";
 
 // 메인(MAIN v4): 로고·문구 · 조회 조건(설비·기간, 기본 미지정) · 질문 검색창 · 자주 하는 질문 · 자료 한눈에 보기(전일 SMP·날씨).
@@ -24,6 +25,7 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
   const basis = useOutletContext();
   const location = useLocation();
   const navigate = useNavigate();
+  const mobile = useIsMobile();
   const { me } = useAuth();
   const user = me?.login_id;
   const publicUntil = basis.publicUntil;
@@ -109,7 +111,7 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
       <form className="v4-search" onSubmit={submit} role="search">
         <Search size={20} strokeWidth={2.5} className="v4-search__icon" aria-hidden="true" />
         <input ref={input} className="v4-search__input" value={text} onChange={(e) => setText(e.target.value)} maxLength={4096}
-          placeholder="예: 지난달 발전량은? · 설비별 이용률 비교 · 추정 정산액은?" aria-label="질문 입력" />
+          placeholder={mobile ? "예: 지난달 발전량은?" : "예: 지난달 발전량은? · 설비별 이용률 비교 · 추정 정산액은?"} aria-label="질문 입력" />
         <button type="button" className="v4-search__clear" aria-label="지우기" onClick={clearText}>×</button>
         <button type="submit" className="v4-search__submit">질문하기 →</button>
       </form>
