@@ -21,6 +21,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from .model_compare_items import item_rows, render_items
+
 PS_PROCESSOR_MARKERS = ("GPU", "CPU")
 
 
@@ -84,6 +86,16 @@ def run_row(scored: dict[str, Any], serving: dict[str, Any], vram_peak: int | No
     }
 
 
+def _gpu_short(gpu: str | None) -> str:
+    """``NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB`` → ``RTX 4060 Laptop GPU 8GB``."""
+    if not gpu:
+        return "-"
+    name, _, memory = gpu.partition(",")
+    mib = memory.strip().split()[0] if memory.strip() else ""
+    size = f" {round(int(mib) / 1024)}GB" if mib.isdigit() else ""
+    return name.replace("NVIDIA GeForce ", "").strip() + size
+
+
 def _review(metric: dict[str, Any]) -> str:
     return f" (+확인 {metric['review']})" if metric.get("review") else ""
 
@@ -91,6 +103,8 @@ def _review(metric: dict[str, Any]) -> str:
 COLUMNS = (
     ("모델", lambda r, meta: f"`{r['tag']}`"),
     ("구분", lambda r, meta: meta.get("role", "")),
+    ("구성", lambda r, meta: "계획=이 모델, 답변=템플릿"),
+    ("서빙 환경", lambda r, meta: f"{_gpu_short(r['gpu'])} · Ollama {r['ollama_version']} · {meta.get('quant', '-')}"),
     ("thinking", lambda r, meta: meta.get("thinking", "")),
     ("적재 CPU/GPU", lambda r, meta: r["processor"] or "-"),
     ("VRAM(MiB)", lambda r, meta: "-" if r["vram_mib"] is None else str(r["vram_mib"])),
@@ -121,7 +135,7 @@ def render(rows: list[dict[str, Any]], meta: dict[str, dict[str, str]]) -> str:
         "재계획·예비는 같은 13건 중 재계획한 문항·예비 경로(규칙)로 간 문항 수. "
         "VRAM은 실행 중 GPU 전체 최댓값 − 실행 전 기준값. 적재는 `ollama ps` 최빈값"
     )
-    return "\n".join([*lines, "", env, note, ""])
+    return "\n".join([*lines, "", env, note, "", render_items(rows, meta)])
 
 
 def _load_json(path: Path) -> Any:
@@ -138,7 +152,7 @@ def build(score: dict[str, Any]) -> list[dict[str, Any]]:
         logs = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
         query_ids = {item["query_id"] for item in scored["items"]}
         row = run_row(scored, serving, vram, path_counts(logs, query_ids))
-        rows.append({**row, "run": report.stem.removeprefix("run-")})
+        rows.append({**row, "run": report.stem.removeprefix("run-"), "items": item_rows(scored)})
     return rows
 
 

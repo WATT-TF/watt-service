@@ -50,7 +50,20 @@ def _scored(path):
             "schema": {"total": 2, "first_pass": 2, "final_pass": 2},
             "latency": {"mean_ms": 12345.0, "aux": {"failed": 0}},
         },
-        "items": [{"query_id": "Q1"}, {"query_id": "Q2"}],
+        "items": [_item("Q1", "answered", 9000), _item("Q2", "refused", None)],
+    }
+
+
+def _item(query_id, status, ms):
+    return {
+        "query_id": query_id,
+        "expected_status": status,
+        "actual_status": status,
+        "answer_state": "usable",
+        "numeric": {"verdict": "pass"} if status == "answered" else None,
+        "limit": {"verdict": "pass", "reasons": [], "caveats": ["SOME_CODE"] if ms else []},
+        "schema": {"first_pass": True},
+        "latency": {"ms": ms},
     }
 
 
@@ -68,8 +81,11 @@ def test_build_and_render_join_score_with_serving_files(tmp_path):
     assert rows[0]["vram_mib"] == 7000
     assert rows[0]["processor"] == "31%/69% CPU/GPU"
     assert rows[0]["mean_latency_s"] == 12.3
-    text = mct.render(rows, {"watt-x:tag": {"role": "기준선", "thinking": "끔"}})
+    rows[0]["gpu"], rows[0]["ollama_version"] = "NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB", "0.34.0"
+    text = mct.render(rows, {"watt-x:tag": {"role": "기준선", "thinking": "끔", "quant": "Q4_K_M"}})
     assert (
-        "| 1 | `watt-x:tag` | 기준선 | 끔 | 31%/69% CPU/GPU | 7000 | 2/2 | 1/1 | 1/1 | 2/2 | 12.3 | 4.0 | 0·0 | O |"
-        in text
+        "| 1 | `watt-x:tag` | 기준선 | 계획=이 모델, 답변=템플릿 | RTX 4060 Laptop GPU 8GB · Ollama 0.34.0 · Q4_K_M "
+        "| 끔 | 31%/69% CPU/GPU | 7000 | 2/2 | 1/1 | 1/1 | 2/2 | 12.3 | 4.0 | 0·0 | O |" in text
     )
+    assert "| 기준선 | 일치 | answered | SOME_CODE | O | O | 9.0 |" in text
+    assert "| 기준선 | - | refused | 없음 | O | O | - |" in text
