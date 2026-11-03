@@ -264,13 +264,13 @@ export async function getReportEvents(id) {
   }
 }
 
-// PDF 출력(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
-// 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절).
-// 404 not_found 는 문서 없음. 보고서(report: true)의 경로 없음(404 "Not Found"·405)·501(그 종류 템플릿 없음, 지금 월간)은 not_implemented.
+// 보고서 내려받기(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
+// 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절). format: pdf | hwpx(한글, 월간만 — 주간은 be 501).
+// 404 not_found 는 문서 없음. 보고서(report: true)의 경로 없음(404 "Not Found"·405)·501(그 종류 템플릿 없음)은 not_implemented.
 // 스크랩: be 가 출력하지 않는다(501 not_implemented, #100) → unsupported. 목업은 mock.
-export async function downloadPdf(id, title, { report = false } = {}) {
-  if (USE_MOCK) throw new ApiError(501, "mock", "목업에는 PDF가 없어요");
-  const res = await fetch(`/api/documents/${encodeURIComponent(id)}/export?format=pdf`);
+async function downloadExport(id, title, { report = false, format }) {
+  if (USE_MOCK) throw new ApiError(501, "mock", `목업에는 ${format.toUpperCase()} 파일이 없어요`);
+  const res = await fetch(`/api/documents/${encodeURIComponent(id)}/export?format=${format}`);
   if (!res.ok) {
     const detail = (await res.json().catch(() => ({}))).detail ?? {};
     if (res.status === 401) notifyUnauthorized();
@@ -281,10 +281,13 @@ export async function downloadPdf(id, title, { report = false } = {}) {
     throw new ApiError(res.status, code, detail.message ?? res.statusText);
   }
   const url = URL.createObjectURL(await res.blob());
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${title || id}.pdf` });
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${title || id}.${format}` });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export const downloadPdf = (id, title, { report = false } = {}) => downloadExport(id, title, { report, format: "pdf" });
+export const downloadHwpx = (id, title) => downloadExport(id, title, { report: true, format: "hwpx" });
 
 export const printPage = () => window.print();
 
@@ -294,6 +297,13 @@ export const PDF_ERROR_TEXT = {
   mock: "목업 화면에는 PDF가 없어요. 브라우저 인쇄를 쓰세요.",
   not_found: "문서를 찾을 수 없어요. 목록에서 다시 열어 주세요.",
   export_failed: "PDF를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+};
+
+export const HWPX_ERROR_TEXT = {
+  not_implemented: "한글(HWPX) 내려받기는 월간 보고서만 지원해요. PDF를 쓰세요.",
+  mock: "목업 화면에는 한글 파일이 없어요. PDF 또는 브라우저 인쇄를 쓰세요.",
+  not_found: "문서를 찾을 수 없어요. 목록에서 다시 열어 주세요.",
+  export_failed: "한글(HWPX) 파일을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
 };
 
 // 보관함 목록(D1). scope: all|mine|team, kind: ""(전체)|question|alarm|report → category·format 으로 바꾼다.

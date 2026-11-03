@@ -13,8 +13,9 @@ from watt_data.query.judgement import Judgement
 from .answers import validate_answer
 from .assembly import assemble
 from .execution import ExecutedCall
+from .interpretation import interpret, reason_calls
 from .planning import Plan
-from .summary import summarize
+from .summary import SummaryParts, summary_parts
 from .validation_context import build_context
 
 
@@ -35,17 +36,21 @@ def build(
     frames: Frames,
     generated_at: datetime,
     clauses: Sequence[str] = (),
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], SummaryParts]:
+    """답과 요약 조각(서술기가 다시 쓸 `head`와 그대로 둘 `tail`)."""
     assembled = assemble(executed, judgement, frames)
-    return {
+    interpretation = interpret(question, executed)
+    supporting = reason_calls(question, executed) if interpretation else frozenset()
+    parts = summary_parts(assembled, executed, judgement, frames, clauses, supporting)
+    answer = {
         "query_id": query_id,
         "question": question,
         "status": assembled.status,
-        "answer_summary": summarize(assembled, executed, judgement, frames, clauses),
+        "answer_summary": parts.text,
         "figures": list(assembled.figures),
         "evidence": list(assembled.evidence),
         "data_caveats": list(assembled.caveats),
-        "interpretation": None,
+        "interpretation": interpretation,
         "chart": None,
         "meta": {
             "model": plan.model,
@@ -56,6 +61,7 @@ def build(
         },
         "validation": {"schema_ok": False, "figures_traceable": False, "caveats_applied": False, "rule_errors": []},
     }
+    return answer, parts
 
 
 def validate(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: Frames) -> None:
@@ -77,3 +83,12 @@ def validate(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: F
     if not checks["caveats_applied"]:
         rules = tuple(checks["rule_errors"])
         raise AnswerInvalid("caveats_invalid", "; ".join(rules), rules)
+
+
+def passes(answer: dict[str, Any], plan: Plan, judgement: Judgement, frames: Frames) -> bool:
+    """`validate`를 넘는지만 본다(서술기 문장 채택 판단용)."""
+    try:
+        validate(answer, plan, judgement, frames)
+    except AnswerInvalid:
+        return False
+    return True

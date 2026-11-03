@@ -1,4 +1,4 @@
-import { ChevronRight, Info } from "lucide-react";
+import { ChevronRight, Info, Monitor } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -7,6 +7,7 @@ import BasisVerify from "../components/report/BasisVerify.jsx";
 import { periodShort } from "../components/report/reportText.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
+import { setPcView, useIsMobile } from "../lib/mobile.js";
 import { exportRuns } from "../lib/reportRun.js";
 
 const TABS = ["자료 출처", "계산내역", "검증결과", "출력이력"];
@@ -147,6 +148,7 @@ export default function ReportBasis() {
   const body = d?.body;
   const v1 = typeof body?.schema_version === "string" && body.schema_version.startsWith("1.");
   const kind = d?.report_kind === "monthly" ? "monthly" : "weekly";
+  const mobile = useIsMobile();
 
   return (
     <div className="w-page r-page">
@@ -168,6 +170,13 @@ export default function ReportBasis() {
             {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
           </div>
         </header>
+      )}
+      {d && mobile && ( // 휴대폰 화면: 표가 많은 화면이라 PC 화면으로 보기를 먼저 권한다(보고서 보기와 같은 방식)
+        <div className="m-rsum__pcnote m-pcbar">
+          <Monitor size={18} aria-hidden="true" />
+          <span>검증 항목 표는 PC 화면에서 읽기 쉬워요.</span>
+          <button type="button" className="h-btn h-btn--primary" onClick={() => setPcView(true)}>PC 화면으로 보기</button>
+        </div>
       )}
       {d && !v1 && <p className="w-info"><Info size={16} aria-hidden="true" />이전 보고서 형식이라 계산·검증 근거가 없어요.</p>}
       {d && v1 && (

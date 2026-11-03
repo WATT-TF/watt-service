@@ -1,4 +1,5 @@
 import { Database, Info } from "lucide-react";
+import { useState } from "react";
 
 import { md } from "./reportText.js";
 import Trend from "./Trend.jsx";
@@ -32,6 +33,7 @@ export default function MonthlySummary({ body }) {
   const missing = body.checks.missing_rows.items;
   const files = body.sources.files.filter((f) => /^0[13]_/.test(f.file));
   const month = ym(body.period.start);
+  const [hover, setHover] = useState(null); // 두 추이 그래프가 같은 달을 함께 표시한다
 
   return (
     <>
@@ -39,12 +41,12 @@ export default function MonthlySummary({ body }) {
         <div className="rw-col">
           <section className="rw-box">
             <div className="rw-boxhead"><h3 className="rw-title">최근 13개월 발전량 추이</h3><span className="rw-unit">단위 : MWh</span></div>
-            <TrendBars months={body.trend_13m} ariaLabel="최근 13개월 발전량 막대 그래프" />
+            <TrendBars months={body.trend_13m} ariaLabel="최근 13개월 발전량 막대 그래프" hover={hover} onHover={setHover} />
             {changed.length > 0 && <p className="rw-muted">◆ {changed.join(", ")}부터 설비 구성이 바뀌었습니다(대상 설비 수 변경).</p>}
           </section>
           <section className="rw-box">
             <div className="rw-boxhead"><h3 className="rw-title">최근 13개월 추정 정산액 추이</h3><span className="rw-unit">단위 : 만 원</span></div>
-            <TrendLine months={body.trend_13m} ariaLabel="최근 13개월 추정 정산액 선 그래프" />
+            <TrendLine months={body.trend_13m} ariaLabel="최근 13개월 추정 정산액 선 그래프" hover={hover} onHover={setHover} />
             {body.trend_13m.some((m) => !m.available) && <p className="rw-muted">자료가 없는 달은 0으로 잇지 않습니다.</p>}
           </section>
         </div>

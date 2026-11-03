@@ -54,6 +54,7 @@ def build_record(outcome: RunOutcome, now: datetime) -> dict[str, Any]:
         "replacements": trace.get("replacements", []),
         "follow_ups": trace.get("follow_ups", 0),
         "follow_up_failed": trace.get("follow_up_failed"),
+        "narration": trace.get("narration"),
         "validation": answer["validation"] if answer else None,
         "caveats": list(answer["data_caveats"]) if answer else [],
         "latency_ms": answer["meta"]["latency_ms"] if answer else outcome.latency_ms,

@@ -1,4 +1,4 @@
-import { FileText, Search, X } from "lucide-react";
+import { FileText, Info, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 
@@ -9,12 +9,12 @@ import PeriodChip from "../components/PeriodChip.jsx";
 import PresetBar from "../components/PresetBar.jsx";
 import PresetEditor from "../components/PresetEditor.jsx";
 import SmpDrawer from "../components/SmpDrawer.jsx";
-import SolarMotion from "../components/SolarMotion.jsx";
 import UnitSelect from "../components/UnitSelect.jsx";
 import { useAuth } from "../lib/auth.js";
 import { lastCompleteMonth, minDay } from "../lib/dataDates.js";
 import { DATA_MIN, EMPTY_CONDITION } from "../lib/facilities.js";
 import { useLoad, useScopeSync } from "../lib/hooks.js";
+import { useIsMobile } from "../lib/mobile.js";
 import { loadPresets, savePresets } from "../lib/presets.js";
 
 // 메인(MAIN v4): 로고·문구 · 조회 조건(설비·기간, 기본 미지정) · 질문 검색창 · 자주 하는 질문 · 자료 한눈에 보기(전일 SMP·날씨).
@@ -25,6 +25,7 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
   const basis = useOutletContext();
   const location = useLocation();
   const navigate = useNavigate();
+  const mobile = useIsMobile();
   const { me } = useAuth();
   const user = me?.login_id;
   const publicUntil = basis.publicUntil;
@@ -104,13 +105,13 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
         <UnitSelect list={facilities} selected={units} onChange={(next) => onCondition({ ...condition, units: next })} />
         <PeriodChip value={period} min={DATA_MIN} max={publicUntil} onChange={(p) => onCondition({ ...condition, period: p })} />
         {hasCondition && <button type="button" className="v4-link-muted" onClick={() => onCondition(EMPTY_CONDITION)}>초기화</button>}
-        <span className="v4-cond__hint">{hasCondition ? "지정한 조건이 질문보다 우선 적용됩니다" : "지정하지 않으면 질문 문장의 조건을 사용합니다"}</span>
+        <span className="v4-cond__hint"><Info size={15} aria-hidden="true" />{hasCondition ? "지정한 조건이 질문보다 우선 적용됩니다" : "지정하지 않으면 질문 문장의 조건을 사용합니다"}</span>
       </section>
 
       <form className="v4-search" onSubmit={submit} role="search">
         <Search size={20} strokeWidth={2.5} className="v4-search__icon" aria-hidden="true" />
         <input ref={input} className="v4-search__input" value={text} onChange={(e) => setText(e.target.value)} maxLength={4096}
-          placeholder="예: 지난달 발전량은? · 설비별 이용률 비교 · 추정 정산액은?" aria-label="질문 입력" />
+          placeholder={mobile ? "예: 지난달 발전량은?" : "예: 지난달 발전량은? · 설비별 이용률 비교 · 추정 정산액은?"} aria-label="질문 입력" />
         <button type="button" className="v4-search__clear" aria-label="지우기" onClick={clearText}>×</button>
         <button type="submit" className="v4-search__submit">질문하기 →</button>
       </form>
@@ -134,7 +135,6 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
         onRetry={summary.reload} onOpenSmp={() => setSmpOpen(true)} onAskWeather={askWeatherPeriod} />
 
       {editing && <PresetEditor initial={presets.items} onSave={save} onClose={closeEditor} />}
-      <SolarMotion />
 
       {smpOpen && smp?.status === "ok" && <SmpDrawer smp={smp} onClose={closeSmp} />}
     </div>

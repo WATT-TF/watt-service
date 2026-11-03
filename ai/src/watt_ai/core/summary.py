@@ -7,6 +7,7 @@
 | refused | 답할 수 없는 사유 | 거부 대안(`refusal_text`) | 데이터 한계 |
 
 숫자를 계산하지 않는다. 값은 figures를 표시 자릿수로 옮기고 날짜·설비는 figure 기간·설비만 쓴다.
+1문장(요청 결과)은 `SummaryParts.head`, 나머지는 `tail`이다. 서술기(`composer`)는 `head`만 다시 쓴다.
 2·3문장을 먼저 만들고 스키마 600자에서 남은 길이를 1문장에 준다. 수치를 다 못 쓰면 앞쪽(주 결과)과 뒤쪽
 (최고·최저, 파생 차·비율)을 절반씩 남기고 가운데를 수치 항목으로 안내한다.
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -23,6 +25,7 @@ from watt_data.query.frames import Frames
 from watt_data.query.judgement import Judgement
 
 from .assembly import Assembled
+from .derived import display_unit
 from .execution import ExecutedCall
 from .refusal_text import refusal_alternative, refusal_reason
 from .summary_basis import basis_clauses, formula_clause
@@ -67,21 +70,45 @@ _ENDING = "입니다."
 _MORE_FIGURES = " 등이며 나머지는 수치 항목에 있습니다."
 
 
+@dataclass(frozen=True)
+class SummaryParts:
+    """`head`: 요청 결과 문장(서술기가 다시 쓸 수 있다), `tail`: 계산 기준·결론·사유·데이터 한계(코드가 그대로 둔다)."""
+
+    head: str
+    tail: str = ""
+
+    @property
+    def text(self) -> str:
+        return _join(self.head, self.tail)
+
+
 def summarize(
     assembled: Assembled,
     executed: Sequence[ExecutedCall],
     judgement: Judgement,
     frames: Frames,
     clauses: Sequence[str] = (),
+    supporting: frozenset[int] = frozenset(),
 ) -> str:
-    """`clauses`: 흐름이 더하는 계산 기준 문구(후속 단계의 경계 동률)."""
+    return summary_parts(assembled, executed, judgement, frames, clauses, supporting).text
+
+
+def summary_parts(
+    assembled: Assembled,
+    executed: Sequence[ExecutedCall],
+    judgement: Judgement,
+    frames: Frames,
+    clauses: Sequence[str] = (),
+    supporting: frozenset[int] = frozenset(),
+) -> SummaryParts:
+    """`clauses`: 흐름이 더하는 계산 기준 문구(후속 단계의 경계 동률). `supporting`: 해석 근거로만 쓴 호출의 `executed` 위치(넘치면 일수 다음으로 미룬다)."""
     status, figures, caveats = assembled.status, assembled.figures, assembled.caveats
     analysis = assembled.contribution
     capacity = [CAPACITY_NOTE] if analysis and analysis.capacity_changed and analysis.values else []
     if status == "refused":
         notes = [_CAVEAT[c] for c in caveats if c != "OUT_OF_SCOPE"]  # 범위 밖은 사유 문장이 이미 말한다
         alternative = refusal_alternative(executed, assembled.evidence, frames)
-        return _join(refusal_reason(executed), alternative, _limits(notes))
+        return SummaryParts("", _join(refusal_reason(executed), alternative, _limits(notes)))
     if status == "partial":
         gaps = _gap_caveats(judgement)
         limits = [_CAVEAT[c] for c in caveats if c not in gaps]
@@ -93,7 +120,7 @@ def summarize(
         second = conclusion or ("; ".join(basis) + "." if basis else "")
         rest = (second, _limits([*(_CAVEAT[c] for c in caveats), *capacity]))
     room = MAX_SUMMARY_CHARS - len(_join(*rest)) - 1
-    return _join(_result(figures, executed, status, room), *rest)
+    return SummaryParts(_result(figures, executed, status, room, supporting), _join(*rest))
 
 
 def _join(*sentences: str) -> str:
@@ -111,7 +138,13 @@ def _gap_caveats(judgement: Judgement) -> list[str]:
     return [c for c in judgement.caveats if c in gaps]
 
 
-def _result(figures: Sequence[Mapping[str, Any]], executed: Sequence[ExecutedCall], status: str, room: int) -> str:
+def _result(
+    figures: Sequence[Mapping[str, Any]],
+    executed: Sequence[ExecutedCall],
+    status: str,
+    room: int,
+    supporting: frozenset[int] = frozenset(),
+) -> str:
     """`{기간} {설비} {지표} {이름} {값}`. 모든 수치에 같은 기간·설비·지표는 맨 앞에 한 번만 쓴다."""
     if not figures:
         return _NO_FIGURES[status]
@@ -124,7 +157,7 @@ def _result(figures: Sequence[Mapping[str, Any]], executed: Sequence[ExecutedCal
             [
                 *(x for x, common in zip(scope, shared, strict=True) if x and not common),
                 *_label(figure),
-                quantity(figure["value"], figure["unit"]),
+                quantity(figure["value"], display_unit(figure)),
             ]
         )
         for figure, scope in zip(figures, scopes, strict=True)
@@ -132,8 +165,18 @@ def _result(figures: Sequence[Mapping[str, Any]], executed: Sequence[ExecutedCal
     text = ", ".join(parts)
     if len(prefix) + len(text) + len(_ENDING) <= room:
         return f"{prefix}{text}{_ENDING}"
-    # 다 못 쓰면 일수(계산 근거)를 먼저 수치 항목으로 미뤄 물은 값을 남긴다
-    values = [p for p, f in zip(parts, figures, strict=True) if f["unit"] != DAY_UNIT] or parts
+    # 다 못 쓰면 일수(계산 근거)와 해석 근거 값을 먼저 수치 항목으로 미뤄 물은 값을 남긴다
+    calls = _call_indexes(executed)
+    kept = [
+        (p, f)
+        for p, f in zip(parts, figures, strict=True)
+        if f["unit"] != DAY_UNIT and calls[f["source_ref"]] not in supporting
+    ] or list(zip(parts, figures, strict=True))
+    # 그래도 넘치면 설비 내역 줄(이름이 설비 ID인 줄)을 미루고 나머지를 남긴다. 나머지가 없으면 그대로 둔다
+    totals = [p for p, f in kept if not f.get("facility_id") or f["name"] != f["facility_id"]]
+    values = [p for p, _ in kept]
+    if totals and len(prefix) + len(", ".join(values)) + len(_ENDING) > room:
+        values = totals
     return f"{prefix}{', '.join(_ends_within(values, room - len(prefix) - len(_MORE_FIGURES)))}{_MORE_FIGURES}"
 
 
@@ -163,6 +206,11 @@ def _call_metrics(executed: Sequence[ExecutedCall]) -> list[str]:
             names = item.result.usage.metrics
             metrics += [names[0] if names else ""] * len(item.result.evidence)  # 조건 호출은 대상 지표가 앞이다
     return metrics
+
+
+def _call_indexes(executed: Sequence[ExecutedCall]) -> list[int]:
+    """evidence 줄마다 그 줄을 낸 호출의 `executed` 위치(`_call_metrics`와 같은 순서)."""
+    return [i for i, item in enumerate(executed) if isinstance(item.result, ToolResult) for _ in item.result.evidence]
 
 
 def _scope(figure: Mapping[str, Any], metrics: Sequence[str]) -> tuple[str, str, str]:

@@ -11,6 +11,7 @@
     8 no_calls               실패한 호출 없이 계획이 빔
 
 LLM 설정(`LLM_BASE_URL`·`LLM_MODEL`)이 비면 주 계획기는 접속 실패(`connection`)로 끝나고 예비 경로로 간다.
+요약 서술 LLM은 `LLM_COMPOSER_MODEL`을 지정했을 때만 쓴다(확장용 구성). 비면 템플릿 요약이다(채점용 구성).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from watt_data.query.frames import Frames, load_frames
 from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 
 from .block_reason import INTERNAL_ERROR, SCOPE_INCOMPLETE, BlockReason, describe
+from .composer import Composer, LLMComposer
 from .config import LLMSettings, llm_settings
 from .count_check import CountCheck
 from .followup import RuleFollow
@@ -135,6 +137,13 @@ def llm_planner(frames: Frames, settings: LLMSettings) -> Planner:
     return LLMPlanner(OpenAIChatClient(settings, role="tool"), prompt, tool_definitions())
 
 
+def composer_for(settings: LLMSettings) -> Composer | None:
+    """`LLM_COMPOSER_MODEL`이 비면 None(템플릿). 기본 모델로 대신하지 않는다 — 채점용 구성은 템플릿(DEC-20261103-02)."""
+    if not (settings.enabled and settings.role_models.get("composer")):
+        return None
+    return LLMComposer.from_client(OpenAIChatClient(settings, role="composer"))
+
+
 def run_question(
     query_id: str,
     question: str,
@@ -179,7 +188,9 @@ def answer_run(
         if settings.enabled:
             planner = timer = TimedPlanner(planner)
         fallback = RulesPlanner.from_frames(frames)
-        result = run_question(query_id, question, frames, planner, fallback, **pipeline_options(frames))
+        result = run_question(
+            query_id, question, frames, planner, fallback, **pipeline_options(frames), composer=composer_for(settings)
+        )
         return AnswerRun(result.answer, result.trace.to_dict(), timer.latency_ms if timer else None)
     except AnswerError as error:
         error.llm_latency_ms = timer.latency_ms if timer else None

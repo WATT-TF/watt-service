@@ -12,6 +12,7 @@ export const STAGE_LABEL = {
   save: "저장",
   export_html: "HTML 출력",
   export_pdf: "PDF 출력",
+  export_hwpx: "한글(HWPX) 출력",
 };
 
 // 만들기 오류 → 안내. 자료가 바뀐 오류(replay_generation_changed)도 다시 만들지 않고, 새 자료 기준을 보인 뒤 사용자가 다시 누른다.

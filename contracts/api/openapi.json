@@ -2820,6 +2820,25 @@
         "title": "ScrapSource",
         "type": "object"
       },
+      "SettlementBasis": {
+        "properties": {
+          "label": {
+            "description": "화면이 추정 정산액 옆에 고정할 문구",
+            "title": "Label",
+            "type": "string"
+          },
+          "smp_column": {
+            "title": "Smp Column",
+            "type": "string"
+          }
+        },
+        "required": [
+          "smp_column",
+          "label"
+        ],
+        "title": "SettlementBasis",
+        "type": "object"
+      },
       "SmpCard": {
         "properties": {
           "date": {
@@ -2945,6 +2964,49 @@
         "title": "SmpCard",
         "type": "object"
       },
+      "SmpDay": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "value"
+        ],
+        "title": "SmpDay",
+        "type": "object"
+      },
+      "SmpDayExtreme": {
+        "properties": {
+          "date": {
+            "description": "그 값이 나온 날(동률이면 가장 이른 날)",
+            "title": "Date",
+            "type": "string"
+          },
+          "tie": {
+            "description": "같은 값의 날이 더 있음",
+            "title": "Tie",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "date",
+          "tie"
+        ],
+        "title": "SmpDayExtreme",
+        "type": "object"
+      },
       "SmpExtreme": {
         "properties": {
           "hours": {
@@ -2986,6 +3048,199 @@
         "title": "SmpHour",
         "type": "object"
       },
+      "SmpHourMean": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "hour": {
+            "description": "정산시간 1~24(구간이 끝나는 시각)",
+            "title": "Hour",
+            "type": "integer"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hour",
+          "mean",
+          "days"
+        ],
+        "title": "SmpHourMean",
+        "type": "object"
+      },
+      "SmpMonth": {
+        "properties": {
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 달과 앞 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만 앞 달 평균 대비(%)",
+            "title": "Change Pct"
+          },
+          "max": {
+            "description": "그 달 일별 값 중 최고(03 SMP_최대 열이 아님)",
+            "title": "Max",
+            "type": "number"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "month": {
+            "description": "YYYY-MM. 기간 양끝 달은 기간 안의 날만",
+            "title": "Month",
+            "type": "string"
+          },
+          "observed_days": {
+            "title": "Observed Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "mean",
+          "max",
+          "min",
+          "observed_days",
+          "change_pct"
+        ],
+        "title": "SmpMonth",
+        "type": "object"
+      },
+      "SmpOverview": {
+        "properties": {
+          "bottom5": {
+            "items": {
+              "$ref": "#/components/schemas/SmpRankedDay"
+            },
+            "title": "Bottom5",
+            "type": "array"
+          },
+          "calc_version": {
+            "title": "Calc Version",
+            "type": "string"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/SmpDay"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "data_basis": {
+            "$ref": "#/components/schemas/SummaryBasis"
+          },
+          "hourly": {
+            "description": "시간별 SMP 열 평균이라 smp_kind 와 무관",
+            "items": {
+              "$ref": "#/components/schemas/SmpHourMean"
+            },
+            "title": "Hourly",
+            "type": "array"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/SmpMonth"
+            },
+            "title": "Monthly",
+            "type": "array"
+          },
+          "prev_daily": {
+            "description": "전년 같은 기간 일별 값(차트 비교선)",
+            "items": {
+              "$ref": "#/components/schemas/SmpDay"
+            },
+            "title": "Prev Daily",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 사유(no_row). ok 면 null",
+            "title": "Reason"
+          },
+          "request": {
+            "$ref": "#/components/schemas/SmpRequest"
+          },
+          "settlement": {
+            "$ref": "#/components/schemas/SmpSettlement"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CardSource"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top5": {
+            "items": {
+              "$ref": "#/components/schemas/SmpRankedDay"
+            },
+            "title": "Top5",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "yoy": {
+            "$ref": "#/components/schemas/SmpYoy"
+          }
+        },
+        "required": [
+          "data_basis",
+          "calc_version",
+          "request",
+          "status",
+          "reason",
+          "unit",
+          "summary",
+          "yoy",
+          "daily",
+          "prev_daily",
+          "monthly",
+          "top5",
+          "bottom5",
+          "hourly",
+          "settlement",
+          "source"
+        ],
+        "title": "SmpOverview",
+        "type": "object"
+      },
       "SmpPrev": {
         "properties": {
           "date": {
@@ -3008,6 +3263,183 @@
           "diff"
         ],
         "title": "SmpPrev",
+        "type": "object"
+      },
+      "SmpRankedDay": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "date",
+          "value"
+        ],
+        "title": "SmpRankedDay",
+        "type": "object"
+      },
+      "SmpRequest": {
+        "properties": {
+          "column": {
+            "description": "smp_kind 에 해당하는 03 원본 열 이름",
+            "title": "Column",
+            "type": "string"
+          },
+          "end": {
+            "description": "적용한 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)",
+            "title": "End",
+            "type": "string"
+          },
+          "facility_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "추정 정산액 대상 설비. null = 전체",
+            "title": "Facility Ids"
+          },
+          "smp_kind": {
+            "enum": [
+              "weekday_avg",
+              "kpx_weighted",
+              "simple_avg",
+              "max",
+              "min"
+            ],
+            "title": "Smp Kind",
+            "type": "string"
+          },
+          "start": {
+            "description": "적용한 시작일(생략했으면 끝날이 든 달 1일)",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "smp_kind",
+          "column",
+          "start",
+          "end",
+          "facility_ids"
+        ],
+        "title": "SmpRequest",
+        "type": "object"
+      },
+      "SmpSettlement": {
+        "properties": {
+          "blank_generation_rows": {
+            "description": "발전량 값이 빈 설비·일 행(0으로 치지 않음)",
+            "title": "Blank Generation Rows",
+            "type": "integer"
+          },
+          "facility_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facility Ids"
+          },
+          "observed_days": {
+            "description": "발전량과 SMP가 모두 있어 계산에 쓴 날",
+            "title": "Observed Days",
+            "type": "integer"
+          },
+          "settlement_basis": {
+            "$ref": "#/components/schemas/SettlementBasis"
+          },
+          "smp_missing_days": {
+            "description": "발전량은 있으나 SMP가 없어 뺀 날",
+            "title": "Smp Missing Days",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_won": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "일별 발전량 × 그날 주간평균 SMP 합(smp_kind 와 무관, 반올림 안 함)",
+            "title": "Total Won"
+          }
+        },
+        "required": [
+          "status",
+          "total_won",
+          "facility_ids",
+          "observed_days",
+          "smp_missing_days",
+          "blank_generation_rows",
+          "settlement_basis"
+        ],
+        "title": "SmpSettlement",
+        "type": "object"
+      },
+      "SmpSummary": {
+        "properties": {
+          "high": {
+            "$ref": "#/components/schemas/SmpDayExtreme"
+          },
+          "low": {
+            "$ref": "#/components/schemas/SmpDayExtreme"
+          },
+          "mean": {
+            "description": "기간 평균(날짜 단순평균, 반올림 안 함)",
+            "title": "Mean",
+            "type": "number"
+          },
+          "missing_days": {
+            "description": "기간 안에서 값이 없는 날(0으로 채우지 않음)",
+            "title": "Missing Days",
+            "type": "integer"
+          },
+          "observed_days": {
+            "title": "Observed Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mean",
+          "high",
+          "low",
+          "observed_days",
+          "missing_days"
+        ],
+        "title": "SmpSummary",
         "type": "object"
       },
       "SmpValue": {
@@ -3034,6 +3466,78 @@
           "column"
         ],
         "title": "SmpValue",
+        "type": "object"
+      },
+      "SmpYoy": {
+        "properties": {
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "(기간 평균 − 전년 평균) / 전년 평균 × 100",
+            "title": "Change Pct"
+          },
+          "end": {
+            "description": "전년 같은 기간 끝(조회 끝날이 그달 말일이면 전년 그달 말일, 윤년 2/29 포함)",
+            "title": "End",
+            "type": "string"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "observed_days": {
+            "title": "Observed Days",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 사유: no_prev | no_current | prev_incomplete(전년 기간에 빈 날)",
+            "title": "Reason"
+          },
+          "start": {
+            "description": "전년 같은 기간 시작(1년 전 같은 날)",
+            "title": "Start",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "start",
+          "end",
+          "observed_days",
+          "mean",
+          "change_pct"
+        ],
+        "title": "SmpYoy",
         "type": "object"
       },
       "Status": {
@@ -4879,20 +5383,34 @@
               "default": "pdf",
               "enum": [
                 "html",
-                "pdf"
+                "pdf",
+                "hwpx"
               ],
               "title": "Format",
               "type": "string"
+            }
+          },
+          {
+            "description": "화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다",
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다",
+              "title": "Preview",
+              "type": "boolean"
             }
           }
         ],
         "responses": {
           "200": {
             "content": {
+              "application/hwp+zip": {},
               "application/pdf": {},
               "text/html": {}
             },
-            "description": "HTML 또는 PDF"
+            "description": "HTML·PDF·한글(HWPX, 월간만)"
           },
           "401": {
             "content": {
@@ -4918,11 +5436,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Entity"
           },
           "500": {
             "content": {
@@ -4955,7 +5473,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf 는 내려받는다",
+        "summary": "보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf·hwpx 는 내려받는다. hwpx 는 월간만(주간 501)",
         "tags": [
           "reports"
         ]
@@ -5724,6 +6242,137 @@
         "summary": "저장된 질의 결과 다시 읽기(새로고침·LOGS에서 이동)",
         "tags": [
           "queries"
+        ]
+      }
+    },
+    "/api/smp/overview": {
+      "get": {
+        "operationId": "smp_overview_api_smp_overview_get",
+        "parameters": [
+          {
+            "description": "요약·추이에 쓸 SMP 종류",
+            "in": "query",
+            "name": "smp_kind",
+            "required": false,
+            "schema": {
+              "default": "weekday_avg",
+              "description": "요약·추이에 쓸 SMP 종류",
+              "enum": [
+                "weekday_avg",
+                "kpx_weighted",
+                "simple_avg",
+                "max",
+                "min"
+              ],
+              "title": "Smp Kind",
+              "type": "string"
+            }
+          },
+          {
+            "description": "YYYY-MM-DD, 제공 데이터 시작(2023-11-01) 이후. 생략 = 끝날이 든 달 1일",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, 제공 데이터 시작(2023-11-01) 이후. 생략 = 끝날이 든 달 1일",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월",
+              "title": "End"
+            }
+          },
+          {
+            "description": "추정 정산액 대상(반복). 생략 = 전체",
+            "in": "query",
+            "name": "facility_ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "추정 정산액 대상(반복). 생략 = 전체",
+              "title": "Facility Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmpOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "SMP 현황: 기간 요약·전년 비교·일별·월별·상하위 5일·정산시간별 평균·추정 정산액(기간 생략 = 최근 완료월)",
+        "tags": [
+          "smp"
         ]
       }
     },

@@ -32,8 +32,25 @@ def devcore(monkeypatch):
     monkeypatch.setattr(
         devcore_run, "build_planner", lambda frames, settings, version: SimpleNamespace(prompt_version="plan_v0")
     )
-    monkeypatch.setattr(devcore_run, "ask", lambda query_id, question, planner, frames: state["item"])
+    monkeypatch.setattr(devcore_run, "ask", lambda query_id, question, planner, frames, composer: state["item"])
     return state
+
+
+def test_composer_from_llm_settings_is_passed_to_devcore(monkeypatch, devcore):
+    """서술기는 InProcessAgent와 같은 설정(LLM_COMPOSER_MODEL)으로 만들어 넘긴다."""
+    import watt_ai.core.service as service
+
+    writer = object()
+    seen = {}
+    monkeypatch.setattr(service, "composer_for", lambda settings: writer)
+
+    def fake_ask(query_id, question, planner, frames, composer):
+        seen["composer"] = composer
+        return _item(status="answered", replans=0, answer=ANSWER, tool_errors=[])
+
+    monkeypatch.setattr(devcore_run, "ask", fake_ask)
+    ExtAgent(settings=None, fallback=RuleAgent()).ask("q1", "질문")
+    assert seen["composer"] is writer
 
 
 def _item(**extra):
