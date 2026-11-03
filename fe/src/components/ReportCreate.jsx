@@ -88,7 +88,8 @@ export default function ReportCreate({ publicUntil, ready, onCreated, onBasisSta
       setRun({ status: "done", id: res.document_id, text: `${rangeLabel(period)} ${k.name}` });
       onCreated(res.document_id);
     } catch (e) {
-      setRun({ status: "error", text: createErrorText(e, { kind, publicUntil }) });
+      // 어느 기간의 오류인지 같이 둔다. 자료 기준이 바뀌어 기간이 다시 맞춰지면 이전 기간의 오류는 보이지 않는다
+      setRun({ status: "error", text: createErrorText(e, { kind, publicUntil }), kind, start });
       if (e?.code === "replay_generation_changed") onBasisStale?.();
     }
   }
@@ -183,7 +184,7 @@ export default function ReportCreate({ publicUntil, ready, onCreated, onBasisSta
       <div className="r-make">
         <div className="r-make__msg">
           {making && <Making startedAt={run.startedAt} />}
-          {run.status === "error" && <span className="r-status r-status--warn" role="alert"><CircleAlert size={16} aria-hidden="true" />{run.text}</span>}
+          {run.status === "error" && run.kind === kind && run.start === start && <span className="r-status r-status--warn" role="alert"><CircleAlert size={16} aria-hidden="true" />{run.text}</span>}
           {run.status === "done" && (
             <span className="r-status r-status--ok" role="status">
               <CircleCheck size={16} aria-hidden="true" />{run.text}를 만들어 저장했어요.
