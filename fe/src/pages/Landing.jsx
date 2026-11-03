@@ -129,7 +129,7 @@ export default function Landing() {
         </button>
         <div className="ld-copy">
           <div className="ld-copy__eyebrow">SOLAR DATA Q&amp;A · BORYEONG, KOREA</div>
-          <h1>보령의 햇빛을<br /><span>근거 있는 숫자</span>로.</h1>
+          <h1>추측 대신 데이터로<br />보령의 오늘을 답합니다.</h1>
           <p>충남 보령 서해안 태양광 설비 8기의 발전량, 기상, 전력시장가격(SMP)을 질문 하나로 확인합니다. 숫자는 코드가 계산하고, 모든 숫자에 출처 행이 붙습니다.</p>
           <Link className="ld-cta" to="/login">WATT 사용해보기<span aria-hidden="true">→</span></Link>
         </div>
