@@ -7,21 +7,20 @@ import { fillTemplate } from "../lib/presets.js";
 const CHIPS = 3;
 
 // 자주 하는 질문(MAIN v4): 앞 3개는 칩, 나머지는 "더보기". 누르면 입력창만 채운다(바로 묻지 않음).
-// 추정값을 묻는 질문(본문에 "추정")에는 점선 `추정` 태그를 붙인다. 이어서 편집 · 상세 검색.
+// 이어서 편집 · 상세 검색.
 export default function PresetBar({ presets, scope, allIds, onPick, onEdit, onDetail }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useDismiss(box, open, () => setOpen(false));
   const visible = presets.filter((p) => p.visible);
   const pick = (p) => { onPick(fillTemplate(p.body, scope, allIds)); setOpen(false); };
-  const estimate = (p) => p.body.includes("추정");
 
   return (
     <section className="v4-faq" aria-label="자주 하는 질문">
       <span className="v4-faq__title">자주 하는 질문</span>
       {visible.slice(0, CHIPS).map((p) => (
         <button key={p.id} type="button" className="v4-faq-chip" title={fillTemplate(p.body, scope, allIds)} onClick={() => pick(p)}>
-          {p.title}{estimate(p) && <span className="v4-tag-estimate">추정</span>}
+          {p.title}
         </button>
       ))}
       {visible.length > 0 && (

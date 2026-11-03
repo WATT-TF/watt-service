@@ -84,7 +84,6 @@
 .v4-faq__title { font-weight: 700; margin-right: 6px; }
 .v4-faq-chip { padding: 7px 14px; border-radius: 16px; border: 1px solid var(--v4-line); background: #fff; display: flex; align-items: center; gap: 6px; }
 .v4-faq-chip:hover, .v4-faq-chip.is-open { background: var(--v4-primary-weak); color: var(--v4-primary-ink); }
-.v4-tag-estimate { font: 600 9px var(--v4-font-mono); color: var(--v4-primary); border: 1px dashed var(--v4-primary); padding: 0 3px; border-radius: 2px; }
 
 /* 자료 한눈에 보기 — 시안대로 94% 축소 */
 .v4-glance { margin-top: 72px; zoom: .94; display: flex; flex-direction: column; align-items: center; width: min(960px, 100%); }
