@@ -4,7 +4,7 @@ import { sleep } from "./mock.js";
 import { mockSmpOverview } from "./mockSmp.js";
 import { IS_MOCK } from "./queries.js";
 
-// start·end 를 비우면 be 가 공개 상한부터 한 달로 정한다(응답 request 에 실제 기간이 온다).
+// start·end 를 비우면 be 가 최근 완료월로 정한다(끝만 주면 그 달 1일부터). 응답 request 에 실제 기간이 온다.
 export async function fetchSmpOverview({ smpKind, start, end, facilityIds, publicUntil }) {
   if (IS_MOCK) {
     await sleep(250);

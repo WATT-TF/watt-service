@@ -1,7 +1,7 @@
 // SMP 현황 목업. 숫자는 모두 가짜 값이다(제공 자료와 무관, 저장소 규칙 5번).
 // 모양은 docs/guides/운영보고서_BE전달/contract/smp_overview_fake.json(README 9-3)을 따른다.
 // 목업 서버 역할이라 평균·최고·최저·월별·전년 비교를 여기서 만든다(화면 코드는 계산하지 않는다).
-import { addDays } from "../lib/dataDates.js";
+import { addDays, lastCompleteMonth } from "../lib/dataDates.js";
 import { DATA_MIN } from "../lib/facilities.js";
 
 const COLUMNS = {
@@ -18,14 +18,21 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const yearBack = (day) => `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`.replace(/-02-29$/, "-02-28");
 
-// 한 달 전 같은 날(그 달에 없는 날이면 그 달 말일, PostgreSQL interval '1 month'와 같다)
-function monthBack(day) {
-  const y = Number(day.slice(0, 4));
-  const m = Number(day.slice(5, 7));
-  const [py, pm] = m === 1 ? [y - 1, 12] : [y, m - 1];
-  const lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
-  const d = Math.min(Number(day.slice(8, 10)), lastDay);
-  return `${py}-${String(pm).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const monthStart = (day) => `${day.slice(0, 7)}-01`;
+const monthEnd = (month) => addDays(`${nextMonth(month)}-01`, -1);
+function nextMonth(month) {
+  const y = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
+// be 기본 기간과 같은 규칙: 둘 다 생략 = 최근 완료월(끝난 달이 자료 시작 전이면 그 달 1일 ~ 공개 상한),
+// 끝만 주면 그 달 1일부터, 시작만 주면 공개 상한까지.
+function defaultPeriod(start, end, publicUntil) {
+  if (end) return { start: start || monthStart(end), end };
+  if (start) return { start, end: publicUntil };
+  const full = lastCompleteMonth(publicUntil, DATA_MIN);
+  return full.end < DATA_MIN ? { start: monthStart(publicUntil), end: publicUntil } : { start: monthStart(full.end), end: full.end };
 }
 
 // 날짜마다 같은 가짜 값(계절 곡선 + 날짜별 흔들림)
@@ -47,15 +54,17 @@ function extreme(days, pick) {
   return { value: target, date: hits[0].date, tie: hits.length > 1 };
 }
 
-function monthly(days) {
+// 전월 대비는 그 달과 앞 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만(be 와 같다)
+function monthly(days, first, last) {
   const groups = new Map();
   for (const d of days) groups.set(d.date.slice(0, 7), [...(groups.get(d.date.slice(0, 7)) ?? []), d.value]);
-  let prev = null;
+  const means = new Map([...groups].map(([month, vs]) => [month, mean(vs)]));
+  const whole = (month) => first <= `${month}-01` && monthEnd(month) <= last;
   return [...groups].map(([month, vs]) => {
-    const m = mean(vs);
-    const row = { month, mean: m, max: Math.max(...vs), min: Math.min(...vs), observed_days: vs.length, change_pct: prev == null ? null : ((m - prev) / prev) * 100 };
-    prev = m;
-    return row;
+    const before = [...means.keys()].find((k) => nextMonth(k) === month);
+    const prev = before && whole(month) && whole(before) ? means.get(before) : null;
+    return { month, mean: means.get(month), max: Math.max(...vs), min: Math.min(...vs), observed_days: vs.length,
+      change_pct: prev == null ? null : ((means.get(month) - prev) / prev) * 100 };
   });
 }
 
@@ -63,8 +72,7 @@ const ranked = (days, high) => [...days].sort((a, b) => (high ? b.value - a.valu
   .slice(0, 5).map((d, i) => ({ rank: i + 1, ...d }));
 
 export function mockSmpOverview({ smpKind = "weekday_avg", start, end, publicUntil = "2026-08-31" }) {
-  const last = end || publicUntil;
-  const first = start || addDays(monthBack(last), 1); // be 기본: 끝의 한 달 전 다음 날
+  const { start: first, end: last } = defaultPeriod(start, end, publicUntil);
   const days = series(first, last, smpKind, publicUntil);
   const prevStart = yearBack(first);
   const prevEnd = yearBack(last);
@@ -87,7 +95,7 @@ export function mockSmpOverview({ smpKind = "weekday_avg", start, end, publicUnt
       mean: yoyReason ? null : prevMean, change_pct: yoyReason ? null : ((curMean - prevMean) / prevMean) * 100 },
     daily: days,
     prev_daily: prev,
-    monthly: monthly(days),
+    monthly: monthly(days, first, last),
     top5: ranked(days, true),
     bottom5: ranked(days, false),
     hourly: days.length ? Array.from({ length: 24 }, (_, i) => ({ hour: i + 1, mean: r2(92 + (i >= 6 && i <= 18 ? 30 : 0) + (i % 5)), days: days.length })) : [],

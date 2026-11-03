@@ -13,7 +13,7 @@ import { useLoad } from "../lib/hooks.js";
 import { DEFAULT_KIND, SMP_KINDS, YOY_REASONS, fmtPct, fmtSmp, fmtWon, isKind, kindLabel, trendClass } from "../lib/smp.js";
 
 // SMPV SMP 현황(화면 명세 S1). 숫자는 be GET /api/smp/overview 응답 그대로이고 화면은 표시 반올림만 한다.
-// 육지 SMP만 있다(제주 선택 없음). 기간을 고르지 않으면 be 가 공개 상한부터 한 달로 정하고, 응답의 실제 기간을 보인다.
+// 육지 SMP만 있다(제주 선택 없음). 기간을 고르지 않으면 be 가 최근 완료월로 정하고(기간 선택기 빠른 선택과 같다), 응답의 실제 기간을 보인다.
 // 추정 정산액은 SMP 종류와 관계없이 주간평균 SMP 기준이라 근거 문구(settlement_basis)를 옆에 고정한다.
 export default function SmpOverview() {
   const basis = useOutletContext();
@@ -33,7 +33,7 @@ export default function SmpOverview() {
     <div className="w-page">
       <header className="w-head">
         <div className="w-head__row"><h1>SMP 현황</h1>{IS_MOCK && <span className="w-badge w-badge--warn">목업 값</span>}</div>
-        <p>육지 SMP(계통한계가격) · 제공 03 자료 · 기간을 고르지 않으면 자료 기준일부터 최근 한 달</p>
+        <p>육지 SMP(계통한계가격) · 제공 03 자료 · 기간을 고르지 않으면 최근 완료월</p>
       </header>
 
       <section className="w-card">
@@ -50,7 +50,7 @@ export default function SmpOverview() {
               <PeriodPicker key={`${period.start}|${period.end}|${basis.publicUntil}`} value={period} min={DATA_MIN} max={basis.publicUntil}
                 onApply={(p) => set({ start: p.start, end: p.end })} />
             ) : <span className="w-stamp">기간 확인 중…</span>}
-            {(start || end) && <button type="button" className="h-link" onClick={() => set({ start: "", end: "" })}>최근 한 달로</button>}
+            {(start || end) && <button type="button" className="h-link" onClick={() => set({ start: "", end: "" })}>최근 완료월로</button>}
           </div>
         </div>
         {res.status === "loading" && <p className="w-loading">불러오는 중…</p>}
@@ -143,7 +143,7 @@ function MonthTable({ rows }) {
           <span className={`w-num ${trendClass(m.change_pct)}`}>{fmtPct(m.change_pct)}</span>
         </div>
       ))}
-      <p className="h-muted">기간 양끝 달은 기간 안의 날만 셉니다. 전월 대비는 바로 앞 달이 목록에 있을 때만 보입니다.</p>
+      <p className="h-muted">기간 양끝 달은 기간 안의 날만 셉니다. 전월 대비는 두 달이 모두 기간 안에 다 들어올 때만 보입니다.</p>
     </div>
   );
 }

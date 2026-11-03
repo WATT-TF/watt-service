@@ -34,7 +34,8 @@ export default function SmpTrendChart({ daily = [], prevDaily = [], unit, label 
   const prev = days.map((day, i) => (prevByMd.has(monthDay(day)) ? { x: x(i), y: y(prevByMd.get(monthDay(day))) } : null));
   const yTicks = Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => lo + i * step);
   const every = Math.max(1, Math.ceil(days.length / 8));
-  const xTicks = days.map((day, i) => ({ day, i })).filter(({ i }) => i % every === 0 || i === days.length - 1);
+  const lastIdx = days.length - 1; // 마지막 날 라벨과 겹치는 가까운 눈금은 뺀다
+  const xTicks = days.map((day, i) => ({ day, i })).filter(({ i }) => i === lastIdx || (i % every === 0 && lastIdx - i >= every / 2));
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label ?? "일별 SMP 추이"} className="h-chart">
