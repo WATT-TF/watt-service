@@ -2,6 +2,9 @@
 
 rank_condition  "<조건 지표> <숫자><단위> 이상·이하·초과·미만…인 날 중 <지표> 상위·하위 N일"을 읽었는데 같은 조건의 순위 호출이 없다
                 → 그 순위 호출 하나. 조건 절·순위 절이 하나씩이 아니거나, 기간·설비 범위를 읽지 못하거나, 다른 지표도 물으면 하지 않는다
+rank_extreme    그날의 다른 값을 묻고("그날·당일" 등) 방향 어휘가 하나인데, 순위 호출 없이 SMP(주간평균)·기상 기간 호출 하나만 있다
+                → 그 지표의 1일 순위(질문 방향). 그날 값은 결과 기반 후속 단계가 부른다
+rank_both       질문이 "상위 N"과 "하위 N"을 함께 말하는데 조건 없는 순위가 한 방향만 있다 → 같은 지표의 반대 방향 순위(그 N)
 rank_order      순위 호출의 방향이 질문의 방향 어휘(하위·낮은·적은… / 상위·높은·많은…)와 반대다 → 질문 방향.
                 조건 없는 순위: 두 방향 어휘가 함께 있거나 "~인 날 중"처럼 조건을 말하면 하지 않는다.
                 조건 순위: 질문에 적힌 조건 기준값 뒤 문장만 본다. 기준값이 질문에 없거나 그 뒤에 두 방향이 함께 있으면 하지 않는다
@@ -19,10 +22,11 @@ from watt_data.query.metrics import CONDITION_METRICS, RANKING_METRICS
 
 from ..hints import parse_period
 from .base import PlannedCall
+from .follow_rules import LINKED
 from .metric_cover import question_metrics
 from .repair_months import Calls, _with, _without
 from .rules import METRICS
-from .rules_plan import METRIC_LABELS
+from .rules_plan import METRIC_LABELS, SMP_KIND
 
 RANKING = "get_daily_ranking"
 _PER_FACILITY = frozenset(m.name for m in RANKING_METRICS if m.per_facility)
@@ -184,3 +188,41 @@ def _order(call: PlannedCall, want: str) -> PlannedCall:
     if (call.args.get("order") or "top") == want:
         return call
     return _with(call, order=want) if want == "bottom" else _without(call, "order")
+
+
+_PERIOD_EXTREMES = frozenset({"get_smp", "get_weather"})
+
+
+def rank_extreme(ctx: RankContext, calls: Calls) -> Calls:
+    if not LINKED.search(ctx.text) or any(c.tool == RANKING for c in calls):
+        return calls
+    want = _direction(ctx.text)
+    periods = [c for c in calls if c.tool in _PERIOD_EXTREMES]
+    if want is None or len(periods) != 1:
+        return calls
+    source = periods[0]
+    metric = "SMP" if source.tool == "get_smp" else source.args.get("metric")
+    if source.tool == "get_smp" and source.args.get("kind", SMP_KIND) != SMP_KIND or not metric:
+        return calls
+    span = {k: source.args[k] for k in ("start_date", "end_date") if k in source.args}
+    ranked = PlannedCall(
+        RANKING, {"metric": metric, **span, "n": 1, **({"order": "bottom"} if want == "bottom" else {})}
+    )
+    return tuple(ranked if c is source else c for c in calls)
+
+
+def rank_both(ctx: RankContext, calls: Calls) -> Calls:
+    sizes = {m.group(1): int(m.group(2)) for m in _RANK.finditer(ctx.text)}
+    if set(sizes) != {"상위", "하위"}:
+        return calls
+    plain = [c for c in calls if c.tool == RANKING and not c.args.get("condition_metric")]
+    added = []
+    for call in plain:
+        have = {(c.args.get("order") or "top") for c in plain if c.args.get("metric") == call.args.get("metric")}
+        if len(have) == 1:
+            other = "bottom" if have == {"top"} else "top"
+            n = sizes["하위" if other == "bottom" else "상위"]
+            flipped = _with(call, n=n, order="bottom") if other == "bottom" else _with(_without(call, "order"), n=n)
+            if flipped not in added:
+                added.append(flipped)
+    return (*calls, *added)

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pytest
 
 from watt_ai.core.planning import PlannedCall
-from watt_ai.core.planning.repair_rank import conditions, rank_condition, rank_order
+from watt_ai.core.planning.repair_rank import conditions, rank_both, rank_condition, rank_extreme, rank_order
 
 
 @dataclass(frozen=True)
@@ -118,3 +118,45 @@ def test_condition_ranking_order_reads_only_after_the_threshold():
 )
 def test_condition_ranking_order_is_left_alone_when_unsure(text, call):
     assert rank_order(Ctx(text), (call,)) == (call,)
+
+
+def test_both_directions_are_ranked_when_both_are_asked():
+    calls = rank_both(Ctx("2099년 기온 상위 7일과 하위 4일의 발전량 평균"), (rank(metric="평균기온", n=7),))
+    assert [(c.args.get("order"), c.args["n"]) for c in calls] == [(None, 7), ("bottom", 4)]
+
+
+@pytest.mark.parametrize(
+    ("text", "calls"),
+    [
+        ("2099년 기온 상위 7일의 발전량 평균", (rank(metric="평균기온", n=7),)),  # 한 방향만 물음
+        (
+            "2099년 기온 상위 7일과 하위 7일",
+            (rank(metric="평균기온", n=7), rank(metric="평균기온", n=7, order="bottom")),
+        ),  # 이미 두 방향
+    ],
+)
+def test_both_directions_are_left_alone_when_unsure(text, calls):
+    assert rank_both(Ctx(text), calls) == calls
+
+
+def smp(**extra):
+    return PlannedCall("get_smp", {"start_date": "2099-01", "end_date": "2099-12", "kind": "주간평균", **extra})
+
+
+def test_period_extreme_becomes_a_one_day_ranking_when_that_day_is_asked():
+    (low,) = rank_extreme(Ctx("2099년 SMP가 제일 쌌던 날, 그날 발전량은?"), (smp(),))
+    assert low.tool == "get_daily_ranking"
+    assert low.args == {"metric": "SMP", "start_date": "2099-01", "end_date": "2099-12", "n": 1, "order": "bottom"}
+
+
+@pytest.mark.parametrize(
+    ("text", "calls"),
+    [
+        ("2099년 SMP가 제일 쌌던 날은?", (smp(),)),  # 그날 값을 묻지 않음
+        ("2099년 SMP 최고·최저와 그날 발전량", (smp(),)),  # 방향 어휘 없음
+        ("2099년 SMP가 쌌던 날, 그날 발전량은?", (smp(), rank(metric="SMP"))),  # 이미 순위
+        ("2099년 SMP가 쌌던 날, 그날 발전량은?", (smp(kind="일가중평균"),)),  # 다른 SMP 종류
+    ],
+)
+def test_period_extreme_is_left_alone_when_unsure(text, calls):
+    assert rank_extreme(Ctx(text), calls) == calls
