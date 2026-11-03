@@ -44,7 +44,7 @@
 | `POST /api/documents/reports` | 없음 | 수동 생성. 요청 `{report_kind: "weekly"\|"monthly", period_start: "YYYY-MM-DD", facility_ids?: [...], sections: ["daily","facility"]의 부분집합}` → `201 {document_id, attempt_id}`. 같은 기간을 다시 만들면 새 문서(수동은 중복 제약 없음) |
 | `GET /api/documents` | `category`가 `question\|efos\|alarm\|smp`만 받음(`routes_documents.py:154`) | `category`에 `report` 추가, `report_kind`(weekly·monthly) 필터 추가 |
 | `GET /api/documents/{id}` | 있음 | `body`에 본문 JSON(계약 v1.0)을 그대로 담는다. `answer_scope`는 보고서면 `body.facilities.ids`·`body.period`로 채운다 |
-| `GET /api/documents/{id}/export?format=html\|pdf` | 없음 | HTML 11/03, PDF 11/04. 저장된 `body` + 템플릿 버전으로 그린다. PDF 파일명 예: `운영보고서_주간_2025-04-14.pdf` |
+| `GET /api/documents/{id}/export?format=html\|pdf\|hwpx` | 없음 | HTML 11/03, PDF 11/04, 한글(HWPX) 11/03(P3-F05, 월간만 · 주간 501). 저장된 `body` + 템플릿 버전으로 그린다. 파일명 예: `운영보고서_주간_2025-04-14.pdf`, `운영보고서_월간_2025-04-01.hwpx` |
 | `GET /api/documents/{id}/events` | 없음 | 그 문서의 실행 기록(시작·검증 완료·저장 완료·출력 완료·실패). 화면 "계산·검증 근거" 탭용. 실패 목록 화면은 후속 |
 | `report-backfill`(be 명령) | 없음 | 자동 보고서. 화면 버튼 없음. **범위(11/01 양세윤 권장):** 이 세대 reset 시점의 공개 상한 기준 직전 완결 4주·직전 완결 1개월 + 그 뒤 새로 완결된 주·월 전부. 그 전 기간은 수동 생성(D4)으로 만든다 |
 
@@ -246,7 +246,13 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 - 기호 ▲▼−≈×Σ는 나눔고딕에 없어 DejaVu Sans로 대체됐다. 시험 이미지에서는 `fonts-dejavu-core`가 `fonts-nanum`과 함께 설치됐다.
 - Pretendard(OFL)를 쓰려면 글꼴 파일을 이미지에 넣는다.
 - **`be/Dockerfile`(compose `app` 프로필)에만** 넣는다. 채점 때 `docker compose`로 도는 기본 서비스는 `agent`뿐이다. `uv.lock`은 공용이므로 11/03 태그 전에 넣으면 채점 드라이런을 다시 돌린다.
-- HWPX는 1차에서 뺀다(데모 화면의 "추후 제공" 버튼 노출 여부는 v2.1 9-8에서 결정).
+- HWPX는 1차에서 뺐다가 11/03 어채은 결정으로 월간 공문형만 넣었다(P3-F05, `be/src/watt_be/report_hwpx.py`). 양식은 받은
+  `공문형_월간보고_양식.hwpx`의 빈칸을 `{{칸 이름}}`으로 바꾼 `templates/report/monthly_gongmun.hwpx`다. 칸 구성:
+  - 표·그래프: 본문 `kpis[].compare`의 총량 비교만(전월·전년 동월·전년 동일 누계). 정산액·SMP는 본문에 전월 비교만 있어 전월 기준이다.
+    공통 설비 비교는 비교 기간에 "(공통)"을 붙이고, 비교 불가는 "비교 불가" + 사유를 ※ 참고에 적는다. be는 계산하지 않는다.
+  - 양식의 "변동 원인"·"변동 요인" 칸은 원인을 판정하지 않는 원칙에 맞춰 "확인사항과 참고"(알림 건수·정산액 산술 관계 문장)로 바꿨다.
+  - 공문 머리(수신자·경유·결재·문서번호·주소·전화)는 자료가 없어 `[ ]` 빈칸 그대로 둔다. 담당자·부서만 문서 작성자로 채운다.
+  - 그래프 그림은 Pillow(weasyprint 의존성, `uv.lock` 그대로)로 그린다. 이름은 나눔고딕, 증감 값은 DejaVu Sans Bold(− 기호).
 
 ## 6. 알림 화면 회신 (v2 부록 A + 외부 데이터 제외)
 
