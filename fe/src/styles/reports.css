@@ -212,7 +212,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-detail { display: grid; gap: 12px; }
 .rw-detail__head { display: flex; align-items: center; gap: 10px; }
 .rw-detail__head b { flex: 1; font-size: var(--fs-title); font-weight: 600; }
-.rw-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 2px; background: var(--w-st-neutral-bg); color: var(--w-st-neutral); font-size: var(--fs-caption); font-weight: 500; }
+.rw-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 2px; background: var(--w-st-neutral-bg); color: var(--w-st-neutral); font-size: var(--fs-caption); font-weight: 500; white-space: nowrap; }
 .rw-chip--warn { background: var(--w-warn-bg); color: var(--w-warn-text); }
 .rw-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .rw-actions .h-btn { height: 36px; }
@@ -333,6 +333,9 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rb-status strong { font-size: var(--fs-section); }
 .rb-status em { white-space: normal; }
 .rb-table td { white-space: normal; }
+/* 검증 항목별 결과: 글 칸은 머리글·내용 모두 왼쪽, 상태 칩 칸만 가운데 */
+.rb-verify th { text-align: left; }
+.rb-verify th:last-child { text-align: center; }
 .rb-fields dd { font-family: var(--v4-font-mono); font-size: var(--fs-caption); }
 .rb-lines { display: grid; gap: 2px; }
 .rb-inline { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }

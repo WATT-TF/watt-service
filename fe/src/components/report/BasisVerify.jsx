@@ -89,11 +89,11 @@ export default function BasisVerify({ doc, events }) {
         <section className="rw-box">
           <h3 className="rw-title">검증 항목별 결과</h3>
           <div className="rw-tablewrap">
-            <table className="rw-table rb-table">
+            <table className="rw-table rb-table rb-verify">
               <thead><tr><th>검사 항목</th><th>검사 설명</th><th>결과 상세</th><th>상태</th></tr></thead>
               <tbody>
-                <tr><td><b>발전량 집계</b></td><td>제공 01 일별 합계</td><td className="n">{gen?.value.display} {gen?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
-                <tr><td><b>추정 정산액 집계</b></td><td>01 발전량 × 03 SMP 주간평균(일별)</td><td className="n">{settle?.value.display} {settle?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
+                <tr><td><b>발전량 집계</b></td><td>제공 01 일별 합계</td><td>{gen?.value.display} {gen?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
+                <tr><td><b>추정 정산액 집계</b></td><td>01 발전량 × 03 SMP 주간평균(일별)</td><td>{settle?.value.display} {settle?.value.display_unit}</td><td className="c"><ResultChip result={IS_MOCK ? "mock" : "calc"} /></td></tr>
                 {body.verification.map((v) => {
                   const [name, desc] = splitLabel(v.check, v.label);
                   return (
