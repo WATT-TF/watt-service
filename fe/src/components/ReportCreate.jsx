@@ -30,6 +30,9 @@ function compareText(kind, start) {
   return `${rangeLabel(prev)}${out(prev)} · 전년 동월 ${prevYear.start.slice(0, 7).replace("-", ".")}${out(prevYear)}`;
 }
 
+// 대상 설비 버튼은 발전소별 한 줄씩(보령 BR-* / 신보령 SB-*). 한 발전소 설비가 다음 줄로 혼자 넘어가지 않게.
+const PLANTS = [["BR-", "보령"], ["SB-", "신보령"]];
+
 // 운영보고서 ① 보고서 생성(채택 시안 1_보고서생성_목록_v2). 종류 · 대상 기간(완결된 주·월) · 비교 기간 · 대상 설비 · 포함 내용.
 // 요청은 { report_kind, period_start, facility_ids?, sections } 그대로 보낸다. 숫자는 만들지 않는다.
 // onBasisStale: 리플레이 세대가 바뀌어(409) 자료 기준을 다시 읽어야 할 때 부른다. 다시 만들기는 사용자가 누른다.
@@ -127,15 +130,24 @@ export default function ReportCreate({ publicUntil, ready, onCreated, onBasisSta
 
       <div className="r-field">
         <span className="r-label">2. 대상 설비</span>
-        <div className="r-chips" role="group" aria-label="대상 설비">
+        <div className="r-units" role="group" aria-label="대상 설비">
           <button type="button" className={`r-chip${chosen ? "" : " is-on"}`} aria-pressed={!chosen} onClick={() => setPicked(null)}
             title="보고서 종료일까지 첫 기록이 확인된 설비 전체(가동 설비 수가 아님)">
             {available.length ? `${available.length}기 ` : ""}전체
           </button>
-          {available.map((id) => (
-            <button key={id} type="button" className={`r-chip${chosen?.includes(id) ? " is-on" : ""}`} aria-pressed={Boolean(chosen?.includes(id))}
-              title={FACILITY_NAMES[id]} onClick={() => toggle(id)}>{id}</button>
-          ))}
+          <div className="r-units__plants">
+            {PLANTS.map(([prefix, name]) => {
+              const ids = available.filter((id) => id.startsWith(prefix));
+              return ids.length > 0 && (
+                <div key={prefix} className="r-chips" role="group" aria-label={name}>
+                  {ids.map((id) => (
+                    <button key={id} type="button" className={`r-chip${chosen?.includes(id) ? " is-on" : ""}`} aria-pressed={Boolean(chosen?.includes(id))}
+                      title={FACILITY_NAMES[id]} onClick={() => toggle(id)}>{id}</button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
         </div>
         {facilities.status === "error" && <span className="h-muted">설비 목록을 불러오지 못해 전체로만 만들 수 있어요.</span>}
       </div>

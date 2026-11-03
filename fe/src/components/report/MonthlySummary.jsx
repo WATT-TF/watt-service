@@ -1,13 +1,13 @@
 import { Database, Info } from "lucide-react";
 
 import { md } from "./reportText.js";
+import Trend from "./Trend.jsx";
 import { TrendBars, TrendLine } from "./TrendCharts.jsx";
 
 const ym = (d) => `${d.slice(0, 4)}년 ${d.slice(5, 7)}월`;
-const arrow = (n) => (n?.value > 0 ? "▲" : n?.value < 0 ? "▼" : "");
 const findCmp = (kpis, key, to, basis) => kpis.find((k) => k.key === key)?.compare.find((c) => c.to === to && c.basis === basis);
 
-// 주요 지표 비교 한 칸: 증감은 ▲▼ + 부호(색 없음). 비교할 수 없으면 사유를 보인다.
+// 주요 지표 비교 한 칸: 증감은 ▲▼ + 부호, 증가 빨강·감소 파랑(Trend). 비교할 수 없으면 사유를 보인다.
 function CompareTile({ title, note, cmp, sub }) {
   const ch = cmp?.change;
   return (
@@ -15,7 +15,7 @@ function CompareTile({ title, note, cmp, sub }) {
       <span className="rm-tile__title">{title}{note && <small>{note}</small>}</span>
       {ch?.value == null
         ? <><strong className="rw-na">비교 불가</strong><em>{ch?.reason ?? "비교 자료 없음"}</em></>
-        : <><strong>{arrow(ch)} {ch.display}{ch.display_unit}</strong>{sub && <em>{sub}</em>}</>}
+        : <><strong><Trend change={ch}>{ch.display}{ch.display_unit}</Trend></strong>{sub && <em>{sub}</em>}</>}
     </div>
   );
 }
