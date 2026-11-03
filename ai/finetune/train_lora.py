@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import inspect
 import json
 import subprocess
 import sys
@@ -71,6 +72,17 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--lora-r", type=int, default=16)
     p.add_argument("--lora-alpha", type=int, default=32)
     p.add_argument("--lora-dropout", type=float, default=0.05)
+    p.add_argument(
+        "--lora-target-regex",
+        default=None,
+        help="LoRA 대상 층 정규식. 생략하면 LORA_TARGETS. 비전·오디오 탑이 있는 모델은 텍스트 층만 지정한다",
+    )
+    p.add_argument("--attn", default="sdpa", help="attn_implementation. 이름 또는 하위 설정별 JSON")
+    p.add_argument(
+        "--eos-token",
+        default=None,
+        help="학습 중 completion 끝 토큰. 토크나이저 eos와 다른 모델만 준다(저장하는 토크나이저는 원래 값)",
+    )
     p.add_argument("--seed", type=int, default=20261028)
     p.add_argument(
         "--throughput",
@@ -79,6 +91,17 @@ def _parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--check-only", action="store_true", help="0·2·3단계(import·템플릿·길이)만 하고 끝낸다")
     return p
+
+
+def _attn_kwarg(value: str) -> str | dict[str, str]:
+    """`sdpa`처럼 이름 하나, 또는 하위 설정별 JSON(오디오 탑이 sdpa를 지원하지 않는 모델)."""
+    return json.loads(value) if value.startswith("{") else value
+
+
+def _warmup_kwargs(config_class, ratio: float) -> dict:
+    """transformers 5는 warmup_ratio를 없애고 warmup_steps에 비율(1 미만)을 받는다."""
+    key = "warmup_ratio" if "warmup_ratio" in inspect.signature(config_class).parameters else "warmup_steps"
+    return {key: ratio}
 
 
 def _git_commit() -> str:
@@ -165,14 +188,14 @@ def main(argv: list[str] | None = None) -> int:
     from trl import SFTConfig, SFTTrainer
 
     model = AutoModelForCausalLM.from_pretrained(
-        args.base, revision=args.revision, torch_dtype=torch.bfloat16, attn_implementation="sdpa"
+        args.base, revision=args.revision, torch_dtype=torch.bfloat16, attn_implementation=_attn_kwarg(args.attn)
     )
     model.config.use_cache = False
     lora = LoraConfig(
         r=args.lora_r,
         lora_alpha=args.lora_alpha,
         lora_dropout=args.lora_dropout,
-        target_modules=list(LORA_TARGETS),
+        target_modules=args.lora_target_regex or list(LORA_TARGETS),
         task_type="CAUSAL_LM",
     )
     config = SFTConfig(
@@ -183,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.03,
+        **_warmup_kwargs(SFTConfig, 0.03),
         bf16=True,
         gradient_checkpointing=True,
         max_length=lengths.max_seq_length,
@@ -193,11 +216,13 @@ def main(argv: list[str] | None = None) -> int:
         save_strategy="epoch",
         logging_steps=10,
         report_to="none",
+        **({"eos_token": args.eos_token} if args.eos_token else {}),
         seed=args.seed,
     )
     pick = lambda rs: Dataset.from_list(
         [{"prompt": trainer_prompt(tokenizer, r["prompt"]), "completion": r["completion"]} for r in rs]
     )
+    original_eos = tokenizer.eos_token
     trainer = SFTTrainer(
         model=model,
         args=config,
@@ -209,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     verify_masking(trainer, tokenizer, train_records)
     result = trainer.train()
 
+    tokenizer.eos_token = original_eos
     adapter_dir = args.out / "adapter"
     trainer.save_model(str(adapter_dir))
     tokenizer.save_pretrained(str(adapter_dir))

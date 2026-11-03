@@ -9,7 +9,7 @@
 # 성공하면 DB_PYTHON에 쓸 Python 경로를 넣는다.
 resolve_db_python() {
   local db_dir="$1" py hint
-  hint="준비 예(저장소 밖, 네트워크 필요): uv venv ~/.venvs/watt-db && uv pip install --python ~/.venvs/watt-db/bin/python 'psycopg[binary]' 후 DB_PY=~/.venvs/watt-db/bin/python"
+  hint="준비 예(저장소 밖, 네트워크 필요): uv venv ~/.venvs/watt-db && uv pip install --python ~/.venvs/watt-db/bin/python 'psycopg[binary]>=3.2,<3.3' 'jsonschema>=4.18,<5' 후 DB_PY=~/.venvs/watt-db/bin/python(jsonschema는 리플레이 시험·pg16_check 10단계에 필요)"
   if [ "${DB_PY+set}" = set ]; then
     if [ -z "${DB_PY//[[:space:]]/}" ]; then
       echo "중단: DB_PY가 빈 값임. 쓰지 않으면 변수를 지우고(unset), 쓰면 psycopg가 있는 Python 경로를 지정한다" >&2

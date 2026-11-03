@@ -23,6 +23,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from watt_contracts import UNITS
+
 from .score_match import FACILITY, explicit_facilities, explicit_range
 from .score_spans import DataSpans, boundary_dates
 
@@ -35,6 +37,12 @@ COMPARED_AFTER = re.compile(r"\s*\S*?\s*(?:이상|이하|초과|미만|넘|보�
 COMPARED_BEFORE = re.compile(r"(?:>=|<=|>|<|≥|≤)\s*$")
 # 설비 표시 번호("보령 #3태양광"의 3)
 DISPLAY_NUMBER = re.compile(r"#\s*$")
+
+
+# 숫자가 든 단위(`MJ/m2`)의 숫자는 수치가 아니다. 값 뒤에 붙은 단위만 지운다
+DIGIT_UNITS = re.compile(
+    r"(?<=[\d\s])(?:" + "|".join(re.escape(u) for u in UNITS if any(c.isdigit() for c in u)) + r")(?![A-Za-z0-9])"
+)
 
 
 def _number(text: str) -> tuple[float, int]:
@@ -159,7 +167,7 @@ def trace_summary(answer: dict[str, Any], spans: DataSpans | None = None) -> dic
     rest = ISO_MONTH.sub(" ", rest)
     for facility in FACILITY.findall(rest):
         mark(facility, "설비" if facility in facilities else None)
-    rest = FACILITY.sub(" ", rest)
+    rest = DIGIT_UNITS.sub(" ", FACILITY.sub(" ", rest))
     for match in NUMBER.finditer(rest):
         text, scale, suffix = match.group(1), match.group(2), match.group(3)
         value, decimals = _number(text)

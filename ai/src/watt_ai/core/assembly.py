@@ -1,6 +1,6 @@
 """답 조립: 실행한 호출들의 `ToolResult` → 06 `figures`·`evidence`·`status`·`data_caveats`.
 
-숫자를 만들지 않는다. figures 값은 도구 `values`·`usage.day_counts`와 `derived`(data 순수 함수)에서만 온다.
+숫자를 만들지 않는다. figures 값은 도구 `values`·`usage.day_counts`와 `derived`·`contribution`(data 순수 함수)에서만 온다.
 
 규칙(수치 매칭 정책 v0.5, 검토 M2·M3):
 - evidence는 호출 순서대로 이어 붙이고, figure의 `source_ref` = 앞 호출 evidence 수 + 그 도구 안 evidence 인덱스.
@@ -11,7 +11,10 @@
   일수 figure는 지우지 않는다. 같은 호출의 `candidate`·`matched`처럼 값·기간이 같아도 뜻이 다르다(v0.5: judged·matched는 반드시).
 - `diagnostics`는 figures에 넣지 않는다. `usage.day_counts`가 있으면 일수는 거기서만 쓰고 단위 `일` 값 행은 뺀다.
 - 일수 0은 그대로 넣는다. 0이면 빼도 되는 일수는 `DROPPABLE_ZERO_DAYS`(unknown·outside_span)뿐이다.
-- status·caveat는 판정기(`watt_data.query.judgement`) 결과를 그대로 쓴다.
+- status·caveat는 판정기(`watt_data.query.judgement`) 결과를 그대로 쓴다. status가 refused면 figures를 비운다.
+- 기여 분석(DEC-20261031-01 결정 6)이 발동하면 figure를 파생 figure 뒤에 붙이고 결과를 `contribution`에 남긴다.
+  기여 figure는 지우지 않는다. 설비·기간이 null이라 키가 사실상 (값·단위)뿐이어서, 한 달 기간(비 3개가 모두 1)이나
+  두 몫이 50·50일 때 뜻이 다른 figure가 빠진다. 도구 figure는 기간이 있어 겹치지 않는다.
 """
 
 from __future__ import annotations
@@ -22,10 +25,12 @@ from datetime import date
 from typing import Any
 
 from watt_data.query.common import ToolResult, ValueRow
+from watt_data.query.contribution import Contribution
 from watt_data.query.frames import Frames
 from watt_data.query.judgement import Judgement
 from watt_data.query.records import DayCount
 
+from .contribution import contribution_figures
 from .derived import derived_figures
 from .execution import ExecutedCall
 from .figures import Figure
@@ -40,6 +45,7 @@ class Assembled:
     figures: tuple[dict[str, Any], ...]
     evidence: tuple[dict[str, Any], ...]
     caveats: tuple[str, ...]
+    contribution: Contribution | None = None  # 기여 분석이 발동했을 때만(reason·capacity_changed는 요약·status 재료)
 
 
 def assemble(executed: Sequence[ExecutedCall], judgement: Judgement, frames: Frames) -> Assembled:
@@ -60,8 +66,14 @@ def assemble(executed: Sequence[ExecutedCall], judgement: Judgement, frames: Fra
         figures += _first_seen(_value_figures(result, offsets[index]), seen)
         figures += _count_figures(result, offsets[index])
     figures += _first_seen(derived_figures(executed, offsets, frames), seen)
+    analysis_figures, analysis = contribution_figures(executed, offsets, frames)
+    figures += analysis_figures
     evidence = tuple(e.to_dict() for r in tool_results for e in r.evidence)
-    return Assembled(judgement.status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats)
+    # 기여를 다 나누지 못하면 answered를 partial로 낮추기만 한다(DEC-20261031-01 결정 6)
+    status = "partial" if analysis and analysis.reason and judgement.status == "answered" else judgement.status
+    if status == "refused":  # 거부 답은 수치를 내지 않는다(06 일관성). 데이터 없는 순위의 일수 0·조건 일수가 남지 않게
+        figures = []
+    return Assembled(status, tuple(f.to_dict() for f in figures), evidence, judgement.caveats, analysis)
 
 
 def call_figures(result: ToolResult, offset: int) -> list[Figure]:

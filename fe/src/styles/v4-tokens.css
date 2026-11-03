@@ -1,0 +1,78 @@
+/* WATT V1 디자인 토큰(MAIN v4 시안 design-system/tokens.css). 다른 화면 변수와 겹치지 않게 --v4- 를 붙였다.
+   글꼴은 main.jsx 에서 npm 패키지로 불러온다(내부망에서 CDN 을 쓰지 않음). */
+:root {
+  --v4-font-sans: "Pretendard GOV Variable", "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --v4-font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --v4-surface-page: #FFFFFF; /* 11/03 화면 바탕 전체 흰색(이전 #F4F7FB) */
+  --v4-surface: #FFFFFF;
+  --v4-surface-sub: #F5F7F9;
+  --v4-surface-skeleton: #EDEFF2;
+
+  --v4-line: #E2E5E9;
+  --v4-line-soft: #F0F2F4;
+  --v4-line-strong: #CDD2D8;
+  --v4-line-input: #9AA1AB;
+
+  --v4-ink: #0F1216;
+  --v4-ink-2: #4A525D;
+  --v4-ink-3: #5F6977; /* 11/03 글자용 가장 연한 회색(5.6:1). 이전 #7B838E(3.8:1) */
+  --v4-ink-4: #9AA1AB; /* 선·아이콘·placeholder 전용(2.6:1), 글자에 쓰지 않는다 */
+  --v4-ink-disabled: #B4BAC2;
+
+  --v4-primary: #1668DC;
+  --v4-primary-hover: #0F55B8;
+  --v4-primary-ink: #0F55B8;
+  --v4-primary-weak: #EAF2FD;
+  --v4-primary-weak-2: #F2F7FE;
+  --v4-primary-weak-line: #C9DDF8;
+  --v4-plant-ink: #4A7BC4;
+  --v4-sky: #3AA0F0;
+
+  --v4-critical: #D92D20; --v4-critical-ink: #B42318; --v4-critical-weak: #FDF1EF;
+  --v4-caution: #B86E00;  --v4-caution-ink: #8A5300;  --v4-caution-weak: #FFF6E5;
+  --v4-resolved: #1F8A55;
+  --v4-gen: #22A05B; --v4-sun: #F5A524; /* 상단바 발전 표시 */
+
+  --v4-topbar-bg: #FFFFFF;
+  --v4-topbar-edge: #E3E8EF;
+  --v4-topbar-ink: #0F1A2B;
+  --v4-topbar-ink-2: #2B3442;
+  --v4-topbar-ink-3: #6B7686;
+  --v4-topbar-active: #1668DC;
+
+  /* 랜딩(11/03 「랜딩 · 이미지 전면」 시안): 사진 위 어두운 덮개·글자 */
+  --v4-landing-bg: #0D1217;
+  --v4-landing-shade: rgba(5, 14, 28, .86);
+  --v4-landing-shade-mid: rgba(5, 14, 28, .62);
+  --v4-landing-shade-end: rgba(5, 14, 28, .08);
+  --v4-landing-shade-foot: rgba(5, 14, 28, .55);
+  --v4-landing-accent: #8DBCFF;
+  --v4-landing-ink: #FFFFFF;
+  --v4-landing-ink-2: #D4E0EE;
+  --v4-landing-chip: rgba(8, 30, 56, .86);
+  --v4-landing-chip-hover: #0B2A4D;
+  --v4-landing-chip-edge: rgba(255, 255, 255, .5);
+
+  /* 글자 단계(11/03 가독성): 가장 작은 글자 13px, 본문 15px. 화면 CSS는 px 대신 이 8단계만 쓴다.
+     상단바(v4-shell .v4-top*)·랜딩·로그인은 따로 확정된 크기라 이 단계를 쓰지 않는다. */
+  --fs-caption: 13px; /* 단위·태그·칩·표 머리·축·출처 줄 */
+  --fs-label: 14px;   /* 링크·보조 설명·근거 항목명 */
+  --fs-body: 15px;    /* 표 셀·문장·입력칸 */
+  --fs-title: 17px;   /* 카드 제목·작은 수치 */
+  --fs-section: 19px; /* 구역 제목·답변 문장 */
+  --fs-lead: 22px;    /* 질문 문장·지표 타일 숫자 */
+  --fs-h1: 28px;      /* 화면 제목 */
+  --fs-display: 34px; /* 홈 KPI·기온 */
+  --lh-body: 1.6;
+
+  --v4-r-chip: 2px;
+  --v4-r-sm: 4px;
+  --v4-r-md: 6px;
+  --v4-r-card: 8px;
+
+  --v4-shadow-search: 0 4px 18px rgba(15, 18, 22, .08);
+  --v4-shadow-search-hover: 0 6px 24px rgba(15, 18, 22, .14);
+  --v4-shadow-pop: 0 12px 32px rgba(15, 18, 22, .16);
+  --v4-focus: 0 0 0 3px rgba(22, 104, 220, .28);
+}

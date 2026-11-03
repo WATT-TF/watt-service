@@ -7,6 +7,8 @@
 - ZERO_GEN: 01 발전량이 0이다. 달력상 연속 날짜를 묶는다.
 - UNIT_CORRECTED: 01 단위보정이 Y다. 그 설비의 직전 01 행까지 같은 알림이면 늘린다(행이 없는 날은 건너뛴다).
 - CAPACITY_CHANGE: 01 설비용량이 그 설비의 직전 01 행과 다르다. 하루짜리 알림이다.
+- LOW_EFFICIENCY: 효율 저하일(원인 미확인). 판정은 `evidence/low_efficiency.py`(고정 알림과 같은 함수)이고, 그날까지
+  공개된 01·02로 만든 직전 60일 효율만 쓴다. 달력상 연속 후보일을 묶는다. detail 키는 고정 알림의 `detail`과 같다.
 - SOURCE_MISMATCH는 만들지 않는다(일별 실적 API가 있어야 판정할 수 있다).
 
 알림 ID = `유형-설비ID-시작일`(세대 안에서 유일). 늘어나도 ID와 시작일은 그대로이고 끝날·일수만 바뀐다.
@@ -20,6 +22,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
+from ..evidence import low_efficiency as le
+from ..evidence import low_efficiency_alert as lea
 from .source import Facility, GenRow
 
 
@@ -37,6 +41,7 @@ TYPES = {
         AlertType("ZERO_GEN", "발전량 0 기록", "확인 요청"),
         AlertType("CAPACITY_CHANGE", "설비용량 기록값 변경", "정보"),
         AlertType("UNIT_CORRECTED", "단위 보정 구간", "정보"),
+        AlertType(le.TYPE_CODE, le.TYPE_LABEL, le.LEVEL),
     )
 }
 NO_CAUSE = "원인은 확인하지 않았습니다."
@@ -62,10 +67,17 @@ class LastRow:
 
 @dataclass(frozen=True)
 class State:
-    """판정 전 상태: (유형, 설비ID)별 가장 최근 알림, 설비별 직전 01 행(판정하는 날 전)."""
+    """판정 전 상태: (유형, 설비ID)별 가장 최근 알림, 설비별 직전 01 행(판정하는 날 전).
+
+    효율 저하일용: 설비별 직전 60일 효율(`efficiency`), 최근 3일 안에 끝난 행 누락·0 기록 알림(`recent`, 알림ID → 범위),
+    설비별 가장 최근 효율 저하일 알림의 detail(`low_eff`, 이어 붙일 때 대표 비율·같은 날 설비를 이어 간다).
+    """
 
     latest: Mapping[tuple[str, str], Span] = field(default_factory=dict)
     last_row: Mapping[str, LastRow] = field(default_factory=dict)
+    efficiency: Mapping[str, Mapping[date, Decimal]] = field(default_factory=dict)
+    recent: Mapping[str, Span] = field(default_factory=dict)
+    low_eff: Mapping[str, dict] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -139,8 +151,56 @@ def _row_evidence(row: GenRow) -> dict:
     }
 
 
-def detect(day: date, facilities: Iterable[Facility], rows: Mapping[str, GenRow], state: State) -> list[Change]:
-    """하루 판정. `rows` = 그날 공개된 01(설비ID → 행), `state` = 그 전날까지의 상태."""
+def _gen(row: GenRow) -> le.GenDay:
+    return le.GenDay(row.generation_kwh, row.capacity_kw)
+
+
+def judge_low_efficiency(
+    day: date, facilities: Iterable[Facility], rows: Mapping[str, GenRow], state: State, weather: le.Weather | None
+) -> list[le.DayJudgement]:
+    """그날 01 행이 있는 설비마다 효율 저하일 판정(고정 결과의 판정 상태와 같은 값)."""
+    return [
+        le.judge_day(f.facility_id, day, _gen(rows[f.facility_id]), weather, state.efficiency.get(f.facility_id, {}))
+        for f in facilities
+        if f.facility_id in rows
+    ]
+
+
+def _low_efficiency(day: date, facilities, rows, state: State, weather) -> list[Change]:
+    judged = [j for j in judge_low_efficiency(day, facilities, rows, state, weather) if j.is_candidate]
+    candidates = {j.facility_id for j in judged}
+    by_id = {f.facility_id: f for f in facilities}
+    labels = {f.facility_id: f.label for f in facilities}
+    yesterday = day - timedelta(days=1)
+    out = []
+    for j in judged:
+        fid, facility = j.facility_id, by_id[j.facility_id]
+        prev = state.latest.get((le.TYPE_CODE, fid))
+        if prev is not None and prev.end == yesterday:
+            span, kind = replace(prev, end=day, days=prev.days + 1), "extend"
+            detail = lea.fold(state.low_eff[fid], j, candidates - {fid})
+        else:
+            span, kind = Span(f"{le.TYPE_CODE}-{fid}-{day}", le.TYPE_CODE, fid, day, day, 1), "new"
+            known = [lea.PriorAlert(s.alert_id, s.type, s.facility_id, s.start, s.end) for s in state.recent.values()]
+            detail = lea.fold(None, j, candidates - {fid}, lea.prior_alerts(fid, day, known))
+        detail = lea.finish(detail, labels)
+        out.append(
+            Change(
+                kind, span, day, lea.day_evidence(j), lea.observed_fact(facility.label, detail), lea.NEXT_ACTION, detail
+            )
+        )
+    return out
+
+
+def detect(
+    day: date,
+    facilities: Iterable[Facility],
+    rows: Mapping[str, GenRow],
+    state: State,
+    weather: le.Weather | None = None,
+) -> list[Change]:
+    """하루 판정. `rows` = 그날 공개된 01(설비ID → 행), `weather` = 그날 02, `state` = 그 전날까지의 상태."""
+    facilities = tuple(facilities)
     yesterday = day - timedelta(days=1)
     changes: list[Change] = []
     for facility in facilities:
@@ -176,15 +236,25 @@ def detect(day: date, facilities: Iterable[Facility], rows: Mapping[str, GenRow]
                 "previous_row_date": detail["previous_row_date"],
             }
             changes.append(_change("CAPACITY_CHANGE", facility, day, None, False, evidence, detail))
-    return changes
+    return changes + _low_efficiency(day, facilities, rows, state, weather)
 
 
-def next_state(state: State, day: date, rows: Mapping[str, GenRow], changes: Iterable[Change]) -> State:
+def next_state(
+    state: State, day: date, rows: Mapping[str, GenRow], changes: Iterable[Change], weather: le.Weather | None = None
+) -> State:
     """그날 판정 뒤 상태(다음 날 판정에 쓴다)."""
     latest = dict(state.latest)
+    recent = {k: s for k, s in state.recent.items() if s.end >= day - timedelta(days=le.PRIOR_ALERT_DAYS - 1)}
+    low_eff = dict(state.low_eff)
     for change in changes:
         latest[(change.span.type, change.span.facility_id)] = change.span
+        if change.span.type in le.PRIOR_TYPES:
+            recent[change.span.alert_id] = change.span
+        if change.span.type == le.TYPE_CODE:
+            low_eff[change.span.facility_id] = change.detail
     last_row = dict(state.last_row)
+    efficiency = {fid: dict(h) for fid, h in state.efficiency.items()}
     for fid, row in rows.items():
         last_row[fid] = LastRow(day, row.capacity_kw)
-    return State(latest, last_row)
+        le.remember(efficiency.setdefault(fid, {}), day, _gen(row), weather)
+    return State(latest, last_row, efficiency, recent, low_eff)

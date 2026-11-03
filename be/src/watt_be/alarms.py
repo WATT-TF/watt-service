@@ -1,4 +1,5 @@
 """알림 화면(A1·A2·A3) 응답 만들기. 데이터 쪽 알림 목록·상세·비교(ALERT_API.md)를 받아 화면 모양으로 바꾸는 순수 함수.
+리플레이 알림은 replay_alarms.py 가 같은 칸으로 바꾸고, 정렬·검색·지표·쪽 나눔은 여기 함수를 같이 쓴다.
 
 - 일반 모드 알림은 근거 생성(evidence_build) 한 번에 모두 생겼다: detected_at = 근거 생성 시각, updated_at = null.
 - end_confirmed 는 리플레이 뷰(replay.v_alerts)와 같은 규칙: 용량 변경이거나 끝날이 공개 상한보다 앞이면 끝난 것이 확인됨.
@@ -19,6 +20,7 @@ from .catalog import AlertBundle
 
 DETECTION_BASIS = "evidence_build"
 NOTES = {"SOURCE_MISMATCH": "저장 근거 기준 불일치 · 최신 재확인 미실시"}  # 화면에 붙일 근거 기준 안내
+LEVELS = ("확인 요청", "정보")  # 데이터 쪽 알림 등급(ALERT_API.md). 유형과 달리 늘지 않는다
 _COMPARE_META = ("schema_version", "build_id", "generated_at", "alert_id", "type", "type_label", "level", "input_check")
 
 
@@ -38,12 +40,15 @@ class AlarmFilter:
     end: date | None = None
     q: str | None = None
 
-    def data_filters(self) -> dict[str, Any]:
-        """데이터 쪽 get_alert_list 필터. 기간은 발생 기간과 하루라도 겹치면 포함(데이터 쪽 규칙)."""
+    def data_filters(self, until: date = PUBLIC_UNTIL) -> dict[str, Any]:
+        """데이터 쪽 get_alert_list 필터. 기간은 발생 기간과 하루라도 겹치면 포함(데이터 쪽 규칙).
+        until = 지금 시계의 공개 상한(리플레이면 가상 기준일 − 1)."""
         if self.start and self.end and self.start > self.end:
             raise AlarmInputError(422, "bad_request", "start 가 end 보다 뒤입니다")
-        if (self.start and self.start > PUBLIC_UNTIL) or (self.end and self.end > PUBLIC_UNTIL):
-            raise AlarmInputError(422, "out_of_range", f"공개 상한({PUBLIC_UNTIL.isoformat()}) 뒤 기간입니다")
+        if (self.start and self.start > until) or (self.end and self.end > until):
+            raise AlarmInputError(422, "out_of_range", f"공개 상한({until.isoformat()}) 뒤 기간입니다")
+        if self.level and self.level not in LEVELS:
+            raise AlarmInputError(422, "bad_request", f"level 은 {' · '.join(LEVELS)} 중 하나입니다")
         out: dict[str, Any] = {}
         if self.types:
             out["type"] = list(self.types)
@@ -56,6 +61,18 @@ class AlarmFilter:
         if self.end:
             out["end"] = self.end.isoformat()
         return out
+
+
+def check_types(types: Iterable[str], rows: Iterable[Mapping[str, Any]]) -> None:
+    """지금 알림에 없는 유형으로 거르면 늘 0건이라 오타(예: ZERO_VALUE)를 알아챌 수 없다. 유형 목록은 출처(적재·리플레이 세대)에서 읽는다."""
+    known = {a["type"] for a in rows}
+    unknown = [t for t in types if t not in known]
+    if unknown:
+        raise AlarmInputError(
+            422,
+            "bad_request",
+            f"지금 알림에 없는 유형: {', '.join(unknown)} (있는 유형: {', '.join(sorted(known))})",
+        )
 
 
 def utc_z(value: str | None) -> str | None:
@@ -94,12 +111,16 @@ def item(raw: Mapping[str, Any], generated_at: str | None) -> dict[str, Any]:
     }
 
 
+def ordered(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A2 항목 순서: 끝날 최근 순(같으면 시작일 최근, ID)."""
+    rows.sort(key=lambda a: a["id"])
+    rows.sort(key=lambda a: (a["period"]["end"], a["period"]["start"]), reverse=True)
+    return rows
+
+
 def items(alert_list: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """데이터 쪽 목록 응답 → A2 항목들, 끝날 최근 순(같으면 시작일 최근, ID)."""
-    out = [item(raw, alert_list.get("generated_at")) for raw in alert_list.get("items", [])]
-    out.sort(key=lambda a: a["id"])
-    out.sort(key=lambda a: (a["period"]["end"], a["period"]["start"]), reverse=True)
-    return out
+    """데이터 쪽 목록 응답 → A2 항목들(ordered 순서)."""
+    return ordered([item(raw, alert_list.get("generated_at")) for raw in alert_list.get("items", [])])
 
 
 def matches(alarm: Mapping[str, Any], q: str | None) -> bool:
@@ -159,6 +180,7 @@ def detail(bundle: AlertBundle) -> dict[str, Any]:
         "observed_fact": d.get("observed_fact"),
         "comparison_text": d.get("comparison_text"),
         "next_action": d.get("next_action"),
+        "detail": dict(d.get("detail") or {}),
         "daily": d.get("daily_evidence", []),
         "sources": d.get("sources", []),
         "limitations": d.get("limitations", []),

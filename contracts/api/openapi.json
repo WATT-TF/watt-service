@@ -38,7 +38,7 @@
           },
           "comparisons": {
             "additionalProperties": true,
-            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간)·peers_same_day(같은 날 다른 설비)",
+            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간, 최대 31일. 실제 길이는 window_days)·peers_same_day(같은 날 다른 설비)",
             "title": "Comparisons",
             "type": "object"
           },
@@ -56,6 +56,12 @@
           },
           "data_scope": {
             "$ref": "#/components/schemas/DataScope"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "description": "유형별 추가 값(데이터 ALERT_API.md 10절). 지금은 LOW_EFFICIENCY 만 채우고 나머지는 {}",
+            "title": "Detail",
+            "type": "object"
           },
           "facility": {
             "additionalProperties": true,
@@ -159,6 +165,7 @@
           "observed_fact",
           "comparison_text",
           "next_action",
+          "detail",
           "daily",
           "sources",
           "limitations",
@@ -387,11 +394,19 @@
         "description": "화면에 보일 대상 범위(답·문서가 다룬 설비·기간). 질문 답은 figures 에서 be 가 뽑는다.",
         "properties": {
           "facility_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Facility Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "[] = 전체 설비. null = 다룬 설비를 모름(설비 2기 이상을 질문 글에만 쓴 답 등)",
+            "title": "Facility Ids"
           },
           "period": {
             "anyOf": [
@@ -514,6 +529,160 @@
         "title": "BulkDelete",
         "type": "object"
       },
+      "CardSource": {
+        "properties": {
+          "cap_applied": {
+            "title": "Cap Applied",
+            "type": "boolean"
+          },
+          "load_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "비상 경로(normal)에서 읽은 적재. 리플레이면 null",
+            "title": "Load Id"
+          },
+          "mode": {
+            "enum": [
+              "replay",
+              "normal"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "public_until": {
+            "title": "Public Until",
+            "type": "string"
+          },
+          "replay_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Generation"
+          }
+        },
+        "required": [
+          "mode",
+          "replay_generation",
+          "load_id",
+          "public_until",
+          "cap_applied"
+        ],
+        "title": "CardSource",
+        "type": "object"
+      },
+      "CheckFailure": {
+        "properties": {
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "stage": {
+            "description": "input_check | row_check_04 | aggregate_check",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "error_code"
+        ],
+        "title": "CheckFailure",
+        "type": "object"
+      },
+      "CreateReport": {
+        "properties": {
+          "facility_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "생략 = 종료일까지 기록이 확인된 설비 전부",
+            "title": "Facility Ids"
+          },
+          "period_start": {
+            "description": "주간은 월요일, 월간은 1일",
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "report_kind": {
+            "enum": [
+              "weekly",
+              "monthly"
+            ],
+            "title": "Report Kind",
+            "type": "string"
+          },
+          "sections": {
+            "default": [
+              "daily",
+              "facility"
+            ],
+            "description": "끌 수 있는 절(daily·facility)에서 넣을 것",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "report_kind",
+          "period_start"
+        ],
+        "title": "CreateReport",
+        "type": "object"
+      },
+      "DashboardSummary": {
+        "properties": {
+          "calc_version": {
+            "title": "Calc Version",
+            "type": "string"
+          },
+          "data_basis": {
+            "$ref": "#/components/schemas/SummaryBasis"
+          },
+          "requested_date": {
+            "title": "Requested Date",
+            "type": "string"
+          },
+          "smp": {
+            "$ref": "#/components/schemas/SmpCard"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/WeatherCard"
+          }
+        },
+        "required": [
+          "data_basis",
+          "requested_date",
+          "calc_version",
+          "smp",
+          "weather"
+        ],
+        "title": "DashboardSummary",
+        "type": "object"
+      },
       "DataBasis": {
         "properties": {
           "as_of_date": {
@@ -620,7 +789,7 @@
         "properties": {
           "answer_scope": {
             "$ref": "#/components/schemas/AnswerScope",
-            "description": "문서가 다룬 설비·기간. 질문 스크랩은 답의 figures, 알림은 알림 설비·기간"
+            "description": "문서가 다룬 설비·기간. 질문 스크랩은 원래 질의의 조건(없으면 답의 figures), 알림은 알림 설비·기간"
           },
           "author": {
             "$ref": "#/components/schemas/Author"
@@ -643,7 +812,7 @@
             "type": "boolean"
           },
           "category": {
-            "description": "question | efos | alarm | smp",
+            "description": "question | efos | alarm | smp | report",
             "title": "Category",
             "type": "string"
           },
@@ -752,18 +921,29 @@
           "can_delete",
           "created_at",
           "data_basis",
+          "answer_scope",
           "data_scope",
           "source",
           "references",
           "footer",
-          "body",
-          "answer_scope"
+          "body"
         ],
         "title": "DocumentDetail",
         "type": "object"
       },
       "DocumentItem": {
         "properties": {
+          "answer_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "문서가 다룬 설비·기간(상세와 같은 값). 보고서·SMP·EFOS만 채우고, 질문·알림 스크랩은 목록에서 null(상세에서 읽음)"
+          },
           "author": {
             "$ref": "#/components/schemas/Author"
           },
@@ -773,13 +953,26 @@
             "type": "boolean"
           },
           "category": {
-            "description": "question | efos | alarm | smp",
+            "description": "question | efos | alarm | smp | report",
             "title": "Category",
             "type": "string"
           },
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "data_basis": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "만든 때의 자료 기준(상세와 같음). 기록이 없으면 null",
+            "title": "Data Basis"
           },
           "format": {
             "description": "scrap | report",
@@ -821,7 +1014,9 @@
           "author",
           "is_auto",
           "can_delete",
-          "created_at"
+          "created_at",
+          "data_basis",
+          "answer_scope"
         ],
         "title": "DocumentItem",
         "type": "object"
@@ -922,6 +1117,18 @@
             "description": "공개 상한 날까지 마지막으로 기록된 설비용량(01)",
             "title": "Capacity Kw"
           },
+          "capacity_record_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "용량을 기록한 날(공개 상한 이하 마지막 기록, 없으면 첫 기록일)",
+            "title": "Capacity Record Date"
+          },
           "data_end": {
             "anyOf": [
               {
@@ -965,6 +1172,7 @@
           "name",
           "region",
           "capacity_kw",
+          "capacity_record_date",
           "data_start",
           "data_end"
         ],
@@ -1896,7 +2104,7 @@
                 "type": "null"
               }
             ],
-            "description": "답이 다룬 설비·기간(figures 기준). state=done 일 때만"
+            "description": "답이 다룬 설비·기간(설비는 조건, 없으면 figures). state=done 일 때만"
           },
           "blocked": {
             "anyOf": [
@@ -2223,6 +2431,272 @@
         "title": "Reference",
         "type": "object"
       },
+      "RegisterRequest": {
+        "properties": {
+          "login_id": {
+            "description": "영문 소문자·숫자·._- 2~32자(첫 글자는 소문자·숫자)",
+            "pattern": "^[a-z0-9][a-z0-9._-]{1,31}$",
+            "title": "Login Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "소속(자유 입력, 비우면 없음)",
+            "title": "Team"
+          }
+        },
+        "required": [
+          "login_id",
+          "name",
+          "password"
+        ],
+        "title": "RegisterRequest",
+        "type": "object"
+      },
+      "ReplayState": {
+        "properties": {
+          "as_of_date": {
+            "description": "가상 기준일",
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
+          "public_until": {
+            "description": "공개 상한(기준일 − 1)",
+            "title": "Public Until",
+            "type": "string"
+          },
+          "reset_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이 세대를 만든 reset 의 기준일",
+            "title": "Reset As Of"
+          },
+          "updated_at": {
+            "description": "시계가 마지막으로 움직인 시각",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "generation",
+          "as_of_date",
+          "public_until",
+          "updated_at",
+          "reset_as_of"
+        ],
+        "title": "ReplayState",
+        "type": "object"
+      },
+      "ReportCreatedBody": {
+        "properties": {
+          "attempt_id": {
+            "description": "실행 기록 묶음 ID(uuid)",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "document_id": {
+            "description": "doc_<숫자>",
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "attempt_id"
+        ],
+        "title": "ReportCreatedBody",
+        "type": "object"
+      },
+      "ReportErrorBody": {
+        "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "report_check_failed 일 때만"
+          },
+          "error_code": {
+            "title": "Error Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retry_after_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After S"
+          }
+        },
+        "required": [
+          "error_code",
+          "message"
+        ],
+        "title": "ReportErrorBody",
+        "type": "object"
+      },
+      "ReportEventItem": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "event": {
+            "description": "started | validated | saved | skipped_duplicate | exported | failed",
+            "title": "Event",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "occurred_at": {
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "report_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Kind"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "failed 일 때 단계",
+            "title": "Stage"
+          },
+          "trigger": {
+            "description": "manual | backfill | export",
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "event",
+          "trigger",
+          "report_kind",
+          "period_start",
+          "stage",
+          "error_code",
+          "message",
+          "detail",
+          "occurred_at"
+        ],
+        "title": "ReportEventItem",
+        "type": "object"
+      },
+      "ReportEvents": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportEventItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReportEvents",
+        "type": "object"
+      },
       "RetryPass": {
         "properties": {
           "avg_retry": {
@@ -2346,6 +2820,726 @@
         "title": "ScrapSource",
         "type": "object"
       },
+      "SettlementBasis": {
+        "properties": {
+          "label": {
+            "description": "화면이 추정 정산액 옆에 고정할 문구",
+            "title": "Label",
+            "type": "string"
+          },
+          "smp_column": {
+            "title": "Smp Column",
+            "type": "string"
+          }
+        },
+        "required": [
+          "smp_column",
+          "label"
+        ],
+        "title": "SettlementBasis",
+        "type": "object"
+      },
+      "SmpCard": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "hourly": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SmpHour"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hourly"
+          },
+          "kpx_weighted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpExtreme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpExtreme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpPrev"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전날 자료가 없으면 null"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 일 때 사유(no_row)",
+            "title": "Reason"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CardSource"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "weekday_avg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "date",
+          "source"
+        ],
+        "title": "SmpCard",
+        "type": "object"
+      },
+      "SmpDay": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "value"
+        ],
+        "title": "SmpDay",
+        "type": "object"
+      },
+      "SmpDayExtreme": {
+        "properties": {
+          "date": {
+            "description": "그 값이 나온 날(동률이면 가장 이른 날)",
+            "title": "Date",
+            "type": "string"
+          },
+          "tie": {
+            "description": "같은 값의 날이 더 있음",
+            "title": "Tie",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "date",
+          "tie"
+        ],
+        "title": "SmpDayExtreme",
+        "type": "object"
+      },
+      "SmpExtreme": {
+        "properties": {
+          "hours": {
+            "description": "그 값이 나온 정산시간(1~24, 구간이 끝나는 시각)",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "hours"
+        ],
+        "title": "SmpExtreme",
+        "type": "object"
+      },
+      "SmpHour": {
+        "properties": {
+          "hour": {
+            "description": "정산시간 1~24",
+            "title": "Hour",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hour",
+          "value"
+        ],
+        "title": "SmpHour",
+        "type": "object"
+      },
+      "SmpHourMean": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "hour": {
+            "description": "정산시간 1~24(구간이 끝나는 시각)",
+            "title": "Hour",
+            "type": "integer"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hour",
+          "mean",
+          "days"
+        ],
+        "title": "SmpHourMean",
+        "type": "object"
+      },
+      "SmpMonth": {
+        "properties": {
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그 달과 앞 달이 모두 조회 기간 안에 한 달 전체로 들어올 때만 앞 달 평균 대비(%)",
+            "title": "Change Pct"
+          },
+          "max": {
+            "description": "그 달 일별 값 중 최고(03 SMP_최대 열이 아님)",
+            "title": "Max",
+            "type": "number"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "month": {
+            "description": "YYYY-MM. 기간 양끝 달은 기간 안의 날만",
+            "title": "Month",
+            "type": "string"
+          },
+          "observed_days": {
+            "title": "Observed Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "mean",
+          "max",
+          "min",
+          "observed_days",
+          "change_pct"
+        ],
+        "title": "SmpMonth",
+        "type": "object"
+      },
+      "SmpOverview": {
+        "properties": {
+          "bottom5": {
+            "items": {
+              "$ref": "#/components/schemas/SmpRankedDay"
+            },
+            "title": "Bottom5",
+            "type": "array"
+          },
+          "calc_version": {
+            "title": "Calc Version",
+            "type": "string"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/SmpDay"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "data_basis": {
+            "$ref": "#/components/schemas/SummaryBasis"
+          },
+          "hourly": {
+            "description": "시간별 SMP 열 평균이라 smp_kind 와 무관",
+            "items": {
+              "$ref": "#/components/schemas/SmpHourMean"
+            },
+            "title": "Hourly",
+            "type": "array"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/SmpMonth"
+            },
+            "title": "Monthly",
+            "type": "array"
+          },
+          "prev_daily": {
+            "description": "전년 같은 기간 일별 값(차트 비교선)",
+            "items": {
+              "$ref": "#/components/schemas/SmpDay"
+            },
+            "title": "Prev Daily",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 사유(no_row). ok 면 null",
+            "title": "Reason"
+          },
+          "request": {
+            "$ref": "#/components/schemas/SmpRequest"
+          },
+          "settlement": {
+            "$ref": "#/components/schemas/SmpSettlement"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CardSource"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmpSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top5": {
+            "items": {
+              "$ref": "#/components/schemas/SmpRankedDay"
+            },
+            "title": "Top5",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "yoy": {
+            "$ref": "#/components/schemas/SmpYoy"
+          }
+        },
+        "required": [
+          "data_basis",
+          "calc_version",
+          "request",
+          "status",
+          "reason",
+          "unit",
+          "summary",
+          "yoy",
+          "daily",
+          "prev_daily",
+          "monthly",
+          "top5",
+          "bottom5",
+          "hourly",
+          "settlement",
+          "source"
+        ],
+        "title": "SmpOverview",
+        "type": "object"
+      },
+      "SmpPrev": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "diff": {
+            "description": "당일 − 전날 주간평균(반올림 안 함)",
+            "title": "Diff",
+            "type": "number"
+          },
+          "weekday_avg": {
+            "title": "Weekday Avg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "weekday_avg",
+          "diff"
+        ],
+        "title": "SmpPrev",
+        "type": "object"
+      },
+      "SmpRankedDay": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "date",
+          "value"
+        ],
+        "title": "SmpRankedDay",
+        "type": "object"
+      },
+      "SmpRequest": {
+        "properties": {
+          "column": {
+            "description": "smp_kind 에 해당하는 03 원본 열 이름",
+            "title": "Column",
+            "type": "string"
+          },
+          "end": {
+            "description": "적용한 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)",
+            "title": "End",
+            "type": "string"
+          },
+          "facility_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "추정 정산액 대상 설비. null = 전체",
+            "title": "Facility Ids"
+          },
+          "smp_kind": {
+            "enum": [
+              "weekday_avg",
+              "kpx_weighted",
+              "simple_avg",
+              "max",
+              "min"
+            ],
+            "title": "Smp Kind",
+            "type": "string"
+          },
+          "start": {
+            "description": "적용한 시작일(생략했으면 끝날이 든 달 1일)",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "smp_kind",
+          "column",
+          "start",
+          "end",
+          "facility_ids"
+        ],
+        "title": "SmpRequest",
+        "type": "object"
+      },
+      "SmpSettlement": {
+        "properties": {
+          "blank_generation_rows": {
+            "description": "발전량 값이 빈 설비·일 행(0으로 치지 않음)",
+            "title": "Blank Generation Rows",
+            "type": "integer"
+          },
+          "facility_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facility Ids"
+          },
+          "observed_days": {
+            "description": "발전량과 SMP가 모두 있어 계산에 쓴 날",
+            "title": "Observed Days",
+            "type": "integer"
+          },
+          "settlement_basis": {
+            "$ref": "#/components/schemas/SettlementBasis"
+          },
+          "smp_missing_days": {
+            "description": "발전량은 있으나 SMP가 없어 뺀 날",
+            "title": "Smp Missing Days",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_won": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "일별 발전량 × 그날 주간평균 SMP 합(smp_kind 와 무관, 반올림 안 함)",
+            "title": "Total Won"
+          }
+        },
+        "required": [
+          "status",
+          "total_won",
+          "facility_ids",
+          "observed_days",
+          "smp_missing_days",
+          "blank_generation_rows",
+          "settlement_basis"
+        ],
+        "title": "SmpSettlement",
+        "type": "object"
+      },
+      "SmpSummary": {
+        "properties": {
+          "high": {
+            "$ref": "#/components/schemas/SmpDayExtreme"
+          },
+          "low": {
+            "$ref": "#/components/schemas/SmpDayExtreme"
+          },
+          "mean": {
+            "description": "기간 평균(날짜 단순평균, 반올림 안 함)",
+            "title": "Mean",
+            "type": "number"
+          },
+          "missing_days": {
+            "description": "기간 안에서 값이 없는 날(0으로 채우지 않음)",
+            "title": "Missing Days",
+            "type": "integer"
+          },
+          "observed_days": {
+            "title": "Observed Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mean",
+          "high",
+          "low",
+          "observed_days",
+          "missing_days"
+        ],
+        "title": "SmpSummary",
+        "type": "object"
+      },
+      "SmpValue": {
+        "properties": {
+          "column": {
+            "description": "03 원본 열 이름",
+            "title": "Column",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "column"
+        ],
+        "title": "SmpValue",
+        "type": "object"
+      },
+      "SmpYoy": {
+        "properties": {
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "(기간 평균 − 전년 평균) / 전년 평균 × 100",
+            "title": "Change Pct"
+          },
+          "end": {
+            "description": "전년 같은 기간 끝(조회 끝날이 그달 말일이면 전년 그달 말일, 윤년 2/29 포함)",
+            "title": "End",
+            "type": "string"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "observed_days": {
+            "title": "Observed Days",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 사유: no_prev | no_current | prev_incomplete(전년 기간에 빈 날)",
+            "title": "Reason"
+          },
+          "start": {
+            "description": "전년 같은 기간 시작(1년 전 같은 날)",
+            "title": "Start",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "start",
+          "end",
+          "observed_days",
+          "mean",
+          "change_pct"
+        ],
+        "title": "SmpYoy",
+        "type": "object"
+      },
       "Status": {
         "properties": {
           "data_basis": {
@@ -2354,15 +3548,13 @@
           "replay": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ReplayState"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "리플레이 상태. 일반 모드면 null",
-            "title": "Replay"
+            "description": "리플레이 상태. 일반 모드(WATT_REPLAY_MODE=off)면 null"
           }
         },
         "required": [
@@ -2370,6 +3562,46 @@
           "replay"
         ],
         "title": "Status",
+        "type": "object"
+      },
+      "SummaryBasis": {
+        "properties": {
+          "as_of_date": {
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "replay",
+              "normal"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "public_until": {
+            "description": "볼 수 있는 마지막 날(기준일 − 1)",
+            "title": "Public Until",
+            "type": "string"
+          },
+          "replay_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Generation"
+          }
+        },
+        "required": [
+          "mode",
+          "as_of_date",
+          "public_until",
+          "replay_generation"
+        ],
+        "title": "SummaryBasis",
         "type": "object"
       },
       "TopFacility": {
@@ -2428,6 +3660,176 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeatherCard": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/WeatherField"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "avg_temp_c·max_temp_c·min_temp_c·rain_mm·sunshine_hr·irradiance_mj. no_data 면 null",
+            "title": "Fields"
+          },
+          "last_available": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "공개 상한 이하 마지막 기상 자료일",
+            "title": "Last Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "no_data 사유(NO_WEATHER_2026 | no_row). ok 면 null",
+            "title": "Reason"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CardSource"
+          },
+          "station": {
+            "title": "Station",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_data"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "supplement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeatherSupplement"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "2026년 기상청 API 보완값이면 출처(DEC-20261103-01). 제공 02 값·자료 없음이면 null. 홈 카드 전용"
+          }
+        },
+        "required": [
+          "status",
+          "date",
+          "station",
+          "last_available",
+          "reason",
+          "fields",
+          "source"
+        ],
+        "title": "WeatherCard",
+        "type": "object"
+      },
+      "WeatherField": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "값이 없을 때만: before_observation | missing. 0으로 채우지 않는다",
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "reason"
+        ],
+        "title": "WeatherField",
+        "type": "object"
+      },
+      "WeatherSupplement": {
+        "properties": {
+          "id": {
+            "description": "보완 자료 판(예: kma-asos235-2026-v1)",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "description": "화면 표시 글자. 제공 데이터가 아님을 밝힌다",
+            "title": "Label",
+            "type": "string"
+          },
+          "missing_hours": {
+            "description": "API 응답에 없던 시각(HH)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Hours",
+            "type": "array"
+          },
+          "observed_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "그날 묶은 시간 수(24 미만이면 빠진 시간이 있음)",
+            "title": "Observed Hours"
+          },
+          "rule": {
+            "description": "일 집계 규칙(제공 02와 같은 규칙)",
+            "title": "Rule",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "source",
+          "rule",
+          "observed_hours",
+          "missing_hours"
+        ],
+        "title": "WeatherSupplement",
         "type": "object"
       },
       "watt_be__queries__Period": {
@@ -2634,6 +4036,16 @@
             },
             "description": "Unauthorized"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -2795,6 +4207,16 @@
             },
             "description": "Unauthorized"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -2867,6 +4289,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -3083,6 +4515,159 @@
         ]
       }
     },
+    "/api/auth/register": {
+      "post": {
+        "operationId": "register_route_api_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "공개 가입. 만들면 바로 로그인(세션 쿠키). 같은 아이디 409, dev 모드 404",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/dashboard/summary": {
+      "get": {
+        "operationId": "dashboard_summary_api_dashboard_summary_get",
+        "parameters": [
+          {
+            "description": "YYYY-MM-DD, 공개 상한 이하",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, 공개 상한 이하",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "홈 요약: 전일 SMP·기상 카드(날짜 생략 = 공개 상한). 자료 없음은 카드별 status=no_data",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
     "/api/documents": {
       "get": {
         "operationId": "list_documents_api_documents_get",
@@ -3095,7 +4680,8 @@
               "default": "mine",
               "enum": [
                 "mine",
-                "team"
+                "team",
+                "all"
               ],
               "title": "Scope",
               "type": "string"
@@ -3113,7 +4699,8 @@
                       "question",
                       "efos",
                       "alarm",
-                      "smp"
+                      "smp",
+                      "report"
                     ],
                     "type": "string"
                   },
@@ -3147,6 +4734,29 @@
                 }
               ],
               "title": "Format"
+            }
+          },
+          {
+            "in": "query",
+            "name": "report_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "weekly",
+                      "monthly"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Report Kind"
             }
           },
           {
@@ -3266,7 +4876,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "보관함 목록([내 문서]·[팀 문서], 자동 보고서는 늘 포함)",
+        "summary": "보관함 목록([내 문서]·[팀 문서]·전체(all), 자동 보고서는 늘 포함)",
         "tags": [
           "documents"
         ]
@@ -3340,6 +4950,107 @@
         "summary": "여러 문서 삭제. 하나라도 지울 수 없으면 아무것도 지우지 않고 403",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/documents/reports": {
+      "post": {
+        "operationId": "create_report_api_documents_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCreatedBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "운영보고서 수동 생성(주간). 같은 기간을 다시 만들면 새 문서",
+        "tags": [
+          "reports"
         ]
       }
     },
@@ -3579,6 +5290,195 @@
         ]
       }
     },
+    "/api/documents/{document_id}/events": {
+      "get": {
+        "operationId": "report_events_api_documents__document_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEvents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "보고서 실행 기록(생성 시도·출력). 화면 계산·검증 근거 탭",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/documents/{document_id}/export": {
+      "get": {
+        "operationId": "export_report_api_documents__document_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "pdf",
+              "enum": [
+                "html",
+                "pdf",
+                "hwpx"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "description": "화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다",
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "화면 미리 보기(html 만). 출력 완료 기록을 남기지 않는다",
+              "title": "Preview",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/hwp+zip": {},
+              "application/pdf": {},
+              "text/html": {}
+            },
+            "description": "HTML·PDF·한글(HWPX, 월간만)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "보고서 출력(저장된 본문 + 템플릿). html 은 화면에서 열고 pdf·hwpx 는 내려받는다. hwpx 는 월간만(주간 501)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/facilities": {
       "get": {
         "operationId": "facilities_api_facilities_get",
@@ -3624,7 +5524,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "설비 목록(설비 체크박스·칩)",
+        "summary": "설비 목록(설비 체크박스·칩). 공개 상한까지 첫 기록이 있는 설비만, 용량은 그날까지 마지막 기록",
         "tags": [
           "catalog"
         ]
@@ -4342,6 +6242,137 @@
         "summary": "저장된 질의 결과 다시 읽기(새로고침·LOGS에서 이동)",
         "tags": [
           "queries"
+        ]
+      }
+    },
+    "/api/smp/overview": {
+      "get": {
+        "operationId": "smp_overview_api_smp_overview_get",
+        "parameters": [
+          {
+            "description": "요약·추이에 쓸 SMP 종류",
+            "in": "query",
+            "name": "smp_kind",
+            "required": false,
+            "schema": {
+              "default": "weekday_avg",
+              "description": "요약·추이에 쓸 SMP 종류",
+              "enum": [
+                "weekday_avg",
+                "kpx_weighted",
+                "simple_avg",
+                "max",
+                "min"
+              ],
+              "title": "Smp Kind",
+              "type": "string"
+            }
+          },
+          {
+            "description": "YYYY-MM-DD, 제공 데이터 시작(2023-11-01) 이후. 생략 = 끝날이 든 달 1일",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, 제공 데이터 시작(2023-11-01) 이후. 생략 = 끝날이 든 달 1일",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD, 공개 상한 이하. 둘 다 생략 = 최근 완료월",
+              "title": "End"
+            }
+          },
+          {
+            "description": "추정 정산액 대상(반복). 생략 = 전체",
+            "in": "query",
+            "name": "facility_ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "추정 정산액 대상(반복). 생략 = 전체",
+              "title": "Facility Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmpOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "SMP 현황: 기간 요약·전년 비교·일별·월별·상하위 5일·정산시간별 평균·추정 정산액(기간 생략 = 최근 완료월)",
+        "tags": [
+          "smp"
         ]
       }
     },

@@ -1,0 +1,84 @@
+/* 공용 상단바(COM_01 light)·하단바(COM_02). MAIN v4 시안 components.css 를 옮겼다. 색은 v4-tokens.css 의 --v4- 변수만 쓴다. */
+
+.v4-top, .v4-foot { font-family: var(--v4-font-sans); line-height: normal; letter-spacing: normal; font-variant-numeric: tabular-nums; }
+.v4-top :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.v4-top :focus-visible { outline: 2px solid var(--v4-primary); outline-offset: -2px; border-radius: var(--v4-r-sm); box-shadow: none; }
+.v4-top__nav a.is-active:focus-visible { box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
+
+.v4-top { height: 64px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); display: flex; align-items: center; gap: 20px; padding: 0 max(32px, calc((100% - 1376px) / 2)); color: var(--v4-topbar-ink); position: relative; z-index: 20; }
+.v4-top__brand { display: flex; align-items: center; gap: 10px; flex: none; color: inherit; text-decoration: none; }
+.v4-top__brand img { height: 19px; width: auto; display: block; }
+.v4-top__ver { font: 500 11px var(--v4-font-mono); color: var(--v4-topbar-ink-3); border: 1px solid var(--v4-topbar-edge); border-radius: 3px; padding: 1px 5px; }
+.v4-top__service { font-size: 15px; font-weight: 500; white-space: nowrap; }
+.v4-vdiv { width: 1px; height: 20px; background: var(--v4-topbar-edge); margin: 0 8px; flex: none; }
+
+.v4-top__nav { display: flex; height: 100%; gap: 2px; flex: none; }
+.v4-top__nav > a, .v4-top__group > a { height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 15px; white-space: nowrap; color: var(--v4-topbar-ink-2); text-decoration: none; box-shadow: inset 0 -3px 0 transparent; }
+.v4-top__nav > a:hover, .v4-top__group > a:hover { color: var(--v4-topbar-ink); }
+.v4-top__nav > a.is-active, .v4-top__group > a.is-active { color: var(--v4-topbar-active); font-weight: 500; box-shadow: inset 0 -3px 0 var(--v4-topbar-active); }
+
+.v4-top__right { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; white-space: nowrap; flex: none; }
+.v4-top__right .v4-vdiv { margin: 0; }
+.v4-top__team, .v4-top__logout { color: var(--v4-topbar-ink-3); }
+.v4-top__user { color: var(--v4-topbar-ink); }
+.v4-top__logout { margin-left: 8px; }
+.v4-top__logout:hover { color: var(--v4-topbar-ink); }
+
+/* 발전 표시 | 자료 상태: 테두리 한 칸 안에 구분선으로 나눈다. 해는 천천히 돌며 빛나고 점은 퍼지며 깜박인다(움직임 줄이기면 멈춤) */
+.v4-status { height: 34px; display: flex; align-items: center; border: 1px solid var(--v4-topbar-edge); border-radius: var(--v4-r-sm); color: var(--v4-topbar-ink-2); }
+.v4-status .h-pop { height: 100%; }
+.v4-status__div { width: 1px; height: 16px; background: var(--v4-topbar-edge); flex: none; }
+.v4-gen { height: 100%; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; }
+.v4-gen__sun { color: var(--v4-sun); flex: none; animation: v4-sun-spin 10s linear infinite, v4-sun-glow 2.4s ease-in-out infinite; }
+.v4-gen__dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--v4-gen); flex: none; margin-left: 2px; }
+.v4-gen__dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--v4-gen); animation: v4-gen-ping 1.8s ease-out infinite; }
+@keyframes v4-sun-spin { to { transform: rotate(360deg); } }
+@keyframes v4-sun-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(245, 165, 36, 0)); } 50% { filter: drop-shadow(0 0 3px rgba(245, 165, 36, .9)); } }
+@keyframes v4-gen-ping { 0% { transform: scale(1); opacity: .6; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .v4-gen__sun, .v4-gen__dot::after { animation: none; } }
+
+.v4-mode { height: 100%; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: inherit; }
+.v4-caret { font-size: 9px; color: var(--v4-ink-3); }
+
+.v4-foot { background: var(--v4-topbar-bg); border-top: 1px solid var(--v4-topbar-edge); color: var(--v4-topbar-ink-3); padding: 14px 32px; font-size: var(--fs-caption); display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.v4-foot__basis { font-family: var(--v4-font-mono); }
+
+/* 보관함 하위 메뉴(문서 목록 · 운영보고서): 마우스를 올리거나 키보드로 들어가면 펼친다 */
+.v4-top__group { position: relative; height: 100%; display: flex; }
+.v4-top__group > a .v4-caret { margin-left: 2px; }
+.v4-top__sub { display: none; position: absolute; top: 100%; left: 0; z-index: 30; min-width: 150px; padding: 6px; background: var(--v4-surface); border: 1px solid var(--v4-line-strong); border-radius: var(--v4-r-card); box-shadow: var(--v4-shadow-pop); }
+.v4-top__group:hover .v4-top__sub, .v4-top__group:focus-within .v4-top__sub { display: grid; gap: 2px; }
+.v4-top__sub a { height: 36px; padding: 0 12px; display: flex; align-items: center; border-radius: var(--v4-r-sm); font-size: 14px; color: var(--v4-topbar-ink-2); text-decoration: none; white-space: nowrap; }
+.v4-top__sub a:hover { background: var(--v4-surface-sub); color: var(--v4-topbar-ink); }
+.v4-top__sub a.is-on { background: var(--v4-primary-weak-2); color: var(--v4-primary-ink); font-weight: 500; }
+
+/* 키트 클래스 화면(상세 검색·문서 보기): 홈과 같은 색·모서리·높이로 키트 변수만 이 화면들 안에서 바꾼다 */
+.page {
+  --poc-accent: var(--v4-primary); --poc-accent-hover: var(--v4-primary-hover); --poc-accent-soft: var(--v4-primary-weak); --poc-on-accent: #fff;
+  --poc-surface: var(--v4-surface-sub); --poc-surface-raised: var(--v4-surface); --poc-surface-sunken: var(--v4-surface-sub);
+  --poc-border: var(--v4-line-strong); --poc-line: var(--v4-line); --poc-ink: var(--v4-ink); --poc-ink-muted: var(--v4-ink-2);
+  --poc-radius-md: var(--v4-r-sm); --poc-radius-lg: var(--v4-r-card); --poc-shadow-sm: none;
+  --poc-control-md: 38px; --poc-control-sm: 32px; --poc-caption-size: var(--fs-caption); --poc-body-sm-size: var(--fs-label); --poc-label-size: var(--fs-label); --poc-body-size: var(--fs-body); --poc-body-lh: 24px;
+}
+.page { font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: normal; }
+/* 메뉴는 상단바 가운데: 양옆 칸을 같은 비율로 두고 메뉴 칸만 내용 폭. 좁은 화면(980px 이하)은 아래 줄로 내린다 */
+@media (min-width: 981px) {
+  .v4-top { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .v4-top__brand { justify-self: start; }
+  .v4-top__right { justify-self: end; margin-left: 0; }
+}
+/* 넓은 화면: 양끝을 조금 안쪽으로(내용 최대 1376px = 1440px 화면과 같은 폭), 메뉴와 양옆 묶음 사이는 48px 이상 띄운다 */
+@media (min-width: 1400px) { .v4-top { column-gap: 48px; } }
+/* 서비스명은 리플레이 문구까지 한 줄에 들어가는 폭에서만 보인다(그보다 좁으면 로그아웃이 잘렸다) */
+@media (max-width: 1320px) { .v4-top__service, .v4-top__brand .v4-vdiv { display: none; } }
+@media (max-width: 980px) {
+  .v4-top { height: auto; flex-wrap: wrap; padding: 8px 16px 0; gap: 8px 16px; }
+  .v4-top__nav { order: 3; width: 100%; height: 48px; overflow-x: auto; }
+  .v4-foot { flex-direction: column; white-space: normal; padding: 14px 16px; }
+}
+/* 화면 바탕: 키트 기본(#f5f8fc) 대신 홈 바탕 토큰(흰색). 키트 화면(.page) 안의 --poc-surface 는 표 hover·타일용 연회색 */
+body.poc-app { background: var(--v4-surface-page); }
+@media print { .v4-top { display: none !important; } body, .w-page, .v4-main { background: #fff !important; } }
+
+/* 상단바 안에 뜨는 자료 상태 창은 예전 화면 글자 설정을 그대로 쓴다 */
+.v4-top .h-panel { white-space: normal; line-height: var(--poc-body-lh); letter-spacing: var(--poc-body-ls); }

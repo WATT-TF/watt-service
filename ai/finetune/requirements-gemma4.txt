@@ -1,0 +1,11 @@
+# Gemma 4 학습용(transformers 5.x 필요, config transformers_version 5.5). 설치 방법은 requirements.txt 머리 주석과 같다.
+# 아래 버전은 2026-11-02 CPU 작은 모델로 학습 1단계·마스킹 확인까지 통과한 조합이다. GPU 실측 전이다.
+torch==2.15.0+cu132
+transformers==5.22.1
+trl==1.17.1
+peft==0.21.2
+accelerate==1.15.0
+datasets==5.1.0
+safetensors>=0.4
+numpy
+huggingface_hub

@@ -1,0 +1,53 @@
+{#- 월간 운영진 본문 2쪽 + 부록 2쪽: 머리·요약·KPI·13개월 그래프 2개 / 주요 지표 비교·본부별·추정 정산액 변화·회의 후 확인
+    / 부록 A 확인사항·B 설비별 / 부록 C 13개월 표·한계·근거·출처
+    (시안 render_sample.py monthly_pages 배치. 월간 확인사항의 알림 표가 길어 부록 C 를 4쪽으로 옮김) -#}
+{%- extends "report/_page.html.j2" -%}
+{%- from "report/_blocks.html.j2" import page_header, head_block, kpi_cards, chart_svg, cell, delta, facility_table, checks_block, limits_block, basis_block, review_block -%}
+{%- block sheets -%}
+<section class="sheet">{{ page_header(b, "월간 운영진", 1, 4) }}{{ head_block(b, view) }}{{ kpi_cards(b) }}
+<h2>최근 13개월 발전량 (MWh)</h2>{{ chart_svg(view.chart_generation) }}
+{%- if view.changed_months %}<div class="tnote">◆ {{ view.changed_months | join(", ") }}부터 설비 구성이 바뀌었습니다(대상 설비 수 변경).</div>{% endif %}
+<h2>최근 13개월 추정 정산액 (만 원)</h2>{{ chart_svg(view.chart_settlement) }}
+<div class="tnote">그래프에는 당월·전년 동월 값만 적었습니다. 13개월 값은 부록 C 표에 있습니다. 자료가 없는 달은 막대를 그리지 않고 선도 잇지 않습니다.</div>
+</section>
+<section class="sheet">{{ page_header(b, "월간 운영진", 2, 4) }}
+<h2>주요 지표 비교</h2><table><tr><th>비교</th><th class="n">이번 값 MWh</th><th class="n">비교 값 MWh</th><th class="n">증감</th><th>비교 기간</th></tr>
+{%- for r in view.compare_rows %}
+{%- if r.current is none %}<tr><td>{{ r.label }}</td><td colspan="4" class="fine">{{ r.reason }}</td></tr>
+{%- else %}<tr><td>{{ r.label }}</td>{{ cell(r.current) }}{{ cell(r.value) }}<td class="n">{{ delta(r.change) }}</td>
+<td class="fine">{% if r.reason %}{{ r.reason }}{% else %}{{ r.span }}{{ " · 공통 설비" if r.common else "" }}{% endif %}</td></tr>
+{%- endif %}
+{%- endfor %}
+</table>
+<div class="tnote">일평균은 날짜별 설비 합계의 평균이며, 누락 영향을 보정한 값이 아닙니다.</div>
+<h2>본부별 실적</h2><table><tr><th>본부</th><th class="n">당월 MWh</th><th class="n">전월 MWh</th><th class="n">전월 대비</th><th class="n">연 누계 MWh</th><th class="n">비중 %</th></tr>
+{%- for r in b.hq_table %}
+<tr><td>{{ r.hq }}</td>{{ cell(r.generation) }}{{ cell(r.prev_generation) }}<td class="n">{{ delta(r.change) }}</td>{{ cell(r.ytd_generation) }}{{ cell(r.share) }}</tr>
+{%- endfor %}
+</table>
+{%- if view.hq_notes %}<div class="tnote">{% for hq, ids in view.hq_notes %}{{ hq }} 전월 대비는 {{ ids | join("·") }} 기준입니다. {% endfor %}</div>{% endif %}
+{%- set sc = b.settlement_change %}
+<h2>추정 정산액 변화</h2><table><tr><th>구분</th><th class="n">추정 정산액 만 원</th><th class="n">발전량 MWh</th><th class="n">추정 정산단가 원/kWh</th>
+<th class="n">SMP 주간평균의 월평균 원/kWh<div class="fine">날짜별 단순평균</div></th></tr>
+{%- for r in sc.rows %}
+<tr><td>{{ r.label }}</td>{{ cell(r.settlement) }}{{ cell(r.generation) }}{{ cell(r.unit_price) }}{{ cell(r.smp_daytime_mean) }}</tr>
+{%- endfor %}
+</table>
+<div class="relation">{{ sc.relation_text }}</div><p class="fine">{{ sc.footnote }}</p>
+{{ review_block(b) }}
+</section>
+<section class="sheet">{{ page_header(b, "월간 운영진 · 부록", 3, 4) }}
+<h2>부록 A · 확인사항</h2>{{ checks_block(b, view) }}
+{%- if "facility" in b.sections.included %}<h2>부록 B · 설비별 실적</h2>{{ facility_table(b, true) }}{% endif %}
+</section>
+<section class="sheet">{{ page_header(b, "월간 운영진 · 부록", 4, 4) }}
+<h2 style="margin-top:3mm">부록 C · 최근 13개월 추이</h2><div class="wide tight">
+{%- for part in view.trend_parts %}
+<table style="margin-bottom:1mm"><tr><th style="width:33mm">월</th>{% for m in part %}<th class="n">{{ m.month[2:] | replace("-", ".") }}{{ " ◆" if m.composition_changed else "" }}</th>{% endfor %}</tr>
+<tr><td>발전량(MWh)</td>{% for m in part %}{{ cell(m.generation) }}{% endfor %}</tr>
+<tr><td>추정 정산액(만 원)</td>{% for m in part %}{{ cell(m.settlement) }}{% endfor %}</tr>
+<tr><td>설비 수</td>{% for m in part %}<td class="n">{{ m.facility_count if m.available else "—" }}</td>{% endfor %}</tr></table>
+{%- endfor %}
+</div>
+{{ limits_block(b) }}{{ basis_block(b) }}</section>
+{%- endblock -%}

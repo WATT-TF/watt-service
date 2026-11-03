@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>MAIN 메인 화면</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#3D35E0}a:hover{color:#2A23A8}
+
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 880px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">MAIN</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">home · 메인 화면</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">서비스를 열면 가장 먼저 만나는 화면입니다.<br>질문을 입력하면 근거와 함께 답하는 답변 화면으로 이동합니다.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; flex: 1; min-height: 0">
+
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">GLOBAL COMPONENT</h2>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span><span>질문 내용을 텍스트로 입력 · 질문하기 왼쪽 ✕ 아이콘을 누르면 입력한 내용 초기화 (입력 중일 때만 표시)</span></div>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>질문 내용으로 답변하는 QUESTIONS_answer 페이지로 이동</div>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>화면 상하 스크롤</div>
+</section>
+</aside>
+
+<div style="background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 52px; background: #E9EBEF; border-bottom: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+
+<div style="flex: 1; padding: 56px 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; position: relative">
+<span class="ob" aria-hidden="true" style="top: 12px; left: auto; right: 12px">3</span>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px">
+<div style="display: flex; align-items: center; gap: 14px"><span style="font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 1.2; color: #1B1D22">보령 태양광 근거형 질의응답 PoC</span></div>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #3F4450; text-align: center">보령·신보령 태양광의 발전량·기상·SMP 데이터를 근거와 함께 답하는 질의응답 서비스</p>
+</div>
+
+<div style="width: 100%; max-width: 720px; display: flex; align-items: center; gap: 8px">
+<label style="position: relative; flex: 1; height: 52px; box-sizing: border-box; border: 1px solid #8A909C; border-radius: 26px; padding: 0 8px 0 20px; display: flex; align-items: center; gap: 8px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden">질문 입력</span>
+<span class="ob" aria-hidden="true">1</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+<input type="text" placeholder="예: 신보령 2호기 2026년 8월 발전량과 이용률은?" style="flex: 1; border: none; font: inherit; font-size: 14px; color: #1B1D22; background: transparent">
+<button type="button" aria-label="입력 내용 지우기" style="flex: none; width: 32px; height: 32px; border: none; border-radius: 16px; background: #F0F1F4; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<span class="rel"><button type="button" style="height: 38px; padding: 0 20px; border: none; border-radius: 19px; background: #1B1D22; font: inherit; font-size: 13px; font-weight: 500; color: #FFFFFF">질문하기</button><span class="ob" aria-hidden="true">2</span></span>
+</label>
+</div>
+
+</div>
+
+<div style="height: 52px; background: #E9EBEF; border-top: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">SMP 카드 클릭 이동 · 전일 SMP · 전일 날씨 미니 보고서 카드([MINI] A · B)</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#3D35E0' };
+}
+}
+</script>
+</body>
+</html>

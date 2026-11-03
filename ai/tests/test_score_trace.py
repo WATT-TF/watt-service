@@ -94,3 +94,8 @@ def test_merged_calls_without_source_ref_offset_are_caught():
     assert [row["figure"] for row in trace["ref_mismatch"]] == [1] and trace["bad_source_refs"] == []
     fixed = trace_summary({"answer_summary": "", "figures": [june, {**july, "source_ref": 1}], "evidence": evidence})
     assert fixed["auto_ok"] is True
+
+
+def test_unit_with_digit_is_not_a_number():
+    assert _trace("합계는 100 MJ/m2입니다.", unit="MJ/m2")["untraced"] == []
+    assert _trace("합계는 300 MJ/m2입니다.", unit="MJ/m2")["untraced"] == ["300"]

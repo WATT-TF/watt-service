@@ -80,12 +80,14 @@ def test_ratios_match_an_independent_sum_of_raw_rows(frames, start, end, facilit
     settled, generated = _raw_monthly(frames, settlement.members.included, start, end)
     month, count = result.month, len(settled)
     s_total, g_total = sum(settled.values()), sum(generated.values())
+    inputs = (s_total / count, g_total / count, settled[month] / generated[month], s_total / g_total)
     expected = (
         settled[month] / (s_total / count),
         generated[month] / (g_total / count),
         (settled[month] / generated[month]) / (s_total / g_total),
     )
-    settle, gen, price, gen_share, smp_share = (row.value for row in result.values)
+    *used, settle, gen, price, gen_share, smp_share = (row.value for row in result.values)
+    assert tuple(used) == pytest.approx(inputs, rel=1e-12)
     assert (settle, gen, price) == pytest.approx(expected, rel=1e-12)
     assert month == max(sorted(settled), key=lambda key: settled[key])  # 같은 값이면 이른 달
     assert gen_share == pytest.approx(math.log(gen) / math.log(settle) * 100)

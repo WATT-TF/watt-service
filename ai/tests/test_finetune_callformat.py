@@ -30,7 +30,7 @@ def test_exact_strings():
     assert Mistral().render([SMP, GEN]).startswith('[TOOL_CALLS][{"name": "get_smp", "arguments": {"kind": "최대"')
     assert (
         Gemma4().render([SMP])
-        == '<|tool_call>call:get_smp{kind:<|"|>최대<|"|>,limit:3,include_hourly:false}<tool_call|>'
+        == '<|tool_call>call:get_smp{include_hourly:false,kind:<|"|>최대<|"|>,limit:3}<tool_call|>'
     )
 
 

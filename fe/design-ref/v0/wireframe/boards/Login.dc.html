@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>LOGIN 로그인</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1B1D22}a:hover{color:#3D35E0}
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+.lb{flex:none;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#C62828;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lb.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0;font-size:11px}
+.lb.n{border-radius:4px;background:#1B1D22}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:700}
+.lbl span{font-size:12px;font-weight:400;color:#5B616E}
+.inp{height:44px;box-sizing:border-box;border:1px solid #8A909C;border-radius:8px;background:#FFFFFF;padding:0 14px;display:flex;align-items:center;gap:10px;font-size:14px;color:#5B616E}
+.card{width:460px;box-sizing:border-box;background:#FFFFFF;border:1px solid #D0D4DB;border-radius:12px;padding:36px 40px 32px;display:flex;flex-direction:column;gap:18px;position:relative}
+.st{display:flex;flex-direction:column;gap:8px}
+.st>b{font-size:13px;color:#3F4450}
+.mini{background:#FFFFFF;border:1px solid #C3C8D0;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.5;color:#3F4450}
+.err{font-size:13px;font-weight:700;color:#C62828;display:flex;align-items:flex-start;gap:6px;line-height:1.5}
+.btnx{height:40px;border-radius:8px;border:none;background:#1B1D22;color:#FFFFFF;font:inherit;font-size:13px;font-weight:700}
+.btnx.off{background:#8A909C;color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1500px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">LOGIN</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">로그인</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">서비스를 열었을 때 로그인하지 않았다면 가장 먼저 보이는 화면입니다.<br>관리자가 만들어 준 아이디와 비밀번호를 확인한 뒤 메인 화면으로 들어갑니다.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start">
+
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">GLOBAL COMPONENT</h2>
+<div style="font-size: 14px; line-height: 1.5; color: #3F4450">없음 · 로그인 전 화면이라 공용 상단바(COM_01) · 하단바(COM_02)를 쓰지 않음. 과제명 글자만 위쪽에 표시</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<sc-for list="{{interactions}}" as="it" hint-placeholder-count="4">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb">{{it.n}}</span><span>{{it.t}}</span></div>
+</sc-for>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">NOTE · 동작 설명</h2>
+<sc-for list="{{notes}}" as="nt" hint-placeholder-count="5">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span class="lb n">{{nt.n}}</span><span>{{nt.t}}</span></div>
+</sc-for>
+</section>
+</aside>
+
+<div style="background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 52px; border-bottom: 1px solid #E2E5EA; background: #E9EBEF; padding: 0 24px; display: flex; align-items: center">
+<strong style="font-size: 16px; font-weight: 800; letter-spacing: -0.3px">보령 태양광 근거형 질의응답 PoC</strong>
+</div>
+
+<div style="background: #F7F8FA; padding: 72px 24px 88px; display: flex; flex-direction: column; align-items: center">
+<div class="card">
+<div style="display: flex; flex-direction: column; gap: 6px"><h3 style="margin: 0; font-size: 24px; font-weight: 900">로그인</h3><span style="font-size: 13px; color: #3F4450">관리자가 만든 아이디로 로그인합니다</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div class="lbl">아이디<span>필수</span></div>
+<span class="rel" style="display: flex"><span class="inp" style="flex: 1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>[아이디 입력]</span><span class="ob" aria-hidden="true">1</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div class="lbl">비밀번호<span>필수</span></div>
+<span class="rel" style="display: flex"><span class="inp" style="flex: 1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span style="letter-spacing: 2px">••••••••••••</span><span style="flex: 1"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><path d="M3 3l18 18"></path></svg></span><span class="ob" aria-hidden="true">2</span></span>
+</div>
+<span class="rel" style="display: flex; margin-top: 4px"><button type="button" style="flex: 1; height: 48px; border: none; border-radius: 8px; background: #1B1D22; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 700">로그인</button><span class="ob" aria-hidden="true">3</span></span>
+</div>
+</div>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">STATE · 로그인 카드 안에서 바뀌는 부분</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start">
+<div class="st"><b>A · 틀림 (401 invalid_credentials)</b><div class="mini"><span class="err">⚠ 아이디 또는 비밀번호가 맞지 않습니다</span><span>비밀번호 칸 아래에 표시 · 비밀번호 칸만 비움 · 아이디가 없어도, 비밀번호가 틀려도 같은 문구</span></div></div>
+<div class="st"><b>B · 잠김 (429 too_many_attempts)</b><div class="mini"><span class="err">⚠ 로그인 시도가 많아 잠시 막혔습니다. [retry_after_s]초 뒤 다시 시도해 주세요</span><button type="button" class="btnx off">로그인</button><span>버튼 회색 · 남은 시간은 응답의 retry_after_s로 만듦 · 그동안은 맞는 비밀번호도 막힘</span></div></div>
+<div class="st"><b>C · 로그인 만료 (다른 화면에서 401)</b><div class="mini"><span style="font-weight: 700; color: #1B1D22">로그인이 만료되었습니다. 다시 로그인해 주세요</span><span>카드 맨 위에 회색 안내 · 로그인하면 원래 보던 화면으로 돌아감</span></div></div>
+<div class="st"><b>D · 서버 오류 (503 · 응답 없음)</b><div class="mini"><span class="err">⚠ 지금은 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요</span><span>입력 내용은 그대로 둠</span></div></div>
+<div class="st"><b>E · 로그인 중 (요청 보낸 뒤 응답 전)</b><div class="mini"><button type="button" class="btnx off">로그인 중…</button><span>버튼 회색 · 입력칸 잠금 · 중복 클릭 막음</span></div></div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 28px; font-size: 14px">
+<sc-for list="{{data}}" as="d" hint-placeholder-count="3">
+<span style="display: flex; align-items: flex-start; gap: 8px; line-height: 1.5"><span class="lb d" style="color: {{accent}}; border-color: {{accent}}">{{d.n}}</span>{{d.t}}</span>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F4450">API: POST /api/auth/login · POST /api/auth/logout · GET /api/me. 쿠키(watt_session)는 httpOnly라 화면이 읽지 않고, 로그인 여부는 /api/me로 확인합니다.</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+accent: this.props.accent ?? '#3D35E0',
+interactions: [
+{ n: '1', t: '아이디 입력 (login_id)' },
+{ n: '2', t: '비밀번호 입력 · 눈 아이콘으로 보이기 / 숨기기' },
+{ n: '3', t: '[로그인] (Enter도 같음) → 아이디 · 비밀번호 확인. 맞으면 [MAIN] 메인 화면으로 이동 (만료로 들어왔으면 원래 보던 화면으로). 칸이 비어 있으면 버튼 회색' }
+],
+notes: [
+{ n: 'A', t: '로그인하지 않고 서비스 주소로 들어오면 가장 먼저 이 화면. 이미 로그인돼 있으면(/api/me 200) 건너뛰고 [MAIN] 메인으로 바로 감' },
+{ n: 'B', t: '계정은 관리자가 만듦. 회원가입 · 비밀번호 찾기는 만들지 않음 (화면에 두지 않음)' },
+{ n: 'C', t: '틀림 안내는 아이디가 없든 비밀번호가 틀리든 같은 문구 (보안). 같은 아이디로 1분에 5번 넘게 틀리면 잠김(429)' },
+{ n: 'D', t: '로그인 후 어느 화면에서든 401이 오면 이 화면으로 돌아오고 STATE C 안내. 로그아웃은 [COM_01] 상단바의 [로그아웃] 버튼' },
+{ n: 'E', t: '로고 · 제품명을 화면에 넣지 않음. 위쪽에는 과제명 "보령 태양광 근거형 질의응답 PoC" 글자만 표시' }
+],
+data: [
+{ n: '1', t: '로그인 결과 { login_id, name, team } → 로그인 성공 판단에만 사용 (V0 화면에는 이름 · 소속을 표시하지 않음)' },
+{ n: '2', t: '오류 코드 (invalid_credentials · too_many_attempts · 503) → STATE A · B · D' },
+{ n: '3', t: '다른 화면 401 → STATE C (만료 안내)' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

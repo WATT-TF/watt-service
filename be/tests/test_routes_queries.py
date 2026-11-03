@@ -75,7 +75,8 @@ def test_ask_done_saves_conditions_and_returns_saved_row():
     (record,) = store.records
     assert record.question == "합성 질의" and record.scope["period"] == {"start": "2025-01-01", "end": "2025-01-31"}
     assert agent.questions[0].startswith("[조건] 설비 XA-PV01")  # ai 에는 조건을 붙인 문장
-    assert out["answer_scope"] == {"facility_ids": [], "period": None}  # 합성 답에는 figures 가 없다
+    # 합성 답에는 figures 가 없다 → 설비·기간은 질문할 때 고른 조건
+    assert out["answer_scope"] == {"facility_ids": ["XA-PV01"], "period": {"start": "2025-01-01", "end": "2025-01-31"}}
 
 
 @pytest.mark.parametrize(("code", "state"), [("schema_invalid", "blocked"), ("other_error", "failed")])
@@ -190,10 +191,68 @@ def test_references_are_sent_as_conditions_and_recorded():
     response = TestClient(app).post("/api/queries", json={"question": "합성 질의", "references": refs})
     assert response.status_code == 200
     assert agent.questions[0].splitlines() == [
-        "[참고] 알림 합성 유형 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",
+        "[참고] 알림 발전량 · 설비 XA-PV01 · 기간 2025-01-05~2025-01-07",  # 유형 이름 대신 지표 이름
         "[참고] 스크랩 · 설비 XB-PV02 · 기간 2025-02-01~2025-02-28",
         "[참고] 알림 missing",
         "합성 질의",
     ]
     assert store.records[0].run_log == {"agent_question": agent.questions[0]}
     assert store.records[0].question == "합성 질의"  # 이력의 질문은 원문
+
+
+SEVERAL = [{"facility_id": "ALL", "period_start": "2025-07-01", "period_end": "2025-07-31"}]
+
+
+class SeveralDocs:
+    """설비 2기 이상을 다룬 질문 스크랩(figures 에 ALL). doc_4 는 조건으로 물은 질의, doc_5 는 질문 글에만 설비를 쓴 질의."""
+
+    def get(self, number):
+        from watt_be.documents import StoredDocument
+
+        query = {4: "q-scoped", 5: "q-free"}.get(number)
+        if query is None:
+            return None
+        return StoredDocument(number, "question", "scrap", None, "t", 7, "가", None, False,
+                              datetime(2026, 1, 1, tzinfo=UTC), source={"type": "queries", "query_ids": [query]},
+                              body={"figures": SEVERAL})  # fmt: skip
+
+    def titles(self, ids):
+        return {}
+
+
+def several_client(agent, store):
+    from watt_be.api_common import get_catalog, get_documents
+
+    app = create_app()
+    overrides = {get_agent: agent, get_store: store, get_current_user: ME, get_catalog: None,
+                 get_documents: SeveralDocs()}  # fmt: skip
+    for dep, value in overrides.items():
+        app.dependency_overrides[dep] = (lambda v: lambda: v)(value)
+    return TestClient(app)
+
+
+def _saved(store, query_id, scope):
+    store.save(QaRecord(query_id, "이전 질의", ME, "dev", "0.1", 1, "none", answer={"figures": SEVERAL}, scope=scope))
+
+
+def test_question_scrap_reference_uses_saved_scope_facilities():
+    store, agent = FakeStore(), FakeAgent(result=ANSWER)
+    _saved(store, "q-scoped", {"facility_ids": ["XA-PV01", "XC-PV03"],
+                               "period": {"start": "2025-07-01", "end": "2025-07-31"}})  # fmt: skip
+    response = several_client(agent, store).post(
+        "/api/queries", json={"question": "합성 질의", "references": [{"type": "scrap", "id": "doc_4"}]}
+    )
+    assert response.status_code == 200
+    assert agent.questions[0].splitlines()[0] == "[참고] 스크랩 · 설비 XA-PV01, XC-PV03 · 기간 2025-07-01~2025-07-31"
+
+
+def test_question_scrap_reference_with_unknown_facilities_is_rejected():
+    """설비 없이 넘기면 ai 가 전체 설비로 계산한다. 묻지 않고 막는다(이력에도 남기지 않음)."""
+    store, agent = FakeStore(), FakeAgent(result=ANSWER)
+    _saved(store, "q-free", None)
+    response = several_client(agent, store).post(
+        "/api/queries", json={"question": "합성 질의", "references": [{"type": "scrap", "id": "doc_5"}]}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["error_code"] == "reference_scope_unknown"
+    assert agent.questions == [] and len(store.records) == 1  # 미리 넣은 이전 질의 1건뿐

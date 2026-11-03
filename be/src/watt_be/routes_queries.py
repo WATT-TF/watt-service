@@ -28,7 +28,7 @@ from .api_common import (
 from .catalog import AlertNotFound, DataCatalog
 from .doc_builders import parse_doc_id, ref_doc_numbers
 from .documents import DocumentStore
-from .history import HistoryStore, QaRecord, StoredRecord
+from .history import HistoryStore, QaRecord, StoredRecord, scopes_of
 from .ports import AgentFailure, AgentPort, run_log_of
 from .queries import QueryInputError, QueryRequest, QueryScope
 from .ref_context import RefContext
@@ -79,7 +79,9 @@ class QueryResult(BaseModel):
     error: QueryError | None
     document_ids: list[str] = Field(description="이 질의로 만든 스크랩·보고서")
     data_scope: DataScope
-    answer_scope: AnswerScope | None = Field(description="답이 다룬 설비·기간(figures 기준). state=done 일 때만")
+    answer_scope: AnswerScope | None = Field(
+        description="답이 다룬 설비·기간(설비는 조건, 없으면 figures). state=done 일 때만"
+    )
 
 
 class RecentQuery(BaseModel):
@@ -100,18 +102,21 @@ def _result(row: StoredRecord, docs: DocumentStore | None) -> dict[str, Any]:
     return queries.result(row, docs.titles(numbers) if docs is not None and numbers else None)
 
 
-def _contexts(body: QueryRequest, catalog: DataCatalog | None, docs: DocumentStore | None) -> dict[int, RefContext]:
-    """선택 문서마다 원본에서 설비·기간을 꺼낸다. 원본이 없거나 읽기에 실패하면 그 문서는 ID 만 넘긴다."""
+def _contexts(
+    body: QueryRequest, catalog: DataCatalog | None, docs: DocumentStore | None, store: HistoryStore
+) -> dict[int, RefContext]:
+    """선택 문서마다 원본에서 설비·기간을 꺼낸다. 원본이 없거나 읽기에 실패하면 그 문서는 ID 만 넘긴다.
+    질문 문서의 설비는 원래 질의의 조건(qa_history.scope)에서 읽는다."""
     out: dict[int, RefContext] = {}
     for n, ref in enumerate(body.references or []):
         try:
             if ref.type == "alarm" and catalog is not None and ref.id:
-                out[n] = ref_context.from_alert(catalog.alert_detail(ref.id)[1])
+                out[n] = ref_context.from_alert(catalog.alert_detail(ref.id)[1], body.question)
             elif ref.type in ("report", "scrap") and docs is not None:
                 number = parse_doc_id(ref.id or "")
                 doc = docs.get(number) if number is not None else None
                 if doc is not None:
-                    out[n] = ref_context.from_document(doc)
+                    out[n] = ref_context.from_document(doc, scopes_of(store, ref_context.query_ids(doc)), body.question)
         except AlertNotFound:
             continue
         except Exception:
@@ -147,8 +152,13 @@ def ask_query(
     except QueryInputError as exc:
         raise http_error(exc.status, exc.code, exc.message) from exc
     store = require_store(store)
+    contexts = _contexts(body, catalog, docs, store)
+    try:
+        queries.check_contexts(contexts)
+    except QueryInputError as exc:
+        raise http_error(exc.status, exc.code, exc.message) from exc
     query_id = str(uuid.uuid4())
-    question = queries.agent_question(body, _contexts(body, catalog, docs))
+    question = queries.agent_question(body, contexts)
     base = {
         "query_id": query_id,
         "question": body.question,

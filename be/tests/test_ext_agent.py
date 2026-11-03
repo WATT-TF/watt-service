@@ -32,8 +32,25 @@ def devcore(monkeypatch):
     monkeypatch.setattr(
         devcore_run, "build_planner", lambda frames, settings, version: SimpleNamespace(prompt_version="plan_v0")
     )
-    monkeypatch.setattr(devcore_run, "ask", lambda query_id, question, planner, frames: state["item"])
+    monkeypatch.setattr(devcore_run, "ask", lambda query_id, question, planner, frames, composer: state["item"])
     return state
+
+
+def test_composer_from_llm_settings_is_passed_to_devcore(monkeypatch, devcore):
+    """서술기는 InProcessAgent와 같은 설정(LLM_COMPOSER_MODEL)으로 만들어 넘긴다."""
+    import watt_ai.core.service as service
+
+    writer = object()
+    seen = {}
+    monkeypatch.setattr(service, "composer_for", lambda settings: writer)
+
+    def fake_ask(query_id, question, planner, frames, composer):
+        seen["composer"] = composer
+        return _item(status="answered", replans=0, answer=ANSWER, tool_errors=[])
+
+    monkeypatch.setattr(devcore_run, "ask", fake_ask)
+    ExtAgent(settings=None, fallback=RuleAgent()).ask("q1", "질문")
+    assert seen["composer"] is writer
 
 
 def _item(**extra):
@@ -60,6 +77,24 @@ def test_first_stage_plan_failure_falls_back_to_rules(devcore, code):
     assert agent.ask("q1", "질문") == RULE_ANSWER and rule.asked == ["질문"]
     log = run_log_of(agent)
     assert log["planner"] == "rules" and log["fallback"] == {"error_code": code, "error": "합성 오류"}
+
+
+def test_no_llm_reply_leaves_plan_time_empty(devcore):
+    # 접속 전 실패처럼 LLM 응답 기록이 없으면 0초가 아니라 칸이 없다(화면은 "단계 기록 없음")
+    devcore["item"] = _item(error_code="llm_error", error="접속 실패", attempts=[])
+    agent = ExtAgent(settings=None, fallback=RuleAgent())
+    agent.ask("q1", "질문")
+    assert "timing_ms" not in run_log_of(agent)
+
+
+def test_fallback_llm_time_is_added_to_plan(devcore):
+    # 대체 경로(core)도 LLM 계획기를 불렀으면 그 시간까지 계획 시간이다
+    devcore["item"] = _item(error_code="no_calls", error="빈 계획")
+    rule = RuleAgent()
+    rule.run_log = {"timing_ms": {"plan": 300, "tools": None, "compose": None, "validate": None}}
+    agent = ExtAgent(settings=None, fallback=rule)
+    agent.ask("q1", "질문")
+    assert run_log_of(agent)["timing_ms"]["plan"] == 340
 
 
 def test_rules_failure_is_not_retried(devcore):
@@ -144,3 +179,82 @@ def test_unknown_prompt_version_stops_llm_startup(monkeypatch):
         check_startup(load_settings())
     _env(monkeypatch, EXT_PLAN_PROMPT_VERSION="plan_v9")
     check_startup(load_settings())
+
+
+# 도구 호출 표(검증로그 L3): core 추적 기록을 run_log 에 남긴다
+OK_CALL = {"tool": "get_generation", "arguments": {"start_date": "2025-01-01"}, "ok": True}
+TRACE = {"plan_source": "llm", "plans": [{"source": "llm", "calls": [OK_CALL]}], "follow_ups": 0}
+RULE_TRACE = {"plan_source": "rules", "plans": [{"source": "rules", "calls": [{**OK_CALL, "tool": "get_utilization"}]}]}
+
+
+def test_llm_trace_becomes_tool_calls(devcore):
+    devcore["item"] = _item(status="answered", replans=0, answer=ANSWER, tool_errors=[], trace=TRACE)
+    agent = ExtAgent(settings=None, fallback=RuleAgent())
+    agent.ask("q1", "질문")
+    log = run_log_of(agent)
+    assert [c["tool"] for c in log["tool_calls"]] == ["get_generation"] and log["plans"] == TRACE["plans"]
+    assert log["attempts"] == [ATTEMPT]  # LLM 응답 기록은 그대로
+
+
+def test_fallback_tool_calls_come_from_rules_run(devcore):
+    devcore["item"] = _item(error_code="no_calls", error="빈 계획", trace=TRACE)
+    rule = RuleAgent()
+    rule.run_log = {"plans": RULE_TRACE["plans"], "tool_calls": [{"tool": "get_utilization"}]}
+    agent = ExtAgent(settings=None, fallback=rule)
+    agent.ask("q1", "질문")
+    log = run_log_of(agent)
+    assert log["tool_calls"] == [{"tool": "get_utilization"}] and log["plans"] == RULE_TRACE["plans"]
+    assert log["planner"] == "rules" and log["attempts"] == [ATTEMPT]
+
+
+def test_in_process_agent_keeps_trace(monkeypatch):
+    import watt_ai.core.cli as core_cli
+    from watt_ai.core.cli import AnswerError
+
+    run = SimpleNamespace(answer=RULE_ANSWER, trace=RULE_TRACE, llm_latency_ms=None)
+    monkeypatch.setattr(core_cli, "answer_run", lambda q, text: run)
+    agent = InProcessAgent()
+    assert agent.ask("q1", "질문") == RULE_ANSWER
+    assert [c["tool"] for c in run_log_of(agent)["tool_calls"]] == ["get_utilization"]
+
+    def fail(q, text):
+        raise AnswerError("tool_error", "합성 실패", None, 6, trace=RULE_TRACE)
+
+    monkeypatch.setattr(core_cli, "answer_run", fail)
+    failing = InProcessAgent()
+    with pytest.raises(AgentFailure):
+        failing.ask("q1", "질문")
+    assert run_log_of(failing)["plans"] == RULE_TRACE["plans"]  # 실패해도 어디까지 했는지 남긴다
+
+
+def test_in_process_agent_keeps_llm_plan_time(monkeypatch):
+    import watt_ai.core.cli as core_cli
+    from watt_ai.core.cli import AnswerError
+
+    run = SimpleNamespace(answer=RULE_ANSWER, trace=RULE_TRACE, llm_latency_ms=1200)
+    monkeypatch.setattr(core_cli, "answer_run", lambda q, text: run)
+    agent = InProcessAgent()
+    agent.ask("q1", "질문")
+    assert run_log_of(agent)["timing_ms"] == {"plan": 1200, "tools": None, "compose": None, "validate": None}
+
+    def fail(q, text):
+        error = AnswerError("tool_error", "합성 실패", None, 6, trace=RULE_TRACE)
+        error.llm_latency_ms = 800
+        raise error
+
+    monkeypatch.setattr(core_cli, "answer_run", fail)
+    failing = InProcessAgent()
+    with pytest.raises(AgentFailure):
+        failing.ask("q1", "질문")
+    assert run_log_of(failing)["timing_ms"]["plan"] == 800  # 답을 못 냈어도 LLM 에 쓴 시간은 남긴다
+
+
+def test_in_process_agent_without_llm_has_no_timing(monkeypatch):
+    # 규칙 기반만 썼으면(LLM 설정 없음) 계획 시간 칸을 두지 않는다
+    import watt_ai.core.cli as core_cli
+
+    run = SimpleNamespace(answer=RULE_ANSWER, trace=RULE_TRACE, llm_latency_ms=None)
+    monkeypatch.setattr(core_cli, "answer_run", lambda q, text: run)
+    agent = InProcessAgent()
+    agent.ask("q1", "질문")
+    assert "timing_ms" not in run_log_of(agent)

@@ -8,7 +8,11 @@
 - 최신 폴더·최신 적재를 자동 선택하지 않는다. 서비스는 get_active_load()가 준 load_id를 요청 동안 유지한다.
 
 오류(서버 응답 제안): AlertNotFoundError 404 / ValueError 400 / LoadNotAvailableError 503 /
-EvidenceIntegrityError 500 / InputMismatchError 503
+EvidenceIntegrityError 500 / InputMismatchError 503 / ReplayNotInitializedError 503
+
+운영보고서: get_replay_report_alerts(conn) → 리플레이 기준일 + build_report_body(alerts=…)에 넘길 스냅샷.
+홈 요약: get_dashboard_summary(conn, mode=, day=, load_id=) → 전일 SMP·기상 카드(DashboardRequestError 422).
+SMP 현황: get_smp_overview(conn, mode=, smp_kind=, start=, end=, facility_ids=, load_id=) → 기간 SMP 화면(SmpOverviewRequestError 422).
 
 백엔드: `from watt_data.db import repository`. 공개 이름은 __all__ 이다(오류 클래스 포함).
 """
@@ -29,16 +33,38 @@ from watt_data.evidence.alert_query import (
 )
 from watt_data.evidence.provided import index_daily, index_master  # noqa: E402
 
+# 홈 요약(전일 SMP·기상, P3-D06). 구현은 home_summary.py
+from .home_summary import DashboardRequestError, get_dashboard_summary  # noqa: E402
+
+# 운영보고서용 리플레이 알림 스냅샷(P3-D05). 구현은 report_alerts.py
+from .report_alerts import (  # noqa: E402
+    ReplayNotInitializedError,
+    ReplayReportAlerts,
+    get_replay_report_alerts,
+    monitoring_load_supports_report,
+)
+
+# SMP 현황(기간 요약·추이·정산시간별·추정 정산액). 구현은 smp_overview.py, 계산은 smp_stats.py
+from .smp_overview import SmpOverviewRequestError, get_smp_overview  # noqa: E402
+
 __all__ = [
     "AlertNotFoundError",
+    "DashboardRequestError",
     "EvidenceIntegrityError",
     "InputMismatchError",
     "LoadNotAvailableError",
+    "ReplayNotInitializedError",
+    "ReplayReportAlerts",
+    "SmpOverviewRequestError",
     "get_active_load",
     "get_alert_detail",
     "get_alert_facility_comparison",
     "get_alert_list",
     "get_alert_period_comparison",
+    "get_dashboard_summary",
+    "get_replay_report_alerts",
+    "get_smp_overview",
+    "monitoring_load_supports_report",
     "require_load",
 ]
 

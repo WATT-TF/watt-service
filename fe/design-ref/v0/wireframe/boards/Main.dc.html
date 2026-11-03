@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>QUESTIONS d_search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#3D35E0}a:hover{color:#2A23A8}
+
+.rel{position:relative;display:inline-flex;align-items:center}
+.ob{position:absolute;z-index:2;top:-10px;left:-10px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#C62828;color:#FFFFFF;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #FFFFFF;pointer-events:none}
+.ob.d{background:#FFFFFF;border:2px solid #3D35E0;color:#3D35E0}
+.ob.r{left:auto;right:-10px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 2270px; box-sizing: border-box; padding: 48px; background: #F4F5F7; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1B1D22; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; border-bottom: 4px solid {{accent}}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: -0.5px">QUESTIONS</h1>
+<span style="font-size: 22px; font-weight: 500; color: #5B616E">d_search · 설비 선택 조회</span>
+</div>
+<p style="margin: 0; max-width: 680px; font-size: 14px; line-height: 1.7; color: #3F4450; text-align: right; word-break: keep-all">실제 보유 중인 발전설비 8기를 이름 그대로 골라 조회 기간과 함께 질문하는 화면입니다.<br>범위를 좁힌 뒤 자주 확인하는 내용이나 자유 질문을 사용할 수 있습니다.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; flex: 1; min-height: 0">
+
+<aside style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">GLOBAL COMPONENT</h2>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">INTERACTION</h2>
+<sc-for list="{{interactions}}" as="it" hint-placeholder-count="14">
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: #C62828; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{it.n}}</span><span>{{it.t}}</span></div>
+</sc-for>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">NOTE · 동작 설명</h2>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span><span>⑩ 드롭박스 기본값은 <b>직접 입력 (자유 질문)</b> · ④에 자유롭게 질문. 목록은 FE 고정 (API 없음)</span></div>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">B</span><span>드롭박스 목록 (고르면 ④에 질문이 들어가고 고칠 수 있음)<br>1. [설비]의 [기간] 발전량 합계와 설비별 순위는?<br>2. [기간] 동안 이용률이 가장 높은 설비와 가장 낮은 설비는?<br>3. [기간] 일사량과 발전량을 비교해서 효율이 제일 낮았던 날을 찾아줘<br>4. [설비]의 [기간] 추정 정산액 합계는?<br>5. [기간] 동안 발전량이 0이거나 비어 있던 날이 있었어?</span></div>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">C</span><span>[설비] = ①~⑧에서 체크한 설비 (8기 모두면 "보령·신보령 태양광 8기"), [기간] = ⑪~⑫ 날짜 (YYYY-MM-DD ~ YYYY-MM-DD). 고른 순간의 값으로 채움 · 설비 · 기간을 바꾸면 다시 고르면 됨. 다시 직접 입력을 고르면 ④는 그대로 둠</span></div>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">D</span><span>⑮는 질문 · 설비 · 기간 선택과 무관하게 ⑯에서 고른 달의 보고서를 만듦. 처음 값은 저번달(자료 기준일 이전에 끝난 가장 최근 달, 지금은 2026년 8월). 구성은 [REPORT 월간 보고서 템플릿]. 스크랩 · answer 화면에는 보고서 버튼 없음. 보고서가 만들어지면 보관함에 자동 저장되고, 토스트 대신 [QUESTIONS report] 화면으로 이동해 바로 보여 줌 (따로 저장하는 버튼 없음 · 같은 달을 다시 만들면 새 문서로 하나 더 저장됨)</span></div>
+<div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.5"><span style="flex: none; width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">E</span><span>⑨ 버튼은 상태에 따라 이름이 바뀜: ①~⑧이 모두 체크돼 있으면 “전체 해제”(누르면 모두 해제 → 설비 조건 미사용), 하나라도 해제돼 있으면 “전체 선택”(누르면 모두 체크 → 전체 데이터 사용). 처음 화면은 모두 체크돼 “전체 해제”로 보임</span></div>
+</section>
+</aside>
+
+<div style="align-self: start; background: #FFFFFF; border: 2px solid #1B1D22; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 52px; background: #E9EBEF; border-bottom: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>공용 상단바 (COM_01)</div>
+
+<div style="flex: 1; padding: 32px 40px; display: flex; flex-direction: column; gap: 28px; position: relative">
+<span class="ob" aria-hidden="true" style="top: 12px; left: auto; right: 12px">13</span>
+
+<div style="display: flex"><span class="rel"><button type="button" style="height: 34px; padding: 0 14px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">← 돌아가기</button><span class="ob" aria-hidden="true">14</span></span></div>
+
+<section style="border: 2px solid #C62828; border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 12px"><h3 style="margin: 0; font-size: 18px; font-weight: 700">AI로 질문 </h3></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px">
+<span class="rel" style="color: #3F4450">대상 설비 선택 (다중 선택 가능) · 총 8개 선택됨<span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; right: -34px">5</span></span>
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="rel"><button type="button" style="height: 30px; padding: 0 12px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 12px; color: #1B1D22">전체 선택</button><span class="ob" aria-hidden="true">9</span></span>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{plants}}" as="p" hint-placeholder-count="8">
+<label style="position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #C3C8D0; border-radius: 8px; padding: 12px 10px; font-size: 12px; line-height: 1.4; min-height: 104px; min-width: 0; box-sizing: border-box">
+<span class="ob" aria-hidden="true">{{p.n}}</span>
+<span style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked="" style="flex: none; width: 16px; height: 16px; margin: 0; accent-color: #1B1D22"><strong style="font-weight: 700; white-space: nowrap">{{p.id}}</strong></span>
+<span style="color: #3F4450; max-width: 100%; overflow-wrap: anywhere">{{p.name}}</span>
+</label>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F4450">
+<span>자주 확인하는 내용</span>
+<span style="position: relative; display: flex; align-items: center; gap: 8px; height: 40px; border: 1px solid #8A909C; border-radius: 6px; padding: 0 12px; color: #1B1D22"><span class="ob" aria-hidden="true">10</span><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">1</span><span style="flex: 1">직접 입력 (자유 질문)</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
+</label>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F4450">
+
+<span style="font-size: 12px; color: #5B616E">조회 가능 기간 2023-11-01 ~ 2026-08-31</span>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="position: relative; flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; border: 1px solid #8A909C; border-radius: 6px; padding: 0 12px; color: #1B1D22"><span class="ob" aria-hidden="true">11</span><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">2</span><span style="flex: 1">2026.08.01</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span>
+<span style="color: #5B616E">~</span>
+<span style="position: relative; flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; border: 1px solid #8A909C; border-radius: 6px; padding: 0 12px; color: #1B1D22"><span class="ob" aria-hidden="true">12</span><span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">3</span><span style="flex: 1">2026.08.31</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span>
+</div>
+</div>
+</div>
+
+<div style="border: 1px solid #8A909C; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 8px; align-items: flex-start; position: relative"><span class="ob d" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}};">4</span><label style="flex: 1; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">질문 입력</span><textarea rows="3" placeholder="발전량, 기상관측, 결측 여부 또는 정산 관련 질문을 자연어로 입력해 보세요 (예: 2025 상반기 발전량 합계는?)" style="flex: 1; border: none; resize: none; font: inherit; font-size: 14px; color: #1B1D22; background: transparent"></textarea></label></div>
+<div style="display: flex; justify-content: space-between">
+<button type="button" style="height: 36px; padding: 0 16px; border: 1px solid #8A909C; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 13px; color: #1B1D22">Clear</button>
+<span style="display: flex; gap: 12px"><button type="button" style="height: 36px; padding: 0 20px; border: none; border-radius: 6px; background: #1B1D22; font: inherit; font-size: 13px; font-weight: 500; color: #FFFFFF">질문하기</button></span>
+</div>
+</div>
+</section>
+
+<section style="position: relative; border: 2px solid #C62828; border-radius: 10px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 18px; font-weight: 700">월간 보고서 </h3>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 13px; color: #3F4450">
+<span class="rel" style="gap: 0">대상 월<span class="ob d r" aria-hidden="true" style="color: {{accent}}; border-color: {{accent}}; right: -30px">6</span></span>
+<span style="position: relative; display: flex; align-items: center; gap: 8px; width: 200px; height: 40px; border: 1px solid #8A909C; border-radius: 6px; padding: 0 12px; color: #1B1D22; margin-left: 28px"><span class="ob" aria-hidden="true">16</span><span style="flex: 1">2026년 8월</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B616E" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span>
+<span style="font-size: 12px; color: #5B616E">선택 가능 2023-11 ~ 2026-08</span>
+</div>
+<span style="width: 22px; height: 22px; border-radius: 4px; background: #1B1D22; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">D</span>
+</div>
+<span class="rel"><button type="button" style="height: 40px; padding: 0 20px; border: none; border-radius: 6px; background: #1B1D22; font: inherit; font-size: 14px; font-weight: 500; color: #FFFFFF">월간 보고서 만들기</button><span class="ob" aria-hidden="true">15</span></span>
+</section>
+
+</div>
+
+<div style="height: 52px; background: #E9EBEF; border-top: 1px solid #C3C8D0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500"><span style="width: 22px; height: 22px; border-radius: 4px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>공용 하단바 (COM_02)</div>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">DATA</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 14px">
+<sc-for list="{{data}}" as="d" hint-placeholder-count="5">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid {{accent}}; color: {{accent}}; box-sizing: border-box; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{d.n}}</span>{{d.t}}</span>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #3F4450">선택한 설비·기간은 질문과 함께 LLM에 조건으로 전달됩니다. 자주 확인하는 내용 목록은 FE에 고정 (NOTE B).</p>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #D0D4DB; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #5B616E; letter-spacing: 0.5px">V0 삭제 (PoC 채점 범위 밖)</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #3F4450">n_search(기본 검색) 화면과 기본 검색 전환 · EFOS 출처 칩 · 전일/최근 1주/1달/분기 빠른 기간 버튼 · 최근 조회 내용 카드. n_search는 이 d_search로 대체됨. 스크랩 viewer의 “보고서 제작” 버튼은 삭제하고 “월간 보고서 만들기”로 옮김<!--</p-->
+</p></section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3D35E0","options":["#3D35E0","#1B1D22","#0F7B6C"]},"$preview":{"width":1440,"height":2270}}'>
+class Component extends DCLogic {
+renderVals() {
+var plants = [
+['1','BR-PV01','보령화력태양광#1'],['2','BR-PV03','보령 #3태양광'],['3','BR-PV04','보령화력태양광#4'],['4','BR-PV05','보령화력수상태양광'],
+['5','BR-PV06','보령에너지월드태양광'],['6','BR-PV07','보령순수드림센터태양광'],['7','SB-PV01','신보령화력태양광'],['8','SB-PV02','신보령화력 태양광 #2 발전소']
+];
+var empty = { q: '질문', a: '답변' };
+return {
+accent: this.props.accent ?? '#3D35E0',
+plants: plants.map(function (p) { return { n: p[0], id: p[1], name: p[2] }; }),
+interactions: [
+{ n: '1–8', t: '체크박스 · 해당 설비(BR-PV01 ~ SB-PV02, 설비마스터의 발전설비명 그대로) 데이터를 조회에 사용' },
+{ n: '9', t: '전체 선택 · 해제 버튼 하나 (NOTE E) · ①~⑧ 체크박스를 한 번에 모두 켜거나 모두 끔' },
+{ n: '10', t: '드롭박스 · 기본 직접 입력 (자유 질문) · 질문 5개 중 고르면 ④ 입력란에 삽입 (NOTE A~C)' },
+{ n: '11', t: '데이트 피커 · 데이터 시작일 지정 (2023-11-01 ~ 2026-08-31 안에서만)' },
+{ n: '12', t: '데이트 피커 · 데이터 종료일 지정' },
+{ n: '13', t: '화면 상하 스크롤' },
+{ n: '14', t: '← 돌아가기 → 이전 화면으로 (MAIN에서 왔으면 MAIN)' },
+{ n: '15', t: '월간 보고서 만들기 → ⑯에서 고른 달의 월간 보고서를 만들어 보관함에 자동 저장하고 [QUESTIONS report] 화면으로 이동 (NOTE D)' },
+{ n: '16', t: '월 선택 캘린더 피커 · 연·월 단위로 고름 (2023-11 ~ 2026-08 안에서만, 처음 값은 저번달)' }
+],
+data: [
+{ n: '1', t: '자주 확인하는 내용 (기본 직접 입력 + 질문 5개)' },
+{ n: '2', t: '기간 시작일' },
+{ n: '3', t: '기간 종료일' },
+{ n: '4', t: '질문 입력 내용' },
+{ n: '5', t: '설비 목록 (설비ID · 발전설비명, 00_설비마스터 8기)' },
+{ n: '6', t: '보고서 대상 월 (⑯에서 고른 값 · 처음 값은 자료 기준 직전 완료 월)' }
+],
+cards: [
+{ q: '2024년 7월 신보령화력 태양광 #2 발전소의 총발전량과 평균 이용률은?', a: '31일 합계 120,323.828 kWh, 평균 이용률 약 14.25% (caveat: CAPACITY_FACTOR_SIMPLE). 31일 치 데이터가 빠짐없이 있고, 발전량 0인 날도 없었습니다.' },
+empty, empty, empty
+]
+};
+}
+}
+</script>
+</body>
+</html>

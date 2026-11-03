@@ -131,6 +131,23 @@ def test_list_passes_filters_and_marks_can_delete():
     flt = docs.last_filter
     assert (flt.scope, flt.categories, flt.formats, flt.q, flt.page, flt.team) == ("team", ("question",), ("scrap",), "질문", 2, "합성팀")  # fmt: skip
     assert body["items"][0]["can_delete"] is False and body["total_all"] == 1  # OTHER 에게는 남의 문서
+    item = body["items"][0]  # 목록에도 자료 기준, 질문 스크랩의 설비·기간은 상세에서
+    assert item["data_basis"]["mode"] == "normal" and item["answer_scope"] is None
+
+
+def test_list_report_filters():
+    docs = FakeDocs()
+    params = [("category", "report"), ("report_kind", "weekly"), ("report_kind", "monthly")]
+    assert client(docs).get("/api/documents", params=params).status_code == 200
+    assert (docs.last_filter.categories, docs.last_filter.report_kinds) == (("report",), ("weekly", "monthly"))
+    assert client(docs).get("/api/documents", params=[("report_kind", "daily")]).status_code == 422
+
+
+def test_list_scope_all_is_accepted_and_unknown_scope_is_422():
+    docs = FakeDocs()
+    assert client(docs).get("/api/documents", params={"scope": "all"}).status_code == 200
+    assert docs.last_filter.scope == "all"
+    assert client(docs).get("/api/documents", params={"scope": "everyone"}).status_code == 422
 
 
 def test_detail_and_bad_id():
@@ -141,6 +158,22 @@ def test_detail_and_bad_id():
     assert out["body"] == ANSWER and out["footer"]["query_ids"] == ["ok"] and out["data_basis"]["mode"] == "normal"
     assert set(out["answer_scope"]) == {"facility_ids", "period"}
     assert c.get("/api/documents/1").status_code == 404 and c.get("/api/documents/doc_9").status_code == 404
+
+
+def test_detail_answer_scope_reads_saved_scope():
+    """설비 2기 이상(figures 에 ALL): 조건으로 물었으면 그 설비, 질문 글에만 썼으면 모름(null)."""
+    several = {"status": "answered", "figures": [{"facility_id": "ALL", "period_start": "2025-07-01",
+                                                  "period_end": "2025-07-31"}]}  # fmt: skip
+    scope = {"facility_ids": ["XA-PV01", "XC-PV03"], "period": {"start": "2025-07-01", "end": "2025-07-31"}}
+    rows = FakeHistory({"scoped": qrow("scoped", answer=several, scope=scope), "free": qrow("free", answer=several)})
+    docs = FakeDocs()
+    c = client(docs, history=rows)
+    c.post("/api/documents/scraps", json={"source": {"type": "queries", "query_ids": ["scoped", "free"]}})
+    assert c.get("/api/documents/doc_1").json()["answer_scope"]["facility_ids"] == ["XA-PV01", "XC-PV03"]
+    assert c.get("/api/documents/doc_2").json()["answer_scope"] == {
+        "facility_ids": None,
+        "period": {"start": "2025-07-01", "end": "2025-07-31"},
+    }
 
 
 def test_delete_rules_other_auto_and_already_deleted():

@@ -1,0 +1,49 @@
+/* WATT 화면 색 토큰. 11/02 확정 홈(MAIN v4, v4-tokens.css) 값에 맞췄다. 에임위드 키트(tokens.css)는 고치지 않는다.
+   보고서 PDF 인쇄 토큰(be 전달 자료 design/report_tokens.css)은 따로 확인한다(앱 화면과 값이 다를 수 있음).
+   대비는 흰 바탕 기준. 글자색은 4.5:1 이상만 쓴다. 홈이 밝은 화면만 있어 다른 화면도 밝은 화면만 쓴다. */
+:root {
+  --w-page: #ffffff;          /* 홈 바탕과 같다(11/03 흰색, 이전 #f4f7fb). 그라데이션 없음 */
+  --w-page-top: #ffffff;
+  --w-surface: #ffffff;
+  --w-surface-sunken: #f5f7f9;
+  --w-line: #e2e5e9;
+  --w-line-soft: #f0f2f4;
+  --w-line-strong: #cdd2d8;
+
+  --w-text: #0f1216;          /* 18.8:1 */
+  --w-text-muted: #4a525d;    /* 7.9:1 */
+  --w-text-subtle: #5f6977;   /* 5.6:1 — 이보다 연한 글자 금지 */
+
+  --w-primary: #1668dc;       /* 5.2:1 */
+  --w-primary-hover: #0f55b8;
+  --w-primary-ink: #0f55b8;   /* 파란 글자 */
+  --w-primary-soft: #eaf2fd;
+  --w-primary-soft-2: #f2f7fe; /* 선택 칸 바탕 */
+  --w-on-primary: #ffffff;
+  --w-chart: #1668dc;
+  --w-chart-fill: #1668dc1a;
+  --w-chart-grid: #eef0f3;
+  --w-chart-compare: #b7c0cd;   /* 비교 기간 막대 */
+  --w-chart-soft: #a9c8f2;      /* 13개월 막대(당월 외)·전월 막대 */
+
+  --w-ok: #1f8a55;            /* 상태 점(면 전용) */
+  --w-replay: #1668dc;
+  --w-danger: #b42318;        /* 6.6:1 */
+  --w-warn-bg: #fff6e5;
+  --w-warn-text: #8a5300;     /* 6.3:1 */
+
+  /* 상태 칩(색 + 아이콘 + 단어). 거절(refused)은 정상 동작이라 회색, 빨강은 오류에만 */
+  --w-st-ok-bg: #e8f5ee; --w-st-ok: #1f7a4d;
+  --w-st-partial-bg: #fff6e5; --w-st-partial: #8a5300;
+  --w-st-retry-bg: #eaf2fd; --w-st-retry: #0f55b8;
+  --w-st-neutral-bg: #f0f2f4; --w-st-neutral: #4a525d;
+  --w-st-blocked-bg: #fdeee6; --w-st-blocked: #9a3412;
+  --w-st-failed-bg: #fdf1ef; --w-st-failed: #b42318;
+  --w-series-2: #9aa1ab;
+  --w-series-3: #b86e00;
+  --w-shadow: none;           /* 카드에는 그림자를 쓰지 않는다(팝업만) */
+  --w-shadow-pop: 0 12px 32px rgba(15, 18, 22, .16);
+  --w-radius: 8px;            /* 카드·팝업 */
+  --w-radius-sm: 4px;         /* 버튼·입력·작은 칸 */
+  --w-focus: 0 0 0 3px rgba(22, 104, 220, .28);
+}

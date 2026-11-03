@@ -12,12 +12,13 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
-from . import basis
+from . import basis, ref_context
 from . import doc_builders as build
 from .api_common import (
     AnswerScope,
     ErrorBody,
     get_catalog,
+    get_clock,
     get_current_user,
     get_documents,
     get_store,
@@ -26,7 +27,7 @@ from .api_common import (
 )
 from .catalog import AlertNotFound, DataCatalog, LoadNotAvailable
 from .documents import DeleteForbidden, DocumentFilter, DocumentStore, NewDocument
-from .history import HistoryStore
+from .history import HistoryStore, scopes_of
 from .users import User
 
 log = logging.getLogger("watt_be")
@@ -42,7 +43,7 @@ class Author(BaseModel):
 
 class DocumentItem(BaseModel):
     id: str = Field(description="doc_<숫자>")
-    category: str = Field(description="question | efos | alarm | smp")
+    category: str = Field(description="question | efos | alarm | smp | report")
     format: str = Field(description="scrap | report")
     report_kind: str | None
     title: str
@@ -50,6 +51,10 @@ class DocumentItem(BaseModel):
     is_auto: bool = Field(description="자동 보고서(WATT AGENT). 모두에게 보이고 지울 수 없음")
     can_delete: bool = Field(description="본인 문서이고 자동 보고서가 아님")
     created_at: str
+    data_basis: dict[str, Any] | None = Field(description="만든 때의 자료 기준(상세와 같음). 기록이 없으면 null")
+    answer_scope: AnswerScope | None = Field(
+        description="문서가 다룬 설비·기간(상세와 같은 값). 보고서·SMP·EFOS만 채우고, 질문·알림 스크랩은 목록에서 null(상세에서 읽음)"
+    )
 
 
 class DocumentList(BaseModel):
@@ -68,7 +73,7 @@ class DocumentDetail(DocumentItem):
     footer: dict[str, Any] | None = Field(description="보고서 번호·검증 서명·모델·프롬프트 버전·query_ids")
     body: dict[str, Any] | None
     answer_scope: AnswerScope = Field(
-        description="문서가 다룬 설비·기간. 질문 스크랩은 답의 figures, 알림은 알림 설비·기간"
+        description="문서가 다룬 설비·기간. 질문 스크랩은 원래 질의의 조건(없으면 답의 figures), 알림은 알림 설비·기간"
     )
 
 
@@ -114,16 +119,6 @@ def _number(value: str) -> int:
     return number
 
 
-def _data_basis(catalog: DataCatalog | None) -> dict[str, Any]:
-    latest = None
-    if catalog is not None:
-        try:
-            latest = catalog.latest_dates(basis.PUBLIC_UNTIL)
-        except Exception:  # 자료 기준의 지표별 날짜만 비게 된다. 문서 저장은 막지 않는다
-            log.exception("자료 기준 조회 실패")
-    return basis.normal_basis(latest)
-
-
 def _query_scraps(history: HistoryStore, query_ids: list[str], user: User, data_basis) -> tuple[list[NewDocument], int]:  # noqa: ANN001
     rows = [history.find_query(q) for q in dict.fromkeys(query_ids)]
     if any(r is None for r in rows):
@@ -146,21 +141,22 @@ def _alarm_scrap(catalog: DataCatalog | None, alarm_id: str, user: User, data_ba
 
 
 @router.get("", response_model=DocumentList, responses={401: {"model": ErrorBody}, 503: {"model": ErrorBody}},
-            summary="보관함 목록([내 문서]·[팀 문서], 자동 보고서는 늘 포함)")  # fmt: skip
+            summary="보관함 목록([내 문서]·[팀 문서]·전체(all), 자동 보고서는 늘 포함)")  # fmt: skip
 def list_documents(
     store: Annotated[DocumentStore | None, Depends(get_documents)],
     user: Annotated[User, Depends(get_current_user)],
-    scope: Literal["mine", "team"] = "mine",
-    category: Annotated[list[Literal["question", "efos", "alarm", "smp"]] | None, Query()] = None,
+    scope: Literal["mine", "team", "all"] = "mine",
+    category: Annotated[list[Literal["question", "efos", "alarm", "smp", "report"]] | None, Query()] = None,
     format: Annotated[list[Literal["scrap", "report"]] | None, Query()] = None,  # noqa: A002 — 명세의 쿼리 이름
+    report_kind: Annotated[list[Literal["weekly", "monthly"]] | None, Query()] = None,
     start: date | None = None,
     end: date | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 10,
 ) -> dict[str, Any]:
-    flt = DocumentFilter(user.id, user.team, scope, tuple(category or ()), tuple(format or ()), start, end,
-                         q.strip() if q and q.strip() else None, page, size)  # fmt: skip
+    flt = DocumentFilter(user.id, user.team, scope, tuple(category or ()), tuple(format or ()),
+                         tuple(report_kind or ()), start, end, q.strip() if q and q.strip() else None, page, size)  # fmt: skip
     result = _docs(store).list(flt)
     return {"items": [build.list_item(d, user) for d in result.items], "page": page, "size": size,
             "total": result.total, "total_all": result.total_all}  # fmt: skip
@@ -171,13 +167,16 @@ def list_documents(
 def get_document(
     document_id: str,
     store: Annotated[DocumentStore | None, Depends(get_documents)],
+    history: Annotated[HistoryStore | None, Depends(get_store)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     docs = _docs(store)
     doc = docs.get(_number(document_id))
     if doc is None:
         raise http_error(404, "not_found", "문서 없음")
-    return build.detail(doc, user, docs.titles(build.ref_doc_numbers(doc.ref_docs)))
+    ids = ref_context.query_ids(doc)
+    scopes = scopes_of(history, ids) if history is not None and ids else []
+    return build.detail(doc, user, docs.titles(build.ref_doc_numbers(doc.ref_docs)), scopes)
 
 
 @router.post("/scraps", status_code=201, response_model=ScrapResult,
@@ -188,11 +187,12 @@ def create_scraps(
     store: Annotated[DocumentStore | None, Depends(get_documents)],
     history: Annotated[HistoryStore | None, Depends(get_store)],
     catalog: Annotated[DataCatalog | None, Depends(get_catalog)],
+    clock: Annotated[basis.Clock, Depends(get_clock)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict[str, Any]:
     docs, source = _docs(store), body.source
     _registered(user)
-    data_basis = _data_basis(catalog)
+    data_basis = basis.current_basis(catalog, clock)
     if source.type == "queries":
         if not source.query_ids:
             raise http_error(422, "bad_request", "query_ids 가 필요합니다")

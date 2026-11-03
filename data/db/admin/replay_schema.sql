@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS replay.integrated_daily (
 CREATE TABLE IF NOT EXISTS replay.alerts (
   generation integer NOT NULL REFERENCES replay.generations,
   alert_id text NOT NULL,
-  type text NOT NULL CHECK (type IN ('MISSING_ROW', 'ZERO_GEN', 'CAPACITY_CHANGE', 'UNIT_CORRECTED')),
+  type text NOT NULL CONSTRAINT alerts_type_check CHECK (type IN ('MISSING_ROW', 'ZERO_GEN', 'CAPACITY_CHANGE', 'UNIT_CORRECTED', 'LOW_EFFICIENCY')),
   type_label text NOT NULL,
   level text NOT NULL CHECK (level IN ('정보', '확인 요청')),
   facility_id text NOT NULL,
@@ -179,6 +179,9 @@ CREATE TABLE IF NOT EXISTS replay.alerts (
   FOREIGN KEY (generation, period_start) REFERENCES replay.published_days,
   FOREIGN KEY (generation, period_end) REFERENCES replay.published_days
 );
+-- 유형 목록이 바뀌어도 이미 설치한 DB에 반영한다(IF NOT EXISTS 는 있는 표의 제약을 바꾸지 않는다). 이름 고정, 반복 실행 안전
+ALTER TABLE replay.alerts DROP CONSTRAINT IF EXISTS alerts_type_check;
+ALTER TABLE replay.alerts ADD CONSTRAINT alerts_type_check CHECK (type IN ('MISSING_ROW', 'ZERO_GEN', 'CAPACITY_CHANGE', 'UNIT_CORRECTED', 'LOW_EFFICIENCY'));
 -- 알림에 들어간 날짜와 그날 근거(기간 안 모든 날이라는 보장 없음)
 CREATE TABLE IF NOT EXISTS replay.alert_days (
   generation integer NOT NULL,

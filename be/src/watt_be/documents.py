@@ -13,12 +13,12 @@ from typing import Any, Literal, Protocol
 from .db import connect
 from .settings import DBSettings
 
-Scope = Literal["mine", "team"]
+Scope = Literal["mine", "team", "all"]
 
 
 @dataclass(frozen=True)
 class NewDocument:
-    category: str  # question | efos | alarm | smp
+    category: str  # question | efos | alarm | smp | report
     format: str  # scrap | report
     title: str
     author_user_id: int | None  # None = 자동 보고서
@@ -59,6 +59,7 @@ class DocumentFilter:
     scope: Scope = "mine"
     categories: tuple[str, ...] = ()
     formats: tuple[str, ...] = ()
+    report_kinds: tuple[str, ...] = ()  # weekly | monthly (보고서만 걸린다)
     start: date | None = None  # 생성일(KST) 범위
     end: date | None = None
     q: str | None = None  # 제목 검색
@@ -70,7 +71,7 @@ class DocumentFilter:
 class DocumentPage:
     items: list[StoredDocument]
     total: int  # 조건에 맞는 수
-    total_all: int  # 같은 범위(내 문서·팀 문서 + 자동 보고서)에서 조건 없이 센 수
+    total_all: int  # 같은 범위(내 문서·팀 문서·전체 + 자동 보고서)에서 조건 없이 센 수
 
 
 class DeleteForbidden(Exception):
@@ -103,9 +104,10 @@ class DocumentStore(Protocol):
 _LIST_COLUMNS = (
     "id, category, format, report_kind, title, author_user_id, author_name, author_team, is_auto, created_at"
 )
-# 볼 수 있는 범위: 자동 보고서는 모두에게, 나머지는 [내 문서]·[팀 문서](작성 당시 소속이 내 소속과 같음)
+# 볼 수 있는 범위: 자동 보고서는 모두에게, 나머지는 [내 문서]·[팀 문서](작성 당시 소속이 내 소속과 같음)·전체(all, V0 공용 보관함)
 _VISIBLE = (
-    "deleted_at IS NULL AND (is_auto OR author_user_id = %(me)s OR (%(scope)s = 'team' AND author_team = %(team)s))"
+    "deleted_at IS NULL AND (%(scope)s = 'all' OR is_auto OR author_user_id = %(me)s"
+    " OR (%(scope)s = 'team' AND author_team = %(team)s))"
 )
 
 
@@ -117,6 +119,9 @@ def _filters(flt: DocumentFilter) -> tuple[str, dict[str, Any]]:
     if flt.formats:
         parts.append("format = ANY(%(formats)s)")
         params["formats"] = list(flt.formats)
+    if flt.report_kinds:
+        parts.append("report_kind = ANY(%(report_kinds)s)")
+        params["report_kinds"] = list(flt.report_kinds)
     if flt.start:
         parts.append("(created_at AT TIME ZONE 'Asia/Seoul')::date >= %(start)s")
         params["start"] = flt.start
@@ -130,10 +135,33 @@ def _filters(flt: DocumentFilter) -> tuple[str, dict[str, Any]]:
     return "".join(f" AND {p}" for p in parts), params
 
 
-def _json(value: Any):  # noqa: ANN202 — psycopg Jsonb(지연 import)
+def jsonb(value: Any):  # noqa: ANN202 — psycopg Jsonb(지연 import). report_store 도 쓴다
     from psycopg.types.json import Jsonb
 
     return Jsonb(value) if value is not None else None
+
+
+# 자동 보고서 고유 키 유일 인덱스(documents_auto_report_key_uq, app_schema.sql)와 같은 식·조건
+_AUTO_REPORT_CONFLICT = "ON CONFLICT ((source ->> 'report_key')) WHERE is_auto AND format = 'report' DO NOTHING"
+
+
+def insert_document(conn, doc: NewDocument, *, skip_duplicate_auto: bool = False) -> int | None:  # noqa: ANN001
+    """문서 1건 INSERT. 커밋은 호출 쪽이 정한다(보고서는 실행 기록과 한 트랜잭션, report_store.py).
+    skip_duplicate_auto: 같은 고유 키의 자동 보고서가 이미 있으면 넣지 않고 None(동시 실행에도 안전)."""
+    conflict = _AUTO_REPORT_CONFLICT if skip_duplicate_auto else ""
+    row = conn.execute(
+        f"""
+        INSERT INTO app.documents (category, format, report_kind, title, author_user_id, author_name,
+          author_team, is_auto, data_basis, source, ref_docs, body, footer)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) {conflict} RETURNING id
+        """,  # noqa: S608 — conflict 는 위 상수 하나뿐
+        (
+            doc.category, doc.format, doc.report_kind, doc.title, doc.author_user_id, doc.author_name,
+            doc.author_team, doc.is_auto, jsonb(doc.data_basis), jsonb(doc.source), jsonb(doc.ref_docs),
+            jsonb(doc.body), jsonb(doc.footer),
+        ),
+    ).fetchone()  # fmt: skip
+    return int(row[0]) if row else None
 
 
 class PgDocumentStore:
@@ -144,19 +172,7 @@ class PgDocumentStore:
 
     def add(self, doc: NewDocument) -> int:
         with connect(self._db) as conn:
-            row = conn.execute(
-                """
-                INSERT INTO app.documents (category, format, report_kind, title, author_user_id, author_name,
-                  author_team, is_auto, data_basis, source, ref_docs, body, footer)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
-                """,
-                (
-                    doc.category, doc.format, doc.report_kind, doc.title, doc.author_user_id, doc.author_name,
-                    doc.author_team, doc.is_auto, _json(doc.data_basis), _json(doc.source), _json(doc.ref_docs),
-                    _json(doc.body), _json(doc.footer),
-                ),
-            ).fetchone()  # fmt: skip
-        return int(row[0])
+            return int(insert_document(conn, doc))
 
     def list(self, flt: DocumentFilter) -> DocumentPage:
         where, params = _filters(flt)
@@ -165,7 +181,7 @@ class PgDocumentStore:
         base = f"FROM app.documents WHERE {_VISIBLE}"
         with connect(self._db) as conn:
             rows = conn.execute(
-                f"SELECT {_LIST_COLUMNS} {base}{where} ORDER BY created_at DESC, id DESC"  # noqa: S608
+                f"SELECT {_LIST_COLUMNS}, data_basis, source {base}{where} ORDER BY created_at DESC, id DESC"  # noqa: S608
                 " LIMIT %(limit)s OFFSET %(offset)s",
                 params,
             ).fetchall()

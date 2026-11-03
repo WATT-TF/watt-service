@@ -3,22 +3,20 @@
 name = "gemma4-e4b"
 hf_id = "google/gemma-4-E4B-it"
 fp8_reference = ""
+# 2026-11-02 공식 chat_template.jinja로 확인되어 뺀 항목: 호출 뒤 종료 토큰(<|tool_response>, eos 50),
+# 한 응답 호출 여러 개, 템플릿의 tool_calls 렌더링. 학습은 requirements-gemma4.txt(transformers 5.x)를 쓴다.
 unverified = [
-  "render.end_of_turn: 턴 끝 토큰",
-  "render.parallel_calls: 응답 하나에 호출 여러 개(파서 문서 예시는 1개뿐) — 확인 전까지 false",
-  "render.template_renders_tool_calls: 템플릿이 assistant tool_calls를 렌더링하는지 — 확인 전까지 프롬프트만 대조",
   "serve.reasoning_parser: vLLM에서 gemma4 reasoning 파서 이름",
-  "transformers 최소 버전(Gemma 4 아키텍처)",
   "fp8_reference: RNGD fxb build 레지스트리 등록 여부",
 ]
 
 [render]
 mode = "chat_template"
 call_format = "gemma4"                # <|tool_call>call:이름{키:<|"|>값<|"|>}<tool_call|>
-end_of_turn = "<turn|>"
-template_suffix = "\n"
-parallel_calls = false
-template_renders_tool_calls = false
+end_of_turn = "<|tool_response>"
+template_suffix = ""
+parallel_calls = true
+template_renders_tool_calls = true
 thinking_kwarg = "enable_thinking"    # vLLM gemma4 파서: chat_template_kwargs enable_thinking(기본 False)
 
 [render.template_kwargs]

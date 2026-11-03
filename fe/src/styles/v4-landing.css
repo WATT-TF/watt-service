@@ -1,0 +1,28 @@
+/* 랜딩(11/03 「랜딩 · 이미지 전면」 시안). 상단바는 v4-shell.css 의 v4-top 을 쓰고, 나머지는 여기. 색은 --v4- 변수만.
+   굵기는 #148 규칙대로 시안보다 한 단계 낮췄다(800→700, 700→600, 600→500). */
+
+.ld-page { min-height: 100vh; display: flex; flex-direction: column; background: var(--v4-landing-bg); font-family: var(--v4-font-sans); line-height: normal; letter-spacing: normal; }
+.ld-page .v4-top { height: 64px; flex-wrap: nowrap; padding: 0 32px; }
+
+.ld-hero { position: relative; flex: 1 1 auto; min-height: 560px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.ld-hero__photo, .ld-hero__sky { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; display: block; }
+.ld-hero__shade { position: absolute; inset: 0; background:
+  linear-gradient(90deg, var(--v4-landing-shade) 0%, var(--v4-landing-shade-mid) 42%, var(--v4-landing-shade-end) 78%),
+  linear-gradient(0deg, var(--v4-landing-shade-foot) 0%, transparent 45%); }
+
+.ld-motion { position: absolute; top: 16px; right: 16px; z-index: 2; min-height: 44px; border: 1px solid var(--v4-landing-chip-edge); background: var(--v4-landing-chip); color: var(--v4-landing-ink); padding: 8px 16px; border-radius: 24px; font: 500 13px var(--v4-font-sans); cursor: pointer; }
+.ld-motion:hover { background: var(--v4-landing-chip-hover); }
+
+.ld-copy { position: relative; z-index: 1; width: 100%; max-width: 1440px; margin: 0 auto; box-sizing: border-box; padding: 0 6% 9vh; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.ld-copy__eyebrow { color: var(--v4-landing-accent); font: 600 12px var(--v4-font-mono); letter-spacing: .15em; }
+.ld-copy h1 { margin: 0; color: var(--v4-landing-ink); font-size: clamp(38px, 5.2vw, 84px); line-height: 1.07; letter-spacing: -0.05em; font-weight: 700; }
+.ld-copy p { margin: 0; max-width: 34em; color: var(--v4-landing-ink-2); font-size: clamp(15px, 1.3vw, 19px); line-height: 1.7; word-break: keep-all; }
+.ld-cta { margin-top: 8px; display: inline-flex; align-items: center; gap: 12px; min-height: 48px; box-sizing: border-box; border-radius: 32px; background: var(--v4-primary); color: var(--v4-landing-ink); text-decoration: none; font-weight: 600; font-size: 16px; padding: 14px 30px; }
+.ld-cta:hover { background: var(--v4-primary-hover); color: var(--v4-landing-ink); }
+.ld-page :focus-visible { outline: 2px solid var(--v4-landing-accent); outline-offset: 2px; box-shadow: none; }
+
+@media (max-width: 700px) {
+  .ld-copy { padding: 28px 20px 32px; }
+  .ld-page .v4-top { padding: 0 16px; }
+  .ld-page .v4-top__service, .ld-page .v4-top__brand .v4-vdiv { display: none; }
+}

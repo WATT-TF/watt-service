@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import uuid
 from datetime import UTC, datetime
@@ -17,7 +18,7 @@ from watt_contracts import load_schema, schema_path
 from watt_data.paths import provided_files, public_questions_path
 
 from ..core.config import ROLES, llm_settings
-from ..core.planner import QueryPlanner
+from ..core.planning.rules import QueryPlanner
 from .leakage import audit_generation_sources
 from .run_item import ERROR_KEYS, ROOT, TERMINAL_STATUSES, TIME_LIMIT_S, error_item, run_child
 
@@ -149,6 +150,15 @@ def _recorded_models(items: list[dict[str, Any]]) -> dict[str, Any]:
     return {"by_model": dict(sorted(by_model.items())), "unrecorded": unrecorded, "no_answer": no_answer}
 
 
+def _collect_logs(temp: Path, records: list[dict[str, Any]]) -> bytes:
+    """문항별 임시 출력의 `logs/run.jsonl`을 입력 순서로 잇는다. 시간 초과로 죽은 문항은 줄이 없다."""
+    return b"".join(
+        path.read_bytes()
+        for record in records
+        for path in sorted(temp.glob(f"**/outputs/{record['query_id']}/logs/run.jsonl"))
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", help="공개 질문 JSONL (기본: 제공 데이터 폴더의 05_questions*.jsonl)")
@@ -184,6 +194,7 @@ def main() -> int:
                 items.append(_run_one(record, Path(temp), schema))
             except Exception as exc:
                 items.append(error_item(record, {}, "other_error", str(exc)))
+        run_log = _collect_logs(Path(temp), records)
     after = _versions(input_path)
     counts = {key: 0 for key in ("answered", "partial", "refused", *ERROR_KEYS)}
     for item in items:
@@ -229,6 +240,12 @@ def main() -> int:
             handle.flush()
             os.fsync(handle.fileno())
         _publish_no_replace(Path(temp_name), report_path)
+        try:
+            report_path.with_suffix(".run.jsonl").write_bytes(
+                run_log
+            )  # 제출 로그와 같은 형식(리포트 해시에 넣지 않는다)
+        except OSError as exc:
+            print(f"cannot write run log: {exc}", file=sys.stderr)
     except FileExistsError:
         return 4
     finally:

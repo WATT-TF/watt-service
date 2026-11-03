@@ -16,7 +16,7 @@ x-llm-env: &llm-env
   LLM_MODEL: ${LLM_MODEL:-}
   LLM_API_KEY: ${LLM_API_KEY:-ollama}
   LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
-  # 역할별 모델(비우면 LLM_MODEL). 평가자는 위 4개만 넘길 수 있다 — DEC-20261027-02
+  # 역할별 모델(분리 허용 — DEC-20261027-02). 채점용은 서술 모델을 비워 템플릿 요약 — DEC-20261103-02
   LLM_TOOL_MODEL: ${LLM_TOOL_MODEL:-}
   LLM_COMPOSER_MODEL: ${LLM_COMPOSER_MODEL:-}
   LLM_VERIFIER_MODEL: ${LLM_VERIFIER_MODEL:-}
@@ -57,7 +57,7 @@ services:
   api:
     profiles: ["app"]
     build: { context: ., dockerfile: be/Dockerfile }
-    image: watt-api:local
+    image: watt-api:${APP_IMAGE_TAG:-local}           # 같은 PC의 다른 프로젝트(.env.local 등)는 다른 태그로 이미지를 나눈다
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -68,12 +68,16 @@ services:
       LLM_MODEL: ${EXT_LLM_MODEL:-qwen3.5:9b}
       LLM_API_KEY: ${EXT_LLM_API_KEY:-ollama}
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+      # 확장용 답 요약 서술 모델(비우면 템플릿) — DEC-20261103-02, docs/guides/확장용_모델_올리기.md
+      LLM_COMPOSER_MODEL: ${EXT_LLM_COMPOSER_MODEL:-}
       # 질의 계획기: rule(규칙 기반, 기본) | llm(확장 LLM 이 도구 계획 → 접속 실패면 rule). be/src/watt_be/ports.py ExtAgent
       WATT_AGENT_PLANNER: ${WATT_AGENT_PLANNER:-rule}
       EXT_LLM_EXTRA_BODY: ${EXT_LLM_EXTRA_BODY:-}
       EXT_LLM_TIMEOUT_S: ${EXT_LLM_TIMEOUT_S:-}
       EXT_PLAN_PROMPT_VERSION: ${EXT_PLAN_PROMPT_VERSION:-}
       WATT_DATA_DIR: /app/data/provided
+      # 지금 시계: on 이면 리플레이(replay.v_clock), off 면 비상 경로(일반 모드, 기준일 고정). be/src/watt_be/basis.py
+      WATT_REPLAY_MODE: ${WATT_REPLAY_MODE:-off}
       WATT_CORS_ORIGINS: ${WATT_CORS_ORIGINS:-http://localhost:5173}
       # 누가 물었는지: 로그인(POST /api/auth/login) 뒤 서명된 세션 쿠키로 확인한다(be/src/watt_be/auth.py)
       WATT_AUTH_MODE: ${WATT_AUTH_MODE:-session}
@@ -100,7 +104,7 @@ services:
   web:
     profiles: ["app"]
     build: { context: ./fe }
-    image: watt-web:local
+    image: watt-web:${APP_IMAGE_TAG:-local}
     depends_on:
       api: { condition: service_healthy }
     ports:

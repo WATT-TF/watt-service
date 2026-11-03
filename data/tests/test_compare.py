@@ -151,7 +151,7 @@ ORDER_TABLE = [
     (
         "get_monthly_series",
         {"metric": "발전량", "start_date": "2024-07-01", "end_date": "2024-08-31"},
-        ["2024-07", "2024-08", "최고 월", "최저 월"],
+        ["2024-07", "2024-08", "최고 월", "최저 월", "기간 합계"],
         None,
     ),
     ("get_daily_ranking", {**JUL, "metric": "발전량", "order": "top", "n": 2}, [], None),

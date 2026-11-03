@@ -213,6 +213,9 @@ def detail_from_store(st, alert_id):
         "observed_fact": a["관측사실"],
         "comparison_text": a["비교근거"],
         "next_action": a["다음행동"],
+        "detail": dict(
+            a.get("detail") or {}
+        ),  # 유형별 추가 값(지금은 LOW_EFFICIENCY만). 리플레이 alerts.detail과 같은 키
         "daily_evidence": daily,
         "sources": store_sources(st.info, a["근거_출처키"]),
         "limitations": list(a["한계"]),

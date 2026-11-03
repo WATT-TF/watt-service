@@ -87,6 +87,12 @@ class HistoryStore(Protocol):
         ...
 
 
+def scopes_of(store: HistoryStore, query_ids: list[str]) -> list[dict[str, Any] | None]:
+    """질의마다 저장된 조건(scope). 기록이 없거나 조건 없이 물은 질의는 None."""
+    rows = [store.find_query(q) for q in query_ids]
+    return [row.scope if row is not None else None for row in rows]
+
+
 _COLUMNS = (
     "id, created_at, query_id, question, status, error_code, model, ext_llm_model, elapsed_ms,"
     " user_login, user_name, user_team, auth_method"
