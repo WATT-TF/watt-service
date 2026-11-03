@@ -24,6 +24,12 @@ def test_same_status_and_figures_pass():
     assert (result.passed, result.reason, result.fallback) == (True, "ok", False)
 
 
+def test_figure_name_is_ignored_but_value_is_not():
+    ref = from_answer(_answer("answered", _fig(26.3, "최솟값")), TRACE_LLM)
+    assert grade(from_answer(_answer("answered", _fig(26.3, "2024-08-31")), TRACE_LLM), [ref]).passed
+    assert grade(from_answer(_answer("answered", _fig(26.4, "최솟값")), TRACE_LLM), [ref]).reason == "figures"
+
+
 def test_missing_reference_figure_fails_on_figures():
     ref = from_answer(_answer("answered", _fig(1.0)), TRACE_LLM)
     out = from_answer(_answer("answered", _fig(1.0, facility="F2")), TRACE_LLM)

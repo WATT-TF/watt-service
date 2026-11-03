@@ -1,6 +1,6 @@
 """문항 하나 판정(순수 함수): 채점 경로 답을 정답 계획으로 만든 기준 답과 대조한다.
 
-통과 = 답이 나왔고(06 검증 통과) status가 같고 기준 답의 figures가 모두 답에 있다(figure 추가는 허용).
+통과 = 답이 나왔고(06 검증 통과) status가 같고 기준 답의 figures가 모두 답에 있다(figure 추가는 허용, 이름은 보지 않는다).
 정답 계획이 여럿이면 하나라도 맞으면 통과다. 예비 경로 사용은 통과와 따로 센다.
 """
 
@@ -29,10 +29,11 @@ class Outcome:
 
 
 def figure_key(figure: Mapping[str, Any]) -> FigureKey:
+    """이름은 빼고 값·단위·설비·기간으로 맞춘다. 같은 값을 다른 도구로 구하면 이름만 다르다(최솟값 ↔ 순위 날짜)."""
     value = figure.get("value")
     if isinstance(value, float):
         value = round(value, 6)
-    keys = ("name", "unit", "facility_id", "period_start", "period_end")
+    keys = ("unit", "facility_id", "period_start", "period_end")
     return (*(figure.get(k) for k in keys), value)
 
 
