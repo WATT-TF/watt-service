@@ -69,6 +69,16 @@
   .v4-top__right { justify-self: end; margin-left: 0; }
 }
 @media (max-width: 1240px) { .v4-top__service, .v4-top__brand .v4-vdiv { display: none; } }
+/* 넓은 화면(본문 1200px 바깥 여백에 상자가 들어가는 폭): 발전 표시 | 자료 상태를 상단바에서 빼서
+   본문 오른쪽 여백에 위아래 두 줄 상자로 둔다(스크롤해도 제자리). 좁은 화면은 지금처럼 상단바 한 줄 */
+@media (min-width: 1640px) {
+  .v4-status { position: fixed; top: 96px; left: calc(50% + 600px + 16px); width: 184px; height: auto; flex-direction: column; align-items: stretch; background: var(--v4-topbar-bg); border-radius: var(--v4-r-card); }
+  .v4-status + .v4-vdiv { display: none; }
+  .v4-status .v4-gen { height: 40px; padding: 0 14px; }
+  .v4-status .v4-status__div { width: auto; height: 1px; }
+  .v4-status .h-pop { height: 40px; }
+  .v4-status .v4-mode { width: 100%; padding: 0 14px; justify-content: space-between; }
+}
 @media (max-width: 980px) {
   .v4-top { height: auto; flex-wrap: wrap; padding: 8px 16px 0; gap: 8px 16px; }
   .v4-top__nav { order: 3; width: 100%; height: 48px; overflow-x: auto; }
