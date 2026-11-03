@@ -8,7 +8,9 @@ import { docKind } from "../components/docKind.js";
 import { formatDateTime } from "../lib/dates.js";
 import { useLoad } from "../lib/hooks.js";
 import { formatPeriod } from "../lib/labels.js";
+import { useIsMobile } from "../lib/mobile.js";
 import DocsTabs from "../components/DocsTabs.jsx";
+import FilterSheet from "../components/FilterSheet.jsx";
 import WPager from "../components/WPager.jsx";
 
 const SCOPES = [["all", "전체"], ["mine", "내 문서"], ["team", "우리 팀"]];
@@ -35,13 +37,14 @@ export default function DocsList() {
   const key = params.toString();
   const list = useLoad(() => listDocuments(query), `docs?${key}`);
   const [search, setSearch] = useState(query.q);
+  const mobile = useIsMobile(); // 휴대폰 화면: 미리보기 없이 누르면 바로 연다
   const [selected, setSelected] = useState(null);
   const preview = useLoad(() => getDocument(selected), selected);
   const apply = (patch) => setParams(toParams({ ...query, page: 1, ...patch }));
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
 
   useEffect(() => { setSelected(null); }, [key]); // 조건이 바뀌면 첫 문서를 다시 고른다
-  useEffect(() => { if (!selected && items[0]) setSelected(items[0].id); }, [items, selected]);
+  useEffect(() => { if (!mobile && !selected && items[0]) setSelected(items[0].id); }, [mobile, items, selected]);
   const dateBad = query.start && query.end && query.start > query.end;
 
   return (
@@ -53,6 +56,8 @@ export default function DocsList() {
       </header>
 
       <section className="w-card">
+        <FilterSheet count={[query.scope !== SCOPES[0][0], query.kind, query.start || query.end, query.q].filter(Boolean).length}
+          resultText={list.data ? `${list.data.total}건 보기` : "결과 보기"}>
         <div className="w-toolbar" role="group" aria-label="문서 조회 조건">
           <div className="w-toolbar__group">
             <span className="w-toolbar__label">범위</span>
@@ -76,6 +81,7 @@ export default function DocsList() {
           </form>
           {dateBad && <span className="h-error-text" role="alert">시작일이 끝날보다 늦어요.</span>}
         </div>
+        </FilterSheet>
         <div className="w-card__title">
           <h2>문서 목록 <small>총 {list.data?.total ?? "—"}건</small></h2>
         </div>
@@ -91,7 +97,7 @@ export default function DocsList() {
             const period = doc.answer_scope?.period;
             return (
               <button key={doc.id} type="button" role="row" className={`w-row w-row--link docs-w-cols${doc.id === selected ? " is-sel" : ""}`}
-                aria-selected={doc.id === selected} onClick={() => setSelected(doc.id)} onDoubleClick={() => navigate(`/docs/${encodeURIComponent(doc.id)}`)}>
+                aria-selected={doc.id === selected} onClick={() => (mobile ? navigate(`/docs/${encodeURIComponent(doc.id)}`, { state: { listSearch: key } }) : setSelected(doc.id))} onDoubleClick={() => navigate(`/docs/${encodeURIComponent(doc.id)}`)}>
                 <span role="cell" className="w-kind"><k.Icon size={16} aria-hidden="true" />{k.label}</span>
                 <span role="cell" className="w-cut"><strong>{doc.title}</strong></span>
                 <span role="cell" className="w-num">{period ? formatPeriod(period.start, period.end) : "—"}</span>
@@ -107,7 +113,7 @@ export default function DocsList() {
         </div>
       </section>
 
-      {selected && (
+      {selected && !mobile && (
         <DocPreview doc={preview} onOpen={() => navigate(`/docs/${encodeURIComponent(selected)}`, { state: { listSearch: key } })}
           onAsk={(reference) => navigate("/", { state: { reference } })} />
       )}
