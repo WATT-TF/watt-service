@@ -87,5 +87,5 @@ def test_build_and_render_join_score_with_serving_files(tmp_path):
         "| 1 | `watt-x:tag` | 기준선 | 계획=이 모델, 답변=템플릿 | RTX 4060 Laptop GPU 8GB · Ollama 0.34.0 · Q4_K_M "
         "| 끔 | 31%/69% CPU/GPU | 7000 | 2/2 | 1/1 | 1/1 | 2/2 | 12.3 | 4.0 | 0·0 | O |" in text
     )
-    assert "| 기준선 | 일치 | answered | SOME_CODE | O | O | 9.0 |" in text
-    assert "| 기준선 | - | refused | 없음 | O | O | - |" in text
+    assert "| `watt-x:tag` | 기준선 | 일치 | answered | SOME_CODE | O | O | 9.0 |" in text
+    assert "| `watt-x:tag` | 기준선 | - | refused | 없음 | O | O | - |" in text

@@ -34,4 +34,6 @@ def test_render_items_merges_equal_runs_and_splits_different_ones():
     run2 = {"tag": "t", "items": mci.item_rows(_scored("fail", [], 2000, first_pass=False))}
     text = mci.render_items([run1, run2], {"t": {"role": "모델 T"}})
     assert "### Q1 (기대 status partial)" in text
-    assert "| 모델 T | 일치 / 불일치 | partial | X / 없음 | O / X (missing_caveat:X) | O / X | 1.0 / 2.0 |" in text
+    assert (
+        "| `t` | 모델 T | 일치 / 불일치 | partial | X / 없음 | O / X (missing_caveat:X) | O / X | 1.0 / 2.0 |" in text
+    )

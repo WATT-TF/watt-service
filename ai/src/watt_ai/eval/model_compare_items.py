@@ -63,12 +63,12 @@ def render_items(rows: list[dict[str, Any]], meta: dict[str, dict[str, str]]) ->
         out += [
             f"### {query_id} (기대 status {expected})",
             "",
-            "| 모델 | 수치 일치 | status | caveat | 한계 판정 | 스키마 1차 | 응답(s) |",
-            "|---|---|---|---|---|---|---|",
+            "| 모델(Ollama 태그) | 구분 | 수치 일치 | status | caveat | 한계 판정 | 스키마 1차 | 응답(s) |",
+            "|---|---|---|---|---|---|---|---|",
         ]
         for tag, runs in by_tag.items():
             items = [next(i for i in run["items"] if i["query_id"] == query_id) for run in runs]
-            label = meta.get(tag, {}).get("role") or tag
-            out.append(f"| {label} | " + " | ".join(_cells(items)) + " |")
+            role = meta.get(tag, {}).get("role", "")
+            out.append(f"| `{tag}` | {role} | " + " | ".join(_cells(items)) + " |")
         out.append("")
     return "\n".join(out)
