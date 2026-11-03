@@ -2,19 +2,22 @@
 
 템플릿 요약의 수량(부호·숫자·배수·단위를 한 덩어리로)·날짜 조각·설비 ID를 `[[n]]` 자리표시자로 가려 LLM에 넘기고,
 LLM이 다시 쓴 문장에 원래 문자열을 되돌려 넣는다. 숫자와 그 단위는 템플릿(코드)에서만 온다(과제 규칙 1).
+공백·`~`로만 이어진 조각(`2025년 1월 BR-PV01`, `2025-01-01~2025-01-31`)은 자리표시자 하나로 묶는다.
 자리표시자는 템플릿과 같은 순서로 한 번씩만 쓴다(설비·수치 짝, 기간 시작·끝이 바뀌지 않게).
 넘기는 것은 요청 결과 문장(`SummaryParts.head`)뿐이다. 계산 기준·결론·데이터 한계는 코드가 그대로 붙인다(`composer`).
 다음이면 서술을 버리고 템플릿을 쓴다.
 
     stray_digit          자리표시자 밖에 숫자 문자(유니코드 숫자 계열 전체)가 있다
+    stray_symbol         한글·영문·공백·마침표·쉼표 밖의 문자가 템플릿에 없던 것이다(`−`·`±`·`▲`·`％`·한자 수사)
     number_word          템플릿에 없던 수사·배수어("두 배", "절반", "%")가 생겼다
     claim_word           비교·순위·증감·인과·예측 어휘("가장", "증가", "영향", "예측")가 템플릿과 다르게 생기거나 빠졌다
     unknown_placeholder  넘기지 않은 번호의 자리표시자가 있다
     dropped_placeholder  넘긴 자리표시자가 빠졌다(수치·기간을 잃는다)
     reordered            자리표시자 순서가 템플릿과 다르거나 같은 자리표시자를 두 번 썼다
     glued                자리표시자를 띄우지 않고 붙여 썼다(새 숫자처럼 읽힌다)
-    relabeled            자리표시자 사이 구간의 항목 이름이 템플릿과 다르다(빠짐·다른 구간으로 밀림·새 이름),
-                         또는 쉼표가 있던 구간에서 빠지거나 없던 구간에 생겼다(설비·항목과 값의 짝이 흐려진다)
+    relabeled            자리표시자 사이 구간의 항목 이름이 템플릿과 다르다(빠짐·다른 구간으로 밀림·새 이름·
+                         순서 바뀜·조사·어미 목록 밖 꼬리), 또는 쉼표가 있던 구간에서 빠지거나 없던 구간에 생겼다
+                         (설비·항목과 값의 짝이 흐려진다)
     too_long             되돌린 문장이 남은 길이(`room`)를 넘는다
     empty                서술이 비었다
 """
@@ -33,9 +36,11 @@ from .trace import FACILITY_SHAPE
 _UNIT = "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True))
 # 단위는 영문자로 이어지지 않을 때만 붙인다(`kW`가 `kWh`의 앞부분을 먹지 않게, 긴 단위 먼저)
 _QUANTITY = rf"(?<![\w.,-])-?\d+(?:[.,:-]\d+)*(?:만|억)?(?:\s?(?:{_UNIT})(?![A-Za-z]))?(?:[년월일위])?"
-_SPAN = re.compile(rf"(?<![A-Za-z0-9]){FACILITY_SHAPE}(?![A-Za-z0-9])|{_QUANTITY}")
+_SPAN = rf"(?:(?<![A-Za-z0-9]){FACILITY_SHAPE}(?![A-Za-z0-9])|{_QUANTITY})"
+# 공백·`~`로만 이어진 조각(날짜·설비 ID·기간)은 한 자리표시자로 가린다. LLM이 그 사이를 빼거나 풀어 쓰지 못하게
+_RUN = re.compile(rf"{_SPAN}(?:[ \t]*~?[ \t]*{_SPAN})*")
 _PLACEHOLDER = re.compile(r"\[\[(\d+)\]\]")
-# 붙여 쓴 자리표시자 쌍(`[[3]]~[[4]]`). 템플릿에 있던 쌍만 허용한다
+# 붙여 쓴 자리표시자 쌍. 템플릿에 있던 쌍만 허용한다
 _GLUED = re.compile(r"\[\[(\d+)\]\]([^\s\[\]]?)(?=\[\[(\d+)\]\])")
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 _NATIVE = "한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|스물|서른|마흔|쉰|수십|수백|수천|몇"
@@ -46,16 +51,18 @@ _NUMBER_WORD = re.compile(
     rf"(?<![가-힣])(?:{_NATIVE})\s*(?:{_COUNTER})|(?<![가-힣])(?:{_SINO})|절반|퍼센트|%|(?<![가-힣])배(?![가-힣])"
 )
 _WORD = re.compile(r"[가-힣A-Za-z]+")
+# 서술에 늘 써도 되는 문자. 나머지 기호는 템플릿에 있던 것만 쓴다(부호·배수·방향을 기호로 들이지 않게)
+_PLAIN = re.compile(r"[가-힣A-Za-z\s.,]")
 # 구간에 새로 써도 되는 연결 어미·조사(항목 이름이 아닌 말). 나머지 새 단어는 항목 이름으로 보고 버린다
-_CONNECTIVES = frozenset(
-    "이며 이고 이었고 이었으며 였고 였으며 입니다 이었습니다 였습니다 와 과 및 그리고 각각 모두 또한 "
-    "은 는 이 가 의 로 으로 에 에서".split()
-)
-_PARTICLE_TAIL = re.compile(r"[가-힣]{0,3}")
+_ENDINGS = "이며 이고 이었고 이었으며 였고 였으며 입니다 이었습니다 였습니다"
+_PARTICLES = "은 는 이 가 의 을 를 도 와 과 로 으로 에 에서"
+_CONNECTIVES = frozenset(f"{_ENDINGS} {_PARTICLES} 및 그리고 각각 모두 또한".split())
+# 항목 이름 뒤에 붙여 써도 되는 꼬리. 목록 밖(`이상`, `두배는`)은 항목 이름을 바꾼 것으로 본다
+_TAILS = frozenset(["", *_ENDINGS.split(), *_PARTICLES.split()])
 # 숫자 없이도 뜻을 바꾸는 주장 어휘(일반어). 템플릿과 어휘별 횟수가 같아야 한다
 _CLAIM_WORD = re.compile(
     "가장|최고|최저|최대|최소|높았|높은|높습|높게|낮았|낮은|낮습|낮게|증가|감소|늘었|늘어|줄었|줄어|상승|하락|"
-    "영향|때문|원인|기여|예측|전망|추세|추정|대비|보다|비해|크게|많았|적었|순위"
+    "영향|때문|원인|기여|예측|전망|추세|추정|대비|보다|비해|크게|많았|적었|순위|이상|이하|초과|미만"
 )
 
 
@@ -82,7 +89,7 @@ def mask(sentence: str) -> Masked:
         spans.append(match.group(0))
         return f"[[{len(spans)}]]"
 
-    return Masked(_SPAN.sub(replace, sentence.strip()), tuple(spans))
+    return Masked(_RUN.sub(replace, sentence.strip()), tuple(spans))
 
 
 def restore(reply: str, masked: Masked, room: int) -> Restored:
@@ -94,6 +101,8 @@ def restore(reply: str, masked: Masked, room: int) -> Restored:
     if any(unicodedata.category(c).startswith("N") for c in bare):
         return Restored(None, "stray_digit")
     template = _PLACEHOLDER.sub(" ", masked.text)
+    if any(not _PLAIN.match(c) and c not in template for c in bare):
+        return Restored(None, "stray_symbol")
     if len(_NUMBER_WORD.findall(bare)) > len(_NUMBER_WORD.findall(template)):
         return Restored(None, "number_word")
     if Counter(_CLAIM_WORD.findall(bare)) != Counter(_CLAIM_WORD.findall(template)):
@@ -116,22 +125,22 @@ def restore(reply: str, masked: Masked, room: int) -> Restored:
 
 
 def _same_labels(template: list[str], reply: list[str]) -> bool:
-    """자리표시자 사이 구간마다: 템플릿 단어는 조사만 붙어 남고, 새 단어는 연결 어미·조사뿐이며,
-    쉼표가 항목 이름 앞뒤 같은 자리에 있다(연결 어미는 자리 비교에서 뺀다)."""
+    """자리표시자 사이 구간마다: 템플릿 단어가 같은 순서로 한 번씩 조사·어미만 붙어 남고(`A 대비 B`를 뒤집지 않게),
+    새 단어는 연결 어미·조사뿐이며, 쉼표가 항목 이름 앞뒤 같은 자리에 있다(연결 어미는 자리 비교에서 뺀다)."""
     for before, after in zip(template, reply, strict=True):
         if _shape(before) != _shape(after):
             return False
-        kept, words = _WORD.findall(before), _WORD.findall(after)
-        if not all(any(_extends(w, k) for w in words) for k in kept):
-            return False
-        if not all(w in _CONNECTIVES or any(_extends(w, k) for k in kept) for w in words):
+        kept = [k for k in _WORD.findall(before) if k not in _CONNECTIVES]  # 템플릿의 어미(`입니다`)는 바꿔도 된다
+        labels = [_label_of(w, kept) for w in _WORD.findall(after) if w not in _CONNECTIVES]
+        if labels != kept:
             return False
     return True
 
 
-def _extends(word: str, label: str) -> bool:
-    """`word`가 `label`에 조사·어미(한글 3자 이내)만 붙인 말인지."""
-    return word.startswith(label) and bool(_PARTICLE_TAIL.fullmatch(word[len(label) :]))
+def _label_of(word: str, kept: list[str]) -> str | None:
+    """`word`가 조사·어미만 붙인 항목 이름(가장 긴 것). 없으면 None."""
+    labels = [k for k in kept if word.startswith(k) and word[len(k) :] in _TAILS]
+    return max(labels, key=len, default=None)
 
 
 def _shape(segment: str) -> tuple[str, ...]:
