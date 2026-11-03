@@ -139,7 +139,7 @@ def run(
     answer = build(query_id, question, final.plan, final.executed, judgement, frames, generated_at, clauses)
     if composer is not None:
         narration = narrate(answer, composer, lambda a: passes(a, final.plan, judgement, frames))
-        trace = replace(trace, narration=apply_narration(answer, narration))
+        trace = replace(trace, narration=apply_narration(answer, narration, composer))
     answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
     try:
         validate(answer, final.plan, judgement, frames)

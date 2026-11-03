@@ -30,6 +30,7 @@ from .summary_contribution import CAPACITY_NOTE, conclusion_sentence, reason_sen
 from .summary_format import korean_period, quantity
 
 MAX_SUMMARY_CHARS = 600  # 06 스키마 answer_summary 상한
+LIMITS_PREFIX = "데이터 한계:"  # 한계 문장 머리. 서술기(`narration`)는 이 뒤를 고치지 않는다
 DAY_UNIT = "일"
 MAX_NAME_CHARS = 60
 _NAME_DETAIL = re.compile(r"\(.*\)$")
@@ -187,4 +188,4 @@ def _gap(caveats: Sequence[str]) -> str:
 
 
 def _limits(phrases: Sequence[str]) -> str:
-    return f"데이터 한계: {', '.join(phrases)}." if phrases else ""
+    return f"{LIMITS_PREFIX} {', '.join(phrases)}." if phrases else ""

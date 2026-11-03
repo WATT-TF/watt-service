@@ -89,7 +89,7 @@ def test_narrate_uses_rewritten_text_when_accepted():
 def test_narrate_falls_back_to_template(rewrite, outcome):
     composer = LLMComposer.from_client(FakeClient(rewrite))
     narration = narrate(_answer("합계 1,234 kWh입니다."), composer, lambda a: True)
-    assert (narration.summary, narration.outcome, narration.model) == ("합계 1,234 kWh입니다.", outcome, None)
+    assert (narration.summary, narration.outcome) == ("합계 1,234 kWh입니다.", outcome)
 
 
 def test_narrate_falls_back_when_validation_rejects():
@@ -105,10 +105,28 @@ def test_composer_sees_no_digits_but_placeholders():
     assert "1,234" not in draft and "BR-PV01" not in draft and "[[4]]" in draft
 
 
-def test_apply_narration_records_composer_model_and_prompt():
-    answer = _answer("x")
-    narration = narrate(answer, LLMComposer.from_client(FakeClient(lambda d: d)), lambda a: True)
-    assert apply_narration(answer, narration) == "llm"
+def test_limits_sentence_is_kept_verbatim_and_not_sent():
+    client = FakeClient(lambda d: "정리하면 " + d)
+    template = "합계 1,234 kWh입니다. 데이터 한계: 정산액은 실제 정산액이 아닌 추정치입니다."
+    narration = narrate(_answer(template), LLMComposer.from_client(client), lambda a: True)
+    assert "데이터 한계" not in client.messages[0][-1]["content"]
+    assert narration.summary == "정리하면 합계 1,234 kWh입니다. 데이터 한계: 정산액은 실제 정산액이 아닌 추정치입니다."
+
+
+@pytest.mark.parametrize("status", ["partial", "refused"])
+def test_partial_and_refused_keep_template_without_calling(status):
+    client = FakeClient(lambda d: d)
+    narration = narrate({**_answer("사유입니다."), "status": status}, LLMComposer.from_client(client), lambda a: True)
+    assert (narration.summary, narration.outcome, client.messages) == ("사유입니다.", "template:skipped", [])
+
+
+@pytest.mark.parametrize(
+    ("rewrite", "outcome"), [(lambda d: d, "llm"), (lambda d: "없음", "template:dropped_placeholder")]
+)
+def test_apply_narration_marks_configuration_whatever_the_outcome(rewrite, outcome):
+    answer = _answer("합계 1 kWh입니다.")
+    composer = LLMComposer.from_client(FakeClient(rewrite))
+    assert apply_narration(answer, narrate(answer, composer, lambda a: True), composer) == outcome
     assert answer["meta"] == {"model": "planner+writer", "prompt_version": "plan_v2+compose_v0"}
 
 
@@ -126,7 +144,7 @@ def test_pipeline_keeps_template_when_composer_fails(frames):
     composer = LLMComposer.from_client(FakeClient(lambda d: "발전량은 99 kWh입니다."))
     result = run("Q1", "합성 질문", OnePlan(), frames, composer=composer)
     assert result.trace.narration == "template:stray_digit"
-    assert result.answer["answer_summary"] == template and result.answer["meta"]["prompt_version"] == "plan_v2"
+    assert result.answer["answer_summary"] == template
 
 
 def _settings(composer: str) -> LLMSettings:

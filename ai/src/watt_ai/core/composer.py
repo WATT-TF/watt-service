@@ -5,6 +5,7 @@ LLM에는 숫자를 가린 초안(`narration.mask`)만 넘기고 figures·caveat
 
     connection·timeout·bad_response   LLM 호출 실패(`LLMError.reason`)
     narration 코드                    자리표시자 규칙 위반(`narration.restore`)
+    skipped                           answered가 아닌 답(부분·거부 사유 문장은 템플릿 그대로 둔다)
     rejected                          되돌린 답이 06 스키마·숫자 추적·caveat 검증을 못 넘음
 
 결과는 `Narration.outcome`으로 남긴다: `llm` 또는 `template:<사유>`. 추적 로그 `narration`에 들어간다.
@@ -23,6 +24,8 @@ from .narration import Masked, mask, restore
 CURRENT_COMPOSE = "compose_v0"
 LLM_OUTCOME = "llm"
 REJECTED = "rejected"
+SKIPPED = "skipped"
+COMPOSED_STATUSES = frozenset({"answered"})
 
 
 class Composer(Protocol):
@@ -41,8 +44,6 @@ class Composer(Protocol):
 class Narration:
     summary: str
     outcome: str
-    model: str | None = None  # LLM 문장을 썼을 때만
-    prompt_version: str | None = None
 
 
 def compose_prompt(version: str = CURRENT_COMPOSE) -> str:
@@ -72,7 +73,11 @@ class LLMComposer:
 def narrate(answer: Mapping[str, Any], composer: Composer, accepts: Callable[[dict[str, Any]], bool]) -> Narration:
     """`accepts`: 요약만 바꾼 답이 검증을 넘는지(흐름이 06·추적·caveat 검증을 넣는다)."""
     template = answer["answer_summary"]
+    if answer["status"] not in COMPOSED_STATUSES:
+        return Narration(template, f"template:{SKIPPED}")
     draft = mask(template)
+    if not draft.text:
+        return Narration(template, f"template:{SKIPPED}")
     try:
         reply = composer.compose(answer["question"], answer["status"], draft)
     except LLMError as error:
@@ -82,15 +87,15 @@ def narrate(answer: Mapping[str, Any], composer: Composer, accepts: Callable[[di
         return Narration(template, f"template:{restored.reason}")
     if not accepts({**answer, "answer_summary": restored.text}):
         return Narration(template, f"template:{REJECTED}")
-    return Narration(restored.text, LLM_OUTCOME, composer.model, composer.prompt_version)
+    return Narration(restored.text, LLM_OUTCOME)
 
 
-def apply_narration(answer: dict[str, Any], narration: Narration) -> str:
-    """요약을 바꾸고, LLM 문장이면 서술 모델·프롬프트 판을 meta에 덧붙인다. 결과 코드를 돌려준다."""
+def apply_narration(answer: dict[str, Any], narration: Narration, composer: Composer) -> str:
+    """요약을 바꾸고 결과 코드를 돌려준다. meta에는 문항 결과와 관계없이 서술 구성(모델·프롬프트 판)을 덧붙인다 —
+    같은 실행 안에서 `meta.model`·`prompt_version`이 문항마다 갈리지 않게. 문항별 채택 여부는 추적 로그 `narration`."""
     answer["answer_summary"] = narration.summary
-    if narration.model:
-        meta = answer["meta"]
-        if narration.model != meta["model"]:
-            meta["model"] = f"{meta['model']}+{narration.model}"
-        meta["prompt_version"] = f"{meta['prompt_version']}+{narration.prompt_version}"
+    meta = answer["meta"]
+    if composer.model != meta["model"]:
+        meta["model"] = f"{meta['model']}+{composer.model}"
+    meta["prompt_version"] = f"{meta['prompt_version']}+{composer.prompt_version}"
     return narration.outcome
