@@ -93,6 +93,15 @@ def test_rank_subject_replaces_wrong_metric_only_when_clear():
     assert fixed("2099년 이용률 상위 3일", rank("이용률"))[0].args["metric"] == "이용률"
 
 
+def test_per_day_ranking_scope_is_judged_after_subject_fix():
+    groups = {"facility_ids": ["XA-1", "XB-1"]}
+    question = "가람·나래 2099년 일사량 상위 3일의 이용률 평균"
+    assert "facility_ids" not in fixed(question, rank("일사량", **groups))[0].args
+    # 대표 지표가 설비 값 지표로 바뀐 순위는 설비 범위를 그대로 둔다
+    one = fixed("가람 #1 2099년 이용률 상위 3일", rank("일사량", facility_ids=["XA-1"]))[0]
+    assert (one.args["metric"], one.args["facility_ids"]) == ("이용률", ["XA-1"])
+
+
 def test_scope_counted_and_whole():
     call = PlannedCall("get_capacity_factor", YEAR)
     assert set(fixed("가람발전본부 2기 이용률", call)[0].args["facility_ids"]) == {"XA-1", "XA-2"}

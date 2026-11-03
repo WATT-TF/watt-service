@@ -8,6 +8,8 @@ rank_both       질문이 "상위 N"과 "하위 N"을 함께 말하는데 조건
 rank_order      순위 호출의 방향이 질문의 방향 어휘(하위·낮은·적은… / 상위·높은·많은…)와 반대다 → 질문 방향.
                 조건 없는 순위: 두 방향 어휘가 함께 있거나 "~인 날 중"처럼 조건을 말하면 하지 않는다.
                 조건 순위: 질문에 적힌 조건 기준값 뒤 문장만 본다. 기준값이 질문에 없거나 그 뒤에 두 방향이 함께 있으면 하지 않는다
+rank_scope      설비와 무관한 지표(기상·SMP, 날짜당 값 하나)의 순위에 설비 인자가 있다 → 뺀다. 순위 값은 같고,
+                결과 기반 후속 호출이 그 설비 범위를 이어받지 않고 질문 범위(읽지 못하면 전체)를 쓴다
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from .rules_plan import METRIC_LABELS, SMP_KIND
 
 RANKING = "get_daily_ranking"
 _PER_FACILITY = frozenset(m.name for m in RANKING_METRICS if m.per_facility)
+_PER_DAY = frozenset(m.name for m in RANKING_METRICS if not m.per_facility)
 _OPERATORS = (
     (">=", r"이상"),
     ("<=", r"이하"),
@@ -244,3 +247,12 @@ def rank_both(ctx: RankContext, calls: Calls) -> Calls:
             if flipped not in added:
                 added.append(flipped)
     return (*calls, *added)
+
+
+def rank_scope(ctx: RankContext, calls: Calls) -> Calls:
+    return tuple(
+        _without(c, "facility_ids")
+        if c.tool == RANKING and c.args.get("metric") in _PER_DAY and "facility_ids" in c.args
+        else c
+        for c in calls
+    )

@@ -12,6 +12,7 @@
     rank_extreme         그날 값을 묻는데 순위 없이 SMP·기상 기간 호출 하나만 있다 → 1일 순위(`repair_rank`)
     rank_both            "상위 N"과 "하위 N"을 함께 묻는데 한 방향만 불렀다 → 반대 방향 순위(`repair_rank`)
     rank_order           조건 없는 순위의 방향이 질문의 방향 어휘(하위·낮은… / 상위·높은…)와 반대다 → 질문 방향(`repair_rank`)
+    rank_scope           기상·SMP 순위에 설비 인자가 있다 → 뺀다. 후속 호출이 그 범위를 이어받지 않게(`repair_rank`)
     named_months         질문이 나열한 달을 한 호출이 두 달 이상 합쳤다 → 달마다 호출. 범위·제외·부분 기간이면 하지 않는다
     fill_named_months    같은 지표 호출 한 종류가 나열한 달 일부만 덮었다 → 빠진 달을 채운다
     fit_scope            "N기"를 생략·초과했거나, 모든 설비 ID를 나열했거나, 전체를 묻는데 일부 ID만 넣었다 → 질문 범위
@@ -37,7 +38,7 @@ from .base import Plan, PlannedCall
 from .follow_rules import LINKED, UNSURE_SCOPE, period_call
 from .metric_cover import question_metrics, uncalled_metrics
 from .repair_months import PERIOD_TOOLS, Calls, _dedupe, _span, _with, _without, fill_named_months, named_months
-from .repair_rank import rank_both, rank_condition, rank_extreme, rank_order
+from .repair_rank import rank_both, rank_condition, rank_extreme, rank_order, rank_scope
 from .repair_reason import add_reason_weather
 from .repair_types import fill_install_types
 from .rules import GROUPINGS, METRICS, OPERATIONS
@@ -214,6 +215,7 @@ RULES: tuple[Rule, ...] = (
     rank_subject,
     rank_order,
     rank_both,
+    rank_scope,
     named_months,
     fill_named_months,
     fit_scope,
