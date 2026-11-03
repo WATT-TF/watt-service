@@ -117,7 +117,9 @@ class Gemma4:
         if isinstance(value, str):
             return self._Q + value + self._Q
         if isinstance(value, dict):
-            return "{" + ",".join(f"{k}:{self._value(v)}" for k, v in value.items()) + "}"
+            return (
+                "{" + ",".join(f"{k}:{self._value(v)}" for k, v in sorted(value.items())) + "}"
+            )  # 공식 템플릿의 dictsort와 같은 순서
         if isinstance(value, list | tuple):
             return "[" + ",".join(self._value(v) for v in value) + "]"
         return json.dumps(value)
