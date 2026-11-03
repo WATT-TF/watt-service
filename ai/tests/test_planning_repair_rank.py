@@ -31,7 +31,7 @@ DUMMY = (PlannedCall("get_generation", {"start_date": "2099-01-01", "end_date": 
         ("최저기온 -3℃ 이하인 날", ("최저기온", "<=", -3)),
         ("SMP가 150원/kWh 넘는 날", ("SMP", ">", 150)),
         ("일조시간 4.5시간 초과인 날", ("일조시간", ">", 4.5)),
-        ("강수 20mm 이상이었던 날", ("강수량", ">=", 20)),
+        ("강수 15mm 이상이었던 날", ("강수량", ">=", 15)),
         ("기온이 12도보다 낮은 날", ("평균기온", "<", 12)),
         ("최고 기온 28℃ 미만", ("최고기온", "<", 28)),
     ],
@@ -58,19 +58,19 @@ def test_condition_ranking_replaces_a_plan_without_that_condition():
 
 
 def test_condition_ranking_keeps_a_plan_that_already_has_it():
-    ctx = Ctx("2099년 1~2월 강수 20mm 이상이었던 날 중 SMP 상위 3일")
-    good = (rank(metric="SMP", n=3, condition_metric="강수량", operator=">=", threshold=20),)
+    ctx = Ctx("2099년 1~2월 강수 15mm 이상이었던 날 중 SMP 상위 3일")
+    good = (rank(metric="SMP", n=3, condition_metric="강수량", operator=">=", threshold=15),)
     assert rank_condition(ctx, good) == good
 
 
 @pytest.mark.parametrize(
     ("text", "facilities"),
     [
-        ("2099년 1~2월 강수 20mm 이상이었던 날 중 발전량 상위 3일", None),  # 설비 범위를 읽지 못함
-        ("강수 20mm 이상이었던 날 중 SMP 상위 3일", []),  # 기간 없음
-        ("2099년 1~2월 강수 20mm 이상이고 일조 5시간 이상이었던 날 중 SMP 상위 3일", []),  # 조건 둘
-        ("2099년 1~2월 SMP 상위 3일 중 강수 20mm 이상이었던 날", []),  # 순위가 조건보다 앞
-        ("2099년 1~2월 강수 20mm 이상이었던 날 중 발전 효율(kWh/MJ) 상위 3일", []),  # 효율 지표
+        ("2099년 1~2월 강수 15mm 이상이었던 날 중 발전량 상위 3일", None),  # 설비 범위를 읽지 못함
+        ("강수 15mm 이상이었던 날 중 SMP 상위 3일", []),  # 기간 없음
+        ("2099년 1~2월 강수 15mm 이상이고 일조 5시간 이상이었던 날 중 SMP 상위 3일", []),  # 조건 둘
+        ("2099년 1~2월 SMP 상위 3일 중 강수 15mm 이상이었던 날", []),  # 순위가 조건보다 앞
+        ("2099년 1~2월 강수 15mm 이상이었던 날 중 발전 효율(kWh/MJ) 상위 3일", []),  # 효율 지표
     ],
 )
 def test_condition_ranking_is_left_alone_when_unsure(text, facilities):

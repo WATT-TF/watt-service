@@ -14,7 +14,7 @@ from pathlib import Path
 
 from watt_ai.eval.leakage_synthetic import too_close_filter
 from watt_ai.ext.finetune.vocab import load_vocabulary
-from watt_data.paths import public_questions_path
+from watt_data.paths import ProvidedDataError, public_questions_path
 from watt_data.query.frames import load_frames
 
 from .items import DEFAULT_EVAL_SEED, build_items
@@ -46,8 +46,10 @@ def _commit() -> str:
 
 
 def _reject():
-    path = public_questions_path()
-    if not path.exists():
+    """공개 질문과 가까운 합성 문장을 버리는 판정. 공개 질문 파일이 없으면 걸러내지 않는다."""
+    try:
+        path = public_questions_path()
+    except ProvidedDataError:
         return None
     records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
     return too_close_filter(records)
