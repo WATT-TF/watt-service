@@ -244,7 +244,7 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 **be 이미지(서버 PDF)**
 - `libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-nanum` + `pip install weasyprint`. 시안 PDF에는 NanumGothic·NanumGothic-Bold가 내장됐다.
 - 기호 ▲▼−≈×Σ는 나눔고딕에 없어 DejaVu Sans로 대체됐다. 시험 이미지에서는 `fonts-dejavu-core`가 `fonts-nanum`과 함께 설치됐다.
-- Pretendard(OFL)를 쓰려면 글꼴 파일을 이미지에 넣는다.
+- Pretendard(OFL)는 apt에 없어 글꼴 파일을 이미지에 넣는다. 지금 `be/Dockerfile`은 화면(fe `pretendard-gov`)과 같은 Pretendard GOV 1.3.9 TTF 4종(Regular·Medium·SemiBold·Bold, 배포본 `alternative/`)을 공식 저장소 태그에서 체크섬으로 고정해 받는다. OTF(CFF)를 넣으면 MuPDF 계열 뷰어에서 글자가 빠져 TTF를 쓴다. Pretendard GOV에는 ▲▼−≈×Σ가 있어 DejaVu 대체 없이 그려진다. 나눔고딕·DejaVu는 대체 글꼴로 남긴다.
 - **`be/Dockerfile`(compose `app` 프로필)에만** 넣는다. 채점 때 `docker compose`로 도는 기본 서비스는 `agent`뿐이다. `uv.lock`은 공용이므로 11/03 태그 전에 넣으면 채점 드라이런을 다시 돌린다.
 - HWPX는 1차에서 뺀다(데모 화면의 "추후 제공" 버튼 노출 여부는 v2.1 9-8에서 결정).
 
