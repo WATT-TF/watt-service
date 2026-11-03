@@ -4,13 +4,20 @@ import { Link } from "react-router-dom";
 
 import { AnswerText, EvidencePanel, ResultPanel } from "./AnswerParts.jsx";
 import ChartView from "./ChartView.jsx";
+import SolarMotion from "./SolarMotion.jsx";
 import { AnswerChip } from "./WChips.jsx";
 import { useElapsed } from "../lib/hooks.js";
 import { CAVEAT_LABEL, ERROR_TEXT, STATUS_LABEL, formatPeriod, isVerified, metaText } from "../lib/labels.js";
 
+// 답 기다리는 동안: 메인 아래와 같은 햇살·패널 그림(움직임) + 경과 초
 function Pending({ startedAt }) {
   const sec = useElapsed(startedAt);
-  return <p className="qa-answer__wait"><strong>{sec}초 경과</strong> · 답과 검증이 끝나면 이 자리에 보여요. 120초가 넘으면 시간 초과로 바뀌어요.</p>;
+  return (
+    <div className="qa-answer__waitrow">
+      <SolarMotion inline />
+      <p className="qa-answer__wait"><strong>{sec}초 경과</strong> · 답과 검증이 끝나면 이 자리에 보여요. 120초가 넘으면 시간 초과로 바뀌어요.</p>
+    </div>
+  );
 }
 
 // 답변 범위 칩(be answer_scope: 응답 수치의 설비·기간, 질문 때 고른 설비가 있으면 그 설비)
