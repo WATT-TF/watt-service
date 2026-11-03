@@ -9,6 +9,7 @@ import { ALARM_LEVELS, periodText, shownTypes, typeLabel } from "../lib/alarms.j
 import { FACILITIES } from "../lib/facilities.js";
 import { useLoad } from "../lib/hooks.js";
 import { formatRaw } from "../lib/labels.js";
+import { useIsMobile } from "../lib/mobile.js";
 
 const dash = (v) => (v == null ? "—" : formatRaw(v));
 
@@ -36,6 +37,7 @@ const RULES = [
 
 export default function AlarmsList() {
   const navigate = useNavigate();
+  const mobile = useIsMobile();
   const basis = useOutletContext();
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
@@ -57,6 +59,20 @@ export default function AlarmsList() {
   const empty = types && types.length === 0;
   const loadError = catalog.status === "error" || summary.status === "error";
 
+  // 알림 유형 버튼. 휴대폰 화면은 필터 버튼 옆 한 줄(옆으로 넘김)에 둔다
+  const typeSeg = types && types.length > 0 ? (
+    <div className="w-seg al-typeseg">
+      <button type="button" className={`w-seg__btn${pickType ? "" : " is-on"}`} aria-pressed={!pickType} onClick={() => apply({ type: "" })}>
+        전체 <b>{dash(s?.total)}</b>
+      </button>
+      {types.map((t) => (
+        <button key={t} type="button" className={`w-seg__btn${pickType === t ? " is-on" : ""}`} aria-pressed={pickType === t} onClick={() => apply({ type: pickType === t ? "" : t })}>
+          {typeLabel(t)} <b>{dash(s?.by_type?.[t] ?? (s ? 0 : null))}</b>
+        </button>
+      ))}
+    </div>
+  ) : null;
+
   return (
     <div className="w-page">
       <header className="w-head">
@@ -64,6 +80,17 @@ export default function AlarmsList() {
         <p>제공 데이터 점검 결과 · 원인 미확인</p>
       </header>
 
+      {mobile ? (
+        <section className="m-alsum" aria-label="알림 요약">
+          <dl className="m-alsum__nums">
+            <div><dt>전체</dt><dd>{empty ? 0 : dash(s?.total)}<small>건</small></dd></div>
+            <div className="is-warn"><dt>확인 요청</dt><dd>{empty ? 0 : dash(s ? s.by_level["확인 요청"] ?? 0 : null)}<small>건</small></dd></div>
+            <div><dt>정보</dt><dd>{empty ? 0 : dash(s ? s.by_level["정보"] ?? 0 : null)}<small>건</small></dd></div>
+          </dl>
+          <p className="m-alsum__top">알림 많은 설비 <b>{s?.top_facility ? s.top_facility.facility_id : "—"}</b>{s?.top_facility && ` ${s.top_facility.count}건`}</p>
+          <p className="m-alsum__note">정보는 확인이 필요한 건수가 아니며, 알림 많은 설비는 건수 순으로 성능 평가가 아닙니다.</p>
+        </section>
+      ) : (
       <section className="w-card w-stats-card" aria-label="알림 요약">
         <dl className="w-stats w-stats--center">
           <div><dt>전체</dt><dd>{empty ? 0 : dash(s?.total)}<small>건</small></dd></div>
@@ -72,26 +99,18 @@ export default function AlarmsList() {
           <div><dt>알림 많은 설비</dt><dd>{s?.top_facility ? s.top_facility.facility_id : "—"}{s?.top_facility && <small>{s.top_facility.count}건</small>}</dd><em>건수 순이며 성능 평가가 아닙니다</em></div>
         </dl>
       </section>
+      )}
       {loadError && <p className="w-info w-info--warn" role="alert"><Info size={16} aria-hidden="true" /> 알림 집계를 불러오지 못했어요. 값을 채우지 않고 —로 둡니다. <button type="button" className="h-link" onClick={() => { catalog.reload(); summary.reload(); }}>다시 불러오기</button></p>}
 
       <section className="w-card">
-        {types && types.length > 0 && (
+        {!mobile && typeSeg && (
           <div className="w-fgroup al-typerow">
             <span>알림 유형</span>
-            <div className="w-seg">
-              <button type="button" className={`w-seg__btn${pickType ? "" : " is-on"}`} aria-pressed={!pickType} onClick={() => apply({ type: "" })}>
-                전체 <b>{dash(s?.total)}</b>
-              </button>
-              {types.map((t) => (
-                <button key={t} type="button" className={`w-seg__btn${pickType === t ? " is-on" : ""}`} aria-pressed={pickType === t} onClick={() => apply({ type: pickType === t ? "" : t })}>
-                  {typeLabel(t)} <b>{dash(s?.by_type?.[t] ?? (s ? 0 : null))}</b>
-                </button>
-              ))}
-            </div>
+            {typeSeg}
           </div>
         )}
         <FilterSheet count={[query.level, query.facility, query.start || query.end].filter(Boolean).length}
-          resultText={list.data ? `${list.data.total}건 보기` : "결과 보기"}>
+          resultText={list.data ? `${list.data.total}건 보기` : "결과 보기"} quick={typeSeg}>
         <div className="w-filters">
           <label className="w-fgroup">
             <span>알림 레벨</span>

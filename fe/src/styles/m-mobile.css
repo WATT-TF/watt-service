@@ -89,7 +89,7 @@
   .w-tablefoot .h-muted { font-size: var(--fs-caption); }
 
   /* 조건 바텀시트(FilterSheet.jsx): 목록 위 필터 버튼, 시트 안은 한 줄에 한 조건 */
-  .m-filterbar { display: flex; align-items: center; gap: 8px; }
+  .m-filterbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .m-filterbtn { flex: none; height: 38px; padding: 0 14px; border: 1px solid var(--v4-ink-2); border-radius: 19px; background: var(--v4-surface); display: inline-flex; align-items: center; gap: 6px; font: 500 var(--fs-label) var(--v4-font-sans); color: var(--v4-ink); cursor: pointer; }
   .m-filterbtn.is-on { border-color: var(--v4-primary); color: var(--v4-primary-ink); background: var(--v4-primary-weak-2); }
   .m-filterbtn b { min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--v4-primary); color: #fff; font-size: var(--fs-caption); font-weight: 600; display: grid; place-items: center; }
@@ -112,17 +112,44 @@
   .w-table > .w-row:active { background: var(--v4-surface-sub); }
 
   /* 알림: [레벨] [유형]  ›  /  [설비] [영향 일수]  /  [발생 기간] */
-  .w-row.al-cols { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "lv type more" "fac days more" "per per more"; }
-  .w-row.al-cols > :nth-child(1) { grid-area: fac; }
-  .w-row.al-cols > :nth-child(2) { grid-area: type; font-size: var(--fs-title); font-weight: 600; }
-  .w-row.al-cols > :nth-child(3) { grid-area: per; display: flex; flex-wrap: wrap; gap: 2px 8px; color: var(--v4-ink-2); font-size: var(--fs-label); }
-  .w-row.al-cols > :nth-child(4) { grid-area: days; display: block; justify-self: start; color: var(--v4-ink-2); font-size: var(--fs-label); }
-  .w-row.al-cols > :nth-child(5) { grid-area: lv; }
-  .w-row.al-cols > :nth-child(6) { grid-area: more; display: flex; font-size: 0; }
-  .w-row.al-cols > :nth-child(6) svg { width: 18px; height: 18px; }
+  /* 알림 조회: 2줄 카드 — 유형 이름 · 레벨 / 설비 · 영향 일수 · 발생 기간 */
+  .w-row.al-cols { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "type type type lv" "fac days per more"; gap: 4px 0; padding: 12px 0; align-items: start; }
+  .w-row.al-cols > :nth-child(1) { grid-area: fac; font-size: var(--fs-label); }
+  .w-row.al-cols > :nth-child(1) strong { font-weight: 600; color: var(--v4-ink); }
+  .w-row.al-cols > :nth-child(2) { grid-area: type; font-size: var(--fs-body); font-weight: 600; color: var(--v4-ink); }
+  .w-row.al-cols > :nth-child(3) { grid-area: per; display: block; white-space: nowrap; color: var(--v4-ink-3); font-size: var(--fs-label); min-width: 0; }
+  .w-row.al-cols > :nth-child(3)::before, .w-row.al-cols > :nth-child(4)::before { content: "·"; margin: 0 6px; color: var(--v4-ink-4); }
+  .w-row.al-cols > :nth-child(3) .al-ongoing { display: block; margin-top: 2px; white-space: normal; }
+  .w-row.al-cols > :nth-child(4) { grid-area: days; display: block; color: var(--v4-ink-3); font-size: var(--fs-label); }
+  .w-row.al-cols > :nth-child(5) { grid-area: lv; justify-self: end; }
+  .w-row.al-cols > :nth-child(5) .w-chip { height: 22px; padding: 0 6px; font-size: 12px; }
+  .w-row.al-cols > :nth-child(6) { grid-area: more; display: flex; align-self: center; font-size: 0; color: var(--v4-ink-4); padding-left: 6px; }
+  .w-row.al-cols > :nth-child(6) svg { width: 16px; height: 16px; }
   .al-typerow > span { display: none; }
   .al-typerow .w-seg { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
   .al-typerow .w-seg__btn { flex: none; min-height: 38px; }
+  /* 필터 버튼 + 유형 칩 한 줄(옆으로 넘김). 칩은 회색, 고른 것만 진하게 */
+  .m-filterbar .al-typeseg { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; margin-right: -16px; padding-right: 16px; }
+  .m-filterbar .al-typeseg .w-seg__btn { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--v4-surface-sub); color: var(--v4-ink-2); font-size: var(--fs-label); }
+  .m-filterbar .al-typeseg .w-seg__btn b { font-weight: 500; color: var(--v4-ink-3); }
+  .m-filterbar .al-typeseg .w-seg__btn.is-on { background: var(--v4-ink); color: #fff; font-weight: 500; }
+  .m-filterbar .al-typeseg .w-seg__btn.is-on b { color: rgba(255, 255, 255, .75); }
+  .m-filterbar .m-filterbtn { height: 34px; padding: 0 12px; border-color: var(--v4-line-strong); }
+  /* 알림 요약: 숫자 3개 한 줄 + 알림 많은 설비 + 설명 한 줄 */
+  .m-alsum { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--v4-line); border-radius: var(--v4-r-card); background: var(--v4-surface); }
+  .m-alsum__nums { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .m-alsum__nums > div { display: grid; gap: 2px; padding-left: 12px; border-left: 1px solid var(--v4-line); }
+  .m-alsum__nums > div:first-child { padding-left: 0; border-left: 0; }
+  .m-alsum__nums dt { font-size: var(--fs-caption); color: var(--v4-ink-3); }
+  .m-alsum__nums dd { margin: 0; font-size: 20px; font-weight: 700; color: var(--v4-ink); font-variant-numeric: tabular-nums; }
+  .m-alsum__nums dd small { margin-left: 2px; font-size: var(--fs-caption); font-weight: 400; color: var(--v4-ink-3); }
+  .m-alsum__nums .is-warn dt { color: var(--v4-caution-ink); }
+  .m-alsum__top { margin: 0; padding-top: 8px; border-top: 1px solid var(--v4-line-soft); font-size: var(--fs-label); color: var(--v4-ink-2); }
+  .m-alsum__top b { margin-left: 4px; font-weight: 600; color: var(--v4-ink); }
+  .m-alsum__note { margin: 0; font-size: var(--fs-caption); line-height: 1.5; color: var(--v4-ink-3); }
+  .w-page:has(.m-alsum) .w-card__title h2 { font-size: var(--fs-label); font-weight: 500; color: var(--v4-ink-3); }
+  .w-page:has(.m-alsum) .w-card__title h2 small { font-size: var(--fs-label); }
+  .w-page:has(.m-alsum) .w-head p { font-size: var(--fs-caption); color: var(--v4-ink-3); }
 
   /* 보관함: [종류] [생성 일시]  ›  /  [제목] */
   .w-row.docs-w-cols { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "kind stamp more" "title title more"; }
