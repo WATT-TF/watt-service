@@ -1,6 +1,18 @@
 import pytest
 
-from watt_be.report_charts import COMPARE, CURRENT, bar_chart, line_chart, nice_top, tick
+from watt_be.report_charts import (
+    COMPARE,
+    CURRENT,
+    DOWN,
+    LIGHT,
+    MUTED,
+    UP,
+    bar_chart,
+    change_chart,
+    line_chart,
+    nice_top,
+    tick,
+)
 
 
 def test_nice_top_and_tick():
@@ -53,3 +65,25 @@ def test_line_points_stay_under_top_grid_line(peak):
     top_line_y = chart.grid[0][0]  # 맨 위 눈금선
     assert all(y >= top_line_y for _, y in chart.dots)
     assert nice_top(peak * 1.15, steps=3) >= peak * 1.15
+
+
+def test_highlight_colors_only_given_bars():
+    chart = bar_chart(["a", "b", "c"], [1.0, 2.0, 3.0], ["1", "2", "3"], highlight={0: COMPARE, 2: CURRENT})
+    assert [b.color for b in chart.bars] == [COMPARE, LIGHT, CURRENT]  # 13개월: 전년 동월·당월만 진하게
+
+
+def test_line_end_label_goes_below_when_neighbor_is_higher():
+    chart = line_chart(["a", "b", "c"], [5.0, 9.0, 4.0], ["5", "9", "4"], label_at={0, 2})
+    first, last = [t for t in chart.texts if t.current]
+    (x0, y0), _, (x2, y2) = chart.dots
+    assert first.y > y0 and last.y > y2  # 이웃 점(9)이 더 높아 선이 위로 지나간다 → 글자는 점 아래
+
+
+def test_change_chart_bars_grow_from_zero_with_display_text():
+    chart = change_chart([("늘어남", 3.22, "+3.22%"), ("줄어듦", -2.87, "−2.87%"), ("비교 불가", None, "비교 불가")])
+    up, down = chart.bars
+    assert up.x == chart.zero and up.color == UP  # 증가는 0% 오른쪽 빨강
+    assert down.x + down.w == pytest.approx(chart.zero) and down.color == DOWN  # 감소는 0% 왼쪽 파랑
+    assert [v.text for v in chart.values] == ["+3.22%", "−2.87%", "비교 불가"]  # 끝 글자 = display 그대로
+    assert chart.values[2].color == MUTED and [t for _, t in chart.ticks][0].startswith("−")
+    assert len(chart.labels) == 3 and chart.labels[0].anchor == "start"

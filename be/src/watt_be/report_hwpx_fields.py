@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .report_export import alert_rows, title_parts
+from .report_view import alert_rows, doc_date, overview, title_parts
 
 # 주요 지표 비교 표 줄과 그래프 막대: (KPI key, 비교 대상). 줄 이름·단위·값은 본문에서 읽는다
 TABLE_ROWS = (
@@ -152,6 +152,11 @@ def _bars(b: _Body) -> tuple[Bar, ...]:
     return tuple(bars)
 
 
+def change_bars(body: Mapping[str, Any]) -> tuple[Bar, ...]:
+    """'주요 지표 증감률' 그림 막대(PDF 도 같은 막대를 SVG 로 그린다)."""
+    return _bars(_Body(body))
+
+
 def _facility_rows(body: Mapping[str, Any]) -> tuple[Row, ...] | None:
     if "facility" not in body["sections"]["included"]:
         return None
@@ -171,26 +176,8 @@ def _facility_rows(body: Mapping[str, Any]) -> tuple[Row, ...] | None:
     return tuple(rows)
 
 
-def _overview(body: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
-    period, fac = body["period"], body["facilities"]
-    by_hq = " · ".join(f"{h['hq']} {len(h['facility_ids'])}기" for h in body["hq_table"])
-    target = f"{by_hq}, 총 {fac['label']}" if by_hq else fac["label"]
-    files = "·".join(f["file"].split("_", 1)[0] for f in body["sources"]["files"])
-    return (
-        ("대상", target),
-        ("기간", f"{period['start']} ~ {period['end']} ({period['days']}일)"),
-        ("자료", f"제공 데이터 {files}, 자료 기준일 {body['basis']['data_until']}"),
-    )
-
-
-def _date(iso: str) -> str:
-    """'2026-11-02T…' → '2026. 11. 2.'(공문서 날짜 표기)."""
-    y, m, d = iso[:10].split("-")
-    return f"{y}. {int(m)}. {int(d)}."
-
-
 def _meta(body: Mapping[str, Any], author: Author) -> str:
-    date = _date(body["basis"]["generated_at"])
+    date = doc_date(body["basis"]["generated_at"])
     if not author.name:
         return date
     return f"{date} · 작성 {author.name}" + (f"({author.team})" if author.team else "")
@@ -218,7 +205,7 @@ def hwpx_view(body: Mapping[str, Any], author: Author) -> HwpxView:
         title=f"{start[:4]}년 {int(start[5:7])}월 태양광 운영실적 보고",
         tag=tag,
         meta=_meta(body, author),
-        overview=_overview(body),
+        overview=overview(body),
         summary=tuple(body["summary_sentences"]),
         compare_rows=compare_rows,
         bars=bars,

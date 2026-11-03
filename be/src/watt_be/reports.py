@@ -93,7 +93,7 @@ class ReportService:
         store: ReportStore,
         alerts: ReportAlertSource,
         build: BuildBody = build_report_body,
-        render_html: Callable[[Mapping[str, Any]], str] = report_export.render_html,
+        render_html: Callable[[Mapping[str, Any], Author | None], str] = report_export.render_html,
         render_pdf: Callable[[str], bytes] = report_export.render_pdf,
         render_hwpx: Callable[[Mapping[str, Any], Author], bytes] = report_hwpx.render_hwpx,
     ) -> None:
@@ -101,7 +101,7 @@ class ReportService:
         self._render_html, self._render_pdf, self._render_hwpx = render_html, render_pdf, render_hwpx
 
     def export(self, doc: StoredDocument, fmt: str, user: User, *, preview: bool = False) -> ExportFile:
-        """저장된 보고서 1건 → HTML·PDF·HWPX. 형식은 라우터가 EXPORT_FORMATS 로 거른다. HWPX 담당자·부서 = 문서 작성자.
+        """저장된 보고서 1건 → HTML·PDF·HWPX. 형식은 라우터가 EXPORT_FORMATS 로 거른다. 작성자 줄(HWPX·PDF) = 문서 작성자.
 
         preview(화면 미리 보기)는 exported 를 남기지 않는다. 실패는 남기되 detail.preview 로 출력 실패와 구별한다.
         """
@@ -109,15 +109,16 @@ class ReportService:
         period = (body.get("period") or {}).get("start")
         base = ReportEvent(uuid4(), "exported", "export", doc.report_kind, date.fromisoformat(period) if period else None,
                            (doc.source or {}).get("report_key"), doc.id, user.id)  # fmt: skip
+        author = Author(doc.author_name, doc.author_team)  # 한글·PDF 작성자 줄 = 문서 작성자
         hwpx = fmt == "hwpx"
         stage = "export_hwpx" if hwpx else "export_html"
         version = report_hwpx.TEMPLATE_VERSION if hwpx else report_export.TEMPLATE_VERSION
         try:
             if hwpx:
-                content = self._render_hwpx(body, Author(doc.author_name, doc.author_team))
+                content = self._render_hwpx(body, author)
                 media = report_hwpx.MEDIA_TYPE
             else:
-                html = self._render_html(body)
+                html = self._render_html(body, author)
                 content, media = html.encode("utf-8"), "text/html; charset=utf-8"
             if fmt == "pdf":
                 stage = "export_pdf"
