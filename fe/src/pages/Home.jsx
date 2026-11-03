@@ -9,7 +9,6 @@ import PeriodChip from "../components/PeriodChip.jsx";
 import PresetBar from "../components/PresetBar.jsx";
 import PresetEditor from "../components/PresetEditor.jsx";
 import SmpDrawer from "../components/SmpDrawer.jsx";
-import SolarMotion from "../components/SolarMotion.jsx";
 import UnitSelect from "../components/UnitSelect.jsx";
 import { useAuth } from "../lib/auth.js";
 import { lastCompleteMonth, minDay } from "../lib/dataDates.js";
@@ -134,7 +133,6 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
         onRetry={summary.reload} onOpenSmp={() => setSmpOpen(true)} onAskWeather={askWeatherPeriod} />
 
       {editing && <PresetEditor initial={presets.items} onSave={save} onClose={closeEditor} />}
-      <SolarMotion />
 
       {smpOpen && smp?.status === "ok" && <SmpDrawer smp={smp} onClose={closeSmp} />}
     </div>
