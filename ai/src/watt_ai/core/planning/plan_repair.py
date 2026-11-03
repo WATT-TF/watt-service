@@ -5,9 +5,11 @@
 규칙 하나 = 함수 하나이고 `RULES` 순서대로 적용한다. 질문 전체나 문항 ID로 가르지 않고 일반 어휘만 본다.
 
     drop_facility_list   값 호출이 있으면 설비 목록 조회를 뺀다
-    rank_unasked         날을 고르는 어휘가 전혀 없는데 일별 순위를 불렀다 → 같은 지표의 월별 호출
+    rank_condition       "<조건> <숫자> 이상…인 날 중 <지표> 상위·하위 N일"인데 그 조건의 순위 호출이 없다 → 그 순위 호출(`repair_rank`)
+    rank_unasked        날을 고르는 어휘가 전혀 없는데 일별 순위를 불렀다 → 같은 지표의 월별 호출
     rank_by_condition    순위 호출의 조건에 기준값이 없고 질문도 기준값을 말하지 않았다 → 조건 지표로 날을 고르는 순위
     rank_subject         "X 상위·하위"의 X(대표 지표)와 순위의 대표 지표가 다르다 → X의 순위. 세부 항목·kWh/MJ 지표는 바꾸지 않는다
+    rank_order           조건 없는 순위의 방향이 질문의 방향 어휘(하위·낮은… / 상위·높은…)와 반대다 → 질문 방향(`repair_rank`)
     named_months         질문이 나열한 달을 한 호출이 두 달 이상 합쳤다 → 달마다 호출. 범위·제외·부분 기간이면 하지 않는다
     fill_named_months    같은 지표 호출 한 종류가 나열한 달 일부만 덮었다 → 빠진 달을 채운다
     fit_scope            "N기"를 생략·초과했거나, 모든 설비 ID를 나열했거나, 전체를 묻는데 일부 ID만 넣었다 → 질문 범위
@@ -31,6 +33,7 @@ from .base import Plan, PlannedCall
 from .follow_rules import LINKED, UNSURE_SCOPE, period_call
 from .metric_cover import question_metrics, uncalled_metrics
 from .repair_months import PERIOD_TOOLS, Calls, _dedupe, _span, _with, _without, fill_named_months, named_months
+from .repair_rank import rank_condition, rank_order
 from .rules import GROUPINGS, METRICS, OPERATIONS
 from .rules_plan import GENERATION, METRIC_LABELS, OTHER_SMP_KINDS, SETTLEMENT, SMP, UTILIZATION
 
@@ -197,9 +200,11 @@ def _same_period(ctx: Context, source: PlannedCall, label: str, sources: Sequenc
 
 RULES: tuple[Rule, ...] = (
     drop_facility_list,
+    rank_condition,
     rank_unasked,
     rank_by_condition,
     rank_subject,
+    rank_order,
     named_months,
     fill_named_months,
     fit_scope,
