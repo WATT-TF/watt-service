@@ -3296,7 +3296,7 @@
             "type": "string"
           },
           "end": {
-            "description": "실제로 쓴 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)",
+            "description": "적용한 끝날(둘 다 생략했으면 최근 완료월 말일, 시작만 줬으면 공개 상한)",
             "title": "End",
             "type": "string"
           },
@@ -3327,7 +3327,7 @@
             "type": "string"
           },
           "start": {
-            "description": "실제로 쓴 시작일(생략했으면 끝날이 든 달 1일)",
+            "description": "적용한 시작일(생략했으면 끝날이 든 달 1일)",
             "title": "Start",
             "type": "string"
           }
