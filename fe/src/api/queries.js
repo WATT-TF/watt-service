@@ -265,7 +265,7 @@ export async function getReportEvents(id) {
 }
 
 // 보고서 내려받기(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
-// 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절). format: pdf | hwpx(한글, 월간 공문형만 — 주간은 be 501).
+// 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절). format: pdf | hwpx(한글, 월간만 — 주간은 be 501).
 // 404 not_found 는 문서 없음. 보고서(report: true)의 경로 없음(404 "Not Found"·405)·501(그 종류 템플릿 없음)은 not_implemented.
 // 스크랩: be 가 출력하지 않는다(501 not_implemented, #100) → unsupported. 목업은 mock.
 async function downloadExport(id, title, { report = false, format }) {

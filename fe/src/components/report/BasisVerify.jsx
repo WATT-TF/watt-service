@@ -70,7 +70,7 @@ export default function BasisVerify({ doc, events }) {
     downloadPdf(doc.id, doc.title, { report: true }).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
   }
 
-  function hwpx() { // 한글(HWPX)은 월간 공문형 양식만
+  function hwpx() { // 한글(HWPX)은 월간만
     setPdfError(null);
     downloadHwpx(doc.id, doc.title).catch((e) => setPdfError(HWPX_ERROR_TEXT[e.code] ?? HWPX_ERROR_TEXT.export_failed));
   }
