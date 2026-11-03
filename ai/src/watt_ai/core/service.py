@@ -15,7 +15,7 @@ LLM 설정(`LLM_BASE_URL`·`LLM_MODEL`)이 비면 주 계획기는 접속 실패
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,13 +25,16 @@ from watt_data.query.selection import SUPPORTED_END, SUPPORTED_START
 from .block_reason import INTERNAL_ERROR, SCOPE_INCOMPLETE, BlockReason, describe
 from .config import LLMSettings, llm_settings
 from .count_check import CountCheck
-from .hints import outside, parse_period
+from .followup import RuleFollow
+from .hints import build_aliases, outside, parse_period, resolve_scope
 from .llm.client import OpenAIChatClient
 from .pipeline import PipelineError, PipelineRun, run
-from .planning import Plan, Planner, ToolFeedback
+from .planning import Plan, PlannedCall, Planner, RankedCall, ToolFeedback
 from .planning.arg_check import HintCheck
+from .planning.follow_rules import can_follow, follow_calls
 from .planning.llm import LLMPlanner, PlanUnavailable
 from .planning.metric_cover import question_metrics, uncalled_metrics
+from .planning.plan_repair import PlanRepair
 from .planning.rules_plan import RulesPlanner
 from .planning.timed import TimedPlanner
 from .planning.tool_defs import tool_definitions
@@ -111,6 +114,20 @@ def missing_metrics(question: str, plan: Plan) -> tuple[str, ...]:
     return uncalled_metrics(question_metrics(question), plan.calls)
 
 
+def rule_follow(frames: Frames) -> RuleFollow:
+    """규칙 후속 호출. 설비 인자는 질문에서 읽는다: 전체면 생략, 아니면 본부 이름과 지명한 설비를 함께 넣는다("N기"는 설비 ID)."""
+    aliases = build_aliases(frames.master)
+
+    def build(question: str, ranked: Sequence[RankedCall], labels: Sequence[str]) -> tuple[PlannedCall, ...]:
+        if not can_follow(question, ranked):
+            return ()
+        scope = resolve_scope(question, aliases)
+        named = () if scope.everything else (*scope.groups, *scope.named)
+        return follow_calls(ranked, labels, {"facility_ids": list(named)} if named else {})
+
+    return build
+
+
 def llm_planner(frames: Frames, settings: LLMSettings) -> Planner:
     if not settings.enabled:
         return UnconfiguredPlanner()
@@ -160,6 +177,8 @@ def answer_run(
             check=HintCheck(),
             scope_gap=CountCheck(),
             missing=missing_metrics,
+            rule_follow=rule_follow(frames),
+            repair=PlanRepair.from_frames(frames),
         )
         return AnswerRun(result.answer, result.trace.to_dict(), timer.latency_ms if timer else None)
     except AnswerError as error:

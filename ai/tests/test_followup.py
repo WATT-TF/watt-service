@@ -133,3 +133,21 @@ def test_follow_up_on_other_facility_is_rejected(tmp_path):
     result = run("Q9", "합성 질문", planner, frames, missing=always_missing)
     assert result.answer["status"] == "partial" and result.trace.follow_up_failed == "exhausted"
     assert "설비 범위" in planner.feedbacks[1][0].error["message"]
+
+
+def test_rule_follow_runs_when_llm_follow_up_is_empty(frames):
+    def rules(question, ranked, labels):
+        return tuple(same_day(ranked))
+
+    result = run("Q10", "합성 질문", Scripted([RANK], []), frames, missing=always_missing, rule_follow=rules)
+    assert result.answer["status"] == "answered" and result.trace.follow_up_failed is None
+    assert "%" in {f["unit"] for f in result.answer["figures"]}
+
+
+def test_rule_follow_that_fails_the_link_stays_partial(frames):
+    def rules(question, ranked, labels):
+        return (PlannedCall("get_capacity_factor", SPAN),)
+
+    result = run("Q11", "합성 질문", Scripted([RANK], []), frames, missing=always_missing, rule_follow=rules)
+    assert result.answer["status"] == "partial" and result.trace.follow_up_failed == "empty_plan"
+    assert "%" not in {f["unit"] for f in result.answer["figures"]}

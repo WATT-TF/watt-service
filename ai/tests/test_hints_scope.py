@@ -178,3 +178,13 @@ def test_words_that_may_narrow_are_not_whole(question):
 
 def test_plain_count_is_whole():
     assert resolve_scope("나래 태양광 2기의 정산액", COUNT_TABLE).whole
+
+
+def test_group_name_inside_a_longer_group_name_is_not_read_as_that_group():
+    rows = [
+        {"설비ID": "H-1", "발전소명": "다람태양광", "발전본부": "다람발전본부"},
+        {"설비ID": "H-2", "발전소명": "새다람태양광", "발전본부": "새다람발전본부"},
+    ]
+    table = build_aliases(rows)
+    assert resolve_scope("새다람발전본부 합계", table).groups == ("새다람발전본부",)
+    assert resolve_scope("다람발전본부 합계", table).groups == ("다람발전본부",)
