@@ -39,7 +39,7 @@ _OPERATORS = (
 _RANK = re.compile(r"(상위|하위)\s*(\d{1,2})\s*(?:일|개|날)")
 _IN_CONDITION = re.compile(r"(?:날|일)\s*중")
 _EFFICIENCY = re.compile(r"효율|kWh\s*/|kwh_per", re.I)
-_BOTTOM = re.compile(r"하위|낮(?:은|았던|게)|적(?:은|었던|게)|싼|쌌던")
+_BOTTOM = re.compile(r"하위|낮(?:은|았던|게)|적(?:은|었던|게)|(?<!비)싼|(?<!비)쌌던")  # "비싼·비쌌던"은 높은 쪽
 _TOP = re.compile(r"상위|높(?:은|았던|게)|많(?:은|았던|게)|비싼|비쌌던")
 
 
@@ -191,24 +191,42 @@ def _order(call: PlannedCall, want: str) -> PlannedCall:
 
 
 _PERIOD_EXTREMES = frozenset({"get_smp", "get_weather"})
+_METRIC_TERMS = dict(_CONDITION_TERMS)  # SMP·기상 지표 이름 → 질문 속 표현
+# 기간 값 자체를 묻는 어휘("SMP 평균과 …"): 기간 호출을 순위로 바꾸지 않는다
+_PERIOD_VALUE = re.compile(r"(?<!주간)(?<!가중)평균|합계|합산|누적|총")  # SMP 종류 이름의 "평균"은 뺀다
 
 
 def rank_extreme(ctx: RankContext, calls: Calls) -> Calls:
-    if not LINKED.search(ctx.text) or any(c.tool == RANKING for c in calls):
+    linked = LINKED.search(ctx.text)
+    if not linked or any(c.tool == RANKING for c in calls):
         return calls
-    want = _direction(ctx.text)
     periods = [c for c in calls if c.tool in _PERIOD_EXTREMES]
-    if want is None or len(periods) != 1:
+    if len(periods) != 1:
         return calls
     source = periods[0]
     metric = "SMP" if source.tool == "get_smp" else source.args.get("metric")
     if source.tool == "get_smp" and source.args.get("kind", SMP_KIND) != SMP_KIND or not metric:
+        return calls
+    want = _extreme_direction(ctx.text[: linked.start()], metric)
+    if want is None:
         return calls
     span = {k: source.args[k] for k in ("start_date", "end_date") if k in source.args}
     ranked = PlannedCall(
         RANKING, {"metric": metric, **span, "n": 1, **({"order": "bottom"} if want == "bottom" else {})}
     )
     return tuple(ranked if c is source else c for c in calls)
+
+
+def _extreme_direction(before: str, metric: str) -> str | None:
+    """ "그날" 앞에서 그 지표 바로 뒤 구간의 방향. 지표가 없거나, 구간에 다른 지표가 끼거나, 기간 값도 물으면 None."""
+    term = _METRIC_TERMS.get(metric)
+    found = term.search(before) if term else None
+    if found is None or _PERIOD_VALUE.search(before):
+        return None
+    segment = before[found.end() :]
+    if any(name != metric and pattern.search(segment) for name, pattern in _TARGET_TERMS):
+        return None
+    return _direction(segment)
 
 
 def rank_both(ctx: RankContext, calls: Calls) -> Calls:

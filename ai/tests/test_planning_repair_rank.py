@@ -82,6 +82,8 @@ def test_order_follows_the_only_direction_word():
     assert low.args["order"] == "bottom"
     (high,) = rank_order(Ctx("2099년 1월 발전량 많았던 날 3개"), (rank(n=3, order="bottom"),))
     assert "order" not in high.args
+    (pricey,) = rank_order(Ctx("2099년 1월 SMP 비쌌던 날 3개"), (rank(metric="SMP", n=3, order="bottom"),))
+    assert "order" not in pricey.args  # "비쌌던" 속 "쌌던"을 낮은 쪽으로 읽지 않는다
 
 
 @pytest.mark.parametrize(
@@ -147,6 +149,8 @@ def test_period_extreme_becomes_a_one_day_ranking_when_that_day_is_asked():
     (low,) = rank_extreme(Ctx("2099년 SMP가 제일 쌌던 날, 그날 발전량은?"), (smp(),))
     assert low.tool == "get_daily_ranking"
     assert low.args == {"metric": "SMP", "start_date": "2099-01", "end_date": "2099-12", "n": 1, "order": "bottom"}
+    (high,) = rank_extreme(Ctx("2099년 주간평균 SMP가 제일 비쌌던 날, 그날 발전량은?"), (smp(),))
+    assert high.tool == "get_daily_ranking" and "order" not in high.args  # SMP 종류 이름의 "평균"은 기간 값이 아니다
 
 
 @pytest.mark.parametrize(
@@ -156,6 +160,9 @@ def test_period_extreme_becomes_a_one_day_ranking_when_that_day_is_asked():
         ("2099년 SMP 최고·최저와 그날 발전량", (smp(),)),  # 방향 어휘 없음
         ("2099년 SMP가 쌌던 날, 그날 발전량은?", (smp(), rank(metric="SMP"))),  # 이미 순위
         ("2099년 SMP가 쌌던 날, 그날 발전량은?", (smp(kind="일가중평균"),)),  # 다른 SMP 종류
+        ("2099년 발전량이 제일 적었던 날, 그날 SMP는?", (smp(),)),  # 방향 어휘가 다른 지표를 꾸민다
+        ("2099년 SMP 기준 발전량이 적었던 날, 그날 기온은?", (smp(),)),  # 사이에 다른 지표
+        ("2099년 SMP 평균과, 제일 쌌던 날 그날 발전량", (smp(),)),  # 기간 값도 묻는다
     ],
 )
 def test_period_extreme_is_left_alone_when_unsure(text, calls):
