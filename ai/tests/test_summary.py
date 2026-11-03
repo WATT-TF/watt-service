@@ -251,3 +251,16 @@ def test_overflow_defers_breakdown_rows_and_supporting_values():
 
 def test_overflow_keeps_weather_values_of_calls_not_used_for_interpretation():
     assert "21.5°C" in _overflowing(frozenset())
+
+
+def test_percent_difference_is_shown_as_percent_point_and_traces():
+    name = "기간 평균 이용률 절대차(%p, 2025-01-01~2025-01-31 지상 > 2025-01-01~2025-01-31 수상)"
+    rows = (
+        figure("기간 평균 이용률", 14.51, "%", facility="BR-PV01"),
+        figure("기간 평균 이용률", 11.49, "%", facility="BR-PV03"),
+        {**figure(name, 3.0194, "%", facility=None), "period_start": None, "period_end": None},
+    )
+    text = summary_of("answered", rows)
+    assert "3.0%p" in text and "14.5%" in text and "14.5%p" not in text
+    answer = {"answer_summary": text, "figures": list(rows), "evidence": []}
+    assert untraced_numbers(answer) == []
