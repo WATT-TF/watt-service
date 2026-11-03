@@ -34,8 +34,11 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .r-date { position: absolute; left: 16px; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 
 .r-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.r-units { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: start; }
+.r-units { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: start; }
 .r-units__plants { display: grid; gap: 6px; }
+/* 발전소 줄은 칸을 같은 폭으로 나눠 오른쪽까지 채운다(신보령 2기는 보령 앞 두 칸과 줄이 맞음) */
+.r-units__plants .r-chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 720px) { .r-units__plants .r-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .rw-trend--up { color: var(--w-danger); }
 .rw-trend--down { color: var(--w-primary); }
 .r-chip { height: 32px; padding: 0 12px; border: 1px solid var(--w-line-strong); border-radius: var(--w-radius-sm); background: var(--w-surface); color: var(--w-text-muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
