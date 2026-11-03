@@ -26,28 +26,28 @@ uv sync
      # 5414b41083f996467460e778c15c351de25f899f99e283d3b1f9b1c6beda7e57
      ollama create watt-mistral-lora:12b-q4km-ctx8192 -f ai/finetune/ollama/watt-mistral-lora.Modelfile
      ```
-3. **환경변수** — `cp .env.example .env` 후 값을 채운다. 채점용은 아래 넷만 쓰고 `LLM_COMPOSER_MODEL`은 **비워 둔다**(답 요약은 코드 템플릿).
-
-   ```bash
-   LLM_BASE_URL=http://localhost:11434/v1
-   LLM_MODEL=watt-mistral-lora:12b-q4km-ctx8192
-   LLM_API_KEY=ollama        # Ollama는 값을 보지 않는다. 비워도 된다
-   LLM_TEMPERATURE=0
-   ```
+3. **LLM 접속정보** — 채점 코드는 **환경변수** `LLM_BASE_URL`·`LLM_MODEL`(필요하면 `LLM_API_KEY`·`LLM_TEMPERATURE`)만 읽고 `.env` 파일은 읽지 않는다. 채점용은 `LLM_COMPOSER_MODEL`을 **비워 둔다**(답 요약은 코드 템플릿).
+   - 호스트에서 실행할 때: 아래 4번처럼 셸에 넘긴다
+   - Docker로 실행할 때: `cp .env.example .env`(compose가 이 파일을 읽는다. `LLM_MODEL` 기본값이 채점용 모델이고, `LLM_BASE_URL`을 비우면 `http://host.docker.internal:11434/v1`)
+   - `LLM_BASE_URL`·`LLM_MODEL`이 비어 있으면 LLM 없이 규칙 해석기로만 답한다. 출력 JSON의 `meta.model`이 `none`이면 이 경우다
 4. **1문항 실행**
 
 ```bash
+export LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=watt-mistral-lora:12b-q4km-ctx8192 LLM_TEMPERATURE=0
 uv run python run_batch.py --input <질문 1건.jsonl> --output <출력 폴더>
 ```
 
 입력은 `{"query_id": "...", "question": "..."}` 한 줄. 출력 폴더에 `<query_id>.json`이 생긴다. 오류는 0이 아닌 종료 코드와 stderr의 JSON 한 줄로 알린다.
 
-**Docker로 실행 (DB 없음)**
+**Docker로 실행 (DB 없음)** — 입력·출력 폴더를 컨테이너에 붙인다(`-v`). 제공 데이터는 compose가 `data/provided/`(또는 `.env`의 `WATT_DATA_HOST_DIR`)를 붙인다.
 
 ```bash
+mkdir -p in out && cp <질문 1건.jsonl> in/q.jsonl
 docker compose build agent
-docker compose run --rm agent python run_batch.py --input /app/in/q.jsonl --output /app/out
+docker compose run --rm --user "$(id -u):$(id -g)" -v "$PWD/in:/app/in:ro" -v "$PWD/out:/app/out" agent python run_batch.py --input /app/in/q.jsonl --output /app/out
 ```
+
+`make compose-one`(공개 질문 N번째 줄, `N=1` 기본)도 같은 방식으로 1건을 돌린다.
 
 ## 모델 구성
 
