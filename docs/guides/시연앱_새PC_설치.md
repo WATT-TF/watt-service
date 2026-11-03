@@ -1,10 +1,10 @@
 # 시연 앱 새 PC에서 세우기 (확장 경로)
 
-- 작성: 인프라(양세윤), 2026-11-03 · task P1-I03
-- 무엇: 화면(web)·API(api)·DB(postgres)·MinIO를 **새 PC에 처음부터** 세운다. 설정과 순서는 11/03 공용 시연 서버 배포와 같다
+- 작성: 인프라(양세윤), 2026-11-03 · 갱신 2026-11-04(모델을 [DEC-20261103-02](../decisions/DEC-20261103-02-LLM-서술-대-템플릿-채택.md) 확장용 구성으로) · task P1-I03
+- 무엇: 화면(web)·API(api)·DB(postgres)·MinIO를 **새 PC에 처음부터** 세운다. 설정과 순서는 11/03 공용 시연 서버 배포와 같고, 모델은 11/04 공용 서버와 같다
 - 채점 경로(`run_batch.py`, DB 없음)는 이 문서가 아니라 [README](../../README.md) "평가자 실행 방법"을 따른다
 - 이 문서대로 하면 **이 PC에 빈 DB를 새로 만들고 제공 데이터로 채운다.** 다른 서버에 접속하지 않고, 공용 서버의 계정·질의 이력·보고서는 오지 않는다
-- 검증: 2026-11-03 빈 DB부터 이 문서 명령 그대로(포트만 바꿔 별도 compose 프로젝트로) 끝까지 확인. 브라우저 화면 확인은 API 호출로 대신함
+- 검증: 2026-11-03 빈 DB부터 이 문서 명령 그대로(포트만 바꿔 별도 compose 프로젝트로) 끝까지 확인. 브라우저 화면 확인은 API 호출로 대신함. 모델(1·2·7절)은 2026-11-04 공용 시연 서버에서 같은 `.env` 값으로 확인(질문 1건 서술 채택, 두 모델 동시 적재)
 - 명령은 모두 저장소 루트에서 bash(Linux·macOS·WSL)로 친다. 비밀번호·키는 화면에 찍지 않고 `.env`에만 둔다(`.env`는 커밋하지 않는다)
 
 ## 0. 시연 앱과 같은 설정
@@ -15,9 +15,10 @@
 | 리플레이 | 켬, 시작 기준일 **2025-10-01** → 공개 상한 2025-09-30, 알림 27건 | 5절 |
 | 서비스 적재 | `60b74f21…`(제공 데이터가 같으면 같은 값이 나온다) | 3절 |
 | 자동 주간 보고서 | 4건(2025-09-01·09-08·09-15·09-22 시작 주) | 8절 |
-| 질의 모델 | Ollama `gemma4:e4b`, 계획기 `rule`(규칙 기반) | 2절 `.env` |
+| 질의 모델 | Ollama. 도구 계획 `watt-mistral-lora:12b-q4km-ctx8192` + 답 요약 서술 `watt-gemma4-e2b-g20`(GPU 20층), 계획기 `rule` | 1절 모델 만들기, 2절 `.env` |
 
-- 시연 당일에만 다른 것: 계획기를 `llm`으로 바꾸고 따로 띄운 모델 서버에 붙인다. 그 모델 서버는 이 저장소로 배포하지 않는다(9절, 선택)
+- 채점용(`run_batch.py`)은 같은 도구 계획 모델에 서술 없이 템플릿이다. 그쪽은 README를 따른다
+- 계획기 `llm`(9절)은 선택이다. 11/04 공용 시연 서버는 `rule`
 
 ## 1. 준비
 
@@ -26,9 +27,16 @@
 | Docker + Compose v2 | `docker compose version` |
 | [uv](https://docs.astral.sh/uv/) | `uv --version` (Python 3.12는 uv가 맞춘다) |
 | GNU make | `make --version` |
-| Ollama + 기준 모델 | `ollama pull gemma4:e4b` |
+| Ollama + 확장용 모델 2개 | 아래 "모델 만들기". `ollama list`에 `watt-mistral-lora:12b-q4km-ctx8192`·`watt-gemma4-e2b-g20` |
+| GPU 8GB 이상 | 두 모델이 함께 올라가야 문항마다 모델을 바꿔 싣지 않는다(약 7.5GB) |
 | 제공 데이터 「교육생 PoC용 자료」 | 아래 확인 |
 | 비어 있는 포트(127.0.0.1) | 5432(DB)·8000(api)·8080(web)·9000·9001(MinIO). 쓰고 있으면 2절에서 `POSTGRES_PORT` 등을 바꾼다 |
+
+**모델 만들기:** [확장용 모델 올리기](확장용_모델_올리기.md) 3·4절을 그대로 한다. 요약하면
+
+- 도구 계획 `watt-mistral-lora:12b-q4km-ctx8192`: GGUF는 저장소에 없다. 팀 HF 비공개 저장소에서 받아(팀 토큰 필요) sha256 `5414b41083f996467460e778c15c351de25f899f99e283d3b1f9b1c6beda7e57`을 확인하고 `ollama create … -f ai/finetune/ollama/watt-mistral-lora.Modelfile`. 다시 만든 태그는 `ollama list` ID가 팀 노트북과 다를 수 있다(같은 모델인지는 sha256으로)
+- 서술 `watt-gemma4-e2b-g20`: `ollama pull gemma4:e2b` → `ollama create watt-gemma4-e2b-g20 -f ai/finetune/ollama/watt-gemma4-e2b-g20.Modelfile`(ID `93492bd1fff4`)
+- 확인: 가이드 4절대로 두 모델을 불러 `ollama ps`에 둘 다 보이는지(mistral LoRA `31%/69% CPU/GPU`, e2b `100% GPU`). 한쪽만 보이면 VRAM이 모자란 것(가이드 9절)
 
 - **Linux에서 Ollama를 쓸 때:** Ollama 기본 주소는 `127.0.0.1:11434`라 컨테이너(api)가 닿지 못한다. `OLLAMA_HOST=0.0.0.0:11434`로 띄운다(systemd면 `sudo systemctl edit ollama`에 `Environment="OLLAMA_HOST=0.0.0.0:11434"` 뒤 재시작). Docker Desktop(macOS·Windows)은 그대로 된다
 - **macOS:** `make smoke`가 bash 4 이상을 쓴다(기본 bash 3.2는 6절에서 실패). `brew install bash`
@@ -69,7 +77,8 @@ vals = {**pw,
         "WATT_SESSION_SECRET": secrets.token_hex(32),
         "WATT_AUTH_MODE": "session",
         "WATT_REPLAY_MODE": "off",
-        "EXT_LLM_MODEL": "gemma4:e4b",
+        "EXT_LLM_MODEL": "watt-mistral-lora:12b-q4km-ctx8192",
+        "EXT_LLM_COMPOSER_MODEL": "watt-gemma4-e2b-g20",
         "WATT_REPLAY_DATABASE_URL":
             f"postgresql://watt_replay:{pw['WATT_REPLAY_DB_PASSWORD']}@localhost:{port}/{db}"}
 for k, v in vals.items():
@@ -194,7 +203,8 @@ make up
 make ext-check
 ```
 
-- `status: ok`, `auth_mode: session`, `db`·`users` ok. `ext_llm`은 Ollama에 `gemma4:e4b`가 있고 컨테이너에서 닿으면 ok(1절 Linux 주의)
+- `status: ok`, `auth_mode: session`, `db`·`users` ok. `ext_llm`은 `model: watt-mistral-lora:12b-q4km-ctx8192`이고 컨테이너에서 Ollama에 닿으면 ok(1절 Linux 주의)
+- 서술 모델이 api에 들어갔는지: `docker compose --profile app exec api printenv LLM_COMPOSER_MODEL` → `watt-gemma4-e2b-g20`
 - api가 안 뜨고 `WATT_SESSION_SECRET이 비었거나 짧습니다`면 2절이 빠진 것
 
 로그인 쿠키(비밀번호는 화면·명령 기록에 안 남는다):
@@ -242,7 +252,7 @@ make report-backfill
 브라우저 `http://localhost:8080`:
 
 1. 로그인 화면 → "회원가입"으로 새 계정 만들기(가입 계정은 지울 수 없으니 확인용 아이디를 정해서) 또는 `dev`로 로그인
-2. 홈 → 질문 1건 → 검증로그
+2. 홈 → 질문 1건 → 검증로그 → 실행 정보 "모델"이 `watt-mistral-lora:12b-q4km-ctx8192+watt-gemma4-e2b-g20`, 프롬프트 `plan_v2+compose_v2`. 모델이 내려가 있던 첫 질문은 적재 시간(약 12초)이 더 걸린다
 3. 알림 → BR-PV01 2025-09-16 발전량 0 기록 알림 상세(종료 확인)
 4. 운영보고서 → 자동 주간 4건 → 하나 열기 → PDF 내려받기
 5. 운영보고서 → 월간 `2025-09` 만들기 → PDF(A4 4쪽)
@@ -272,7 +282,9 @@ docker compose --profile app up -d api
 | `db-grants`·`smoke`가 `replay 스키마가 있다` | 리플레이를 켠 DB인데 `.env`가 `off` | `.env` `WATT_REPLAY_MODE=on` |
 | `db-replay-init`이 `on 일 때만 실행` | 5절 첫 명령을 건너뜀 | 5절 처음부터 |
 | `/api/status` 503 `replay_unavailable` | 5절 `reset` 전에 api가 떴거나 reset 실패 | 5절 `reset` → `docker compose --profile app up -d api` |
-| `ext_llm` 실패 | Ollama가 안 떴거나 모델이 없거나 컨테이너에서 못 닿음 | `ollama list`에 `gemma4:e4b`, Linux는 1절 `OLLAMA_HOST` |
+| `ext_llm` 실패 | Ollama가 안 떴거나 모델이 없거나 컨테이너에서 못 닿음 | `ollama list`에 두 모델(1절 모델 만들기), Linux는 1절 `OLLAMA_HOST` |
+| 답이 늘 템플릿 문장, 모델 칸에 `+watt-gemma4-e2b-g20` 없음 | `.env`에 `EXT_LLM_COMPOSER_MODEL`이 비었거나 api를 다시 안 띄움 | 2절 확인 → `docker compose --profile app up -d api`. 모델 칸에 붙었는데 템플릿이면 서술이 검사에서 걸린 정상 동작 |
+| 질문마다 10초 넘게 더 걸림 | 두 모델이 함께 못 올라가 번갈아 적재 | `ollama ps`, [확장용 모델 올리기](확장용_모델_올리기.md) 9절 |
 | 포트 사용 중 | 다른 DB·서비스가 5432·8000·8080을 씀 | `.env`의 `POSTGRES_PORT`·`API_PORT`·`WEB_PORT`(DB 포트는 2절 명령 전에) |
 | `make up`이 MinIO 이미지를 못 받음 | 고정한 digest를 Chainguard가 더 내려주지 않음(무료판은 latest만 유지) | 인프라에 보관본(`docker save` tar) 요청 → `docker load -i …` 뒤 다시 |
 | macOS `make smoke`가 `mapfile: command not found` | 기본 bash 3.2 | `brew install bash` 뒤 새 터미널 |
