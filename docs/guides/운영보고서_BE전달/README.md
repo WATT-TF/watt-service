@@ -44,7 +44,7 @@
 | `POST /api/documents/reports` | 없음 | 수동 생성. 요청 `{report_kind: "weekly"\|"monthly", period_start: "YYYY-MM-DD", facility_ids?: [...], sections: ["daily","facility"]의 부분집합}` → `201 {document_id, attempt_id}`. 같은 기간을 다시 만들면 새 문서(수동은 중복 제약 없음) |
 | `GET /api/documents` | `category`가 `question\|efos\|alarm\|smp`만 받음(`routes_documents.py:154`) | `category`에 `report` 추가, `report_kind`(weekly·monthly) 필터 추가 |
 | `GET /api/documents/{id}` | 있음 | `body`에 본문 JSON(계약 v1.0)을 그대로 담는다. `answer_scope`는 보고서면 `body.facilities.ids`·`body.period`로 채운다 |
-| `GET /api/documents/{id}/export?format=html\|pdf\|hwpx` | 없음 | HTML 11/03, PDF 11/04, 한글(HWPX) 11/03(P3-F07, 월간만 · 주간 501). 저장된 `body` + 템플릿 버전으로 그린다. 파일명 예: `운영보고서_주간_2025-04-14.pdf`, `운영보고서_월간_2025-04-01.hwpx` |
+| `GET /api/documents/{id}/export?format=html\|pdf\|hwpx` | 없음 | HTML 11/03, PDF 11/04, 한글(HWPX) 11/03 월간 · 11/04 주간(P3-F07). 저장된 `body` + 템플릿 버전으로 그린다. 파일명 예: `운영보고서_주간_2025-04-14.pdf`, `운영보고서_월간_2025-04-01.hwpx` |
 | `GET /api/documents/{id}/events` | 없음 | 그 문서의 실행 기록(시작·검증 완료·저장 완료·출력 완료·실패). 화면 "계산·검증 근거" 탭용. 실패 목록 화면은 후속 |
 | `report-backfill`(be 명령) | 없음 | 자동 보고서. 화면 버튼 없음. **범위(11/01 양세윤 권장):** 이 세대 reset 시점의 공개 상한 기준 직전 완결 4주·직전 완결 1개월 + 그 뒤 새로 완결된 주·월 전부. 그 전 기간은 수동 생성(D4)으로 만든다 |
 
@@ -253,7 +253,7 @@ uv run python $D/make_fake_examples.py $D/examples   # 예시 다시 만들기(�
 - 기호 ▲▼−≈×Σ는 나눔고딕에 없어 DejaVu Sans로 대체됐다. 시험 이미지에서는 `fonts-dejavu-core`가 `fonts-nanum`과 함께 설치됐다.
 - Pretendard(OFL)는 apt에 없어 글꼴 파일을 이미지에 넣는다. 지금 `be/Dockerfile`은 화면(fe `pretendard-gov`)과 같은 Pretendard GOV 1.3.9 TTF 4종(Regular·Medium·SemiBold·Bold, 배포본 `alternative/`)을 공식 저장소 태그에서 체크섬으로 고정해 받는다. OTF(CFF)를 넣으면 MuPDF 계열 뷰어에서 글자가 빠져 TTF를 쓴다. Pretendard GOV에는 ▲▼−≈×Σ가 있어 DejaVu 대체 없이 그려진다. 나눔고딕·DejaVu는 대체 글꼴로 남긴다.
 - **`be/Dockerfile`(compose `app` 프로필)에만** 넣는다. 채점 때 `docker compose`로 도는 기본 서비스는 `agent`뿐이다. `uv.lock`은 공용이므로 11/03 태그 전에 넣으면 채점 드라이런을 다시 돌린다.
-- HWPX는 1차에서 뺐다가 11/03 어채은 결정으로 월간만 넣었다(P3-F07, `be/src/watt_be/report_hwpx.py`).
+- HWPX는 1차에서 뺐다가 11/03 어채은 결정으로 월간을 넣고, 11/04 주간도 같은 수준으로 넣었다(P3-F07, `be/src/watt_be/report_hwpx.py`).
   처음(0.1)은 받은 `공문형_월간보고_양식.hwpx` 빈칸 채우기였으나, 11/03 검토에서 `[ ]` 빈칸·선 없는 표·옛 글꼴 때문에
   "쓸 수 없다"는 의견을 받아 0.2부터 개조식 월간 보고서(A4 2쪽)를 코드로 만든다(`report_hwpx_doc.py`).
   - 차례: 결재란(담당·검토·승인, 서명 칸 비움) → 제목 상자 → 작성일·작성자 → □ 개요 → □ 주요 실적(요약 문장·주요 지표 비교 표·

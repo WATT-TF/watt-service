@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from watt_be.report_hwpx_fields import TABLE_ROWS, Author, delta, hwpx_view
+from watt_be.report_hwpx_weekly import weekly_view
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "docs/guides/운영보고서_BE전달/contract/examples"
 
@@ -65,7 +66,7 @@ def test_meta_without_author_has_no_blank_brackets():
 def test_compare_rows_use_kpi_label_unit_and_compare_values():
     body = example("monthly_fake")
     rows = hwpx_view(body, Author(None, None)).compare_rows
-    for row, (key, to) in zip(rows, TABLE_ROWS, strict=True):
+    for row, (key, to, _) in zip(rows, TABLE_ROWS, strict=True):
         k, c = kpi(body, key), compare(body, key, to)
         assert row.cells[0] == f"{k['label']} ({k['value']['display_unit']})"
         assert row.cells[2:] == (c["value"]["display"], c["current"]["display"], delta(c["change"]))
@@ -150,3 +151,37 @@ def test_no_cause_wording_is_added(name):
         added = added.replace(text, "")
     assert not any(word in added for word in ("때문", "영향으로", "고장", "증설"))
     assert "원인은 판정하지 않습니다" in v.alerts_line
+
+
+def test_weekly_compare_rows_use_prev_week_with_daily_mean_basis():
+    body = example("weekly_fake")
+    v = weekly_view(body, Author(None, None))
+    daily_mean = next(k for k in body["kpis"] if k["key"] == "daily_mean_generation")
+    (c,) = daily_mean["compare"]
+    assert c["basis"] == "daily_mean"
+    assert v.compare_rows[1].cells == (
+        f"{daily_mean['label']} ({daily_mean['value']['display_unit']})",
+        "전주",
+        c["value"]["display"],
+        c["current"]["display"],
+        delta(c["change"]),
+    )
+
+
+def test_weekly_smp_line_copies_values_without_change():
+    body = example("weekly_fake")
+    smp = body["smp"]
+    line = weekly_view(body, Author(None, None)).smp
+    assert line.startswith(
+        f"이번 주 {smp['current']['display']} 원/kWh, 전주 {smp['compare'][0]['value']['display']} 원/kWh"
+    )
+    assert "%" not in line.split("(")[0]  # 본문에 증감 값이 없어 만들지 않는다
+
+
+def test_weekly_checks_copy_counts_and_low_days():
+    body = example("weekly_fake")
+    checks = dict(weekly_view(body, Author(None, None)).checks)
+    c = body["checks"]
+    assert f"{c['records']['recorded']} / {c['records']['expected']} 설비·일" in checks["기록"]
+    assert all(x["generation"]["display"] in checks["발전량 낮은 일자"] for x in c["low_days"])
+    assert checks[None] == c["low_efficiency"]["label"]

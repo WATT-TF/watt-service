@@ -1,11 +1,13 @@
-"""운영보고서 한글(HWPX) 출력: 저장된 월간 본문 → 개조식 월간 보고서(A4).
+"""운영보고서 한글(HWPX) 출력: 저장된 월간·주간 본문 → 개조식 보고서(A4).
 
-- 차례: 결재란 → 제목 상자 → 작성일·작성자 → □ 개요 → □ 주요 실적(요약 문장·주요 지표 비교 표·증감률 그림)
+- 월간 차례: 결재란 → 제목 상자 → 작성일·작성자 → □ 개요 → □ 주요 실적(요약 문장·주요 지표 비교 표·증감률 그림)
   (비교할 수 있는 막대가 없으면 그림 생략) → □ 설비별 실적(본문 sections 에 있을 때) → □ 확인사항(알림 표·정산액 관계) → ※ 참고. 쪽 번호는 아래 가운데.
+- 주간 차례: 같은 머리 → □ 개요 → □ 주요 실적(요약 문장·전주 대비 표·SMP 한 줄) → □ 일별 실적(그림·표) → □ 설비별 실적
+  → □ 확인사항(알림 표·기록·발전량 낮은 일자·효율 저하일) → ※ 참고. 정산액 관계 문장은 주간 본문에 없어 쓰지 않는다.
 - 글꼴: 제목·□ 큰 제목 HY헤드라인M, 나머지 맑은 고딕. 표는 위아래 굵은 선·안쪽 가는 선, 머리 줄 배경색.
 - 값은 report_hwpx_fields(본문 display 그대로), 문서 모양은 report_hwpx_doc. 받은 공문형 양식의 수신자·문서번호 등
   자료가 없는 칸은 만들지 않는다(11/03 '[ ] 빈칸이 그대로 나와 쓸 수 없다'는 검토 반영).
-- 양식이 월간용이라 주간은 UnsupportedReport(라우터 501).
+- 월간·주간 밖의 본문 종류는 UnsupportedReport(라우터 501).
 """
 
 from __future__ import annotations
@@ -14,15 +16,16 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .report_export import UnsupportedReport
-from .report_hwpx_chart import DISPLAY_H, DISPLAY_W, bar_chart_png
+from .report_hwpx_chart import DAILY_DISPLAY_H, DISPLAY_H, DISPLAY_W, bar_chart_png, daily_chart_png
 from .report_hwpx_doc import TEXT_W, Cell, Doc
 from .report_hwpx_fields import COMMON_NOTE, FACILITY_NOTE, Author, HwpxView, Row, hwpx_view
 from .report_hwpx_style import Border, Char, Para
+from .report_hwpx_weekly import WeeklyView, weekly_view
 
-TEMPLATE_VERSION = "report-hwpx-0.2"  # 문서 구성 판(0.1 = 받은 공문형 양식 채우기)
+TEMPLATE_VERSION = "report-hwpx-0.3"  # 문서 구성 판(0.1 = 받은 공문형 양식 채우기, 0.3 = 주간 추가)
 MEDIA_TYPE = "application/hwp+zip"
 SECTION, CHART = "Contents/section0.xml", "BinData/chart.png"
-KINDS = ("monthly",)
+KINDS = ("monthly", "weekly")
 
 NAVY, GRAY, NOTE_INK = "#1B3A5C", "#595959", "#404040"
 UP, DOWN = "#C8423A", "#2F62B8"  # 증가 빨강 · 감소 파랑(그림과 같음)
@@ -94,7 +97,7 @@ def _sign_box(doc: Doc) -> str:
     return doc.table([head, [Cell((), td)] * 3], [4300] * 3, [1000, 2300])
 
 
-def _title_box(doc: Doc, v: HwpxView) -> str:
+def _title_box(doc: Doc, v: HwpxView | WeeklyView) -> str:
     paras = [doc.para(P_TITLE, doc.run(v.title, C_TITLE))]
     if v.tag:
         paras.append(doc.para(P_TITLE, doc.run(f"[{v.tag}]", C_TAG)))
@@ -114,51 +117,112 @@ def has_chart(v: HwpxView) -> bool:
     return any(bar.value is not None for bar in v.bars)
 
 
-def build(v: HwpxView) -> Doc:
-    doc = Doc()
+def _head(doc: Doc, v: HwpxView | WeeklyView) -> None:
+    """결재란 · 제목 상자 · 작성일·작성자 · □ 개요."""
     doc.add(P_RIGHT, doc.section_controls(C_PAGE), doc.obj(_sign_box(doc)))
     doc.add(P_TITLE_BOX, doc.obj(_title_box(doc, v)))
     doc.add(P_META, doc.run(v.meta, C_META))
-
     doc.add(P_H1, doc.run("□ 개요", C_H1))
     for label, text in v.overview:
         _item(doc, text, label)
 
+
+def _compare_table(doc: Doc, rows: Sequence[Row], current: str) -> None:
+    """< 주요 지표 비교 > 표. current = 이번 기간 칸 이름(당월 · 이번 주)."""
+    doc.add(P_CAPTION, doc.run("< 주요 지표 비교 >", C_CAPTION))
+    head = ("지표 (단위)", "비교 기준", "비교값", current, "증감")
+    doc.add(P_TABLE, doc.obj(_data_table(doc, head, rows, (16100, 10300, 6900, 6900, 7990), "lcrrr", 4)))
+    if any("(공통)" in row.cells[1] for row in rows):
+        doc.add(P_TNOTE, doc.run(f"※ {COMMON_NOTE}", C_NOTE))
+
+
+def _facility_table(doc: Doc, rows: Sequence[Row] | None, change: str) -> None:
+    """□ 설비별 실적(본문 sections 에 있을 때). change = 증감 칸 이름(전월 대비 · 전주 대비)."""
+    if rows is None:
+        return
+    doc.add(P_H1, doc.run("□ 설비별 실적", C_H1))
+    head = ("설비", "설비명", "용량(kW)", "발전량(MWh)", "평균 이용률(%)", "기록일수", change)
+    widths = (4800, 11900, 5200, 7200, 7800, 4990, 6300)  # 맑은 고딕 10pt 실측 + 여유 2 mm
+    doc.add(P_TABLE, doc.obj(_data_table(doc, head, rows, widths, "llrrrcr", 6)))
+    doc.add(P_TNOTE, doc.run(f"※ {FACILITY_NOTE}", C_NOTE))
+
+
+def _alerts(doc: Doc, line: str, rows: Sequence[Row]) -> None:
+    doc.add(P_H1, doc.run("□ 확인사항", C_H1))
+    _item(doc, line, "알림")
+    if rows:
+        head = ("구분", "알림", "설비", "기간")
+        doc.add(P_TABLE_IN_ITEM, doc.obj(_data_table(doc, head, rows, (5400, 14000, 15890, 12900), "clcc")))
+
+
+def _notes(doc: Doc, notes: Sequence[str]) -> Doc:
+    doc.add(P_NOTE_HEAD, doc.run("※ 참고", C_NOTE_HEAD))
+    for note in notes:
+        doc.add(P_NOTE, doc.run(f"- {note}", C_NOTE))
+    return doc
+
+
+def build(v: HwpxView) -> Doc:
+    doc = Doc()
+    _head(doc, v)
+
     doc.add(P_H1, doc.run("□ 주요 실적", C_H1))
     for sentence in v.summary:
         _item(doc, sentence)
-    doc.add(P_CAPTION, doc.run("< 주요 지표 비교 >", C_CAPTION))
-    head = ("지표 (단위)", "비교 기준", "비교값", "당월", "증감")
-    doc.add(P_TABLE, doc.obj(_data_table(doc, head, v.compare_rows, (16100, 10300, 6900, 6900, 7990), "lcrrr", 4)))
-    if any("(공통)" in row.cells[1] for row in v.compare_rows):
-        doc.add(P_TNOTE, doc.run(f"※ {COMMON_NOTE}", C_NOTE))
+    _compare_table(doc, v.compare_rows, "당월")
     if has_chart(v):
         doc.add(P_CAPTION, doc.run("< 주요 지표 증감률 >", C_CAPTION))
         doc.add(P_TABLE, doc.obj(doc.picture("chart", DISPLAY_W, DISPLAY_H)))
 
-    if v.facility_rows is not None:
-        doc.add(P_H1, doc.run("□ 설비별 실적", C_H1))
-        head = ("설비", "설비명", "용량(kW)", "발전량(MWh)", "평균 이용률(%)", "기록일수", "전월 대비")
-        widths = (4800, 11900, 5200, 7200, 7800, 4990, 6300)  # 맑은 고딕 10pt 실측 + 여유 2 mm
-        doc.add(P_TABLE, doc.obj(_data_table(doc, head, v.facility_rows, widths, "llrrrcr", 6)))
-        doc.add(P_TNOTE, doc.run(f"※ {FACILITY_NOTE}", C_NOTE))
-
-    doc.add(P_H1, doc.run("□ 확인사항", C_H1))
-    _item(doc, v.alerts_line, "알림")
-    if v.alert_rows:
-        head = ("구분", "알림", "설비", "기간")
-        doc.add(P_TABLE_IN_ITEM, doc.obj(_data_table(doc, head, v.alert_rows, (5400, 14000, 15890, 12900), "clcc")))
+    _facility_table(doc, v.facility_rows, "전월 대비")
+    _alerts(doc, v.alerts_line, v.alert_rows)
     _item(doc, v.relation, "정산액 관계")
+    return _notes(doc, v.notes)
 
-    doc.add(P_NOTE_HEAD, doc.run("※ 참고", C_NOTE_HEAD))
-    for note in v.notes:
-        doc.add(P_NOTE, doc.run(f"- {note}", C_NOTE))
-    return doc
+
+def has_daily_chart(v: WeeklyView) -> bool:
+    """그릴 막대가 하나도 없으면(모든 날 기록·비교 없음) 그림을 넣지 않는다."""
+    return any(day.current is not None or day.prev is not None for day in v.days)
+
+
+def build_weekly(v: WeeklyView) -> Doc:
+    doc = Doc()
+    _head(doc, v)
+
+    doc.add(P_H1, doc.run("□ 주요 실적", C_H1))
+    for sentence in v.summary:
+        _item(doc, sentence)
+    _compare_table(doc, v.compare_rows, "이번 주")
+    _item(doc, v.smp, "SMP")
+
+    if v.daily_rows is not None:
+        doc.add(P_H1, doc.run("□ 일별 실적", C_H1))
+        if has_daily_chart(v):
+            doc.add(P_CAPTION, doc.run("< 일별 발전량 (MWh) >", C_CAPTION))
+            doc.add(P_TABLE, doc.obj(doc.picture("chart", DISPLAY_W, DAILY_DISPLAY_H)))
+        head = ("날짜", "발전량(MWh)", "전주 같은 요일(MWh)", "기록 설비")
+        if v.weather:
+            head += ("일사(MJ/㎡)", "강수(mm)")
+            widths, align = (7600, 8400, 11000, 6800, 7600, 6790), "crrcrr"
+        else:
+            widths, align = (10000, 11000, 15190, 12000), "crrc"
+        doc.add(P_CAPTION, doc.run("< 일별 상세 >", C_CAPTION))
+        doc.add(P_TABLE, doc.obj(_data_table(doc, head, v.daily_rows, widths, align)))
+
+    _facility_table(doc, v.facility_rows, "전주 대비")
+    _alerts(doc, v.alerts_line, v.alert_rows)
+    for label, text in v.checks:
+        _item(doc, text, label)
+    return _notes(doc, v.notes)
 
 
 def render_hwpx(body: Mapping[str, Any], author: Author) -> bytes:
     if body["kind"] not in KINDS:
         raise UnsupportedReport(body["kind"])
+    if body["kind"] == "weekly":
+        week = weekly_view(body, author)
+        images = [("chart", daily_chart_png(week.days))] if has_daily_chart(week) else []
+        return build_weekly(week).package(body["title"], images)
     view = hwpx_view(body, author)
     images = [("chart", bar_chart_png(view.bars))] if has_chart(view) else []
     return build(view).package(body["title"], images)

@@ -1,4 +1,4 @@
-"""한글(HWPX) 월간 보고서 내용: 저장된 월간 본문(계약 v1.0) → 문단·표·그래프 막대. 계산하지 않는다(display 그대로).
+"""한글(HWPX) 보고서 내용: 저장된 월간·주간 본문(계약 v1.0) → 문단·표·그래프 막대. 계산하지 않는다(display 그대로).
 
 - 비교는 본문 kpis[].compare 중 총량(basis=total)만 쓴다. 공통 설비 비교면 비교 기준 칸에 '(공통)'을 붙이고,
   당월 값도 비교 기준 값(compare.current)을 쓴다(PDF 주요 지표 비교 표와 같음).
@@ -6,24 +6,25 @@
   값 자체가 없는 KPI(첫 해 연 누계 등)는 '—' + 그 사유(value.reason)를 적는다.
 - 원인은 쓰지 않는다. 확인사항은 알림 목록(PDF 와 같은 묶음)과 정산액 산술 관계 문장(relation_text)만 옮긴다.
 - 자료가 없는 칸(수신자·문서번호 등)은 만들지 않는다. 작성자 이름·부서가 없으면 그 부분을 뺀다.
+- 주간 보고서 내용은 report_hwpx_weekly(같은 비교·알림·참고 함수를 쓴다).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from .report_view import alert_rows, doc_date, overview, title_parts
 
-# 주요 지표 비교 표 줄과 그래프 막대: (KPI key, 비교 대상). 줄 이름·단위·값은 본문에서 읽는다
+# 주요 지표 비교 표 줄: (KPI key, 비교 대상, 비교 방식), 그래프 막대: (KPI key, 비교 대상). 줄 이름·단위·값은 본문에서 읽는다
 TABLE_ROWS = (
-    ("generation", "prev_month"),
-    ("generation", "prev_year_month"),
-    ("capacity_factor", "prev_month"),
-    ("settlement", "prev_month"),
-    ("smp_daytime_mean", "prev_month"),
-    ("ytd_generation", "prev_year_ytd"),
+    ("generation", "prev_month", "total"),
+    ("generation", "prev_year_month", "total"),
+    ("capacity_factor", "prev_month", "total"),
+    ("settlement", "prev_month", "total"),
+    ("smp_daytime_mean", "prev_month", "total"),
+    ("ytd_generation", "prev_year_ytd", "total"),
 )
 CHART_BARS = (
     ("generation", "prev_month"),
@@ -81,8 +82,8 @@ def delta(n: Mapping[str, Any]) -> str:
     return f"{mark} {n['display']}{n.get('display_unit') or ''}"
 
 
-def _compare(kpi: Mapping[str, Any], to: str) -> Mapping[str, Any] | None:
-    return next((c for c in kpi.get("compare") or [] if c["to"] == to and c["basis"] == "total"), None)
+def _compare(kpi: Mapping[str, Any], to: str, basis: str = "total") -> Mapping[str, Any] | None:
+    return next((c for c in kpi.get("compare") or [] if c["to"] == to and c["basis"] == basis), None)
 
 
 def _common(c: Mapping[str, Any] | None) -> bool:
@@ -101,9 +102,9 @@ class _Body:
         if reason:
             self.reasons.setdefault(label, reason if reason.endswith(".") else f"{reason}.")
 
-    def compare(self, key: str, to: str) -> Mapping[str, Any] | None:
+    def compare(self, key: str, to: str, basis: str = "total") -> Mapping[str, Any] | None:
         """쓸 수 있는 비교만 돌려준다. 비교 불가(항목 없음·비교 값 null)면 사유를 모으고 None."""
-        c, period = _compare(self.kpis[key], to), self.periods[to]
+        c, period = _compare(self.kpis[key], to, basis), self.periods[to]
         if c is not None and c["value"].get("value") is not None:
             return c
         self.note(period["label"], period.get("reason") or (c or {}).get("value", {}).get("reason"))
@@ -120,10 +121,10 @@ def _name(kpi: Mapping[str, Any]) -> str:
     return f"{kpi['label']} ({unit})" if unit else kpi["label"]
 
 
-def _compare_rows(b: _Body) -> tuple[Row, ...]:
+def _compare_rows(b: _Body, table: Sequence[tuple[str, str, str]] = TABLE_ROWS) -> tuple[Row, ...]:
     rows = []
-    for key, to in TABLE_ROWS:
-        kpi, c = b.kpis[key], b.compare(key, to)
+    for key, to, basis in table:
+        kpi, c = b.kpis[key], b.compare(key, to, basis)
         b.note(kpi["label"], kpi["value"].get("reason"))  # 값이 없는 KPI(첫 해 연 누계 등)
         if c is None:
             rows.append(Row((_name(kpi), b.basis_label(to, c), "—", kpi["value"]["display"], "비교 불가")))
@@ -193,14 +194,23 @@ def _sources_note(body: Mapping[str, Any]) -> str:
     return f"출처: 제공 데이터 {uses}."
 
 
+def _notes(body: Mapping[str, Any], b: _Body) -> tuple[str, ...]:
+    notes = [f"{label}: {reason}" for label, reason in b.reasons.items()]
+    notes += [c["text"] for c in body["limits"]["caveats"]] + list(body["footnotes"])
+    notes += [_sources_note(body), body["sources"]["attribution"]]
+    return tuple(notes)
+
+
+def _alert_rows(body: Mapping[str, Any]) -> tuple[Row, ...]:
+    # 설비 목록은 ', ' 로 이어 줄이 설비 번호 사이에서 바뀌게 한다
+    return tuple(Row((r["level"], r["label"], r["facilities"].replace("·", ", "), r["span"])) for r in alert_rows(body))
+
+
 def hwpx_view(body: Mapping[str, Any], author: Author) -> HwpxView:
     b = _Body(body)
     _, tag = title_parts(body["title"])
     start = body["period"]["start"]
     compare_rows, bars = _compare_rows(b), _bars(b)
-    notes = [f"{label}: {reason}" for label, reason in b.reasons.items()]
-    notes += [c["text"] for c in body["limits"]["caveats"]] + list(body["footnotes"])
-    notes += [_sources_note(body), body["sources"]["attribution"]]
     return HwpxView(
         title=f"{start[:4]}년 {int(start[5:7])}월 태양광 운영실적 보고",
         tag=tag,
@@ -211,9 +221,7 @@ def hwpx_view(body: Mapping[str, Any], author: Author) -> HwpxView:
         bars=bars,
         facility_rows=_facility_rows(body),
         alerts_line=_alerts_line(body),
-        alert_rows=tuple(  # 설비 목록은 ', ' 로 이어 줄이 설비 번호 사이에서 바뀌게 한다
-            Row((r["level"], r["label"], r["facilities"].replace("·", ", "), r["span"])) for r in alert_rows(body)
-        ),
+        alert_rows=_alert_rows(body),
         relation=body["settlement_change"]["relation_text"],
-        notes=tuple(notes),
+        notes=_notes(body, b),
     )
