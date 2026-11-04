@@ -11,7 +11,7 @@
 | `src/watt_data/paths.py` | O | 제공 파일 위치(`WATT_DATA_DIR`) 해석, 00~04 접두어로 파일 찾기, SHA-256 확인 |
 | `src/watt_data/query/` | O | 조회·계산 함수(합계·평균·순위·월별·이용률·정산 추정·기상). 결과 = 값 + 근거(filter·columns·row_count) + caveat |
 | `src/watt_data/evidence/` | X | 공공 API 대조 근거표·이상 알림 생성과 조회 (`evidence/results/`가 결과물) |
-| `src/watt_data/db/` | X | 공용 DB 알림 조회 어댑터 `repository.py`(목록·상세·기간 비교·설비 비교, 운영보고서용 리플레이 알림 스냅샷 `report_alerts.py`, 홈 요약 전일 SMP·기상 `home_summary.py`, SMP 현황 기간 조회 `smp_overview.py`·계산 `smp_stats.py`). 백엔드가 import 한다. psycopg 연결은 호출 쪽이 넘긴다(설치는 `watt-data[db]`) |
+| `src/watt_data/db/` | X | 공용 DB 알림 조회 어댑터 `repository.py`(목록·상세·기간 비교·설비 비교, 운영보고서용 리플레이 알림 스냅샷 `report_alerts.py`, 홈 요약 전일 SMP·기상 `home_summary.py`, SMP 현황 기간 조회 `smp_overview.py`·계산 `smp_stats.py`, 리플레이 알림 상세 비교 `replay_compare.py`). 백엔드가 import 한다. psycopg 연결은 호출 쪽이 넘긴다(설치는 `watt-data[db]`) |
 | `src/watt_data/report/` | X | 운영보고서 본문(계약 v1.0, `docs/guides/운영보고서_BE전달/`): `build_report_body`가 제공 00~04를 보고서 종료일로 잘라 본문 JSON을 만들고 검증 3단계(입력 검사·04 행별 대조·집계 연결)를 돈다. 알림은 받은 스냅샷을 종료일 기준으로 다시 센다. DB에 붙지 않는다 |
 | `src/watt_data/replay/` | X | 데이터 리플레이: 제공 00~04를 가상 기준일 순서로 `replay` 스키마에 공개하고 공개 자료만으로 알림 5유형(`MISSING_ROW`·`ZERO_GEN`·`CAPACITY_CHANGE`·`UNIT_CORRECTED`·`LOW_EFFICIENCY`, 일별 실적 API 대조 제외) 생성. CLI `python -m watt_data.replay status·advance·reset`(psycopg는 cli에서만), 표 SQL은 `schema.py`가 만든다(`db/admin/replay_schema.sql`) |
 | `evidence/` | X | 근거 결과물(`results/`, 생성 스크립트로만 갱신)·`README.md`·알림 API 계약 `ALERT_API.md` |

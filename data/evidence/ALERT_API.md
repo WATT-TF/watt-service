@@ -273,3 +273,22 @@ be 알림 상세(A3)의 비교 3종에 대한 데이터 쪽 권장(2026-11-02):
 | 직전 같은 길이 `previous_same_length` | 같은 함수, `days` = 알림 달력 일수(최대 31)의 `before` 구간 | 숨김 권장. 이유는 위와 같고, 지금 결과 10건 중 2건은 직전 구간 합계가 알림 구간보다 작아 "직전보다 많이 발전함"으로 읽힌다. 직전 비교는 `detail.daily[]`의 `baseline`(같은 설비 직전 60일 맑은 날 효율 중앙값)·`comparison_days`·`comparison_start`~`comparison_end`가 대신한다 |
 | 같은 날 다른 설비 `peers_same_day` | `get_alert_facility_comparison()` | 발전량 합계는 숨김 권장(설비마다 용량이 달라 효율 비교가 아님). 같은 날 같이 후보가 된 설비는 `detail.same_day_facilities`로 보인다. 공통 원인으로 표시하지 말 것 |
 
+
+## 11. 리플레이 비교 `repository.get_replay_alert_comparisons()` (P3-D08)
+
+리플레이(`WATT_REPLAY_MODE=on`) 알림 상세의 비교 3종. 계산은 8절 함수와 같고 입력만 리플레이 공개 자료(`replay.v_alerts`·`v_alert_days`·`v_generation_daily`, 공개 상한 이하)다. 00 설비 마스터는 서비스 적재본 `provided.facilities`를 읽고, 리플레이 세대를 만든 00과 해시가 다르면 `InputMismatchError`.
+
+`get_replay_alert_comparisons(conn, alert_id, *, load_id=None, before_after_days=7)` → `{generation, as_of_date, public_until, load_id, before_after, previous_same_length, peers_same_day}`
+
+- 세 비교는 be 알림 상세(A3)의 `comparisons`와 같은 모양(비교 응답 머리 칸 `schema_version`·`build_id`·`generated_at`·`alert_id`·`type`·`type_label`·`level`·`input_check`는 뺌). `previous_same_length` = `{window_days, segment}`(알림 달력 일수, 최대 31).
+- 리플레이 뷰는 SQL 문 하나로 읽는다. 반환의 `generation`·`public_until`이 그 시점 값이라, 서버는 둘 다 요청 시계와 같은지 확인한다.
+- 공개 상한 뒤 날짜는 내보내지 않는다.
+
+| 칸 | 리플레이에서 |
+|---|---|
+| `before_after.segments[name=after].unpublished_days` | 상한 뒤라 뺀 날 수(0~7). 빠진 날(`행 없음`)로 세지 않음. 1 이상이면 `sum_complete=false`, `not_comparable_reason` = "기준일 뒤 N일은 아직 공개되지 않음…" |
+| 빈 이후 구간(진행 중 알림) | `start`·`end` null, `calendar_days` 0, `days` [], `sum_kwh` null, `not_comparable_reason` "기준일 뒤 7일은 아직 공개되지 않음" |
+| `peers_same_day.facilities[]` | 설비 기간 시작이 상한 뒤인 설비는 뺌 |
+| `valid_to`(두 비교 모두) | 설비 기간 끝이 상한 뒤이면 null |
+
+리플레이를 끝(2026-09-01)까지 진행하면 정적 근거표에도 있는 알림의 비교는 8절 함수 결과와 같다(이후 구간이 데이터 끝을 넘는 알림은 넘는 날만 빠짐). 시험: `data/tests/test_db_replay_compare.py`, PG16 `data/db/test_replay_compare_db.py`.

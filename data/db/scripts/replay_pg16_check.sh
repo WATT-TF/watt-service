@@ -6,7 +6,8 @@
 #       → test_replay_db.py(진행·재실행·실패 복구·잠금·초기화·권한·미래 노출·알림 ID)
 #       → test_replay_report_db.py(운영보고서: 진행 중 알림을 보고서 종료일로 자름)
 #       → test_replay_home_db.py(홈 요약: watt_app으로 전일 SMP·기상)
-#       → test_replay_smp_db.py(SMP 현황: 기간 값 = 03 CSV, 정산액 = get_settlement) → 권한 점검 SQL(on)
+#       → test_replay_smp_db.py(SMP 현황: 기간 값 = 03 CSV, 정산액 = get_settlement)
+#       → test_replay_compare_db.py(알림 상세 비교 3종: 공개 뷰 = 제공 CSV, 끝까지 진행 = 일반 모드) → 권한 점검 SQL(on)
 # 필요: docker(postgres:16), psycopg가 있는 Python(DB_PY, scripts/db_python.sh 규칙), 3.12 이상
 set -euo pipefail
 DB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -73,7 +74,7 @@ export REPLAY_TEST_ADMIN_URL="postgresql://watt:$SUPER_PW@127.0.0.1:$PORT/watt_l
 export WATT_DATA_DIR="$PROVIDED"
 PYTHONPATH="$REPO/data/src:$REPO/contracts/src${PYTHONPATH:+:$PYTHONPATH}" \
   "$DB_PYTHON" -m unittest "$DB_DIR/test_replay_db.py" "$DB_DIR/test_replay_report_db.py" \
-  "$DB_DIR/test_replay_home_db.py" "$DB_DIR/test_replay_smp_db.py" -v
+  "$DB_DIR/test_replay_home_db.py" "$DB_DIR/test_replay_smp_db.py" "$DB_DIR/test_replay_compare_db.py" -v
 
 echo "== 5. 권한 점검 SQL (표·뷰가 찬 뒤, WATT_REPLAY_MODE=on)"
 check() { docker exec -i -e WATT_REPLAY_MODE "$C" psql -U watt -d watt_local -X -q -v ON_ERROR_STOP=1 -f /sql/db_privilege_check.sql 2>&1; }

@@ -104,7 +104,9 @@ def segment_stats(fid, days, master, f01, affected=None):
         )
     expected = sum(1 for x in rows if x["in_facility_period"])
     valid = sum(counts[s] for s in VALUE_STATES)
-    if expected == 0:
+    if not days:  # 빈 구간(리플레이 이후 구간이 공개 상한에 걸린 경우). 시작·끝 null, 합계 null
+        reason = "구간에 날짜가 없음"
+    elif expected == 0:
         reason = "구간 전체가 설비 기간 밖"
     elif valid == 0:
         reason = (
@@ -117,8 +119,8 @@ def segment_stats(fid, days, master, f01, affected=None):
     else:
         reason = None
     return {
-        "start": days[0],
-        "end": days[-1],
+        "start": days[0] if days else None,
+        "end": days[-1] if days else None,
         "calendar_days": len(days),
         "expected_days": expected,
         "valid_days": valid,
