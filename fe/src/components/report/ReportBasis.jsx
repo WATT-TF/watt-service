@@ -1,16 +1,11 @@
-import { ChevronRight, Info, Monitor } from "lucide-react";
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Info } from "lucide-react";
 
-import { IS_MOCK, getDocument, getReportEvents } from "../api/queries.js";
-import BasisVerify from "../components/report/BasisVerify.jsx";
-import { periodShort } from "../components/report/reportText.js";
-import { formatDateTime } from "../lib/dates.js";
-import { useLoad } from "../lib/hooks.js";
-import { setPcView, useIsMobile } from "../lib/mobile.js";
-import { exportRuns } from "../lib/reportRun.js";
+import { getReportEvents } from "../../api/queries.js";
+import BasisVerify from "./BasisVerify.jsx";
+import { formatDateTime } from "../../lib/dates.js";
+import { useLoad } from "../../lib/hooks.js";
+import { exportRuns } from "../../lib/reportRun.js";
 
-const TABS = ["자료 출처", "계산내역", "검증결과", "출력이력"];
 const BASIS = { total: "총량", daily_mean: "일평균" };
 
 // 해시·고유 키 같은 긴 원문은 앞 12자만 보이고 전체는 펼쳐 본다(값은 본문 그대로).
@@ -137,62 +132,30 @@ function Exports({ events }) {
   );
 }
 
-// 시안 ⑦ 보고서 계산·검증 근거(/reports/:docId/basis). 탭: 자료 출처 · 계산내역 · 검증결과 · 출력이력.
-// 본문 JSON(verification·basis·sources·kpis·comparisons)과 실행 기록 API(events)만 보여 준다. 숫자는 만들지 않는다.
-export default function ReportBasis() {
-  const { docId } = useParams();
-  const doc = useLoad(() => getDocument(docId), docId);
-  const events = useLoad(() => getReportEvents(docId), docId);
-  const [tab, setTab] = useState(2);
-  const d = doc.data;
-  const body = d?.body;
-  const v1 = typeof body?.schema_version === "string" && body.schema_version.startsWith("1.");
-  const kind = d?.report_kind === "monthly" ? "monthly" : "weekly";
-  const mobile = useIsMobile();
-
+function Group({ title, children }) {
   return (
-    <div className="w-page r-page">
-      {doc.status === "loading" && <p className="w-loading" role="status">불러오는 중이에요.</p>}
-      {doc.status === "error" && <p className="w-loading" role="alert">{doc.error?.status === 404 ? "보고서를 찾을 수 없어요." : "보고서를 불러오지 못했어요."}</p>}
-      {d && (
-        <header className="r-head">
-          <div>
-            <p className="rb-crumb">
-              <Link to="/reports">운영보고서</Link><ChevronRight size={16} aria-hidden="true" />
-              <Link to={`/reports/${encodeURIComponent(d.id)}`}>{v1 ? periodShort(kind, body.period) : d.title}</Link><ChevronRight size={16} aria-hidden="true" />
-              <span>검증근거</span>
-            </p>
-            <h1>보고서 계산 · 검증 근거</h1>
-            <p>{kind === "monthly" ? "월간" : "주간"} 운영보고서의 계산 과정과 검증 항목별 결과를 확인할 수 있습니다.</p>
-          </div>
-          <div className="r-head__basis">
-            <span>자료 기준 ~{v1 ? body.basis.data_until : d.data_basis?.public_until ?? "—"} · {(v1 ? body.basis.mode : d.data_basis?.mode) === "replay" ? "리플레이" : "일반"}</span>
-            {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
-          </div>
-        </header>
+    <section className="rb-group" aria-label={title}>
+      <h2 className="rb-group__title">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+// 시안 ⑦ 보고서 계산·검증 근거. 따로 화면을 두지 않고 보고서 보기(/reports/:docId)의 마지막 탭에 펼친다(뎁스 줄임).
+// 검증결과 · 자료 출처 · 계산내역 · 출력이력을 탭 안 탭 없이 차례로 보인다.
+// 본문 JSON(verification·basis·sources·kpis·comparisons)과 실행 기록 API(events)만 보여 준다. 숫자는 만들지 않는다.
+export default function ReportBasis({ doc }) {
+  const events = useLoad(() => getReportEvents(doc.id), doc.id);
+  const body = doc.body;
+  return (
+    <>
+      {events.error?.code === "not_implemented" && (
+        <p className="rw-info rb-banner"><Info size={16} aria-hidden="true" />실행 기록 API(be)가 아직 없어 저장·출력 기록은 "be 연결 전"으로 둡니다. 검증 항목 결과는 본문에 저장된 값입니다.</p>
       )}
-      {d && mobile && ( // 휴대폰 화면: 표가 많은 화면이라 PC 화면으로 보기를 먼저 권한다(보고서 보기와 같은 방식)
-        <div className="m-rsum__pcnote m-pcbar">
-          <Monitor size={18} aria-hidden="true" />
-          <span>검증 항목 표는 PC 화면에서 읽기 쉬워요.</span>
-          <button type="button" className="h-btn h-btn--primary" onClick={() => setPcView(true)}>PC 화면으로 보기</button>
-        </div>
-      )}
-      {d && !v1 && <p className="w-info"><Info size={16} aria-hidden="true" />이전 보고서 형식이라 계산·검증 근거가 없어요.</p>}
-      {d && v1 && (
-        <section className="w-card rv-body">
-          {events.error?.code === "not_implemented" && (
-            <p className="rw-info rb-banner"><Info size={16} aria-hidden="true" />실행 기록 API(be)가 아직 없어 저장·출력 기록은 "be 연결 전"으로 둡니다. 검증 항목 결과는 본문에 저장된 값입니다.</p>
-          )}
-          <div className="rv-tabs" role="tablist" aria-label="계산·검증 근거">
-            {TABS.map((t, i) => <button key={t} type="button" role="tab" aria-selected={tab === i} className={tab === i ? "is-on" : ""} onClick={() => setTab(i)}>{t}</button>)}
-          </div>
-          {tab === 0 && <Sources body={body} />}
-          {tab === 1 && <Calc body={body} />}
-          {tab === 2 && <BasisVerify doc={d} events={events} />}
-          {tab === 3 && <Exports events={events} />}
-        </section>
-      )}
-    </div>
+      <Group title="검증결과"><BasisVerify doc={doc} events={events} /></Group>
+      <Group title="자료 출처"><Sources body={body} /></Group>
+      <Group title="계산내역"><Calc body={body} /></Group>
+      <Group title="출력이력"><Exports events={events} /></Group>
+    </>
   );
 }

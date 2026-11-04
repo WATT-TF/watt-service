@@ -1,6 +1,5 @@
 import { Calculator, CircleCheck, FileJson, FileText, Search, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 import { CapacityChip, CapacityNote } from "./CapacityChange.jsx";
 import Excluded from "./Excluded.jsx";
@@ -21,8 +20,7 @@ function sourceRows(body) {
 
 // 시안 ⑥ 월간 · 부록·근거(주간 "근거" 탭도 같은 구성, 설비별 표는 ③에 있어 뺀다).
 // 기록 현황 · 설비별 월간 실적 · 추정 정산 산식과 한계 · 근거 자료 목록. 값은 본문 JSON 그대로(다시 계산하지 않음).
-export default function ReportAppendix({ body, docId }) {
-  const navigate = useNavigate();
+export default function ReportAppendix({ body, onBasis }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [showJson, setShowJson] = useState(false);
@@ -143,7 +141,7 @@ export default function ReportAppendix({ body, docId }) {
               </ul>
             </div>
           </div>
-          <button type="button" className="h-btn h-btn--outline rm-basisbtn" onClick={() => navigate(`/reports/${encodeURIComponent(docId)}/basis`)}>
+          <button type="button" className="h-btn h-btn--outline rm-basisbtn" onClick={onBasis}>
             <FileText size={16} aria-hidden="true" />계산 · 검증 근거
           </button>
         </section>

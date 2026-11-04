@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { getQueryResult, runQuery, scrapQuery } from "./api/queries.js";
 import { RequireAuth } from "./components/AuthProvider.jsx";
@@ -21,7 +21,6 @@ import LogDetail from "./pages/LogDetail.jsx";
 import Login from "./pages/Login.jsx";
 import LogsList from "./pages/LogsList.jsx";
 import Report from "./pages/Report.jsx";
-import ReportBasis from "./pages/ReportBasis.jsx";
 import Reports from "./pages/Reports.jsx";
 import Signup from "./pages/Signup.jsx";
 import SmpOverview from "./pages/SmpOverview.jsx";
@@ -47,6 +46,12 @@ function Layout({ toast }) {
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
+}
+
+// 예전 계산·검증 근거 주소(/reports/:docId/basis)는 보고서 보기의 마지막 탭으로 옮겼다. 저장된 주소는 그 탭으로 보낸다.
+function BasisRedirect() {
+  const { docId } = useParams();
+  return <Navigate to={`/reports/${encodeURIComponent(docId)}?tab=basis`} replace />;
 }
 
 // 화면 경로는 fe/handoff/팀원_전달사항.md 0절과 같다.
@@ -124,7 +129,7 @@ export default function App() {
         <Route path="alarms/:alarmId" element={<AlarmDetail onAsk={ask} />} />
         <Route path="reports" element={<Reports />} />
         <Route path="reports/:docId" element={<Report onAsk={ask} />} />
-        <Route path="reports/:docId/basis" element={<ReportBasis />} />
+        <Route path="reports/:docId/basis" element={<BasisRedirect />} />
         <Route path="questions" element={
           <DSearch scope={scope} onScope={setScope} onBack={goBack} onAsk={(q) => ask(q)} />
         } />
