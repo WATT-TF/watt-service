@@ -80,8 +80,8 @@
   .m-tabbar a { display: flex; align-items: center; justify-content: center; height: 56px; color: var(--v4-ink-3); text-decoration: none; }
   .m-tabbar a.is-on { color: var(--v4-primary); }
 
-  /* 하단바(서비스·추정 안내)는 본문 끝에 작게 */
-  .v4-foot { padding: 12px 16px 16px; gap: 4px; font-size: var(--fs-caption); }
+  /* 하단바(서비스 안내·자료 기준일·모드)는 숨김: 기준일·모드는 상단바 상태 칩에 있다 */
+  .v4-foot { display: none; }
 
   /* 화면 공통 */
   .w-page { padding: 16px 16px 24px; gap: 16px; }
@@ -155,7 +155,10 @@
   .m-alsum__nums .is-warn dt { color: var(--v4-caution-ink); }
   .m-alsum__top { margin: 0; padding-top: 8px; border-top: 1px solid var(--v4-line-soft); font-size: var(--fs-label); color: var(--v4-ink-2); }
   .m-alsum__top b { margin-left: 4px; font-weight: 600; color: var(--v4-ink); }
+  .m-alsum__help { width: 28px; height: 28px; margin: -6px 0 -6px 2px; vertical-align: middle; padding: 0; border: 0; border-radius: 14px; background: none; display: inline-grid; place-items: center; color: var(--v4-ink-3); cursor: pointer; }
+  .m-alsum__help.is-on { color: var(--v4-primary); }
   .m-alsum__note { margin: 0; font-size: var(--fs-caption); line-height: 1.5; color: var(--v4-ink-3); }
+  .m-alsum__note--pop { padding: 8px 10px; border-radius: 8px; background: var(--v4-surface-sub); }
   .w-page:has(.m-alsum) .w-card__title h2 { font-size: var(--fs-label); font-weight: 500; color: var(--v4-ink-3); }
   .w-page:has(.m-alsum) .w-card__title h2 small { font-size: var(--fs-label); }
   .w-page:has(.m-alsum) .w-head p { font-size: var(--fs-caption); color: var(--v4-ink-3); }
@@ -221,7 +224,7 @@
   .v4-glance { margin-top: 28px; width: 100%; }
   .v4-glance__head { flex-wrap: wrap; row-gap: 6px; white-space: normal; }
   .v4-glance__head .v4-solar { display: none; }
-  .v4-glance__note { text-align: left; }
+  .v4-glance__note { display: none; } /* 전일 = 자료 기준일 전날은 카드 날짜와 상단바 기준일로 보인다 */
   .v4-card { white-space: normal; padding: 16px; }
   .v4-card__head { flex-wrap: wrap; row-gap: 6px; }
   .v4-kpi { flex-wrap: wrap; }
@@ -357,4 +360,15 @@
   .r-units > .r-chip { justify-self: start; }
   .r-units__plants { min-width: 0; grid-template-columns: minmax(0, 1fr); }
   .r-units__plants .r-chip { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* SMP 현황: SMP 종류는 두 줄로 접지 않고 한 줄에 두고 옆으로 넘긴다(알림 종류 칩과 같은 모양) */
+  .smp-toolbar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; min-width: 0; }
+  .smp-toolbar .w-toolbar__group { margin-right: 0; flex-wrap: nowrap; min-width: 0; }
+  .smp-toolbar .w-toolbar__label { flex: none; width: 64px; font-size: var(--fs-label); }
+  .smp-kinds { overflow-x: auto; scrollbar-width: none; gap: 6px; margin-right: -16px !important; padding-right: 16px; }
+  .smp-kinds::-webkit-scrollbar { display: none; }
+  .smp-kinds .h-chip { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--v4-surface-sub); color: var(--v4-ink-2); font-weight: 400; }
+  .smp-kinds .h-chip.is-on { background: var(--v4-ink); color: #fff; font-weight: 500; }
+  .smp-toolbar .h-pop { flex: 1; min-width: 0; }
+  .smp-toolbar .h-pop > .h-select { width: 100%; }
 }

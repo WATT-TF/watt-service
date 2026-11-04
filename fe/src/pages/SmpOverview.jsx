@@ -33,12 +33,11 @@ export default function SmpOverview() {
     <div className="w-page">
       <header className="w-head">
         <div className="w-head__row"><h1>SMP 현황</h1>{IS_MOCK && <span className="w-badge w-badge--warn">목업 값</span>}</div>
-        <p>육지 SMP(계통한계가격) · 제공 03 자료 · 기간을 고르지 않으면 최근 완료월</p>
       </header>
 
       <section className="w-card">
         <div className="w-toolbar smp-toolbar">
-          <div className="w-toolbar__group" role="group" aria-label="SMP 종류">
+          <div className="w-toolbar__group smp-kinds" role="group" aria-label="SMP 종류">
             <span className="w-toolbar__label">SMP 종류</span>
             {SMP_KINDS.map((k) => (
               <button key={k.key} type="button" className={`h-chip${kind === k.key ? " is-on" : ""}`} aria-pressed={kind === k.key} onClick={() => set({ kind: k.key })}>{k.label}</button>
