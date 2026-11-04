@@ -20,7 +20,7 @@ import { loadPresets, savePresets } from "../lib/presets.js";
 // 메인(MAIN v4): 로고·문구 · 조회 조건(설비·기간, 기본 미지정) · 질문 검색창 · 자주 하는 질문 · 자료 한눈에 보기(전일 SMP·날씨).
 // 조건을 지정하지 않으면 scope 없이 질문 문장만 보낸다. 지정한 칸만 scope 로 보낸다(be 가 [조건] 줄로 질문 앞에 붙임).
 // 기준 날짜는 실제 오늘이 아니라 자료 기준(공개 상한)이다. 리플레이면 시계를 따라 바뀐다.
-// 보관함·검증로그에서 넘어오면 location.state 로 참고 문서({type,id,title}) 또는 질문 문장을 받는다.
+// location.state 로 참고 문서({type,id,title}) 또는 질문 문장을 받을 수 있다(알림·보관함·검증로그는 지금 화면 안에서 바로 보내 넘기지 않음).
 export default function Home({ condition, onCondition, scope, onScope, onAsk }) {
   const basis = useOutletContext();
   const location = useLocation();

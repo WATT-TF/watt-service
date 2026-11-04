@@ -30,7 +30,7 @@ function readQuery(p) {
 const toParams = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => v && !(k === "scope" && v === "all") && !(k === "page" && v === 1)).map(([k, v]) => [k, String(v)]));
 
 // 보관함: 질문 스크랩·알림 스크랩·운영보고서. 생성 일시는 실제 서버 시각, 대상 기간은 자료 기간이다(서로 다름).
-export default function DocsList() {
+export default function DocsList({ onAsk }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
@@ -114,8 +114,8 @@ export default function DocsList() {
       </section>
 
       {selected && !mobile && (
-        <DocPreview doc={preview} onOpen={() => navigate(`/docs/${encodeURIComponent(selected)}`, { state: { listSearch: key } })}
-          onAsk={(reference) => navigate("/", { state: { reference } })} />
+        <DocPreview key={selected} doc={preview} onOpen={() => navigate(`/docs/${encodeURIComponent(selected)}`, { state: { listSearch: key } })}
+          onAsk={onAsk} />
       )}
     </div>
   );

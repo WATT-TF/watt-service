@@ -1,17 +1,16 @@
-import { ChevronLeft, ChevronRight, CircleCheck, CircleMinus, FileSearch, FileText, Info, Send, TriangleAlert, Wrench } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, CircleMinus, FileSearch, FileText, Info, TriangleAlert, Wrench } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 
+import { askText } from "../../lib/alarms.js";
+import AskBox from "../AskBox.jsx";
 import { CapacityChip, CapacityNote } from "./CapacityChange.jsx";
 import Excluded from "./Excluded.jsx";
-import { alertDate, factText, md } from "./reportText.js";
+import { factText, md } from "./reportText.js";
 
-// 확인사항 상세(시안 ③ 오른쪽): 확인 요청 알림을 한 건씩 넘겨 본다. 질문은 알림 참고(Q1 references type alarm)로 보낸다.
-function AlertDetail({ items, byDate }) {
-  const navigate = useNavigate();
+// 확인사항 상세(시안 ③ 오른쪽): 확인 요청 알림을 한 건씩 넘겨 본다. 질문은 알림 참고(Q1 references type alarm)로 바로 보낸다.
+function AlertDetail({ items, onAsk }) {
   const [i, setI] = useState(0);
   const a = items[Math.min(i, items.length - 1)];
-  const title = a ? `${a.facility_id} · ${alertDate(a, byDate)} ${a.type_label}` : "";
   return (
     <section className="rw-box">
       <div className="rw-boxhead">
@@ -38,13 +37,11 @@ function AlertDetail({ items, byDate }) {
             <dt>보간 적용 여부</dt><dd>보간 없음</dd>
             <dt>원인</dt><dd>미확인</dd>
           </dl>
+          <AskBox key={a.alert_id} label="이 알림으로 질문하기" initial={askText(a.type)} placeholder="이 알림에 대해 궁금한 내용을 입력하세요"
+            note="질문에 대한 답변은 전체 제공 데이터 기준으로 확인됩니다." onSubmit={(q) => onAsk(q, { references: [{ type: "alarm", id: a.alert_id }] })} />
           <div className="rw-actions">
             <button type="button" className="h-btn h-btn--outline" disabled title="알림 화면(P3-F02)이 생기면 연결돼요"><FileSearch size={16} aria-hidden="true" />알림 상세</button>
-            <button type="button" className="h-btn h-btn--primary" onClick={() => navigate("/", { state: { reference: { type: "alarm", id: a.alert_id, title } } })}>
-              <Send size={16} aria-hidden="true" />이 알림으로 질문하기
-            </button>
           </div>
-          <p className="rw-info"><Info size={16} aria-hidden="true" />질문에 대한 답변은 전체 제공 데이터 기준으로 확인됩니다.</p>
         </div>
       )}
     </section>
@@ -64,7 +61,7 @@ function Tile({ icon, tone, label, value, unit }) {
 
 // 시안 ③ 주간 · 확인사항: 4칸 요약 · 설비별 실적 · 확인사항 상세 · 효율 저하일 · 고장·정비 기록 · 발전량 낮은 일자 · SMP.
 // 칸 안 값은 본문 JSON 그대로(다시 계산하지 않음). 막대 길이만 그 주 일별 발전량 최댓값에 맞춘다.
-export default function WeeklyChecks({ body }) {
+export default function WeeklyChecks({ body, onAsk }) {
   const c = body.checks;
   const lv = c.alerts.by_level;
   const byDate = Object.fromEntries((body.daily ?? []).map((r) => [r.date, r]));
@@ -114,7 +111,7 @@ export default function WeeklyChecks({ body }) {
         </section>
 
         <div className="rw-col">
-          <AlertDetail items={req} byDate={byDate} />
+          <AlertDetail items={req} onAsk={onAsk} />
           <section className="rw-box rw-mini">
             <span className="rw-mini__icon"><FileSearch size={16} aria-hidden="true" /></span>
             <div>

@@ -121,9 +121,9 @@ export default function App() {
           <Home condition={condition} onCondition={setCondition} scope={scope} onScope={setScope} onAsk={ask} />
         } />
         <Route path="alarms" element={<AlarmsList />} />
-        <Route path="alarms/:alarmId" element={<AlarmDetail />} />
+        <Route path="alarms/:alarmId" element={<AlarmDetail onAsk={ask} />} />
         <Route path="reports" element={<Reports />} />
-        <Route path="reports/:docId" element={<Report />} />
+        <Route path="reports/:docId" element={<Report onAsk={ask} />} />
         <Route path="reports/:docId/basis" element={<ReportBasis />} />
         <Route path="questions" element={
           <DSearch scope={scope} onScope={setScope} onBack={goBack} onAsk={(q) => ask(q)} />
@@ -132,10 +132,10 @@ export default function App() {
           <Answer cards={cards} scope={scope} onScope={setScope} onAsk={ask} onScrap={scrap} onRestore={restore} />
         } />
         <Route path="smp" element={<SmpOverview />} />
-        <Route path="docs" element={<DocsList />} />
+        <Route path="docs" element={<DocsList onAsk={ask} />} />
         <Route path="docs/:docId" element={<DocViewer />} />
         <Route path="logs" element={<LogsList />} />
-        <Route path="logs/:queryId" element={<LogDetail />} />
+        <Route path="logs/:queryId" element={<LogDetail onAsk={ask} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
