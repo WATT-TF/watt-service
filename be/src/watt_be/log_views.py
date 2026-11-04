@@ -58,6 +58,8 @@ def list_item(item: LogItem) -> dict[str, Any]:
         "result": item.result,
         "latency_s": _seconds(item.elapsed_ms),
         "documents_count": item.documents_count,
+        "status": item.answer_status,
+        "answer_summary": item.answer_summary,
     }
 
 

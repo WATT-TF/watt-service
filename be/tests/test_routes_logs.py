@@ -25,7 +25,12 @@ class FakeLogs:
 
     def list(self, flt):
         self.calls.append(("list", flt))
-        return LogPage([LogItem("q-1", AT, "합성 질의", "가", None, "none", "pass", 2000, 0)], 1, 3, ["none"])
+        return LogPage(
+            [LogItem("q-1", AT, "합성 질의", "가", None, "none", "pass", 2000, 0, "answered", "합성 요약")],
+            1,
+            3,
+            ["none"],
+        )
 
     def detail(self, query_id):
         if query_id != "q-1":
@@ -62,6 +67,7 @@ def test_list_filters_and_shape():
     ((_, flt),) = logs.calls
     assert (flt.results, flt.model, flt.q, flt.page, flt.size) == (("pass", "blocked"), "none", "합성", 2, 5)
     assert body["facets"] == {"models": ["none"]} and body["total_all"] == 3 and body["items"][0]["latency_s"] == 2.0
+    assert (body["items"][0]["status"], body["items"][0]["answer_summary"]) == ("answered", "합성 요약")
 
 
 def test_list_rejects_unknown_result_and_reversed_period():

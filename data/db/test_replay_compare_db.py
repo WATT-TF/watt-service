@@ -115,7 +115,7 @@ class ReplayCompareDbTest(unittest.TestCase):
         static = self.ac.load_store()
         ids = [r[0] for r in self.app.execute("SELECT alert_id FROM replay.v_alerts ORDER BY 1").fetchall()]
         shared = [i for i in ids if i in static.by_id]
-        self.assertGreaterEqual(len(shared), 29)  # 고정 4유형 29건은 정적 근거표와 같다(P3-D01)
+        self.assertGreaterEqual(len(shared), 29)  # 고정 4유형 29건은 정적 근거표와 같다
         strip = self.rc._strip
         for alert_id in shared:
             with self.subTest(alert_id=alert_id):

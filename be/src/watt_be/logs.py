@@ -80,6 +80,8 @@ class LogItem:
     result: str
     elapsed_ms: int
     documents_count: int
+    answer_status: str | None = None  # 답 JSON 의 status(answered·partial·refused). 답이 없으면(오류·차단) None
+    answer_summary: str | None = None  # 답 JSON 의 answer_summary 그대로
 
 
 @dataclass(frozen=True)
@@ -173,7 +175,8 @@ class PgLogStore:
             params["q"] = "%" + flt.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         where = _where(parts)
         columns = (
-            f"query_id, created_at, question, user_name, user_team, model, {_RESULT_SQL}, elapsed_ms, {_DOC_COUNT}"
+            f"query_id, created_at, question, user_name, user_team, model, {_RESULT_SQL}, elapsed_ms, {_DOC_COUNT},"
+            " answer->>'status', answer->>'answer_summary'"
         )
         with connect(self._db) as conn:
             rows = conn.execute(

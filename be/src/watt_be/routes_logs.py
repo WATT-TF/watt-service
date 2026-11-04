@@ -60,6 +60,10 @@ class LogListItem(BaseModel):
     result: Result
     latency_s: float
     documents_count: int
+    status: Literal["answered", "partial", "refused"] | None = Field(
+        description="답 상태(답 JSON 의 status). 오류·차단처럼 답이 없으면 null"
+    )
+    answer_summary: str | None = Field(description="답 JSON 의 answer_summary 그대로. 답이 없으면 null")
 
 
 class Facets(BaseModel):
