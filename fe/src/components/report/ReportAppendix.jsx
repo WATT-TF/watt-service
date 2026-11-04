@@ -20,14 +20,24 @@ function sourceRows(body) {
 
 // 시안 ⑥ 월간 · 부록·근거(주간 "근거" 탭도 같은 구성, 설비별 표는 ③에 있어 뺀다).
 // 기록 현황 · 설비별 월간 실적 · 추정 정산 산식과 한계 · 근거 자료 목록. 값은 본문 JSON 그대로(다시 계산하지 않음).
+const NOTES_SHOWN = 3; // 한계·유의사항은 처음 몇 개만 보이고 나머지는 펼쳐 본다(화면이 길어지지 않게)
+
 export default function ReportAppendix({ body }) {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [showJson, setShowJson] = useState(false);
+  const [allNotes, setAllNotes] = useState(false);
   const monthly = body.kind === "monthly";
   const c = body.checks;
   const est = body.limits.caveats.find((x) => x.code === "ESTIMATED_SETTLEMENT");
   const rows = sourceRows(body).filter((r) => !query || `${r.name} ${r.desc}`.includes(query));
+  const notes = [
+    ...body.limits.caveats.filter((x) => x.code !== "ESTIMATED_SETTLEMENT").map((x) => x.text),
+    ...body.limits.fixed,
+    c.low_efficiency.label,
+    ...(body.limits.partial_weather_days.length > 0 ? [`부분 관측일(${body.limits.partial_weather_days.join(", ")})의 기상은 결측으로 표시했습니다.`] : []),
+    ...body.footnotes,
+  ];
 
   const sourcesBox = (
     <section className="rw-box">
@@ -132,13 +142,12 @@ export default function ReportAppendix({ body }) {
             <span className="rw-mini__icon"><FileText size={16} aria-hidden="true" /></span>
             <div>
               <b>주요 한계 및 유의사항</b>
-              <ul>
-                {body.limits.caveats.filter((x) => x.code !== "ESTIMATED_SETTLEMENT").map((x) => <li key={x.code}>{x.text}</li>)}
-                {body.limits.fixed.map((t) => <li key={t}>{t}</li>)}
-                <li>{c.low_efficiency.label}</li>
-                {body.limits.partial_weather_days.length > 0 && <li>부분 관측일({body.limits.partial_weather_days.join(", ")})의 기상은 결측으로 표시했습니다.</li>}
-                {body.footnotes.map((t) => <li key={t}>{t}</li>)}
-              </ul>
+              <ul id="rm-notes">{(allNotes ? notes : notes.slice(0, NOTES_SHOWN)).map((t) => <li key={t}>{t}</li>)}</ul>
+              {notes.length > NOTES_SHOWN && (
+                <button type="button" className="h-link rm-more" aria-expanded={allNotes} aria-controls="rm-notes" onClick={() => setAllNotes(!allNotes)}>
+                  {allNotes ? "접기" : `나머지 ${notes.length - NOTES_SHOWN}개 더 보기`}
+                </button>
+              )}
             </div>
           </div>
         </section>

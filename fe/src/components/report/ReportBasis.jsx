@@ -58,7 +58,7 @@ function Calc({ body }) {
         <h3 className="rw-title">대상 설비와 비교 기간</h3>
         <p className="rw-muted">대상 설비 {body.facilities.label}: {body.facilities.ids.join(", ")} — 보고서 종료일까지 첫 기록이 확인된 설비(가동 설비 수가 아님)</p>
         <div className="rw-tablewrap">
-          <table className="rw-table">
+          <table className="rw-table rb-calc">
             <thead><tr><th>비교</th><th>기간</th><th>일수</th><th>비교 여부</th><th>공통 설비</th><th>사유</th></tr></thead>
             <tbody>
               {body.comparisons.map((c) => (
@@ -78,7 +78,7 @@ function Calc({ body }) {
       <section className="rw-box">
         <h3 className="rw-title">지표 계산 내역</h3>
         <div className="rw-tablewrap">
-          <table className="rw-table rb-table">
+          <table className="rw-table rb-table rb-calc">
             <thead><tr><th>지표</th><th>값</th><th>비교</th><th>이번 값</th><th>비교 값</th><th>증감</th></tr></thead>
             <tbody>
               {body.kpis.flatMap((k) => {
