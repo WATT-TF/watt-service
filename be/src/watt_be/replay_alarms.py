@@ -4,8 +4,10 @@
   보고서 알림(report_alerts.py)과 같은 뷰다. 데이터 쪽 읽기 함수가 생기면 그것으로 바꾼다.
 - 거르기·정렬·쪽 나눔·지표는 일반 모드와 같은 규칙(alarms.py). 알림이 수십 건이라 한 번 읽고 메모리에서 거른다.
 - 감지 시각·감지 근거(replay_reset·replay_advance)·끝 확인 여부는 뷰 값을 그대로 쓴다.
-- 상세의 비교 3종(전후·직전 같은 길이·같은 날 다른 설비)은 비운다. 데이터 쪽 비교 함수가 서비스 적재 전체를 읽어
-  공개 상한 뒤 자료가 섞이기 때문이다(화면 API 명세 3-5절). 외부 API 대조 알림·수집 출처(sources)도 리플레이에는 없다.
+- 상세의 비교 3종(전후·직전 같은 길이·같은 날 다른 설비)은 데이터 쪽 repository.get_replay_alert_comparisons 결과를
+  그대로 넣는다. 리플레이 공개 자료(공개 상한 이하)만 읽고, 이후 구간은 상한 뒤 날짜를 빼고 unpublished_days 로 알린다.
+  그 함수가 돌려주는 세대·공개 상한이 요청 시계와 다르면 섞인 응답을 주지 않는다(check_comparisons).
+- 외부 API 대조 알림·수집 출처(sources)는 리플레이에 없다.
 """
 
 from __future__ import annotations
@@ -16,6 +18,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Protocol
 
+from watt_data.db import repository
+
 from .alarms import AlarmFilter, matches, ordered, utc_z
 from .catalog import AlertNotFound
 from .db import connect
@@ -25,12 +29,11 @@ from .settings import DBSettings
 # 리플레이 근거의 제공 01 상태 코드 → 일반 모드 알림 상세와 같은 이름(데이터 ALERT_API.md 7절). 모르는 코드는 그대로
 STATUS_LABEL = {"value": "값 있음", "zero": "0값", "value_missing": "값 결측", "missing_row": "행 없음",
                 "before_period": "설비 기간 밖", "after_period": "설비 기간 밖"}  # fmt: skip
-LIMITATIONS = ["리플레이 중에는 기간 비교·같은 날 설비 비교를 보이지 않습니다(공개 상한 뒤 자료를 읽지 않기 위해)."]
-EMPTY_COMPARISONS = {
-    "before_after": {},
-    "previous_same_length": {"window_days": None, "segment": None},
-    "peers_same_day": {},
-}
+COMPARISON_KEYS = (
+    "before_after",
+    "previous_same_length",
+    "peers_same_day",
+)  # 데이터 결과에서 A3 comparisons 로 옮길 칸
 
 _ALERTS = """
 SELECT generation, alert_id, type, type_label, level, facility_id, facility_name, period_start, period_end,
@@ -70,6 +73,15 @@ class ReplayAlertDay:
     evidence: Mapping[str, Any]
 
 
+@dataclass(frozen=True)
+class ReplayComparisons:
+    """알림 하나의 비교 3종과, 그 비교를 만든 시점의 세대·공개 상한."""
+
+    generation: int
+    public_until: date
+    comparisons: Mapping[str, Any]  # COMPARISON_KEYS 세 칸, 데이터 결과 그대로
+
+
 class ReplayAlarmSource(Protocol):
     def alerts(self) -> list[ReplayAlert]:
         """현재 세대의 공개된 알림 전부."""
@@ -77,6 +89,10 @@ class ReplayAlarmSource(Protocol):
 
     def alert_days(self, alert_id: str) -> list[ReplayAlertDay]:
         """알림 하나의 날짜별 근거(날짜 순)."""
+        ...
+
+    def comparisons(self, alert_id: str) -> ReplayComparisons:
+        """알림 하나의 비교 3종(공개 상한 이하 자료). 알림이 없으면 AlertNotFound."""
         ...
 
 
@@ -94,12 +110,28 @@ class PgReplayAlarms:
             rows = conn.execute(_DAYS, {"alert_id": alert_id}).fetchall()
         return [ReplayAlertDay(int(r[0]), r[1], dict(r[2] or {})) for r in rows]
 
+    def comparisons(self, alert_id: str) -> ReplayComparisons:
+        # 00 설비 마스터는 데이터 함수가 활성 적재에서 찾고, 리플레이 세대의 00 해시와 대조한다
+        with connect(self._db) as conn:
+            out = repository.get_replay_alert_comparisons(conn, alert_id)
+        return ReplayComparisons(int(out["generation"]), out["public_until"], {k: out[k] for k in COMPARISON_KEYS})
+
 
 def check_generation(generations: Iterable[int], expected: int | None) -> None:
     """시계를 읽은 뒤 알림을 읽는 사이에 reset 으로 세대가 바뀌면 섞인 응답을 주지 않는다."""
     other = next((g for g in generations if g != expected), None)
     if other is not None:
         raise ReplayGenerationChanged(f"세대 {expected} → {other}")
+
+
+def check_comparisons(cmp: ReplayComparisons, generation: int | None, public_until: date) -> None:
+    """비교를 만든 시점이 요청 시계와 같은지. advance 는 세대를 그대로 두고 공개 상한만 옮기므로 둘 다 본다.
+
+    상한이 다르면 일별 대조표와 비교가 서로 다른 상한으로 만들어진 것이라 세대가 바뀐 때와 같이 409 로 돌려보낸다.
+    """
+    check_generation((cmp.generation,), generation)
+    if cmp.public_until != public_until:
+        raise ReplayGenerationChanged(f"공개 상한 {public_until.isoformat()} → {cmp.public_until.isoformat()}")
 
 
 def item(a: ReplayAlert) -> dict[str, Any]:
@@ -147,8 +179,8 @@ def _daily(day: ReplayAlertDay) -> dict[str, Any]:
     return {"date": day.day.isoformat(), "provided": provided if status else {}}
 
 
-def detail(a: ReplayAlert, days: list[ReplayAlertDay]) -> dict[str, Any]:
-    """A3 본문(data_basis·data_scope 제외). alarms.detail 과 같은 칸."""
+def detail(a: ReplayAlert, days: list[ReplayAlertDay], cmp: ReplayComparisons) -> dict[str, Any]:
+    """A3 본문(data_basis·data_scope 제외). alarms.detail 과 같은 칸. 비교 안의 한계 문장은 각 비교의 limitations 에 있다."""
     daily = [_daily(d) for d in days]
     counts = Counter(d["provided"]["status"] for d in daily if d["provided"].get("status"))
     return {
@@ -167,8 +199,8 @@ def detail(a: ReplayAlert, days: list[ReplayAlertDay]) -> dict[str, Any]:
         "detail": dict(a.detail),
         "daily": daily,
         "sources": [],
-        "limitations": list(LIMITATIONS),
-        "comparisons": {k: dict(v) for k, v in EMPTY_COMPARISONS.items()},
+        "limitations": [],
+        "comparisons": {k: cmp.comparisons[k] for k in COMPARISON_KEYS},
         "recheck": None,
         "build_id": None,
         "schema_version": None,

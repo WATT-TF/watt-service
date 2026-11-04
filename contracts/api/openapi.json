@@ -38,7 +38,7 @@
           },
           "comparisons": {
             "additionalProperties": true,
-            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간, 최대 31일. 실제 길이는 window_days)·peers_same_day(같은 날 다른 설비)",
+            "description": "before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간, 최대 31일. 실제 길이는 window_days)·peers_same_day(같은 날 다른 설비). 리플레이는 공개 상한 이하 자료로 만들고, 이후 구간에서 상한 뒤라 뺀 날 수를 segments[name=after].unpublished_days 로 준다",
             "title": "Comparisons",
             "type": "object"
           },
