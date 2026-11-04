@@ -21,3 +21,6 @@ data/provided/*
 !data/provided/SHA256SUMS
 data/evidence/results/
 **/tests/
+# 모델 가중치(GGUF·safetensors). 모델은 Docker 밖 모델 서버(Ollama)에 등록해 LLM_*·EXT_LLM_*로만 부른다 — 이미지에 넣지 않는다
+**/*.gguf
+**/*.safetensors
