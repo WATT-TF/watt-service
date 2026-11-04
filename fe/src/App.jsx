@@ -121,9 +121,9 @@ export default function App() {
           <Home condition={condition} onCondition={setCondition} scope={scope} onScope={setScope} onAsk={ask} />
         } />
         <Route path="alarms" element={<AlarmsList />} />
-        <Route path="alarms/:alarmId" element={<AlarmDetail />} />
+        <Route path="alarms/:alarmId" element={<AlarmDetail onAsk={ask} />} />
         <Route path="reports" element={<Reports />} />
-        <Route path="reports/:docId" element={<Report />} />
+        <Route path="reports/:docId" element={<Report onAsk={ask} />} />
         <Route path="reports/:docId/basis" element={<ReportBasis />} />
         <Route path="questions" element={
           <DSearch scope={scope} onScope={setScope} onBack={goBack} onAsk={(q) => ask(q)} />

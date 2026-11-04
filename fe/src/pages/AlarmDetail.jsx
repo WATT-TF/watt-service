@@ -1,10 +1,11 @@
-import { ArrowLeft, Bookmark, CircleHelp, Info, MessageSquare } from "lucide-react";
-import { Fragment, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Bookmark, CircleHelp, Info } from "lucide-react";
+import { Fragment, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 
 import { getAlarm, scrapAlarm } from "../api/queries.js";
+import AlarmAsk from "../components/AlarmAsk.jsx";
 import { LevelChip } from "../components/WChips.jsx";
-import { DETECTION_LABEL, HIDDEN_ALARM_TYPES, askText, periodText, typeLabel } from "../lib/alarms.js";
+import { DETECTION_LABEL, HIDDEN_ALARM_TYPES, periodText, typeLabel } from "../lib/alarms.js";
 import { formatDateTime } from "../lib/dates.js";
 import { FACILITY_NAMES } from "../lib/facilities.js";
 import { useLoad } from "../lib/hooks.js";
@@ -25,7 +26,7 @@ const StatusChip = ({ status }) => <span className={`w-chip${STATUS_CLS[status] 
 
 // ⑨ 알림 상세. 값은 제공 01 기준만 보인다(일별 실적·파일데이터 API 칸과 수집본 문장은 외부 데이터라 쓰지 않음).
 // 처리 상태·담당자·재점검(recheck, 1차는 늘 null)은 없다.
-export default function AlarmDetail() {
+export default function AlarmDetail({ onAsk }) {
   const { alarmId } = useParams();
   const { state } = useLocation();
   const alarm = useLoad(() => getAlarm(alarmId), alarmId);
@@ -50,24 +51,29 @@ export default function AlarmDetail() {
           <p className="h-muted">외부 API와 대조한 알림이라 제공 데이터 기준 화면에서 제외했습니다.</p>
         </section>
       )}
-      {d && !hidden && <Body d={d} />}
+      {d && !hidden && <Body d={d} onAsk={onAsk} />}
     </div>
   );
 }
 
 // 위에서부터 핵심 내용(관찰 사실·설비·발생 기간·영향 일수·원인) → 비교 자료(탭) → 데이터 한계·근거 정보.
-// '이 알림으로 질문하기'는 알림을 참고 문서로 넘겨 질문 화면으로 간다(11/02 회사 측 확인).
-function Body({ d }) {
-  const navigate = useNavigate();
+// 질문은 알림을 참고 문서로 넘긴다(11/02 회사 측 확인). 메인을 거치지 않고 아래 질문 상자에서 바로 보내며,
+// 위쪽 '이 알림으로 질문하기'는 그 상자로 옮겨 간다.
+function Body({ d, onAsk }) {
+  const askInput = useRef(null);
   const [scrap, setScrap] = useState("idle");
   const a = d.alarm;
   const sum = d.summary ?? {};
   const cause = sum.cause_status ?? "원인 미확인";
   const title = `${a.facility_id ?? "—"} · ${a.type_label ?? typeLabel(a.type)}`;
-  const reference = { type: "alarm", id: a.id, title: `${title} (${periodText(a.period)})` };
-  const ask = (question) => navigate("/", { state: { reference, ...(question ? { question } : {}) } });
   const lowEff = a.type === "LOW_EFFICIENCY";
   const basis = d.data_basis ?? {};
+
+  function focusAsk() {
+    askInput.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    askInput.current?.focus({ preventScroll: true });
+    askInput.current?.select();
+  }
 
   async function doScrap() {
     setScrap("saving");
@@ -92,7 +98,7 @@ function Body({ d }) {
           <button type="button" className="h-btn h-btn--plain" onClick={doScrap} disabled={scrap === "saving" || scrap === "saved"}>
             <Bookmark size={16} aria-hidden="true" /> {scrap === "saved" ? "스크랩됨" : "스크랩"}
           </button>
-          <button type="button" className="h-btn h-btn--primary" onClick={() => ask()}><CircleHelp size={16} aria-hidden="true" /> 이 알림으로 질문하기</button>
+          <button type="button" className="h-btn h-btn--primary" onClick={focusAsk}><CircleHelp size={16} aria-hidden="true" /> 이 알림으로 질문하기</button>
         </div>
       </header>
 
@@ -105,11 +111,7 @@ function Body({ d }) {
           <div><dt>원인</dt><dd>{cause}</dd></div>
           <div className="al-keys__wide"><dt>제공 01 기록 상태</dt><dd>{countsText(sum.provided_status_counts)}</dd></div>
         </dl>
-        <div className="al-ask">
-          <MessageSquare size={16} aria-hidden="true" />
-          <span><strong>{askText(a.type)}</strong><small>질문에 대한 답변은 전체 제공 데이터 기준으로 제공됩니다.</small></span>
-          <button type="button" className="h-btn h-btn--plain" onClick={() => ask(askText(a.type))}>이 질문으로 묻기</button>
-        </div>
+        <AlarmAsk alarmId={a.id} type={a.type} onAsk={onAsk} inputRef={askInput} note="질문에 대한 답변은 전체 제공 데이터 기준으로 제공됩니다." />
       </section>
 
       <Tabs d={d} lowEff={lowEff} />

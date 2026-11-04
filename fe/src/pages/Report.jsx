@@ -90,7 +90,7 @@ function MobileReport({ body, onPc, onPdf, onBasis, pdfError }) {
 
 // 운영보고서 보기(/reports/:docId). 머리·버튼·지표 카드·탭은 채택 시안 ②(주간)·④(월간) 구성을 따른다.
 // 칸 안 값은 본문 JSON 의 display 를 그대로 쓴다(다시 계산하지 않음). 탭 본문 ②~⑥은 components/report, ⑦은 pages/ReportBasis.
-export default function Report() {
+export default function Report({ onAsk }) {
   const { docId } = useParams();
   const navigate = useNavigate();
   const doc = useLoad(() => getDocument(docId), docId);
@@ -177,7 +177,7 @@ export default function Report() {
             ))}
           </div>
           {kind === "weekly" && tab === 0 && <WeeklySummary body={body} onMore={() => setTab(1)} />}
-          {kind === "weekly" && tab === 1 && <WeeklyChecks body={body} />}
+          {kind === "weekly" && tab === 1 && <WeeklyChecks body={body} onAsk={onAsk} />}
           {kind === "monthly" && tab === 0 && <MonthlySummary body={body} />}
           {kind === "monthly" && tab === 1 && <MonthlyHq body={body} onAppendix={() => setTab(2)} />}
           {tab === 2 && <ReportAppendix body={body} docId={d.id} />}
