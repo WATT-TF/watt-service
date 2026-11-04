@@ -67,7 +67,6 @@
   .m-menu__who { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--v4-line); }
   .m-menu__who strong { font-size: var(--fs-title); }
   .m-menu__who span { font-size: var(--fs-label); color: var(--v4-ink-2); }
-  .m-menu__link { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--v4-line); font-size: var(--fs-body); font-weight: 500; color: var(--v4-ink); text-decoration: none; }
   .m-menu__kv { margin: 0; }
   .m-menu__kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--v4-line); }
   .m-menu__kv dt { color: var(--v4-ink-2); }
@@ -76,7 +75,7 @@
   .m-menu__logout { margin-top: 8px; height: 48px; border: 1px solid var(--v4-line-strong); border-radius: var(--v4-r-md); background: none; font: 500 var(--fs-body) var(--v4-font-sans); color: var(--v4-critical-ink); cursor: pointer; }
 
   /* 하단 탭바 */
-  .m-tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; box-sizing: border-box; height: var(--m-tab-h); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--v4-topbar-bg); border-top: 1px solid var(--v4-topbar-edge); font-family: var(--v4-font-sans); }
+  .m-tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; box-sizing: border-box; height: var(--m-tab-h); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--v4-topbar-bg); border-top: 1px solid var(--v4-topbar-edge); font-family: var(--v4-font-sans); }
   /* 아이콘만(이름은 aria-label). 아이콘은 탭바 높이 가운데 */
   .m-tabbar a { display: flex; align-items: center; justify-content: center; height: 56px; color: var(--v4-ink-3); text-decoration: none; }
   .m-tabbar a.is-on { color: var(--v4-primary); }

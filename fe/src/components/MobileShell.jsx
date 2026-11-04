@@ -1,4 +1,4 @@
-import { Archive, Bell, ListChecks, MessagesSquare, Smartphone, UserRound } from "lucide-react";
+import { Archive, Bell, ChartLine, ListChecks, MessagesSquare, Smartphone, UserRound } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -7,11 +7,12 @@ import Wordmark from "./Wordmark.jsx";
 import { useAuth } from "../lib/auth.js";
 import { setPcView } from "../lib/mobile.js";
 
-// 휴대폰 화면 틀: 짧은 상단바(워드마크 · 자료 상태 · 메뉴) + 하단 탭바(PC 상단바 메뉴와 같은 4개).
-// 소속·이름·모드 설명·로그아웃과 탭에 없는 SMP 현황은 메뉴(바텀시트) 안에 둔다. 탭바는 글자를 입력하는 동안 CSS 가 숨긴다(키보드 위 공간 확보).
+// 휴대폰 화면 틀: 짧은 상단바(워드마크 · 자료 상태 · 메뉴) + 하단 탭바 5개(질문 · SMP · 알림 · 보관함 · 검증로그).
+// 소속·이름·모드 설명·로그아웃은 메뉴(바텀시트) 안에 둔다. 탭바는 글자를 입력하는 동안 CSS 가 숨긴다(키보드 위 공간 확보).
 // 알림 미확인 개수 배지는 PC 상단바와 같이 두지 않는다(미확인 개수를 주는 API 가 없음).
 const TABS = [
   { to: "/", label: "질문", Icon: MessagesSquare, match: (p) => p === "/" || p.startsWith("/questions") },
+  { to: "/smp", label: "SMP 현황", Icon: ChartLine, match: (p) => p.startsWith("/smp") },
   { to: "/alarms", label: "알림", Icon: Bell, match: (p) => p.startsWith("/alarms") },
   { to: "/docs", label: "보관함", Icon: Archive, match: (p) => p.startsWith("/docs") || p.startsWith("/reports") },
   { to: "/logs", label: "검증로그", Icon: ListChecks, match: (p) => p.startsWith("/logs") },
@@ -47,7 +48,6 @@ export function MobileTopBar({ data }) {
               <strong>{me?.name ?? me?.login_id}</strong>
               {me?.team && <span>{me.team}</span>}
             </div>
-            <Link to="/smp" className="m-menu__link" onClick={close}>SMP 현황</Link>
             <dl className="m-menu__kv">
               <div><dt>모드</dt><dd>{status === "replay" ? "리플레이(모의 수집)" : status === "offline" ? "서버 응답 없음" : "일반"}</dd></div>
               {asOfDate && <div><dt>기준일</dt><dd>{asOfDate}</dd></div>}
