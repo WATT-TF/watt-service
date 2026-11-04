@@ -59,7 +59,7 @@ function StatusHelp({ inline = false }) {
 }
 
 // 검증로그 · 질문 이력. 범위 밖 거절은 정상 동작이라 차단·오류와 따로 센다.
-// 목록 응답에 답변 요약·답 상태가 아직 없어 그 칸은 "—"다(BE 요청).
+// 답변·답 상태는 목록 응답의 answer_summary·status 그대로다. 답이 없는 오류·차단 행은 "—".
 export default function LogsList() {
   const navigate = useNavigate();
   const mobile = useIsMobile();

@@ -92,7 +92,7 @@ def test_list_item_and_detail_references():
     assert out["data_basis"] == BASIS and out["data_scope"] == {"source": "files"}
 
 
-def test_list_item_scope_and_basis_match_detail_for_reports_only():
+def test_list_item_scope_and_basis_match_detail():
     period = {"start": "2025-04-14", "end": "2025-04-20"}
     report = stored(category="report", format="report", report_kind="weekly",
                     data_basis={"data_basis": BASIS, "data_scope": {"source": "files"}},
@@ -104,10 +104,35 @@ def test_list_item_scope_and_basis_match_detail_for_reports_only():
         == detail(report, ME, {})["answer_scope"]
     )
     assert item["data_basis"] == BASIS
-    question = list_item(
-        stored(), ME
-    )  # 질문 스크랩: 설비는 질의 이력에 있어 목록에서는 null, 기록 없는 자료 기준도 null
-    assert question["answer_scope"] is None and question["data_basis"] is None
+    assert list_item(stored(), ME)["data_basis"] is None  # 기록 없는 자료 기준은 null
+
+
+def test_list_item_question_and_alarm_scope_match_detail():
+    """질문 스크랩은 본문 figures·질의 조건, 알림 스크랩은 본문 period 로 목록에도 대상 기간을 채운다(상세와 같은 값)."""
+    figures = [{"facility_id": "ALL", "period_start": "2025-07-01", "period_end": "2025-07-31"}]
+    question = stored(source={"type": "queries", "query_ids": ["q-1"]}, body={"status": "answered", "figures": figures})
+    scopes = [{"facility_ids": ["XA-PV01"], "period": None}]
+    item = list_item(question, ME, scopes)
+    assert (
+        item["answer_scope"]
+        == detail(question, ME, {}, scopes)["answer_scope"]
+        == {
+            "facility_ids": ["XA-PV01"],
+            "period": {"start": "2025-07-01", "end": "2025-07-31"},
+        }
+    )
+    alarm = stored(category="alarm", body={"alert_id": "A-1", "facility": {"id": "XB-PV02"},
+                                           "period": {"start": "2025-08-03", "end": "2025-08-05"}})  # fmt: skip
+    assert (
+        list_item(alarm, ME)["answer_scope"]
+        == detail(alarm, ME, {})["answer_scope"]
+        == {
+            "facility_ids": ["XB-PV02"],
+            "period": {"start": "2025-08-03", "end": "2025-08-05"},
+        }
+    )
+    empty = list_item(stored(), ME)["answer_scope"]  # 본문이 없으면(목록에서 안 읽은 종류) 모르는 칸은 null
+    assert empty == {"facility_ids": None, "period": None}
 
 
 def test_report_document_keeps_body_and_scope():

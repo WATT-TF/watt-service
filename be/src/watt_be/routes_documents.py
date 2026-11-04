@@ -26,7 +26,7 @@ from .api_common import (
     require_store,
 )
 from .catalog import AlertNotFound, DataCatalog, LoadNotAvailable
-from .documents import DeleteForbidden, DocumentFilter, DocumentStore, NewDocument
+from .documents import DeleteForbidden, DocumentFilter, DocumentStore, NewDocument, StoredDocument
 from .history import HistoryStore, scopes_of
 from .users import User
 
@@ -53,7 +53,7 @@ class DocumentItem(BaseModel):
     created_at: str
     data_basis: dict[str, Any] | None = Field(description="만든 때의 자료 기준(상세와 같음). 기록이 없으면 null")
     answer_scope: AnswerScope | None = Field(
-        description="문서가 다룬 설비·기간(상세와 같은 값). 보고서·SMP·EFOS만 채우고, 질문·알림 스크랩은 목록에서 null(상세에서 읽음)"
+        description="문서가 다룬 설비·기간(상세와 같은 값, 모든 종류). 모르는 칸은 facility_ids·period 가 null"
     )
 
 
@@ -106,6 +106,12 @@ def _docs(store: DocumentStore | None) -> DocumentStore:
     return store
 
 
+def _scopes(history: HistoryStore | None, doc: StoredDocument) -> list[dict[str, Any] | None]:
+    """질문 문서가 가리키는 질의마다 저장된 조건(목록·상세의 answer_scope 설비·기간). 질문 문서가 아니면 빈 목록."""
+    ids = ref_context.query_ids(doc)
+    return scopes_of(history, ids) if history is not None and ids else []
+
+
 def _registered(user: User) -> int:
     if user.id is None:  # DB 없는 개발용 사용자
         raise http_error(403, "forbidden", "등록된 사용자만 문서를 만들거나 지울 수 있습니다")
@@ -144,6 +150,7 @@ def _alarm_scrap(catalog: DataCatalog | None, alarm_id: str, user: User, data_ba
             summary="보관함 목록([내 문서]·[팀 문서]·전체(all), 자동 보고서는 늘 포함)")  # fmt: skip
 def list_documents(
     store: Annotated[DocumentStore | None, Depends(get_documents)],
+    history: Annotated[HistoryStore | None, Depends(get_store)],
     user: Annotated[User, Depends(get_current_user)],
     scope: Literal["mine", "team", "all"] = "mine",
     category: Annotated[list[Literal["question", "efos", "alarm", "smp", "report"]] | None, Query()] = None,
@@ -158,7 +165,7 @@ def list_documents(
     flt = DocumentFilter(user.id, user.team, scope, tuple(category or ()), tuple(format or ()),
                          tuple(report_kind or ()), start, end, q.strip() if q and q.strip() else None, page, size)  # fmt: skip
     result = _docs(store).list(flt)
-    return {"items": [build.list_item(d, user) for d in result.items], "page": page, "size": size,
+    return {"items": [build.list_item(d, user, _scopes(history, d)) for d in result.items], "page": page, "size": size,
             "total": result.total, "total_all": result.total_all}  # fmt: skip
 
 
@@ -174,9 +181,7 @@ def get_document(
     doc = docs.get(_number(document_id))
     if doc is None:
         raise http_error(404, "not_found", "문서 없음")
-    ids = ref_context.query_ids(doc)
-    scopes = scopes_of(history, ids) if history is not None and ids else []
-    return build.detail(doc, user, docs.titles(build.ref_doc_numbers(doc.ref_docs)), scopes)
+    return build.detail(doc, user, docs.titles(build.ref_doc_numbers(doc.ref_docs)), _scopes(history, doc))
 
 
 @router.post("/scraps", status_code=201, response_model=ScrapResult,

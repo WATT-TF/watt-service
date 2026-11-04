@@ -108,7 +108,7 @@ export default function DocsList({ onAsk }) {
           })}
         </div>
         <div className="w-tablefoot">
-          <span className="h-muted">대상 기간은 목록 응답에 아직 없어 "—"로 둡니다(문서를 고르면 아래에 보여요).</span>
+          <span aria-hidden="true" />
           {list.data && items.length > 0 && <WPager page={query.page} total={list.data.total} onPage={(page) => setParams(toParams({ ...query, page }))} />}
         </div>
       </section>

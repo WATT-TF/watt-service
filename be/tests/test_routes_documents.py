@@ -131,8 +131,8 @@ def test_list_passes_filters_and_marks_can_delete():
     flt = docs.last_filter
     assert (flt.scope, flt.categories, flt.formats, flt.q, flt.page, flt.team) == ("team", ("question",), ("scrap",), "질문", 2, "합성팀")  # fmt: skip
     assert body["items"][0]["can_delete"] is False and body["total_all"] == 1  # OTHER 에게는 남의 문서
-    item = body["items"][0]  # 목록에도 자료 기준, 질문 스크랩의 설비·기간은 상세에서
-    assert item["data_basis"]["mode"] == "normal" and item["answer_scope"] is None
+    item = body["items"][0]  # 목록에도 자료 기준. figures 없는 답이라 설비·기간은 모름(null)
+    assert item["data_basis"]["mode"] == "normal" and item["answer_scope"] == {"facility_ids": None, "period": None}
 
 
 def test_list_report_filters():
@@ -174,6 +174,8 @@ def test_detail_answer_scope_reads_saved_scope():
         "facility_ids": None,
         "period": {"start": "2025-07-01", "end": "2025-07-31"},
     }
+    listed = {i["id"]: i["answer_scope"] for i in c.get("/api/documents").json()["items"]}  # 목록도 상세와 같은 값
+    assert listed == {d: c.get(f"/api/documents/{d}").json()["answer_scope"] for d in ("doc_1", "doc_2")}
 
 
 def test_delete_rules_other_auto_and_already_deleted():
