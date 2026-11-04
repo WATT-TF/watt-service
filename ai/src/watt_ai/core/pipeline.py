@@ -20,6 +20,7 @@
 - 인자 검증(`check`)은 재계획 기회가 남은 LLM 계획에만 적용한다. 지적된 호출은 실행하지 않고 재계획에 넘긴다.
 - 서술기(`composer`)가 있으면 템플릿 요약을 LLM이 다시 쓴다. 다시 쓴 답이 검증을 못 넘으면 템플릿으로 둔다(차단하지 않는다).
 - `validation`은 실측이다. `meta.retry_count`는 06 출력 스키마 재시도 수라 0이고, 계획 재시도 수는 `PipelineRun`에 남긴다(L4).
+- 처리 단계 시간(`stage_timing`: 도구·응답·검증)은 `Trace.timing`에 기록만 한다. 분기·답 JSON에는 쓰지 않는다.
 파일·로그 입출력은 하지 않는다(`cli`·`runlog` 몫). 실패에도 시도 기록을 `PipelineError.trace`로 넘긴다.
 """
 
@@ -44,6 +45,7 @@ from .finalize import AnswerInvalid, build, passes, validate
 from .followup import FollowUp, MissingMetrics, RuleFollow, follow_up
 from .planning import Plan, Planner, ToolFeedback
 from .planning.llm import PlanUnavailable
+from .stage_timing import StageClock
 from .substitution import drops_request, substitute
 
 MAX_PLANS = 2
@@ -110,41 +112,52 @@ def run(
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> PipelineRun:
     started, generated_at = clock(), now()
-    attempts: list[Attempt] = []
-    reason = _plan_and_execute(question, planner, frames, runner, check, attempts, repair)
-    trace = Trace(tuple(attempts))
-    records: list[CallRecord]
-    step = FollowUp()
-    if reason is None:
-        first = attempts[-1]
-        step = follow_up(question, planner, first, frames, runner, MAX_PLANS - len(attempts), missing, rule_follow)
-        attempts += step.attempts
-        trace = Trace(tuple(attempts), follow_ups=len(step.attempts), follow_up_failed=step.failed)
-        final = _with_follow_up(first, step)
-        records = [item.record() for item in final.executed]
-    else:
-        final, records, trace = _fall_back(question, fallback, frames, runner, attempts, reason)
-    judgement = judge(records, frames)
-    if step.failed and judgement.status == "answered":
-        judgement = replace(judgement, status="partial")
-    if judgement.status is None:
-        code = "tool_error" if judgement.tool_errors else "no_calls"
-        raise PipelineError(code, f"계획 {len(trace.attempts)}회 뒤에도 status를 정할 수 없다({code})", trace)
-    missing = scope_gap(question, _used_facilities(final), frames) if scope_gap else ()
-    if missing:
-        raise PipelineError(
-            SCOPE_INCOMPLETE, f"질문의 설비 중 계산에서 빠짐: {', '.join(missing)}", trace, rule_errors=missing
-        )
-    clauses = (TIE_NOTE,) if step.tie else ()
-    answer, parts = build(query_id, question, final.plan, final.executed, judgement, frames, generated_at, clauses)
-    if composer is not None:
-        narration = narrate(answer, parts, composer, lambda a: passes(a, final.plan, judgement, frames))
-        trace = replace(trace, narration=apply_narration(answer, narration, composer))
-    answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
+    stages = StageClock(clock)  # 기록만 한다. 실패해도 도달한 단계 시간을 `PipelineError.trace`에 붙인다
+    runner = stages.timed(runner)
     try:
-        validate(answer, final.plan, judgement, frames)
-    except AnswerInvalid as error:
-        raise PipelineError(error.code, str(error), trace, rule_errors=error.rule_errors) from error
+        attempts: list[Attempt] = []
+        reason = _plan_and_execute(question, planner, frames, runner, check, attempts, repair)
+        trace = Trace(tuple(attempts))
+        records: list[CallRecord]
+        step = FollowUp()
+        if reason is None:
+            first = attempts[-1]
+            step = follow_up(question, planner, first, frames, runner, MAX_PLANS - len(attempts), missing, rule_follow)
+            attempts += step.attempts
+            trace = Trace(tuple(attempts), follow_ups=len(step.attempts), follow_up_failed=step.failed)
+            final = _with_follow_up(first, step)
+            records = [item.record() for item in final.executed]
+        else:
+            final, records, trace = _fall_back(question, fallback, frames, runner, attempts, reason)
+        with stages.stage("compose"):
+            judgement = judge(records, frames)
+            if step.failed and judgement.status == "answered":
+                judgement = replace(judgement, status="partial")
+            if judgement.status is None:
+                code = "tool_error" if judgement.tool_errors else "no_calls"
+                raise PipelineError(code, f"계획 {len(trace.attempts)}회 뒤에도 status를 정할 수 없다({code})", trace)
+            missing = scope_gap(question, _used_facilities(final), frames) if scope_gap else ()
+            if missing:
+                raise PipelineError(
+                    SCOPE_INCOMPLETE, f"질문의 설비 중 계산에서 빠짐: {', '.join(missing)}", trace, rule_errors=missing
+                )
+            clauses = (TIE_NOTE,) if step.tie else ()
+            answer, parts = build(
+                query_id, question, final.plan, final.executed, judgement, frames, generated_at, clauses
+            )
+            if composer is not None:
+                narration = narrate(answer, parts, composer, lambda a: passes(a, final.plan, judgement, frames))
+                trace = replace(trace, narration=apply_narration(answer, narration, composer))
+        answer["meta"]["latency_ms"] = max(0, int((clock() - started) * 1000))
+        try:
+            with stages.stage("validate"):
+                validate(answer, final.plan, judgement, frames)
+        except AnswerInvalid as error:
+            raise PipelineError(error.code, str(error), trace, rule_errors=error.rule_errors) from error
+    except PipelineError as error:
+        error.trace = replace(error.trace, timing=stages.to_dict())
+        raise
+    trace = replace(trace, timing=stages.to_dict())
     return PipelineRun(answer, trace.attempts, judgement, trace)
 
 

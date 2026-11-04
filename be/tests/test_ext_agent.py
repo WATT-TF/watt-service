@@ -258,3 +258,32 @@ def test_in_process_agent_without_llm_has_no_timing(monkeypatch):
     agent = InProcessAgent()
     agent.ask("q1", "질문")
     assert "timing_ms" not in run_log_of(agent)
+
+
+STAGES = {"tools": 15, "compose": 30, "validate": 4}
+
+
+def test_stage_times_from_core_trace_fill_the_other_cells(monkeypatch, devcore):
+    # core 추적 기록의 timing_ms 로 도구·응답·검증 칸을 채운다(LLM 경로·규칙 경로 모두)
+    import watt_ai.core.cli as core_cli
+
+    devcore["item"] = _item(status="answered", replans=0, answer=ANSWER, tool_errors=[], trace={"timing_ms": STAGES})
+    agent = ExtAgent(settings=None, fallback=RuleAgent())
+    agent.ask("q1", "질문")
+    assert run_log_of(agent)["timing_ms"] == {"plan": 40, **STAGES}
+
+    run = SimpleNamespace(answer=RULE_ANSWER, trace=RULE_TRACE | {"timing_ms": STAGES}, llm_latency_ms=None)
+    monkeypatch.setattr(core_cli, "answer_run", lambda q, text: run)
+    rules_only = InProcessAgent()
+    rules_only.ask("q1", "질문")
+    assert run_log_of(rules_only)["timing_ms"] == {"plan": None, **STAGES}  # LLM 없이도 나머지 칸은 있다
+
+
+def test_fallback_replaces_stage_cells_with_rule_values(devcore):
+    # 답을 만든 쪽(대체 경로)의 도구·응답·검증 시간을 쓰고, 계획 시간은 두 쪽을 더한다
+    devcore["item"] = _item(error_code="tool_error", error="합성", trace={"timing_ms": {"tools": 99}})
+    rule = RuleAgent()
+    rule.run_log = {"timing_ms": {"plan": None, **STAGES}}
+    agent = ExtAgent(settings=None, fallback=rule)
+    agent.ask("q1", "질문")
+    assert run_log_of(agent)["timing_ms"] == {"plan": 40, **STAGES}

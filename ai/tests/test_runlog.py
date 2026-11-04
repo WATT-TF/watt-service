@@ -70,6 +70,13 @@ def test_answered_record_has_every_field_and_no_answer_body():
     assert "서술 문장" not in text and "12345.5" not in text
 
 
+def test_stage_timing_in_trace_is_not_logged():
+    # 처리 단계 시간은 검증로그 화면용이다. 로그 명세(DEC-20261027-03)를 바꾸지 않아 run.jsonl 키는 그대로다
+    trace = TRACE | {"timing_ms": {"tools": 5, "compose": 7, "validate": 1}}
+    record = build_record(RunOutcome("q-1", "합성 질문", 0, 999, answer=ANSWER, trace=trace), NOW)
+    assert set(record) == FIELDS
+
+
 def test_failed_record_without_trace_uses_measured_latency_and_nulls():
     record = build_record(RunOutcome("q-2", "합성 질문", 7, 123, "other_error"), NOW)
     assert set(record) == FIELDS

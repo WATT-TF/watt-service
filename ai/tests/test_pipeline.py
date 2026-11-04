@@ -141,3 +141,47 @@ def test_context_reads_master_ids_and_data_period_boundaries(frames):
     assert "BR-PV01" in context.known_facilities and context.request_facilities == {"BR-PV01"}
     assert {"2023-11-01", "2026-08-31"} <= context.boundary_dates
     assert {"2025-01-01", "2025-01-31"} <= context.request_dates
+
+
+def ticking():
+    """부를 때마다 0.01초씩 가는 가짜 시계(단계 시간이 0보다 크게 남는지 본다)."""
+    now = [0.0]
+
+    def tick():
+        now[0] += 0.01
+        return now[0]
+
+    return tick
+
+
+def test_stage_timing_is_recorded_in_trace_not_in_answer(frames):
+    run_ = run("Q13", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames, clock=ticking())
+    timing = run_.trace.timing
+    assert set(timing) == {"tools", "compose", "validate"} and all(v and v > 0 for v in timing.values())
+    assert run_.trace.to_dict()["timing_ms"] == timing
+    assert schema_errors(run_.answer) == [] and set(run_.answer["meta"]) == {
+        "model",
+        "prompt_version",
+        "generated_at",
+        "latency_ms",
+        "retry_count",
+    }
+
+
+def test_blocked_run_keeps_timing_up_to_the_stage_reached(frames, monkeypatch):
+    bad = PlannedCall("없는_도구", {})
+    with pytest.raises(PipelineError) as caught:
+        run("Q14", "합성 질문", Scripted(*([[bad]] * MAX_PLANS)), frames, clock=ticking())
+    assert caught.value.code == "tool_error"
+    timing = caught.value.trace.timing
+    assert timing["tools"] > 0 and timing["compose"] is None and timing["validate"] is None
+
+    from watt_ai.core import finalize
+    from watt_ai.core.summary import SummaryParts
+
+    monkeypatch.setattr(finalize, "summary_parts", lambda *_: SummaryParts("합계는 9,999,999 kWh입니다."))
+    with pytest.raises(PipelineError) as caught:
+        run("Q15", "합성 질문", Scripted([gen("2025-01", "2025-01")]), frames, clock=ticking())
+    assert caught.value.code == "not_traceable"
+    timing = caught.value.trace.timing
+    assert timing["tools"] > 0 and timing["compose"] > 0 and timing["validate"] is None
