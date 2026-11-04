@@ -140,7 +140,9 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rv-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; gap: 20px; }
 .rv-side { position: sticky; top: 16px; display: grid; gap: 16px; padding-right: 12px; border-right: 1px solid var(--w-line); }
 .rv-side__group { display: grid; gap: 2px; }
-.rv-side__label { padding: 0 12px 4px; font-size: var(--fs-caption); font-weight: 600; color: var(--w-text-subtle); }
+/* 묶음 제목(보고서 · 계산 · 검증 근거): 진한 글자 + 왼쪽 파란 막대로 항목과 구분 */
+.rv-side__label { display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; font-size: var(--fs-label); font-weight: 700; color: var(--w-text); }
+.rv-side__label::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--w-primary); }
 .rv-side button { padding: 8px 12px; border: 0; border-radius: var(--w-radius-sm); background: none; color: var(--w-text-muted); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; transition: color .15s, background-color .15s; }
 .rv-side button:not(.is-on):hover { color: var(--w-text); background: var(--w-surface-sunken); }
 .rv-side button.is-on { color: var(--w-primary-ink); background: var(--w-primary-soft); font-weight: 500; }
@@ -152,6 +154,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
   .rv-side { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 0 12px; border-right: 0; border-bottom: 1px solid var(--w-line); }
   .rv-side__group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
   .rv-side__label { padding: 0 8px 0 0; }
+  .rv-side__group + .rv-side__group { padding-left: 20px; border-left: 1px solid var(--w-line); }
 }
 
 @media (max-width: 1200px) {
@@ -168,18 +171,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
   .r-tr > :nth-child(3), .r-tr > :nth-child(4), .r-tr > :nth-child(5) { display: none; }
   .rv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media print { .rv-back, .rv-actions, .rp-modal, .rv-side { display: none !important; } .rv-body { display: block; } }
-
-/* 보고서 미리 보기(be 템플릿 HTML 을 iframe 으로). A4 한 장(210mm ≈ 794px)이 가로로 다 보이는 너비 */
-.rp-dialog { width: min(1000px, 100%); height: calc(100vh - 48px); display: flex; flex-direction: column; background: var(--w-surface);
-             border-radius: var(--w-radius); box-shadow: var(--w-shadow-pop); overflow: hidden; }
-.rp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 24px 14px; border-bottom: 1px solid var(--w-line); }
-.rp-head h2 { margin: 0 0 4px; font-size: var(--fs-lead); font-weight: 600; }
-.rp-head p { margin: 0; }
-.rp-head__actions { display: flex; align-items: center; gap: 8px; flex: none; }
-.rp-frame { flex: 1; width: 100%; border: 0; background: #e6eaf0; }
-.rp-state { padding: 24px; display: grid; gap: 12px; justify-items: start; }
-.rp-state p { margin: 0; }
+@media print { .rv-back, .rv-actions, .rv-side { display: none !important; } .rv-body { display: block; } }
 
 /* 주간 보고서 탭 본문(시안 ② 요약·실적, ③ 확인사항) */
 .rw-grid { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(300px, 1fr); gap: 16px; align-items: start; }

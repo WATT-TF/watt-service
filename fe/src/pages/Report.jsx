@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ChartColumn, ChevronLeft, ClipboardCopy, Database, Eye, FileDown, FileText, Info, Monitor, Percent, Printer, TriangleAlert } from "lucide-react";
+import { Bell, CalendarDays, ChartColumn, ChevronLeft, ClipboardCopy, Database, FileDown, FileText, Info, Monitor, Percent, Printer, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -8,7 +8,6 @@ import ReportAppendix from "../components/report/ReportAppendix.jsx";
 import MonthlySummary from "../components/report/MonthlySummary.jsx";
 import ReportBasis from "../components/report/ReportBasis.jsx";
 import ReportBrief from "../components/report/ReportBrief.jsx";
-import ReportPreview from "../components/report/ReportPreview.jsx";
 import WeeklyChecks from "../components/report/WeeklyChecks.jsx";
 import WeeklySummary from "../components/report/WeeklySummary.jsx";
 import { briefText, periodShort } from "../components/report/reportText.js";
@@ -105,7 +104,6 @@ export default function Report({ onAsk }) {
   const [sec, setSec] = useState(() => (params.get("tab") === "basis" ? "verify" : "summary"));
   const [fileError, setFileError] = useState(null); // PDF·HWPX 내려받기 실패 안내
   const [brief, setBrief] = useState(false);
-  const [preview, setPreview] = useState(false); // 화면 안 미리 보기(be preview=true HTML)
   const mobile = useIsMobile(); // 휴대폰 화면: 지표·요약만 보이고 전체 보고서는 "PC 화면으로 보기"
   const d = doc.data;
   const body = d?.body;
@@ -152,7 +150,6 @@ export default function Report({ onAsk }) {
             {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
             <div className="rv-actions">
               <button type="button" className="h-btn h-btn--outline" disabled={!v1} aria-expanded={brief} onClick={() => setBrief(!brief)}><ClipboardCopy size={16} aria-hidden="true" />보고용 문구</button>
-              <button type="button" className="h-btn h-btn--outline" disabled={!v1 || IS_MOCK} title={IS_MOCK ? "목업 화면에는 미리 보기가 없어요" : undefined} onClick={() => setPreview(true)}><Eye size={16} aria-hidden="true" />미리 보기</button>
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />브라우저 인쇄</button>
               <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
               {kind === "monthly" && v1
@@ -164,8 +161,6 @@ export default function Report({ onAsk }) {
           {mobile && IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
         </header>
       )}
-
-      {d && preview && !mobile && <ReportPreview docId={d.id} onClose={() => setPreview(false)} onPdf={pdf} />}
 
       {d && v1 && brief && !mobile && <ReportBrief text={briefText(body, kind, reportKind(d.report_kind).name, basis)} />}
 
