@@ -43,6 +43,15 @@
   body:has(.m-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="date"]), textarea):focus) .m-tabbar { display: none; }
   .m-app { padding-bottom: var(--m-tab-h); }
   .m-app .toast { bottom: calc(var(--m-tab-h) + 16px); width: max-content; max-width: calc(100vw - 32px); }
+  /* 화면 폭 넘침 막기. iPhone Safari 는 입력칸 기본 폭을 한글 글꼴 기준(약 20자)으로 넓게 잡아
+     입력칸이 든 줄·카드를 화면보다 넓히고, 그러면 화면 전체가 작게 줄어 보인다.
+     → 입력칸은 폭 0 에서 시작해 남는 칸만 채우고, 본문은 가로로 넘치지 않게 자른다 */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .m-app { overflow-x: clip; }
+  :is(.m-app, .m-sheet) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-width: 0; max-width: 100%; }
+  :is(.m-app, .m-sheet) :is(.v4-search__input, .w-searchbox input, .w-daterange input) { flex: 1 1 0; width: 0; }
+  :is(.m-app, .m-sheet) :is(.v4-search, .w-searchbox, .w-daterange) { min-width: 0; max-width: 100%; }
+  .m-app .w-card > * { min-width: 0; }
 
   /* 상단바 */
   .m-top { position: sticky; top: 0; z-index: 40; box-sizing: content-box; height: 52px; padding: env(safe-area-inset-top) 4px 0 16px; display: flex; align-items: center; gap: 8px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); font-family: var(--v4-font-sans); }
@@ -339,4 +348,14 @@
   .m-scope dd small { color: var(--v4-ink-3); }
   .m-scope .is-warn dt { color: var(--v4-caution-ink); }
   .m-acard .qa-actions { justify-content: flex-end; padding-top: 10px; }
+
+  /* 운영보고서 목록: 검색줄은 한 줄 전체, 대상 설비는 '전체' 아래에 설비 칸 3개씩 */
+  .r-listbar > * { min-width: 0; }
+  .r-search { width: 100%; min-width: 0; }
+  .r-search .w-searchbox { flex: 1 1 0; min-width: 0; }
+  .r-search .h-btn { flex: none; }
+  .r-units { grid-template-columns: minmax(0, 1fr); }
+  .r-units > .r-chip { justify-self: start; }
+  .r-units__plants { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .r-units__plants .r-chip { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; }
 }
