@@ -132,10 +132,10 @@ export default function App() {
           <Answer cards={cards} scope={scope} onScope={setScope} onAsk={ask} onScrap={scrap} onRestore={restore} />
         } />
         <Route path="smp" element={<SmpOverview />} />
-        <Route path="docs" element={<DocsList />} />
+        <Route path="docs" element={<DocsList onAsk={ask} />} />
         <Route path="docs/:docId" element={<DocViewer />} />
         <Route path="logs" element={<LogsList />} />
-        <Route path="logs/:queryId" element={<LogDetail />} />
+        <Route path="logs/:queryId" element={<LogDetail onAsk={ask} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

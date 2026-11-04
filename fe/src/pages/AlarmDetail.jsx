@@ -3,9 +3,9 @@ import { Fragment, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
 import { getAlarm, scrapAlarm } from "../api/queries.js";
-import AlarmAsk from "../components/AlarmAsk.jsx";
+import AskBox from "../components/AskBox.jsx";
 import { LevelChip } from "../components/WChips.jsx";
-import { DETECTION_LABEL, HIDDEN_ALARM_TYPES, periodText, typeLabel } from "../lib/alarms.js";
+import { DETECTION_LABEL, HIDDEN_ALARM_TYPES, askText, periodText, typeLabel } from "../lib/alarms.js";
 import { formatDateTime } from "../lib/dates.js";
 import { FACILITY_NAMES } from "../lib/facilities.js";
 import { useLoad } from "../lib/hooks.js";
@@ -111,7 +111,8 @@ function Body({ d, onAsk }) {
           <div><dt>원인</dt><dd>{cause}</dd></div>
           <div className="al-keys__wide"><dt>제공 01 기록 상태</dt><dd>{countsText(sum.provided_status_counts)}</dd></div>
         </dl>
-        <AlarmAsk alarmId={a.id} type={a.type} onAsk={onAsk} inputRef={askInput} note="질문에 대한 답변은 전체 제공 데이터 기준으로 제공됩니다." />
+        <AskBox label="이 알림으로 질문하기" initial={askText(a.type)} placeholder="이 알림에 대해 궁금한 내용을 입력하세요" inputRef={askInput}
+          note="질문에 대한 답변은 전체 제공 데이터 기준으로 제공됩니다." onSubmit={(q) => onAsk(q, { references: [{ type: "alarm", id: a.id }] })} />
       </section>
 
       <Tabs d={d} lowEff={lowEff} />

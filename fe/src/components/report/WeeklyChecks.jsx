@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight, CircleCheck, CircleMinus, FileSearch, FileText, Info, TriangleAlert, Wrench } from "lucide-react";
 import { useState } from "react";
 
-import AlarmAsk from "../AlarmAsk.jsx";
+import { askText } from "../../lib/alarms.js";
+import AskBox from "../AskBox.jsx";
 import { CapacityChip, CapacityNote } from "./CapacityChange.jsx";
 import Excluded from "./Excluded.jsx";
 import { factText, md } from "./reportText.js";
@@ -36,7 +37,8 @@ function AlertDetail({ items, onAsk }) {
             <dt>보간 적용 여부</dt><dd>보간 없음</dd>
             <dt>원인</dt><dd>미확인</dd>
           </dl>
-          <AlarmAsk key={a.alert_id} alarmId={a.alert_id} type={a.type} onAsk={onAsk} note="질문에 대한 답변은 전체 제공 데이터 기준으로 확인됩니다." />
+          <AskBox key={a.alert_id} label="이 알림으로 질문하기" initial={askText(a.type)} placeholder="이 알림에 대해 궁금한 내용을 입력하세요"
+            note="질문에 대한 답변은 전체 제공 데이터 기준으로 확인됩니다." onSubmit={(q) => onAsk(q, { references: [{ type: "alarm", id: a.alert_id }] })} />
           <div className="rw-actions">
             <button type="button" className="h-btn h-btn--outline" disabled title="알림 화면(P3-F02)이 생기면 연결돼요"><FileSearch size={16} aria-hidden="true" />알림 상세</button>
           </div>

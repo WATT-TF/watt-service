@@ -1,8 +1,9 @@
 import { ArrowLeft, Code2, Info, MessagesSquare, Pencil } from "lucide-react";
-import { useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 
 import { getLog } from "../api/queries.js";
+import AskBox from "../components/AskBox.jsx";
 import { AnswerChip, ResultChip } from "../components/WChips.jsx";
 import { RESULT_CHIP } from "../lib/chips.js";
 import { formatDateTime } from "../lib/dates.js";
@@ -19,9 +20,8 @@ const CHECKS = [
 const TONE = { pass: "ok", retry_pass: "ok", refused: "neutral", blocked: "blocked", failed: "failed" };
 
 // 검증 상세: 질문 하나가 어떤 단계·도구·검증을 거쳤는지. 기록이 없는 칸은 통과로 채우지 않고 "—"로 둔다.
-export default function LogDetail() {
+export default function LogDetail({ onAsk }) {
   const { queryId } = useParams();
-  const navigate = useNavigate();
   const { state } = useLocation();
   const log = useLoad(() => getLog(queryId), queryId);
   const back = `/logs${state?.listSearch ? `?${state.listSearch}` : ""}`;
@@ -37,7 +37,7 @@ export default function LogDetail() {
           {log.error?.status !== 404 && <div><button type="button" className="h-btn h-btn--plain" onClick={log.reload}>다시 불러오기</button></div>}
         </section>
       )}
-      {d && <Body d={d} queryId={queryId} onEdit={() => navigate("/", { state: { question: d.question } })} />}
+      {d && <Body d={d} queryId={queryId} onAsk={onAsk} />}
     </div>
   );
 }
@@ -45,8 +45,18 @@ export default function LogDetail() {
 // 실행 정보·검사 결과·도구 호출(출처)·최종 응답을 같은 모양의 탭과 표로 둔다. 인자 JSON·원본 JSON 같은 긴 원문은 펼쳐 본다.
 const TABS = [["run", "처리 단계·실행 정보"], ["checks", "검사 결과"], ["tools", "도구 호출(출처)"], ["answer", "최종 응답"]];
 
-function Body({ d, queryId, onEdit }) {
+// "질문 수정"은 메인으로 가지 않고 아래에 원래 질문을 채운 상자를 연다. 원래 질문의 참고 자료(삭제된 것 빼고) 또는
+// 설비·기간 조건을 그대로 함께 보낸다(참고 자료가 있으면 scope 는 보내지 않음, be queries.py).
+function Body({ d, queryId, onAsk }) {
   const [tab, setTab] = useState("run");
+  const [editing, setEditing] = useState(false);
+  const askInput = useRef(null);
+  const refs = (d.references ?? []).filter((r) => r.status !== "deleted").map(({ type, id }) => ({ type, id }));
+  const s = d.scope;
+  const reaskOpts = refs.length ? { references: refs }
+    : { scope: s ? { facilityIds: s.facility_ids ?? [], start: s.period?.start ?? null, end: s.period?.end ?? null } : null };
+  const reaskNote = refs.length ? `원래 질문의 참고 자료를 그대로 함께 보냅니다${refs.length < d.references.length ? "(삭제된 자료는 뺌)" : ""}.`
+    : s ? "원래 질문의 설비·기간 조건을 그대로 함께 보냅니다." : "원래 질문처럼 조건 없이 보냅니다.";
   const a = d.answer;
   const bannerText = d.result === "blocked" ? d.blocked?.reason || "검증을 통과하지 못해 답을 보여 주지 않았어요."
     : d.result === "failed" ? ERROR_TEXT[d.error?.error_code] ?? d.error?.message ?? "시스템 오류" : a?.answer_summary ?? "—";
@@ -79,8 +89,12 @@ function Body({ d, queryId, onEdit }) {
       <div className="w-actions">
         <details className="w-more w-more--json"><summary><Code2 size={14} aria-hidden="true" /> 원본 JSON 보기</summary><pre className="w-json">{JSON.stringify(d, null, 2)}</pre></details>
         <Link className="h-btn h-btn--plain" to={`/questions/answer?q=${encodeURIComponent(queryId)}`}><MessagesSquare size={16} aria-hidden="true" /> 답 보기</Link>
-        <button type="button" className="h-btn h-btn--plain" onClick={onEdit}><Pencil size={16} aria-hidden="true" /> 질문 수정</button>
+        <button type="button" className="h-btn h-btn--plain" onClick={() => { setEditing(true); askInput.current?.focus(); }}><Pencil size={16} aria-hidden="true" /> 질문 수정</button>
       </div>
+      {editing && (
+        <AskBox label="질문 수정" initial={d.question} submitLabel="다시 묻기" placeholder="고친 질문을 입력하세요" inputRef={askInput} autoFocus
+          note={reaskNote} onSubmit={(q) => onAsk(q, reaskOpts)} />
+      )}
     </>
   );
 }
