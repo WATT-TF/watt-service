@@ -158,24 +158,33 @@ function Checks({ v, tries }) {
   );
 }
 
+// 근거 행 수·시간 열은 값이 하나라도 있을 때만 보인다(지금 추적 기록에는 없어 늘 숨는다. 값이 들어오면 FE 수정 없이 나타난다)
 function Tools({ tools }) {
   if (!tools.length) return <p className="h-muted">도구 호출 기록이 아직 없어요(ai 로그 연결 뒤 표시).</p>;
+  const showRows = tools.some((t) => t.row_count != null);
+  const showMs = tools.some((t) => t.ms != null);
+  const cols = ["190px", "1fr", showRows && "110px", showMs && "80px"].filter(Boolean).join(" ");
   return (
     <>
-      <p className="h-muted">숫자는 도구(코드)가 제공 데이터에서 계산합니다. 인자는 펼쳐 봅니다.</p>
+      <p className="h-muted">숫자는 도구(코드)가 제공 데이터에서 계산합니다. 인자는 펼쳐 봅니다.{!showRows && " 근거로 읽은 행 수는 [답 보기]의 근거 목록에서 볼 수 있어요."}</p>
       <div className="w-table">
-        <div className="w-row w-row--head" style={{ gridTemplateColumns: "190px 1fr 110px 80px" }}><span>도구</span><span>인자</span><span className="w-r">근거 행 수</span><span className="w-r">시간</span></div>
+        <div className="w-row w-row--head" style={{ gridTemplateColumns: cols }}>
+          <span>도구</span><span>인자</span>{showRows && <span className="w-r">근거 행 수</span>}{showMs && <span className="w-r">시간</span>}
+        </div>
         {tools.map((t, i) => (
-          <div key={i} className="w-row w-row--top" style={{ gridTemplateColumns: "190px 1fr 110px 80px" }}>
+          <div key={i} className="w-row w-row--top" style={{ gridTemplateColumns: cols }}>
             <code className="w-code">{t.tool}</code>
             <details className="w-more"><summary>인자 보기</summary><span>{JSON.stringify(t.args ?? {}, null, 1)}</span></details>
-            <span className="w-num w-r">{dashNum(t.row_count)}</span><span className="w-num w-r">{sec(t.ms)}</span>
+            {showRows && <span className="w-num w-r">{dashNum(t.row_count)}</span>}{showMs && <span className="w-num w-r">{toolTime(t.ms)}</span>}
           </div>
         ))}
       </div>
     </>
   );
 }
+
+// 도구 호출 하나는 보통 1ms 안팎이라 초로 반올림하면 늘 "0초"다. 1초 미만은 ms 로 쓴다
+const toolTime = (ms) => (ms == null ? "—" : ms >= 1000 ? sec(ms) : ms < 1 ? "1ms 미만" : `${formatRaw(Math.round(ms))}ms`);
 
 function Final({ d, a }) {
   if (!a) return <p className="h-muted">답이 없어요({RESULT_CHIP[d.result]?.label ?? d.result}).</p>;
