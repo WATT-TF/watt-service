@@ -134,16 +134,28 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rv-kpi strong { font-size: var(--fs-lead); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.25; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
 .rv-kpi strong small { margin-left: 3px; font-size: var(--fs-caption); font-weight: 500; color: var(--w-text-subtle); }
 .rv-kpi em { font-style: normal; font-size: var(--fs-caption); color: var(--w-text-subtle); font-variant-numeric: tabular-nums; }
-.rv-body { gap: 16px; }
-.rv-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--w-line); margin: -6px -6px 0; }
-.rv-tabs button { position: relative; padding: 10px 14px; border: 0; background: none; color: var(--w-text-muted); font: inherit; font-size: var(--fs-body); cursor: pointer; }
-.rv-tabs button.is-on { color: var(--w-primary-ink); font-weight: 500; }
-.rv-tabs button.is-on::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 2px; background: var(--w-primary); }
-/* 고를 수 있는 탭: 마우스를 올리면 글자 진하게 + 옅은 바탕 + 회색 밑줄, 키보드 이동은 포커스 테두리 */
-.rv-tabs button { border-radius: var(--w-radius-sm) var(--w-radius-sm) 0 0; transition: color .15s, background-color .15s; }
-.rv-tabs button:not(.is-on):hover { color: var(--w-text); background: var(--w-surface-sunken); }
-.rv-tabs button:not(.is-on):hover::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 2px; background: var(--w-line-strong); }
-.rv-tabs button:focus-visible { outline: none; box-shadow: var(--w-focus); }
+/* 보고서 목차(사이드바): 왼쪽 목차 + 오른쪽 한 칸. 목차는 본문을 내려도 따라온다.
+   목차만큼 본문 표가 좁아지지 않게 보고서 보기만 상단바 최대 폭(1376px)까지 넓힌다. */
+.rv-page > * { max-width: 1376px; }
+.rv-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; gap: 20px; }
+.rv-side { position: sticky; top: 16px; display: grid; gap: 16px; padding-right: 12px; border-right: 1px solid var(--w-line); }
+.rv-side__group { display: grid; gap: 2px; }
+/* 묶음 제목(보고서 · 계산 · 검증 근거): 진한 글자 + 왼쪽 파란 막대로 항목과 구분 */
+.rv-side__label { display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; font-size: var(--fs-label); font-weight: 700; color: var(--w-text); }
+.rv-side__label::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--w-primary); }
+.rv-side button { padding: 8px 12px; border: 0; border-radius: var(--w-radius-sm); background: none; color: var(--w-text-muted); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; transition: color .15s, background-color .15s; }
+.rv-side button:not(.is-on):hover { color: var(--w-text); background: var(--w-surface-sunken); }
+.rv-side button.is-on { color: var(--w-primary-ink); background: var(--w-primary-soft); font-weight: 500; }
+.rv-side button:focus-visible { outline: none; box-shadow: var(--w-focus); }
+.rv-panel { display: grid; gap: 16px; min-width: 0; }
+/* 좁은 PC 화면: 목차를 본문 위 한 줄로 눕혀 표 폭을 지킨다(묶음 이름은 그대로) */
+@media (max-width: 1400px) {
+  .rv-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .rv-side { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 0 12px; border-right: 0; border-bottom: 1px solid var(--w-line); }
+  .rv-side__group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+  .rv-side__label { padding: 0 8px 0 0; }
+  .rv-side__group + .rv-side__group { padding-left: 20px; border-left: 1px solid var(--w-line); }
+}
 
 @media (max-width: 1200px) {
   .rv-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -159,18 +171,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
   .r-tr > :nth-child(3), .r-tr > :nth-child(4), .r-tr > :nth-child(5) { display: none; }
   .rv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media print { .rv-back, .rv-actions, .rp-modal { display: none !important; } }
-
-/* 보고서 미리 보기(be 템플릿 HTML 을 iframe 으로). A4 한 장(210mm ≈ 794px)이 가로로 다 보이는 너비 */
-.rp-dialog { width: min(1000px, 100%); height: calc(100vh - 48px); display: flex; flex-direction: column; background: var(--w-surface);
-             border-radius: var(--w-radius); box-shadow: var(--w-shadow-pop); overflow: hidden; }
-.rp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 24px 14px; border-bottom: 1px solid var(--w-line); }
-.rp-head h2 { margin: 0 0 4px; font-size: var(--fs-lead); font-weight: 600; }
-.rp-head p { margin: 0; }
-.rp-head__actions { display: flex; align-items: center; gap: 8px; flex: none; }
-.rp-frame { flex: 1; width: 100%; border: 0; background: #e6eaf0; }
-.rp-state { padding: 24px; display: grid; gap: 12px; justify-items: start; }
-.rp-state p { margin: 0; }
+@media print { .rv-back, .rv-actions, .rv-side { display: none !important; } .rv-body { display: block; } }
 
 /* 주간 보고서 탭 본문(시안 ② 요약·실적, ③ 확인사항) */
 .rw-grid { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
@@ -291,10 +292,12 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-tip dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .rw-tip dd.is-main { color: var(--w-primary-ink); font-weight: 700; }
 .rw-tip p { margin: 0; color: var(--w-text-subtle); }
-@media (prefers-reduced-motion: reduce) { .rv-tabs button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-side button { transition: none; } }
 @media print { .rw-tip, .rw-chart__band, .rw-chart__guide { display: none !important; } }
 
-.rm-grid { grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); }
+/* 보고서 목차(사이드바) 옆이라 오른쪽 칸이 좁아져 지표 타일·산출 관계 숫자가 넘치지 않게 최소 370px */
+.rm-grid { grid-template-columns: minmax(0, 2.1fr) minmax(370px, 1fr); }
+@media (max-width: 1400px) { .rm-grid { grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); } } /* 목차가 위로 눕는 폭 */
 .rm-grid--hq { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); }
 .rm-grid--foot { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 
@@ -359,12 +362,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-chip--fail { background: var(--w-st-failed-bg); color: var(--w-st-failed); }
 .rw-chip--table { background: var(--w-primary-soft); color: var(--w-primary); }
 .rw-chip--json { background: var(--w-st-failed-bg); color: var(--w-st-failed); }
-.rm-basisbtn { height: 40px; font-size: var(--fs-body); }
 .rm-srctable td { white-space: normal; }
-/* 계산 · 검증 근거 탭: 탭 안 탭 대신 묶음 제목으로 나눈다 */
-.rb-group { display: grid; gap: 12px; }
-.rb-group + .rb-group { padding-top: 16px; border-top: 1px solid var(--w-line); }
-.rb-group__title { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--w-text); }
 .rb-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .rb-status strong { font-size: var(--fs-section); }
 .rb-status em { white-space: normal; }

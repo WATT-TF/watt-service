@@ -132,19 +132,10 @@ function Exports({ events }) {
   );
 }
 
-function Group({ title, children }) {
-  return (
-    <section className="rb-group" aria-label={title}>
-      <h2 className="rb-group__title">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-// 시안 ⑦ 보고서 계산·검증 근거. 따로 화면을 두지 않고 보고서 보기(/reports/:docId)의 마지막 탭에 펼친다(뎁스 줄임).
-// 검증결과 · 자료 출처 · 계산내역 · 출력이력을 탭 안 탭 없이 차례로 보인다.
+// 시안 ⑦ 보고서 계산·검증 근거. 따로 화면을 두지 않고 보고서 보기(/reports/:docId) 목차의 네 칸으로 연다(뎁스 줄임).
+// section: verify(검증결과) · sources(자료 출처) · calc(계산내역) · exports(출력이력). 칸을 옮겨도 실행 기록은 다시 부르지 않는다.
 // 본문 JSON(verification·basis·sources·kpis·comparisons)과 실행 기록 API(events)만 보여 준다. 숫자는 만들지 않는다.
-export default function ReportBasis({ doc }) {
+export default function ReportBasis({ doc, section }) {
   const events = useLoad(() => getReportEvents(doc.id), doc.id);
   const body = doc.body;
   return (
@@ -152,10 +143,10 @@ export default function ReportBasis({ doc }) {
       {events.error?.code === "not_implemented" && (
         <p className="rw-info rb-banner"><Info size={16} aria-hidden="true" />실행 기록 API(be)가 아직 없어 저장·출력 기록은 "be 연결 전"으로 둡니다. 검증 항목 결과는 본문에 저장된 값입니다.</p>
       )}
-      <Group title="검증결과"><BasisVerify doc={doc} events={events} /></Group>
-      <Group title="자료 출처"><Sources body={body} /></Group>
-      <Group title="계산내역"><Calc body={body} /></Group>
-      <Group title="출력이력"><Exports events={events} /></Group>
+      {section === "verify" && <BasisVerify doc={doc} events={events} />}
+      {section === "sources" && <Sources body={body} />}
+      {section === "calc" && <Calc body={body} />}
+      {section === "exports" && <Exports events={events} />}
     </>
   );
 }

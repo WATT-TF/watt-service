@@ -293,22 +293,6 @@ export const downloadHwpx = (id, title) => downloadExport(id, title, { report: t
 
 export const printPage = () => window.print();
 
-// 보고서 화면 미리 보기(be export format=html&preview=true, #163): PDF 와 같은 템플릿의 HTML 문자열.
-// 출력이 아니어서 be 가 출력 완료 기록을 남기지 않는다(근거 화면 출력 이력·PDF 출력 횟수에 들지 않음). 오류는 내려받기와 같은 코드.
-export async function getReportPreview(id) {
-  if (USE_MOCK) throw new ApiError(501, "mock", "목업에는 미리 보기가 없어요");
-  const res = await fetch(`/api/documents/${encodeURIComponent(id)}/export?format=html&preview=true`);
-  if (!res.ok) throw await exportError(res, true);
-  return res.text();
-}
-
-export const PREVIEW_ERROR_TEXT = {
-  not_implemented: "이 보고서의 미리 보기는 아직 준비 중이에요. PDF를 내려받아 보세요.",
-  mock: "목업 화면에는 미리 보기가 없어요.",
-  not_found: "문서를 찾을 수 없어요. 목록에서 다시 열어 주세요.",
-  export_failed: "미리 보기를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
-};
-
 export const PDF_ERROR_TEXT = {
   not_implemented: "이 보고서의 PDF 출력은 아직 준비 중이에요. 지금은 브라우저 인쇄를 쓰세요.",
   unsupported: "스크랩은 PDF 출력을 지원하지 않아요. 브라우저 인쇄를 쓰세요.",
