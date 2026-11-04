@@ -137,19 +137,19 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 /* 보고서 목차(사이드바): 왼쪽 목차 + 오른쪽 한 칸. 목차는 본문을 내려도 따라온다.
    목차만큼 본문 표가 좁아지지 않게 보고서 보기만 상단바 최대 폭(1376px)까지 넓힌다. */
 .rv-page > * { max-width: 1376px; }
-.rv-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; gap: 20px; }
+.rv-body { display: grid; grid-template-columns: 188px minmax(0, 1fr); align-items: start; gap: 20px; }
 .rv-side { position: sticky; top: 16px; display: grid; gap: 16px; padding-right: 12px; border-right: 1px solid var(--w-line); }
 .rv-side__group { display: grid; gap: 2px; }
 /* 묶음 제목(보고서 · 계산 · 검증 근거): 진한 글자 + 왼쪽 파란 막대로 항목과 구분 */
-.rv-side__label { display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; font-size: var(--fs-label); font-weight: 700; color: var(--w-text); }
-.rv-side__label::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--w-primary); }
+.rv-side__label { display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; font-size: var(--fs-label); font-weight: 700; color: var(--w-text); white-space: nowrap; }
+.rv-side__label::before { content: ""; flex: none; width: 3px; height: 15px; border-radius: 2px; background: var(--w-primary); }
 .rv-side button { padding: 8px 12px; border: 0; border-radius: var(--w-radius-sm); background: none; color: var(--w-text-muted); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; transition: color .15s, background-color .15s; }
 .rv-side button:not(.is-on):hover { color: var(--w-text); background: var(--w-surface-sunken); }
 .rv-side button.is-on { color: var(--w-primary-ink); background: var(--w-primary-soft); font-weight: 500; }
 .rv-side button:focus-visible { outline: none; box-shadow: var(--w-focus); }
 .rv-panel { display: grid; gap: 16px; min-width: 0; }
 /* 좁은 PC 화면: 목차를 본문 위 한 줄로 눕혀 표 폭을 지킨다(묶음 이름은 그대로) */
-@media (max-width: 1400px) {
+@media (max-width: 1440px) {
   .rv-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .rv-side { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 0 12px; border-right: 0; border-bottom: 1px solid var(--w-line); }
   .rv-side__group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
@@ -297,7 +297,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 
 /* 보고서 목차(사이드바) 옆이라 오른쪽 칸이 좁아져 지표 타일·산출 관계 숫자가 넘치지 않게 최소 370px */
 .rm-grid { grid-template-columns: minmax(0, 2.1fr) minmax(370px, 1fr); }
-@media (max-width: 1400px) { .rm-grid { grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); } } /* 목차가 위로 눕는 폭 */
+@media (max-width: 1440px) { .rm-grid { grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); } } /* 목차가 위로 눕는 폭 */
 .rm-grid--hq { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); }
 .rm-grid--foot { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 
@@ -319,6 +319,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 
 .rm-notice { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; }
 .rm-notice b { font-size: var(--fs-body); }
+.rm-more { margin-top: 6px; font-size: var(--fs-label); }
 .rm-notice ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; font-size: var(--fs-label); color: var(--w-text-muted); line-height: 1.6; }
 
 .rm-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -367,6 +368,9 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rb-status strong { font-size: var(--fs-section); }
 .rb-status em { white-space: normal; }
 .rb-table td { white-space: normal; }
+/* 계산내역 표: 머리·글자·숫자 모두 왼쪽 정렬로 맞춘다(검증 항목별 결과 표 #175 와 같은 기준) */
+.rb-calc th, .rb-calc td, .rb-calc td.n, .rb-calc td.c { text-align: left; }
+.rb-calc td.n { font-variant-numeric: tabular-nums; }
 /* 검증 항목별 결과: 글 칸은 머리글·내용 모두 왼쪽, 상태 칩 칸만 가운데 */
 .rb-verify th { text-align: left; }
 .rb-verify th:last-child { text-align: center; }

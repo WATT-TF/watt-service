@@ -88,12 +88,12 @@ b, strong { font-weight: 600; }
 .v4-faq-chip:hover, .v4-faq-chip.is-open { background: var(--v4-primary-weak); color: var(--v4-primary-ink); }
 
 /* 자료 한눈에 보기 — 시안대로 94% 축소 */
-.v4-glance { margin-top: 72px; zoom: .94; display: flex; flex-direction: column; align-items: center; width: min(960px, 100%); }
+.v4-glance { margin-top: 72px; zoom: .94; display: flex; flex-direction: column; align-items: center; width: min(1040px, 100%); } /* 11/04 질문창과 같은 폭(960 → 1040) */
 .v4-glance__head { width: 100%; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .v4-glance__head h2 { margin: 0; font-size: var(--fs-section); font-weight: 600; }
 .v4-date-pill { height: 28px; padding: 0 10px; border: 1px solid var(--v4-line); border-radius: 14px; display: flex; align-items: center; gap: 6px; font: 500 var(--fs-caption) var(--v4-font-sans); font-variant-numeric: tabular-nums; background: #fff; }
 .v4-date-pill svg { color: var(--v4-primary); }
-.v4-glance__grid { margin-top: 12px; width: 100%; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; }
+.v4-glance__grid { margin-top: 12px; width: 100%; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; } /* 1.55:1 → 1.35:1, 날씨 카드 맨 아래 API 보완 안내가 한 줄에 들어가게 */
 .v4-glance__note { margin: 20px 0 0; width: 100%; text-align: right; font-size: var(--fs-caption); color: var(--v4-ink-3); }
 
 .v4-card { border: 1px solid var(--v4-line); border-radius: var(--v4-r-card); background: #fff; padding: 18px 20px; display: grid; gap: 14px; white-space: nowrap; }
@@ -131,7 +131,7 @@ b, strong { font-weight: 600; }
 .v4-wx-empty__title { margin-top: 4px; font-size: var(--fs-title); font-weight: 600; }
 .v4-wx-empty__desc { font-size: var(--fs-caption); line-height: 1.7; color: var(--v4-ink-2); }
 .v4-wx-empty .v4-link-primary { margin-top: 8px; }
-.v4-wx-data { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.v4-wx-data { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .v4-wx-data__main { display: flex; align-items: center; gap: 14px; }
 .v4-wx-icon { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--v4-line); background: var(--v4-surface-sub); display: flex; align-items: center; justify-content: center; color: var(--v4-ink-2); flex: none; }
 .v4-wx-icon--sun { background: #FFF7E8; border-color: #FBE3B8; color: var(--v4-sun); }
@@ -146,7 +146,7 @@ b, strong { font-weight: 600; }
 .v4-wx-range__bar i { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; border: 2px solid var(--v4-ink-2); box-sizing: border-box; }
 .v4-wx-data__temp { font-size: var(--fs-display); font-weight: 600; line-height: 1; }
 .v4-wx-data__temp span { font-size: var(--fs-label); color: var(--v4-ink-3); font-weight: 500; }
-.v4-wx-data__foot { margin-top: auto; font-size: var(--fs-caption); color: var(--v4-ink-3); }
+.v4-wx-data__foot { margin-top: auto; font-size: var(--fs-caption); color: var(--v4-ink-3); white-space: normal; overflow-wrap: anywhere; } /* 11/04 커진 글자로 API 보완 안내가 카드 밖으로 넘쳐 줄바꿈 */
 .v4-wx-data__sup { margin-top: 4px; color: var(--v4-caution-ink); }
 
 /* 맨 아래 장식(햇살 → 패널 → 전기). 남는 높이가 있으면 하단바 바로 위로 내려간다 */
