@@ -17,10 +17,10 @@
 .lg-form { width: min(420px, 100%); display: grid; gap: 22px; }
 .lg-form__head h1 { margin: 0; font-size: 36px; font-weight: 600; letter-spacing: -0.01em; }
 .lg-form__head p { margin: 8px 0 0; font-size: 18px; color: var(--v4-ink-2); }
-.lg-note { margin: 0; padding: 10px 14px; border-radius: var(--v4-r-sm); background: var(--v4-caution-weak); color: var(--v4-caution-ink); font-size: 14px; }
+.lg-note { margin: 0; padding: 10px 14px; border-radius: var(--v4-r-sm); background: var(--v4-caution-weak); color: var(--v4-caution-ink); font-size: var(--fs-label); }
 .lg-field { display: grid; gap: 10px; }
 .lg-field > span:first-child, .lg-field > label { font-size: 16px; font-weight: 600; color: var(--v4-ink); }
-.lg-input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid var(--v4-line-strong); border-radius: var(--v4-r-md); background: var(--v4-surface); color: var(--v4-ink); font: 400 16px var(--v4-font-sans); }
+.lg-input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid var(--v4-line-strong); border-radius: var(--v4-r-md); background: var(--v4-surface); color: var(--v4-ink); font: var(--fw-regular) 16.5px var(--v4-font-sans); }
 .lg-input::placeholder { color: var(--v4-ink-4); }
 .lg-input:focus { outline: none; border-color: var(--v4-primary); box-shadow: var(--v4-focus); }
 .lg-input[aria-invalid="true"] { border-color: var(--v4-critical); }
@@ -28,17 +28,17 @@
 .lg-pw .lg-input { padding-right: 52px; }
 .lg-eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: var(--v4-r-sm); display: grid; place-items: center; color: var(--v4-ink-2); }
 .lg-eye:hover { background: var(--v4-surface-sub); }
-.lg-alert { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--v4-critical-ink); }
+.lg-alert { display: flex; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--v4-critical-ink); }
 .lg-submit { margin-top: 10px; height: 58px; border-radius: 29px; background: var(--v4-primary); color: #fff; font-size: 18px; font-weight: 500; }
 .lg-submit:hover:not(:disabled) { background: var(--v4-primary-hover); }
 .lg-submit:disabled { opacity: .6; cursor: not-allowed; }
-.lg-switch { margin: 0; text-align: center; font-size: 15px; color: var(--v4-ink-2); }
+.lg-switch { margin: 0; text-align: center; font-size: var(--fs-body); color: var(--v4-ink-2); }
 .lg-switch a { color: var(--v4-primary); font-weight: 500; text-decoration: none; }
 .lg-switch a:hover { text-decoration: underline; }
 /* 회원가입: 칸이 많아 간격을 줄이고, 칸 아래 규칙 안내를 둔다 */
 .lg-form--signup { gap: 16px; }
-.lg-hint { font-size: 13px; color: var(--v4-ink-3); }
-.lg-optional { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--v4-ink-3); }
+.lg-hint { font-size: var(--fs-caption); color: var(--v4-ink-3); }
+.lg-optional { margin-left: 6px; font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--v4-ink-3); }
 
 @media (max-width: 900px) {
   .lg-main { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 40px 16px; justify-items: center; }

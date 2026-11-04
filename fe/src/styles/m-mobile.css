@@ -16,12 +16,12 @@
 .m-follow__sheet { display: grid; gap: 14px; }
 :where(.m-follow__sheet) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .m-follow__sheet .qa-cond > .v4-link-muted { display: none; } /* 새 질문은 입력줄 옆에 있다 */
-.m-follow__sheet .v4-cond-chip, .m-follow__sheet .v4-cond-chip.is-active { height: 36px; padding: 0 10px; border: 1px solid var(--v4-line); border-radius: 8px; background: var(--v4-surface); color: var(--v4-ink); font-size: var(--fs-label); font-weight: 400; }
+.m-follow__sheet .v4-cond-chip, .m-follow__sheet .v4-cond-chip.is-active { height: 36px; padding: 0 10px; border: 1px solid var(--v4-line); border-radius: 8px; background: var(--v4-surface); color: var(--v4-ink); font-size: var(--fs-label); font-weight: var(--fw-regular); }
 .m-follow__sheet .v4-cond-chip__label, .m-follow__sheet .v4-cond-chip.is-active .v4-cond-chip__label { font-weight: 600; color: var(--v4-ink-3); }
 .m-follow__sheet .v4-cond-chip__value { height: auto; padding: 0; border: 0; background: none; color: var(--v4-ink); }
 .m-follow__sheet .v4-cond-chip__clear { background: none; color: var(--v4-ink-3); }
 /* 고른 설비: 파란 칩 대신 회색 글자 칩 */
-.m-follow__sheet .v4-unit-chip { height: 26px; padding: 0 4px 0 8px; border: 0; border-radius: 6px; background: var(--v4-surface-sub); color: var(--v4-ink-2); font-weight: 400; }
+.m-follow__sheet .v4-unit-chip { height: 26px; padding: 0 4px 0 8px; border: 0; border-radius: 6px; background: var(--v4-surface-sub); color: var(--v4-ink-2); font-weight: var(--fw-regular); }
 .m-follow__sheet .v4-unit-chip__plant { color: var(--v4-ink-3); }
 .m-follow__sheet .qa-cond { gap: 6px; }
 .m-follow__sheet .qa-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -131,7 +131,7 @@
   .w-row.al-cols > :nth-child(3) .al-ongoing { display: block; margin-top: 2px; white-space: normal; }
   .w-row.al-cols > :nth-child(4) { grid-area: days; display: block; color: var(--v4-ink-3); font-size: var(--fs-label); }
   .w-row.al-cols > :nth-child(5) { grid-area: lv; justify-self: end; }
-  .w-row.al-cols > :nth-child(5) .w-chip { height: 22px; padding: 0 6px; font-size: 12px; }
+  .w-row.al-cols > :nth-child(5) .w-chip { height: 22px; padding: 0 6px; font-size: 13px; }
   .w-row.al-cols > :nth-child(6) { grid-area: more; display: flex; align-self: center; font-size: 0; color: var(--v4-ink-4); padding-left: 6px; }
   .w-row.al-cols > :nth-child(6) svg { width: 16px; height: 16px; }
   .al-typerow > span { display: none; }
@@ -151,7 +151,7 @@
   .m-alsum__nums > div:first-child { padding-left: 0; border-left: 0; }
   .m-alsum__nums dt { font-size: var(--fs-caption); color: var(--v4-ink-3); }
   .m-alsum__nums dd { margin: 0; font-size: 20px; font-weight: 700; color: var(--v4-ink); font-variant-numeric: tabular-nums; }
-  .m-alsum__nums dd small { margin-left: 2px; font-size: var(--fs-caption); font-weight: 400; color: var(--v4-ink-3); }
+  .m-alsum__nums dd small { margin-left: 2px; font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--v4-ink-3); }
   .m-alsum__nums .is-warn dt { color: var(--v4-caution-ink); }
   .m-alsum__top { margin: 0; padding-top: 8px; border-top: 1px solid var(--v4-line-soft); font-size: var(--fs-label); color: var(--v4-ink-2); }
   .m-alsum__top b { margin-left: 4px; font-weight: 600; color: var(--v4-ink); }
@@ -183,7 +183,7 @@
   .w-row.logs-w-cols > :nth-child(4) { grid-area: st; display: block; margin-left: 8px; justify-self: start; }
   .w-row.logs-w-cols > :nth-child(4).is-empty { display: none; }
   .w-row.logs-w-cols > :nth-child(5) { grid-area: res; justify-self: end; }
-  .w-row.logs-w-cols .w-chip { height: 22px; padding: 0 6px; font-size: 12px; }
+  .w-row.logs-w-cols .w-chip { height: 22px; padding: 0 6px; font-size: 13px; }
   .w-row.logs-w-cols > :nth-child(6) { grid-area: lat; color: var(--v4-ink-3); font-size: var(--fs-label); }
   .w-row.logs-w-cols > :nth-child(6)::before { content: "·"; margin: 0 6px; color: var(--v4-ink-4); }
 
@@ -250,7 +250,7 @@
   .m-fold { border: 1px solid var(--v4-line); border-radius: var(--v4-r-card); background: var(--v4-surface); }
   .m-fold > summary { list-style: none; min-height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 600; color: var(--v4-ink); cursor: pointer; }
   .m-fold > summary::-webkit-details-marker { display: none; }
-  .m-fold > summary small { margin-left: auto; font-size: var(--fs-caption); font-weight: 400; color: var(--v4-ink-3); }
+  .m-fold > summary small { margin-left: auto; font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--v4-ink-3); }
   .m-fold > summary svg { flex: none; color: var(--v4-ink-2); transition: transform .15s; }
   .m-fold > summary span + svg { margin-left: auto; }
   .m-fold[open] > summary svg { transform: rotate(180deg); }

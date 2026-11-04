@@ -1,4 +1,4 @@
-/* 보관함·질문과 근거·검증로그·알림 화면. 11/02 확정 홈(MAIN v4) 기준으로 크기·색을 맞췄다. 색은 watt-tokens.css 의 --w- 변수만. 글자 12px 이상. */
+/* 보관함·질문과 근거·검증로그·알림 화면. 11/02 확정 홈(MAIN v4) 기준으로 크기·색을 맞췄다. 색은 watt-tokens.css 의 --w- 변수만. 글자는 v4-tokens.css 글자 단계(가장 작은 14.5px). */
 .w-page { flex: 1; width: 100%; padding: 32px 32px 56px; background: var(--w-page); color: var(--w-text); font-size: var(--fs-body); line-height: var(--lh-body); letter-spacing: normal; display: grid; gap: 24px; align-content: start; justify-items: center; font-variant-numeric: tabular-nums; }
 .w-page { grid-template-columns: minmax(0, 1fr); } /* 내용 폭이 칸을 넓혀 좁은 화면에서 가로로 넘치지 않게 */
 .w-page > * { width: 100%; max-width: 1200px; }
@@ -17,7 +17,7 @@
 .w-card { background: var(--w-surface); border: 1px solid var(--w-line); border-radius: var(--w-radius); padding: 20px 24px; display: grid; gap: 16px; min-width: 0; }
 .w-card__title { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .w-card__title h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.w-card__title h2 small { font-size: var(--fs-label); font-weight: 400; color: var(--w-text-subtle); }
+.w-card__title h2 small { font-size: var(--fs-label); font-weight: var(--fw-regular); color: var(--w-text-subtle); }
 .w-docmeta { margin: 0; display: flex; align-items: center; gap: 0; font-size: var(--fs-label); white-space: nowrap; }
 .w-docmeta > div { display: flex; gap: 6px; padding: 0 12px; }
 .w-docmeta > div + div { border-left: 1px solid var(--w-line); }
@@ -57,10 +57,10 @@
 .w-help > summary { list-style: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: var(--w-text-muted); cursor: pointer; }
 .w-help > summary::-webkit-details-marker { display: none; }
 .w-help > summary:hover, .w-help[open] > summary { background: var(--w-surface-sunken); color: var(--w-primary-ink); }
-.w-help__panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 420px; padding: 14px 16px; background: var(--w-surface); border: 1px solid var(--w-line-strong); border-radius: var(--w-radius); box-shadow: var(--w-shadow-pop); display: grid; gap: 10px; font-size: var(--fs-caption); }
+.w-help__panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 460px; padding: 14px 16px; background: var(--w-surface); border: 1px solid var(--w-line-strong); border-radius: var(--w-radius); box-shadow: var(--w-shadow-pop); display: grid; gap: 10px; font-size: var(--fs-caption); }
 .w-help__panel strong { font-size: var(--fs-label); }
 .w-help__panel dl { margin: 0; display: grid; gap: 8px; }
-.w-help__panel dl > div { display: grid; grid-template-columns: 112px 1fr; gap: 8px; align-items: start; }
+.w-help__panel dl > div { display: grid; grid-template-columns: 132px 1fr; gap: 8px; align-items: start; }
 .w-help__panel dd { margin: 0; color: var(--w-text-muted); line-height: 1.55; }
 
 /* 목록 위 조회 조건 한 줄(보관함·검증로그) */
@@ -159,7 +159,7 @@
 .w-lines li::before { content: counter(n); flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--w-primary-soft); color: var(--w-primary-ink); display: grid; place-items: center; font-size: var(--fs-caption); font-weight: 600; }
 .w-sub { margin: 0; font-size: var(--fs-title); font-weight: 600; }
 .w-callout { margin: 0; padding: 12px 16px; border-radius: var(--w-radius-sm); background: var(--w-primary-soft-2); border-left: 3px solid var(--w-primary); font-size: var(--fs-body); line-height: 1.6; }
-.w-kv { display: grid; grid-template-columns: 130px 1fr; margin: 0; border-top: 1px solid var(--w-line); font-size: var(--fs-label); }
+.w-kv { display: grid; grid-template-columns: 150px 1fr; margin: 0; border-top: 1px solid var(--w-line); font-size: var(--fs-label); }
 .w-kv dt, .w-kv dd { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--w-line); }
 .w-kv dt { background: var(--w-surface-sunken); color: var(--w-text-muted); font-weight: 500; }
 .w-kv dd { overflow-wrap: anywhere; }
@@ -239,7 +239,7 @@
 .al-keys__wide { grid-column: 1 / -1; padding-top: 12px !important; border-top: 1px solid var(--w-line-soft); }
 .al-keys dt { font-size: var(--fs-caption); font-weight: 500; color: var(--w-text-muted); }
 .al-keys dd { margin: 0; font-size: var(--fs-title); font-weight: 500; font-variant-numeric: tabular-nums; }
-.al-keys dd small { display: block; font-size: var(--fs-caption); font-weight: 400; color: var(--w-text-subtle); }
+.al-keys dd small { display: block; font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--w-text-subtle); }
 .al-ask { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--w-radius-sm); background: var(--w-primary-soft-2); border: 1px solid var(--w-primary-soft); }
 .al-ask > svg { color: var(--w-primary); flex: none; }
 .al-ask > span { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: var(--fs-label); }
