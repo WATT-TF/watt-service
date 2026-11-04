@@ -56,7 +56,7 @@
   /* 상단바 */
   .m-top { position: sticky; top: 0; z-index: 40; box-sizing: content-box; height: 52px; padding: env(safe-area-inset-top) 4px 0 16px; display: flex; align-items: center; gap: 8px; background: var(--v4-topbar-bg); border-bottom: 1px solid var(--v4-topbar-edge); font-family: var(--v4-font-sans); }
   .m-top__brand { display: flex; align-items: center; gap: 8px; text-decoration: none; }
-  .m-top__brand img { height: 19px; width: auto; display: block; }
+  .m-top__brand img { height: 36px; width: auto; display: block; }
   .m-top__status { margin-left: auto; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--v4-surface-sub); display: flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--v4-topbar-ink-2); white-space: nowrap; }
   .m-top__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--v4-gen); }
   .m-top__status--offline { background: var(--v4-critical-weak); color: var(--v4-critical-ink); }
@@ -191,7 +191,7 @@
   .v4-main { padding: 16px 16px 28px; align-items: stretch; }
   .v4-hero { order: 0; justify-content: center; margin: 12px 0 18px; }
   .v4-hero__div, .v4-hero__copy { display: none; }
-  .v4-hero__logo { height: 36px; }
+  .v4-hero__logo { height: 26px; }
   .v4-main > .v4-search { order: 1; }
   .v4-main > .v4-cond { order: 2; margin-top: 12px; padding: 0 2px; }
   .v4-main > .v4-ref { order: 2; }

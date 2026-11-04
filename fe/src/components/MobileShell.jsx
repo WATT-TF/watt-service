@@ -3,11 +3,11 @@ import { useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import BottomSheet from "./BottomSheet.jsx";
-import Wordmark from "./Wordmark.jsx";
+import mark from "../assets/watt-mark.png";
 import { useAuth } from "../lib/auth.js";
 import { setPcView } from "../lib/mobile.js";
 
-// 휴대폰 화면 틀: 짧은 상단바(워드마크 · 자료 상태 · 메뉴) + 하단 탭바 5개(질문 · SMP · 알림 · 보관함 · 검증로그).
+// 휴대폰 화면 틀: 짧은 상단바(로고 마크 · 자료 상태 · 메뉴. WATT 글자는 메인 질문창 위) + 하단 탭바 5개(질문 · SMP · 알림 · 보관함 · 검증로그).
 // 소속·이름·모드 설명·로그아웃은 메뉴(바텀시트) 안에 둔다. 탭바는 글자를 입력하는 동안 CSS 가 숨긴다(키보드 위 공간 확보).
 // 알림 미확인 개수 배지는 PC 상단바와 같이 두지 않는다(미확인 개수를 주는 API 가 없음).
 const TABS = [
@@ -32,7 +32,7 @@ export function MobileTopBar({ data }) {
   return (
     <header className="m-top">
       <Link to="/" className="m-top__brand" aria-label="WATT 메인으로">
-        <Wordmark />
+        <img className="m-top__mark" src={mark} alt="" width="34" height="36" />
         <span className="v4-top__ver">V1</span>
       </Link>
       <span className={`m-top__status m-top__status--${status}`}>
