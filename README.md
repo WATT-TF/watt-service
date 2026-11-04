@@ -26,7 +26,7 @@ uv sync
      # 5414b41083f996467460e778c15c351de25f899f99e283d3b1f9b1c6beda7e57
      ollama create watt-mistral-lora:12b-q4km-ctx8192 -f ai/finetune/ollama/watt-mistral-lora.Modelfile
      ```
-3. **LLM 접속정보** — 채점 코드는 **환경변수** `LLM_BASE_URL`·`LLM_MODEL`(필요하면 `LLM_API_KEY`·`LLM_TEMPERATURE`)만 읽고 `.env` 파일은 읽지 않는다. 채점용은 `LLM_COMPOSER_MODEL`을 **비워 둔다**(답 요약은 코드 템플릿).
+3. **LLM 접속정보** — 채점 코드는 **환경변수** `LLM_BASE_URL`·`LLM_MODEL`(필요하면 `LLM_API_KEY`·`LLM_TEMPERATURE`)·`LLM_TIMEOUT_S`(LLM 호출 제한 초, 비우면 60)만 읽고 `.env` 파일은 읽지 않는다. 채점용은 `LLM_COMPOSER_MODEL`을 **비워 둔다**(답 요약은 코드 템플릿).
    - 호스트에서 실행할 때: 아래 4번처럼 셸에 넘긴다
    - Docker로 실행할 때: `cp .env.example .env`(compose가 이 파일을 읽는다. `LLM_MODEL` 기본값이 채점용 모델이고, `LLM_BASE_URL`을 비우면 `http://host.docker.internal:11434/v1`)
    - `LLM_BASE_URL`·`LLM_MODEL`이 비어 있으면 LLM 없이 규칙 해석기로만 답한다. 출력 JSON의 `meta.model`이 `none`이면 이 경우다
@@ -67,6 +67,12 @@ docker compose run --rm --user "$(id -u):$(id -g)" -v "$PWD/in:/app/in:ro" -v "$
 - **서술은 숫자를 만들지 않는다.** 템플릿 요약의 결과 문장에서 수치·날짜·설비 ID를 가려 넘기고, 다시 쓴 문장이 검사(항목 이름·기호·주장 어휘·06 스키마·숫자 추적)를 하나라도 못 넘으면 템플릿 문장을 그대로 쓴다. 문항별 결과는 `logs/run.jsonl`의 `narration`(`llm` · `template:<사유>`)에 남는다.
 - **확장용 서술 켜기:** `run_batch.py`·`make public`은 `LLM_COMPOSER_MODEL`, 시연 앱(`make up`·`make api`)은 `EXT_LLM_COMPOSER_MODEL`로 준다. 절차는 [확장용 모델 올리기](docs/guides/확장용_모델_올리기.md).
 - 두 모델을 같은 GPU로 함께 쓰는 측정은 다른 Ollama 작업이 없을 때 한다. 다른 실행과 겹치면 응답시간이 크게 늘어난다.
+
+### 채점 구성 선언
+
+- **서빙:** 팀 노트북(RTX 4060 Laptop 8GB)의 Ollama 0.34.0, OpenAI 호환 주소 `http://localhost:11434/v1`. 채점 경로의 LLM 호출은 도구 계획 하나이고, 모델은 `watt-mistral-lora:12b-q4km-ctx8192`(Mistral-Nemo 12B LoRA, GGUF Q4_K_M, 컨텍스트 8192), temperature 0이다.
+- **모델 지문:** GGUF sha256 `5414b41083f996467460e778c15c351de25f899f99e283d3b1f9b1c6beda7e57`. 받는 곳은 HF 비공개 저장소 `gbsa-watt/watt-p3a01`, 리비전 `8d5544b59933c1096b718d6527c675b9c0c2a731`, 파일 `p3a01-20261029-8affd65/gguf/watt-mistral-lora-q4km.gguf`이다. served-model-name·병합본 샤드 sha256은 vLLM 서빙에만 해당하는 항목이라 Ollama 경로에서는 GGUF sha256으로 대신한다.
+- **연결이 끊겼을 때:** LLM이 연결 실패·타임아웃(`LLM_TIMEOUT_S`, 기본 60초, 문항 데드라인까지 남은 시간이 더 짧으면 그 시간)·잘못된 응답·빈 계획을 내면, 그 문항은 1회에 한해 규칙 해석기(예비 경로)로 답한다. 사유는 `logs/run.jsonl`의 `fallback_reason`(`connection` · `timeout` · `bad_response` · `empty_plan`)에 남는다. 접속정보를 비우면 처음부터 규칙 해석기로 답한다(`meta.model`=`none`).
 
 ## 저장소 구조
 
