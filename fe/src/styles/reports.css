@@ -258,7 +258,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-smp strong { font-size: var(--fs-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rw-smp strong small { font-size: var(--fs-caption); font-weight: 500; color: var(--w-text-subtle); }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) { /* 11/04 글자 키움으로 1100 → 1240 */
   .rw-grid, .rw-grid--checks, .rw-grid--half { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
@@ -343,7 +343,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rm-review__blank { min-height: 64px; padding: 10px 12px; border: 1px dashed var(--w-line-strong); border-radius: var(--w-radius-sm); color: var(--w-text-subtle); font-size: var(--fs-label); }
 .rm-review .rw-muted { display: flex; flex-direction: column; gap: 2px; max-width: 200px; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) { /* 11/04 글자 키움으로 1100 → 1240 */
   .rm-grid, .rm-grid--hq, .rm-grid--foot { grid-template-columns: minmax(0, 1fr); }
   .rm-cards { grid-template-columns: minmax(0, 1fr); }
   .rm-review { grid-template-columns: 40px minmax(0, 1fr); }
