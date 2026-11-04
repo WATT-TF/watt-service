@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 
 import { IS_MOCK, fetchDashboardSummary } from "../api/queries.js";
 import logo from "../assets/watt-logo.png";
+import wordmark from "../assets/watt-wordmark-navy.png";
 import DataGlance from "../components/DataGlance.jsx";
 import PeriodChip from "../components/PeriodChip.jsx";
 import PresetBar from "../components/PresetBar.jsx";
@@ -92,7 +93,7 @@ export default function Home({ condition, onCondition, scope, onScope, onAsk }) 
   return (
     <div className="v4-main">
       <section className="v4-hero">
-        <img className="v4-hero__logo" src={logo} alt="WATT" />
+        <img className="v4-hero__logo" src={mobile ? wordmark : logo} alt="WATT" />{/* 휴대폰은 상단바에 마크, 여기는 WATT 글자 */}
         <span className="v4-hero__div" aria-hidden="true" />
         <div className="v4-hero__copy">
           <span className="v4-pill-mono">SOLAR DATA Q&amp;A · PoC</span>
