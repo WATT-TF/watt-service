@@ -1,11 +1,12 @@
 import { Bell, CalendarDays, ChartColumn, ChevronLeft, ClipboardCopy, Database, Eye, FileDown, FileText, Info, Monitor, Percent, Printer, TriangleAlert } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { HWPX_ERROR_TEXT, IS_MOCK, PDF_ERROR_TEXT, downloadHwpx, downloadPdf, getDocument, printPage } from "../api/queries.js";
 import MonthlyHq from "../components/report/MonthlyHq.jsx";
 import ReportAppendix from "../components/report/ReportAppendix.jsx";
 import MonthlySummary from "../components/report/MonthlySummary.jsx";
+import ReportBasis from "../components/report/ReportBasis.jsx";
 import ReportBrief from "../components/report/ReportBrief.jsx";
 import ReportPreview from "../components/report/ReportPreview.jsx";
 import WeeklyChecks from "../components/report/WeeklyChecks.jsx";
@@ -21,7 +22,9 @@ const KPI_ICON = {
   generation: ChartColumn, daily_mean_generation: CalendarDays, ytd_generation: CalendarDays, capacity_factor: Percent,
   settlement: Database, smp_daytime_mean: ChartColumn, alerts: TriangleAlert, missing_rows: FileText,
 };
-const TABS = { weekly: ["요약 · 실적", "확인사항", "근거"], monthly: ["요약 · 추이", "본부별 실적", "부록 · 근거"] };
+// 마지막 탭(계산 · 검증 근거)은 예전 /reports/:docId/basis 화면을 옮긴 것이다. 주소 ?tab=basis 로 바로 연다.
+const TABS = { weekly: ["요약 · 실적", "확인사항", "근거", "계산 · 검증 근거"], monthly: ["요약 · 추이", "본부별 실적", "부록 · 근거", "계산 · 검증 근거"] };
+const BASIS_TAB = 3;
 const DESC = {
   weekly: "발전소의 주간 발전 실적, 이용률, 추정 정산액 및 데이터 품질 현황을 한눈에 확인할 수 있습니다.",
   monthly: "월간 발전 실적과 추정 정산액(주간 SMP 기준 근사)을 한눈에 확인할 수 있습니다.", // v2.1 9-3 #2 확정 문구
@@ -89,12 +92,13 @@ function MobileReport({ body, onPc, onPdf, onBasis, pdfError }) {
 }
 
 // 운영보고서 보기(/reports/:docId). 머리·버튼·지표 카드·탭은 채택 시안 ②(주간)·④(월간) 구성을 따른다.
-// 칸 안 값은 본문 JSON 의 display 를 그대로 쓴다(다시 계산하지 않음). 탭 본문 ②~⑥은 components/report, ⑦은 pages/ReportBasis.
+// 칸 안 값은 본문 JSON 의 display 를 그대로 쓴다(다시 계산하지 않음). 탭 본문 ②~⑦은 components/report(⑦ = ReportBasis).
 export default function Report({ onAsk }) {
   const { docId } = useParams();
-  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const doc = useLoad(() => getDocument(docId), docId);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(() => (params.get("tab") === "basis" ? BASIS_TAB : 0));
+  const tabsRef = useRef(null);
   const [fileError, setFileError] = useState(null); // PDF·HWPX 내려받기 실패 안내
   const [brief, setBrief] = useState(false);
   const [preview, setPreview] = useState(false); // 화면 안 미리 보기(be preview=true HTML)
@@ -104,6 +108,12 @@ export default function Report({ onAsk }) {
   const v1 = typeof body?.schema_version === "string" && body.schema_version.startsWith("1.");
   const kind = d?.report_kind === "monthly" ? "monthly" : "weekly";
   const basis = v1 ? { until: body.basis.data_until, mode: body.basis.mode } : { until: d?.data_basis?.public_until, mode: d?.data_basis?.mode };
+
+  // 머리 버튼·부록의 "계산 · 검증 근거": 같은 화면의 마지막 탭으로 옮기고 탭 머리로 내려 준다.
+  function openBasis() {
+    setTab(BASIS_TAB);
+    requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
 
   function pdf() {
     setFileError(null);
@@ -143,7 +153,7 @@ export default function Report({ onAsk }) {
           {!mobile && <div className="rv-head__side">
             {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
             <div className="rv-actions">
-              <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={() => navigate(`/reports/${encodeURIComponent(d.id)}/basis`)}><FileText size={16} aria-hidden="true" />계산 · 검증 근거</button>
+              <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={openBasis}><FileText size={16} aria-hidden="true" />계산 · 검증 근거</button>
               <button type="button" className="h-btn h-btn--outline" disabled={!v1} aria-expanded={brief} onClick={() => setBrief(!brief)}><ClipboardCopy size={16} aria-hidden="true" />보고용 문구</button>
               <button type="button" className="h-btn h-btn--outline" disabled={!v1 || IS_MOCK} title={IS_MOCK ? "목업 화면에는 미리 보기가 없어요" : undefined} onClick={() => setPreview(true)}><Eye size={16} aria-hidden="true" />미리 보기</button>
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />브라우저 인쇄</button>
@@ -167,11 +177,11 @@ export default function Report({ onAsk }) {
       )}
 
       {d && v1 && mobile && <MobileReport body={body} onPc={() => setPcView(true)} onPdf={pdf} pdfError={fileError}
-        onBasis={() => { setPcView(true); navigate(`/reports/${encodeURIComponent(d.id)}/basis`); }} />}
+        onBasis={() => { setPcView(true); setTab(BASIS_TAB); }} />}
 
       {d && v1 && !mobile && (
         <section className="w-card rv-body">
-          <div className="rv-tabs" role="tablist" aria-label="보고서 보기">
+          <div className="rv-tabs" role="tablist" aria-label="보고서 보기" ref={tabsRef}>
             {TABS[kind].map((t, i) => (
               <button key={t} type="button" role="tab" aria-selected={tab === i} className={tab === i ? "is-on" : ""} onClick={() => setTab(i)}>{t}</button>
             ))}
@@ -180,7 +190,8 @@ export default function Report({ onAsk }) {
           {kind === "weekly" && tab === 1 && <WeeklyChecks body={body} onAsk={onAsk} />}
           {kind === "monthly" && tab === 0 && <MonthlySummary body={body} />}
           {kind === "monthly" && tab === 1 && <MonthlyHq body={body} onAppendix={() => setTab(2)} />}
-          {tab === 2 && <ReportAppendix body={body} docId={d.id} />}
+          {tab === 2 && <ReportAppendix body={body} onBasis={openBasis} />}
+          {tab === BASIS_TAB && <ReportBasis doc={d} />}
         </section>
       )}
 

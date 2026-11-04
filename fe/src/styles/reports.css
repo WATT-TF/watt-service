@@ -361,9 +361,10 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-chip--json { background: var(--w-st-failed-bg); color: var(--w-st-failed); }
 .rm-basisbtn { height: 40px; font-size: var(--fs-body); }
 .rm-srctable td { white-space: normal; }
-.rb-crumb { margin: 0 0 4px; display: flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--w-text-muted); }
-.rb-crumb a { color: var(--w-text); font-weight: 500; text-decoration: none; }
-.rb-crumb a:hover { color: var(--w-primary); }
+/* 계산 · 검증 근거 탭: 탭 안 탭 대신 묶음 제목으로 나눈다 */
+.rb-group { display: grid; gap: 12px; }
+.rb-group + .rb-group { padding-top: 16px; border-top: 1px solid var(--w-line); }
+.rb-group__title { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--w-text); }
 .rb-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .rb-status strong { font-size: var(--fs-section); }
 .rb-status em { white-space: normal; }
