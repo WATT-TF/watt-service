@@ -13,7 +13,7 @@ from watt_be.api_common import get_catalog, get_clock, get_current_user, get_rep
 from watt_be.app import create_app  # noqa: E402
 from watt_be.basis import Clock  # noqa: E402
 from watt_be.catalog import AlertBundle, AlertNotFound, LatestDates, LoadNotAvailable  # noqa: E402
-from watt_be.replay_alarms import ReplayAlert, ReplayAlertDay  # noqa: E402
+from watt_be.replay_alarms import ReplayAlert, ReplayAlertDay, ReplayComparisons  # noqa: E402
 from watt_be.users import User  # noqa: E402
 
 GEN = "2026-01-02T03:04:05+00:00"
@@ -145,15 +145,24 @@ def ralert(n, type_="ZERO_GEN", generation=3):
                        "replay_reset")  # fmt: skip
 
 
+RCMP = {"before_after": {"window_days": 7, "segments": [{"name": "after", "unpublished_days": 7}]},
+        "previous_same_length": {"window_days": 1, "segment": {"name": "before"}},
+        "peers_same_day": {"facilities": []}}  # fmt: skip
+
+
 class FakeReplay:
-    def __init__(self, rows, generation=3):
+    def __init__(self, rows, generation=3, cmp_generation=3, cmp_public_until=date(2025, 1, 10)):
         self.rows, self.generation = rows, generation
+        self.cmp = ReplayComparisons(cmp_generation, cmp_public_until, RCMP)
 
     def alerts(self):
         return self.rows
 
     def alert_days(self, alert_id):
         return [ReplayAlertDay(self.generation, date(2025, 1, 2), {"status": "zero", "generation_kwh": 0})]
+
+    def comparisons(self, alert_id):
+        return self.cmp
 
 
 def replay_client(source, catalog=None):
@@ -193,8 +202,15 @@ def test_replay_detail_and_not_found():
     c = replay_client(FakeReplay([ralert(1)]))
     body = c.get("/api/alarms/ZERO_GEN-XA-PV01-2025-01-01").json()
     assert body["alarm"]["detection_basis"] == "replay_reset" and body["daily"][0]["provided"]["status"] == "0값"
-    assert body["data_scope"]["source"] == "replay" and body["comparisons"]["before_after"] == {}
+    assert body["data_scope"]["source"] == "replay" and body["comparisons"] == RCMP and body["limitations"] == []
     assert c.get("/api/alarms/ZERO_GEN-XA-PV01-2025-01-09").status_code == 404
+
+
+@pytest.mark.parametrize("kw", [{"cmp_generation": 4}, {"cmp_public_until": date(2025, 1, 11)}])
+def test_replay_detail_comparisons_from_other_clock_is_409(kw):
+    """비교를 만든 사이에 reset(세대)·advance(공개 상한)가 있으면 섞인 상세를 주지 않는다."""
+    response = replay_client(FakeReplay([ralert(1)], **kw)).get("/api/alarms/ZERO_GEN-XA-PV01-2025-01-01")
+    assert response.status_code == 409 and response.json()["detail"]["error_code"] == "replay_generation_changed"
 
 
 def test_replay_generation_changed_is_409():

@@ -1,7 +1,8 @@
 """알림 화면 API(A1 요약·A2 목록·A3 상세). 데이터 쪽 알림을 읽기만 한다.
 
 출처는 지금 시계(basis.Clock)를 따른다. 보고서 알림(report_alerts.py)과 같은 규칙이다.
-- 리플레이(WATT_REPLAY_MODE=on): replay.v_alerts·v_alert_days(현재 세대·공개 상한 이하, replay_alarms.py)
+- 리플레이(WATT_REPLAY_MODE=on): replay.v_alerts·v_alert_days(현재 세대·공개 상한 이하, replay_alarms.py),
+  상세 비교 3종은 데이터 쪽 get_replay_alert_comparisons(같은 공개 자료)
 - 비상 경로(off): 서비스 적재의 monitoring 알림(데이터 쪽 get_alert_list·get_alert_detail·비교 함수)
 새 알림(A9)은 아직 없다.
 """
@@ -94,7 +95,8 @@ class AlarmDetail(BaseModel):
     limitations: list[str]
     comparisons: dict[str, Any] = Field(
         description="before_after(전후 7일)·previous_same_length(사건과 같은 길이의 직전 구간, 최대 31일. "
-        "실제 길이는 window_days)·peers_same_day(같은 날 다른 설비)"
+        "실제 길이는 window_days)·peers_same_day(같은 날 다른 설비). 리플레이는 공개 상한 이하 자료로 만들고, "
+        "이후 구간에서 상한 뒤라 뺀 날 수를 segments[name=after].unpublished_days 로 준다"
     )
     recheck: dict[str, Any] | None = Field(description="재점검. 1차는 늘 null(화면 숨김)")
     build_id: str | None
@@ -233,7 +235,9 @@ def alarm_detail(
         alert = _read(replay_alarms.find, _replay_source(replay, clock), alarm_id)
         days = _read(replay.alert_days, alarm_id)  # type: ignore[union-attr] — _replay_source 가 None 을 막았다
         _read(replay_alarms.check_generation, (d.generation for d in days), clock.replay_generation)
-        return {**_basis(catalog, clock), **replay_alarms.detail(alert, days)}
+        cmp = _read(replay.comparisons, alarm_id)  # type: ignore[union-attr]
+        _read(replay_alarms.check_comparisons, cmp, clock.replay_generation, clock.public_until)
+        return {**_basis(catalog, clock), **replay_alarms.detail(alert, days, cmp)}
     cat = _catalog(catalog)
     bundle = _read(cat.alert_bundle, alarm_id)
     return {**_basis(cat, clock, bundle.load_id), **alarms.detail(bundle)}
