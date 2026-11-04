@@ -4,7 +4,8 @@
 - 증가 빨강 · 감소 파랑(표의 ▲▼ 글자색과 같음). 눈금 범위는 가장 작은 값~가장 큰 값을 눈금 간격으로 올림한 범위(0% 포함).
 - 글꼴은 be 이미지의 나눔고딕(이름)·DejaVu Sans Bold(값·눈금, 나눔에 − 가 없음). 없는 환경에서는 Pillow 기본 글꼴로 그린다.
 - PNG 해상도(DPI)를 넣어 한글이 읽는 원래 크기 = 문서 표시 크기(DISPLAY_W×DISPLAY_H HWPUNIT)가 되게 한다.
-- 일별 발전량은 이번 주(진한 남색) · 전주 같은 요일(회색) 세로 막대 쌍이다. 눈금은 PDF 일별 그림과 같은 nice_top(4칸).
+- 일별 발전량은 이번 주(진한 남색) · 전주 같은 요일(회색) 세로 막대 쌍이다. 눈금 간격은 증감률 그림과 같은 change_step,
+  위 끝은 가장 큰 값을 그 간격으로 올림(nice_top 4칸은 40 → 80 처럼 위가 비어 막대가 납작해진다).
   막대 위 값은 이번 주만 적는다(두 값이 겹치지 않게, 전주 값은 바로 아래 일별 표에 있다).
 """
 
@@ -18,7 +19,6 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from .report_charts import change_step as _step
-from .report_charts import nice_top
 from .report_charts import pct_tick as _tick
 from .report_charts import tick as _num_tick
 from .report_hwpx_fields import Bar
@@ -98,9 +98,11 @@ def daily_chart_png(days: Sequence[DayBar]) -> bytes:
     cur_font, tick_font = _font(DEJAVU_BOLD, 28), _font(DEJAVU, 28)
     na_font = _font(NANUM, 24)  # '기록 없음' 같은 한글 표시(DejaVu 에 한글이 없다)
     values = [v for day in days for v in (day.current, day.prev) if v is not None]
-    top = nice_top(max(values, default=0.0) or 1.0)
+    step = _step(max(values, default=0.0) or 4.0)
+    top = math.ceil(max(values, default=0.0) / step) * step or step
     legend_y, plot_top, plot_bottom = 26, 96, DAILY_H - 64
-    left = 12 + max(d.textlength(_num_tick(top * i / 4), font=tick_font) for i in range(5)) + 20
+    ticks = [i * step for i in range(round(top / step) + 1)]
+    left = 12 + max(d.textlength(_num_tick(v), font=tick_font) for v in ticks) + 20
     right = WIDTH - 12
 
     def y(v: float) -> float:
@@ -112,8 +114,7 @@ def daily_chart_png(days: Sequence[DayBar]) -> bytes:
         d.text((x, legend_y), text, font=legend_font, fill=INK, anchor="lm")
         d.rectangle([x - 44, legend_y - 14, x - 16, legend_y + 14], fill=color)
         x -= 90
-    for i in range(5):  # 눈금 보조선과 글자(MWh)
-        v = top * i / 4
+    for v in ticks:  # 눈금 보조선과 글자(MWh)
         d.line([left, y(v), right, y(v)], fill=GRID, width=2)
         d.text((left - 14, y(v)), _num_tick(v), font=tick_font, fill=MUTED, anchor="rm")
     slot = (right - left) / max(len(days), 1)
