@@ -104,6 +104,8 @@ class DocumentStore(Protocol):
 _LIST_COLUMNS = (
     "id, category, format, report_kind, title, author_user_id, author_name, author_team, is_auto, created_at"
 )
+# 목록에서도 본문을 읽는 종류: 대상 기간(answer_scope)이 본문에 있다(ref_context.from_document). 보고서는 source 로 충분해 본문을 읽지 않는다
+LIST_BODY_CATEGORIES = ("question", "alarm")
 # 볼 수 있는 범위: 자동 보고서는 모두에게, 나머지는 [내 문서]·[팀 문서](작성 당시 소속이 내 소속과 같음)·전체(all, V0 공용 보관함)
 _VISIBLE = (
     "deleted_at IS NULL AND (%(scope)s = 'all' OR is_auto OR author_user_id = %(me)s"
@@ -177,12 +179,17 @@ class PgDocumentStore:
     def list(self, flt: DocumentFilter) -> DocumentPage:
         where, params = _filters(flt)
         params |= {"me": flt.user_id, "team": flt.team, "scope": flt.scope}
-        params |= {"limit": flt.size, "offset": (flt.page - 1) * flt.size}
+        params |= {
+            "limit": flt.size,
+            "offset": (flt.page - 1) * flt.size,
+            "body_categories": list(LIST_BODY_CATEGORIES),
+        }
         base = f"FROM app.documents WHERE {_VISIBLE}"
+        body = "NULL, CASE WHEN category = ANY(%(body_categories)s) THEN body END"  # ref_docs 자리는 비운다
         with connect(self._db) as conn:
             rows = conn.execute(
-                f"SELECT {_LIST_COLUMNS}, data_basis, source {base}{where} ORDER BY created_at DESC, id DESC"  # noqa: S608
-                " LIMIT %(limit)s OFFSET %(offset)s",
+                f"SELECT {_LIST_COLUMNS}, data_basis, source, {body} {base}{where}"  # noqa: S608
+                " ORDER BY created_at DESC, id DESC LIMIT %(limit)s OFFSET %(offset)s",
                 params,
             ).fetchall()
             total = conn.execute(f"SELECT count(*) {base}{where}", params).fetchone()[0]  # noqa: S608

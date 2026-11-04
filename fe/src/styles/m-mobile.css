@@ -167,7 +167,7 @@
   .w-row.docs-w-cols { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "kind stamp more" "title title more"; }
   .w-row.docs-w-cols > :nth-child(1) { grid-area: kind; }
   .w-row.docs-w-cols > :nth-child(2) { grid-area: title; font-size: var(--fs-body); }
-  .w-row.docs-w-cols > :nth-child(3) { display: none; } /* 대상 기간은 목록 응답에 없어 늘 — */
+  .w-row.docs-w-cols > :nth-child(3) { display: none; } /* 휴대폰 카드에서는 대상 기간을 숨긴다(문서를 열면 보인다) */
   .w-row.docs-w-cols > :nth-child(4) { grid-area: stamp; color: var(--v4-ink-3); font-size: var(--fs-caption); }
   .w-row.docs-w-cols > :nth-child(5) { grid-area: more; }
 

@@ -942,7 +942,7 @@
                 "type": "null"
               }
             ],
-            "description": "문서가 다룬 설비·기간(상세와 같은 값). 보고서·SMP·EFOS만 채우고, 질문·알림 스크랩은 목록에서 null(상세에서 읽음)"
+            "description": "문서가 다룬 설비·기간(상세와 같은 값, 모든 종류). 모르는 칸은 facility_ids·period 가 null"
           },
           "author": {
             "$ref": "#/components/schemas/Author"
