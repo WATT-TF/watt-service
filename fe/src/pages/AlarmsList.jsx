@@ -1,4 +1,5 @@
 import { CalendarDays, ChevronDown, ChevronRight, Info } from "lucide-react";
+import { useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 
 import { IS_MOCK, getAlarmSummary, listAlarms } from "../api/queries.js";
@@ -38,6 +39,7 @@ const RULES = [
 export default function AlarmsList() {
   const navigate = useNavigate();
   const mobile = useIsMobile();
+  const [sumHelp, setSumHelp] = useState(false); // 휴대폰 요약: ⓘ 를 누르면 정보·알림 많은 설비 안내를 펼친다
   const basis = useOutletContext();
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
@@ -87,8 +89,12 @@ export default function AlarmsList() {
             <div className="is-warn"><dt>확인 요청</dt><dd>{empty ? 0 : dash(s ? s.by_level["확인 요청"] ?? 0 : null)}<small>건</small></dd></div>
             <div><dt>정보</dt><dd>{empty ? 0 : dash(s ? s.by_level["정보"] ?? 0 : null)}<small>건</small></dd></div>
           </dl>
-          <p className="m-alsum__top">알림 많은 설비 <b>{s?.top_facility ? s.top_facility.facility_id : "—"}</b>{s?.top_facility && ` ${s.top_facility.count}건`}</p>
-          <p className="m-alsum__note">정보는 확인이 필요한 건수가 아니며, 알림 많은 설비는 건수 순으로 성능 평가가 아닙니다.</p>
+          <p className="m-alsum__top">알림 많은 설비
+            <button type="button" className={`m-alsum__help${sumHelp ? " is-on" : ""}`} aria-label="알림 요약 안내" aria-expanded={sumHelp} aria-controls="m-alsum-note" onClick={() => setSumHelp((v) => !v)}>
+              <Info size={15} aria-hidden="true" />
+            </button>
+            <b>{s?.top_facility ? s.top_facility.facility_id : "—"}</b>{s?.top_facility && ` ${s.top_facility.count}건`}</p>
+          {sumHelp && <p className="m-alsum__note m-alsum__note--pop" id="m-alsum-note">정보는 확인이 필요한 건수가 아니며, 알림 많은 설비는 건수 순으로 성능 평가가 아닙니다.</p>}
         </section>
       ) : (
       <section className="w-card w-stats-card" aria-label="알림 요약">
