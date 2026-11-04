@@ -14,7 +14,8 @@
   font-size: var(--poc-body-size);
   line-height: var(--poc-body-lh);
   letter-spacing: var(--poc-body-ls);
-  -webkit-font-smoothing: antialiased;
+  font-weight: var(--fw-regular);
+  /* -webkit-font-smoothing: antialiased 는 macOS 에서 글자를 더 얇게 그려 뺐다(11/04) */
   word-break: keep-all;          /* 국문은 어절 단위로 줄바꿈 */
   overflow-wrap: break-word;
 }
@@ -112,7 +113,7 @@
 .poc-btn:disabled   { opacity: 0.45; cursor: not-allowed; }
 
 /* ---------- 입력 ---------- */
-.poc-field { display: grid; gap: var(--poc-space-1); min-width: 0; }
+.poc-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--poc-space-1); min-width: 0; } /* 내용(날짜 칸 둘)이 칸 폭을 밀어내지 않게 */
 .poc-input, .poc-textarea, .poc-select {
   width: 100%;
   min-height: var(--poc-control-md);

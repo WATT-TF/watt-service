@@ -1,4 +1,4 @@
-/* 운영보고서 ① 생성·목록(채택 시안 1_보고서생성_목록_v2)과 보기 머리(시안 ②④). 색은 watt-tokens.css 의 --w- 변수만. 글자 12px 이상. */
+/* 운영보고서 ① 생성·목록(채택 시안 1_보고서생성_목록_v2)과 보기 머리(시안 ②④). 색은 watt-tokens.css 의 --w- 변수만. 글자는 v4-tokens.css 글자 단계(가장 작은 14.5px). */
 
 .r-page { gap: 24px; }
 .r-cardtitle { margin: 0; font-size: var(--fs-title); font-weight: 600; letter-spacing: normal; }
@@ -180,7 +180,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rw-box { display: grid; gap: 10px; align-content: start; padding: 16px 18px; border: 1px solid var(--w-line); border-radius: var(--w-radius); background: var(--w-surface); min-width: 0; margin: 0; }
 .rw-boxhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .rw-title { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-title); font-weight: 600; }
-.rw-title small { font-size: var(--fs-caption); font-weight: 400; color: var(--w-text-subtle); }
+.rw-title small { font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--w-text-subtle); }
 .rw-unit { margin: 2px 0 0; font-size: var(--fs-caption); color: var(--w-text-subtle); }
 .rw-legend { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-caption); color: var(--w-text-muted); }
 .rw-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -301,7 +301,7 @@ button.r-input:hover:not(:disabled) { border-color: var(--w-primary); }
 .rm-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .rm-tile { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: var(--w-radius-sm); border: 1px solid var(--w-line); background: var(--w-surface); min-width: 0; }
 .rm-tile__title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-caption); font-weight: 500; color: var(--w-text-muted); }
-.rm-tile__title small { width: 100%; font-size: var(--fs-caption); font-weight: 400; color: var(--w-text-subtle); }
+.rm-tile__title small { width: 100%; font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--w-text-subtle); }
 .rm-tile strong { font-size: var(--fs-lead); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rm-tile em { font-style: normal; font-size: var(--fs-caption); color: var(--w-text-subtle); }
 .rm-tile--note ul { margin: 0; padding-left: 14px; display: grid; gap: 3px; font-size: var(--fs-caption); line-height: 1.45; color: var(--w-text-muted); }

@@ -73,10 +73,11 @@
   --poc-title-size: 28px;      --poc-title-lh: 38px;      --poc-title-weight: 700;      --poc-title-ls: -0.02em;
   --poc-heading-size: 20px;    --poc-heading-lh: 30px;    --poc-heading-weight: 600;    --poc-heading-ls: -0.01em;
   --poc-subheading-size: 17px; --poc-subheading-lh: 26px; --poc-subheading-weight: 600; --poc-subheading-ls: -0.01em;
-  --poc-body-size: 16px;       --poc-body-lh: 26px;       --poc-body-weight: 400;       --poc-body-ls: -0.01em;
-  --poc-body-sm-size: 14px;    --poc-body-sm-lh: 22px;    --poc-body-sm-weight: 400;    --poc-body-sm-ls: -0.005em;
-  --poc-label-size: 14px;      --poc-label-lh: 20px;      --poc-label-weight: 600;
-  --poc-caption-size: 12px;    --poc-caption-lh: 18px;    --poc-caption-weight: 500;   /* 최소 크기 */
+  /* 본문·작은 글자는 v4 글자 단계(--fs-*)를 따른다(11/04, 이전 16·14·14·12px 고정) */
+  --poc-body-size: var(--fs-body);    --poc-body-lh: 1.6;  --poc-body-weight: var(--fw-regular);    --poc-body-ls: -0.01em;
+  --poc-body-sm-size: var(--fs-label); --poc-body-sm-lh: 1.55; --poc-body-sm-weight: var(--fw-regular); --poc-body-sm-ls: -0.005em;
+  --poc-label-size: var(--fs-label);   --poc-label-lh: 1.4;  --poc-label-weight: 600;
+  --poc-caption-size: var(--fs-caption); --poc-caption-lh: 1.45; --poc-caption-weight: 500;   /* 최소 크기 */
 
   /* ---- 간격 (4px 단위만) ---- */
   --poc-space-1: 4px;    /* 아이콘-글자 사이, 칩 내부 세로 */

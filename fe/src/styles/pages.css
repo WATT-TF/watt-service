@@ -5,8 +5,10 @@
 .fac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--poc-space-2); }
 .fac-item { display: grid; gap: var(--poc-space-1); padding: var(--poc-space-3); border: 1px solid var(--poc-line); border-radius: var(--poc-radius-md); cursor: pointer; }
 .fac-item__id { display: flex; align-items: center; gap: var(--poc-space-2); }
+.fac-item > .poc-caption { min-width: 0; overflow-wrap: anywhere; } /* 띄어쓰기 없는 긴 설비 이름(보령순수드림센터태양광)도 칸 안에서 줄바꿈 */
 .q-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--poc-space-4); }
 .q-period { display: flex; align-items: center; gap: var(--poc-space-2); }
+.q-period .poc-input { flex: 1 1 0; min-width: 0; } /* 휴대폰 폭에서 날짜 칸 둘이 줄어들어 칸 밖으로 넘치지 않게 */
 .toast { position: fixed; left: 50%; bottom: var(--poc-space-6); transform: translateX(-50%); padding: var(--poc-space-3) var(--poc-space-6); border-radius: var(--poc-radius-md); background: var(--poc-ink); color: var(--poc-surface-raised); font-size: var(--poc-body-sm-size); box-shadow: var(--poc-shadow-sm); z-index: 10; }
 @media (max-width: 720px) { .q-row { grid-template-columns: 1fr; } }
 @media print { .poc-header, footer.poc-caption, .toast, button { display: none !important; } }
