@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,6 +43,7 @@ class Trace:
     follow_ups: int = 0  # `attempts` 끝에 든 결과 기반 후속 계획 수(DEC-20261031-01)
     follow_up_failed: str | None = None  # 후속 단계 실패 사유. 실패하면 1단계 결과로 partial을 낸다
     narration: str | None = None  # 요약 서술 결과(`composer`): llm · template:<사유>, 서술기를 안 썼으면 None
+    timing: Mapping[str, int | None] | None = None  # 처리 단계 시간(`stage_timing`). 기록용, `logs/`에는 넣지 않는다
 
     @property
     def replans(self) -> int:
@@ -77,4 +79,5 @@ class Trace:
             "follow_ups": self.follow_ups,
             "follow_up_failed": self.follow_up_failed,
             "narration": self.narration,
+            "timing_ms": dict(self.timing) if self.timing is not None else None,
         }
