@@ -1,5 +1,5 @@
 import { Bell, CalendarDays, ChartColumn, ChevronLeft, ClipboardCopy, Database, Eye, FileDown, FileText, Info, Monitor, Percent, Printer, TriangleAlert } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { HWPX_ERROR_TEXT, IS_MOCK, PDF_ERROR_TEXT, downloadHwpx, downloadPdf, getDocument, printPage } from "../api/queries.js";
@@ -22,9 +22,14 @@ const KPI_ICON = {
   generation: ChartColumn, daily_mean_generation: CalendarDays, ytd_generation: CalendarDays, capacity_factor: Percent,
   settlement: Database, smp_daytime_mean: ChartColumn, alerts: TriangleAlert, missing_rows: FileText,
 };
-// 마지막 탭(계산 · 검증 근거)은 예전 /reports/:docId/basis 화면을 옮긴 것이다. 주소 ?tab=basis 로 바로 연다.
-const TABS = { weekly: ["요약 · 실적", "확인사항", "근거", "계산 · 검증 근거"], monthly: ["요약 · 추이", "본부별 실적", "부록 · 근거", "계산 · 검증 근거"] };
-const BASIS_TAB = 3;
+// 보고서 왼쪽 목차(사이드바). 예전 탭 3개와 계산·검증 근거 화면(/reports/:docId/basis)의 탭 4개를 한 단계로 펼쳤다.
+// 한 번에 한 칸만 보인다. 예전 근거 주소는 ?tab=basis 로 와서 검증결과 칸을 연다.
+const BASIS_SECTIONS = [["verify", "검증결과"], ["sources", "자료 출처"], ["calc", "계산내역"], ["exports", "출력이력"]];
+const SECTIONS = {
+  weekly: [["보고서", [["summary", "요약 · 실적"], ["checks", "확인사항"], ["appendix", "근거"]]], ["계산 · 검증 근거", BASIS_SECTIONS]],
+  monthly: [["보고서", [["summary", "요약 · 추이"], ["hq", "본부별 실적"], ["appendix", "부록 · 근거"]]], ["계산 · 검증 근거", BASIS_SECTIONS]],
+};
+const BASIS_KEYS = BASIS_SECTIONS.map(([k]) => k);
 const DESC = {
   weekly: "발전소의 주간 발전 실적, 이용률, 추정 정산액 및 데이터 품질 현황을 한눈에 확인할 수 있습니다.",
   monthly: "월간 발전 실적과 추정 정산액(주간 SMP 기준 근사)을 한눈에 확인할 수 있습니다.", // v2.1 9-3 #2 확정 문구
@@ -97,8 +102,7 @@ export default function Report({ onAsk }) {
   const { docId } = useParams();
   const [params] = useSearchParams();
   const doc = useLoad(() => getDocument(docId), docId);
-  const [tab, setTab] = useState(() => (params.get("tab") === "basis" ? BASIS_TAB : 0));
-  const tabsRef = useRef(null);
+  const [sec, setSec] = useState(() => (params.get("tab") === "basis" ? "verify" : "summary"));
   const [fileError, setFileError] = useState(null); // PDF·HWPX 내려받기 실패 안내
   const [brief, setBrief] = useState(false);
   const [preview, setPreview] = useState(false); // 화면 안 미리 보기(be preview=true HTML)
@@ -108,12 +112,6 @@ export default function Report({ onAsk }) {
   const v1 = typeof body?.schema_version === "string" && body.schema_version.startsWith("1.");
   const kind = d?.report_kind === "monthly" ? "monthly" : "weekly";
   const basis = v1 ? { until: body.basis.data_until, mode: body.basis.mode } : { until: d?.data_basis?.public_until, mode: d?.data_basis?.mode };
-
-  // 머리 버튼·부록의 "계산 · 검증 근거": 같은 화면의 마지막 탭으로 옮기고 탭 머리로 내려 준다.
-  function openBasis() {
-    setTab(BASIS_TAB);
-    requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
-  }
 
   function pdf() {
     setFileError(null);
@@ -127,7 +125,7 @@ export default function Report({ onAsk }) {
   }
 
   return (
-    <div className="w-page r-page">
+    <div className="w-page r-page rv-page">
       {doc.status === "loading" && <p className="w-loading" role="status">보고서를 불러오는 중이에요.</p>}
       {doc.status === "error" && (
         <section className="w-card" role="alert">
@@ -153,7 +151,6 @@ export default function Report({ onAsk }) {
           {!mobile && <div className="rv-head__side">
             {IS_MOCK && <span className="r-pill"><Info size={15} aria-hidden="true" />목업 값 · 서비스 실행 결과 아님</span>}
             <div className="rv-actions">
-              <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={openBasis}><FileText size={16} aria-hidden="true" />계산 · 검증 근거</button>
               <button type="button" className="h-btn h-btn--outline" disabled={!v1} aria-expanded={brief} onClick={() => setBrief(!brief)}><ClipboardCopy size={16} aria-hidden="true" />보고용 문구</button>
               <button type="button" className="h-btn h-btn--outline" disabled={!v1 || IS_MOCK} title={IS_MOCK ? "목업 화면에는 미리 보기가 없어요" : undefined} onClick={() => setPreview(true)}><Eye size={16} aria-hidden="true" />미리 보기</button>
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />브라우저 인쇄</button>
@@ -172,26 +169,33 @@ export default function Report({ onAsk }) {
 
       {d && v1 && brief && !mobile && <ReportBrief text={briefText(body, kind, reportKind(d.report_kind).name, basis)} />}
 
-      {d && v1 && (tab === 0 || mobile) && ( // 지표 카드는 첫 탭에서만(시안 ③은 확인사항 4칸 요약을 따로 둔다)
+      {d && v1 && (sec === "summary" || mobile) && ( // 지표 카드는 요약 칸에서만(시안 ③은 확인사항 4칸 요약을 따로 둔다)
         <div className="rv-kpis">{(body.kpis ?? []).map((k) => <KpiCard key={k.key} kpi={k} comparisons={body.comparisons ?? []} kind={kind} />)}</div>
       )}
 
       {d && v1 && mobile && <MobileReport body={body} onPc={() => setPcView(true)} onPdf={pdf} pdfError={fileError}
-        onBasis={() => { setPcView(true); setTab(BASIS_TAB); }} />}
+        onBasis={() => { setPcView(true); setSec("verify"); }} />}
 
       {d && v1 && !mobile && (
         <section className="w-card rv-body">
-          <div className="rv-tabs" role="tablist" aria-label="보고서 보기" ref={tabsRef}>
-            {TABS[kind].map((t, i) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === i} className={tab === i ? "is-on" : ""} onClick={() => setTab(i)}>{t}</button>
+          <nav className="rv-side" aria-label="보고서 목차">
+            {SECTIONS[kind].map(([group, items]) => (
+              <div key={group} className="rv-side__group">
+                <span className="rv-side__label">{group}</span>
+                {items.map(([key, label]) => (
+                  <button key={key} type="button" className={sec === key ? "is-on" : ""} aria-current={sec === key ? "true" : undefined} onClick={() => setSec(key)}>{label}</button>
+                ))}
+              </div>
             ))}
+          </nav>
+          <div className="rv-panel">
+            {kind === "weekly" && sec === "summary" && <WeeklySummary body={body} onMore={() => setSec("checks")} />}
+            {kind === "weekly" && sec === "checks" && <WeeklyChecks body={body} onAsk={onAsk} />}
+            {kind === "monthly" && sec === "summary" && <MonthlySummary body={body} />}
+            {kind === "monthly" && sec === "hq" && <MonthlyHq body={body} onAppendix={() => setSec("appendix")} />}
+            {sec === "appendix" && <ReportAppendix body={body} />}
+            {BASIS_KEYS.includes(sec) && <ReportBasis doc={d} section={sec} />}
           </div>
-          {kind === "weekly" && tab === 0 && <WeeklySummary body={body} onMore={() => setTab(1)} />}
-          {kind === "weekly" && tab === 1 && <WeeklyChecks body={body} onAsk={onAsk} />}
-          {kind === "monthly" && tab === 0 && <MonthlySummary body={body} />}
-          {kind === "monthly" && tab === 1 && <MonthlyHq body={body} onAppendix={() => setTab(2)} />}
-          {tab === 2 && <ReportAppendix body={body} onBasis={openBasis} />}
-          {tab === BASIS_TAB && <ReportBasis doc={d} />}
         </section>
       )}
 
