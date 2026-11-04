@@ -185,6 +185,8 @@ const reasonText = (s) => (s.sum_complete ? "기대 일수 모두 값 있음" : 
 function Around({ cmp }) {
   const segs = cmp?.segments ?? [];
   if (segs.length === 0) return <p className="w-empty">전후 비교 자료가 없어요.</p>;
+  // 리플레이: 기준일 뒤 날짜는 data가 이후 구간에서 빼고 일수만 알려 준다(빠진 날로 세지 않음)
+  const unpublished = segs.find((s) => s.name === "after")?.unpublished_days ?? 0;
   return (
     <>
       <p className="h-muted">알림 기간과 앞뒤 {formatRaw(cmp.window_days)}일의 제공 발전량입니다. 증감률은 계산하지 않습니다.</p>
@@ -194,13 +196,14 @@ function Around({ cmp }) {
           <tbody>
             {segs.map((s) => (
               <tr key={s.name} className={s.name === "event" ? "is-event" : ""}>
-                <td>{s.label}</td><td>{periodText(s)}</td><td className="num">{formatRaw(s.valid_days)} / {formatRaw(s.expected_days)}</td>
+                <td>{s.label}</td><td>{s.calendar_days === 0 ? "공개 전" : periodText(s)}</td><td className="num">{formatRaw(s.valid_days)} / {formatRaw(s.expected_days)}</td>
                 <td>{countsText(s.status_counts)}</td><td className="num">{dash(s.sum_kwh)}</td><td>{reasonText(s)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {unpublished > 0 && <p className="h-muted">기준일 뒤 {formatRaw(unpublished)}일은 아직 공개되지 않아 이후 구간에서 뺐습니다(빠진 날로 세지 않습니다).</p>}
       <p className="h-muted">구간 합계는 양쪽 모두 기대 일수에 값이 다 있을 때만 나란히 볼 수 있습니다.</p>
     </>
   );
