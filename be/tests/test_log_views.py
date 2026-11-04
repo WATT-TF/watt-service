@@ -44,6 +44,12 @@ def test_list_item():
     assert (
         item["latency_s"] == 18.2 and item["user"] == {"name": "가", "team": "합성팀"} and item["documents_count"] == 2
     )
+    assert item["status"] is None and item["answer_summary"] is None  # 답이 없으면(오류·차단) 둘 다 null
+
+
+def test_list_item_answer_fields():
+    item = list_item(LogItem("q-1", AT, "합성 질의", "가", None, "none", "pass", 1000, 0, "partial", "합성 요약"))
+    assert item["status"] == "partial" and item["answer_summary"] == "합성 요약"
 
 
 def record(**kw):
