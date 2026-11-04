@@ -265,7 +265,7 @@ export async function getReportEvents(id) {
 }
 
 // 보고서 내려받기(D7a). 실패하면 이유를 숨기지 않고 ApiError 를 던진다(401은 로그인, 5xx·미구현은 화면이 안내).
-// 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절). format: pdf | hwpx(한글, 월간만 — 주간은 be 501).
+// 브라우저 인쇄는 printPage() 로 따로 고른다(v2 5절). format: pdf | hwpx(한글, 월간·주간).
 // 404 not_found 는 문서 없음. 보고서(report: true)의 경로 없음(404 "Not Found"·405)·501(그 종류 템플릿 없음)은 not_implemented.
 // 스크랩: be 가 출력하지 않는다(501 not_implemented, #100) → unsupported. 목업은 mock.
 async function exportError(res, report) {
@@ -302,7 +302,7 @@ export const PDF_ERROR_TEXT = {
 };
 
 export const HWPX_ERROR_TEXT = {
-  not_implemented: "한글(HWPX) 내려받기는 월간 보고서만 지원해요. PDF를 쓰세요.",
+  not_implemented: "이 보고서는 한글(HWPX)로 내려받을 수 없어요. PDF를 쓰세요.",
   mock: "목업 화면에는 한글 파일이 없어요. PDF 또는 브라우저 인쇄를 쓰세요.",
   not_found: "문서를 찾을 수 없어요. 목록에서 다시 열어 주세요.",
   export_failed: "한글(HWPX) 파일을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",

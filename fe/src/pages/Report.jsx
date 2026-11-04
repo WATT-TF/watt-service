@@ -116,7 +116,7 @@ export default function Report({ onAsk }) {
     downloadPdf(d.id, d.title, { report: true }).catch((e) => setFileError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
   }
 
-  // 한글(HWPX): be 개조식 월간 보고서(report_hwpx). 주간은 만들지 않아 버튼을 끈다.
+  // 한글(HWPX): be 개조식 월간·주간 보고서(report_hwpx). 이전 본문 형식(v1 아님)은 그리지 않아 버튼을 끈다.
   function hwpx() {
     setFileError(null);
     downloadHwpx(d.id, d.title).catch((e) => setFileError(HWPX_ERROR_TEXT[e.code] ?? HWPX_ERROR_TEXT.export_failed));
@@ -152,9 +152,7 @@ export default function Report({ onAsk }) {
               <button type="button" className="h-btn h-btn--outline" disabled={!v1} aria-expanded={brief} onClick={() => setBrief(!brief)}><ClipboardCopy size={16} aria-hidden="true" />보고용 문구</button>
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />브라우저 인쇄</button>
               <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
-              {kind === "monthly" && v1
-                ? <button type="button" className="h-btn h-btn--outline" onClick={hwpx}><FileDown size={16} aria-hidden="true" />한글(HWPX) 내려받기</button>
-                : <button type="button" className="h-btn h-btn--plain" disabled title="한글(HWPX)은 월간 보고서만 있어요"><FileDown size={16} aria-hidden="true" />한글(HWPX) 월간만</button>}
+              <button type="button" className="h-btn h-btn--outline" disabled={!v1} onClick={hwpx}><FileDown size={16} aria-hidden="true" />한글(HWPX) 내려받기</button>
             </div>
             {fileError && <span className="r-status r-status--warn" role="alert">{fileError}</span>}
           </div>}

@@ -11,7 +11,7 @@ from PIL import Image
 
 from watt_be.report_export import UnsupportedReport
 from watt_be.report_hwpx import CHART, SECTION, render_hwpx
-from watt_be.report_hwpx_chart import DISPLAY_H, DISPLAY_W, DPI
+from watt_be.report_hwpx_chart import DAILY_DISPLAY_H, DISPLAY_H, DISPLAY_W, DPI
 from watt_be.report_hwpx_doc import TEXT_W
 from watt_be.report_hwpx_fields import Author
 from watt_data.paths import find_data_dir
@@ -19,6 +19,7 @@ from watt_data.report import AlertSnapshot, build_report_body
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "docs/guides/운영보고서_BE전달/contract/examples"
 MONTHLY = ["monthly_fake", "monthly_2026_composition_fake"]
+ALL = [*MONTHLY, "weekly_fake"]
 PARTS = {
     "mimetype",
     "version.xml",
@@ -61,7 +62,7 @@ def first_month(body):
     return body
 
 
-@pytest.mark.parametrize("name", MONTHLY)
+@pytest.mark.parametrize("name", ALL)
 def test_render_is_valid_hwpx_package(name):
     z = unzip(render_hwpx(example(name), Author("담당자A", None)))
     first = z.infolist()[0]
@@ -76,7 +77,7 @@ def test_render_is_valid_hwpx_package(name):
     assert 'id="chart" href="BinData/chart.png"' in z.read("Contents/content.hpf").decode()
 
 
-@pytest.mark.parametrize("name", MONTHLY)
+@pytest.mark.parametrize("name", ALL)
 def test_every_style_reference_exists_in_header(name):
     z = unzip(render_hwpx(example(name), Author(None, None)))
     head, sec = z.read("Contents/header.xml").decode(), z.read(SECTION).decode()
@@ -90,7 +91,7 @@ def test_every_style_reference_exists_in_header(name):
         assert count == len(re.findall(rf"<hh:{tag} id=", head))
 
 
-@pytest.mark.parametrize("name", MONTHLY)
+@pytest.mark.parametrize("name", ALL)
 def test_tables_fit_text_width_and_declared_shape(name):
     sec = minidom.parseString(unzip(render_hwpx(example(name), Author(None, None))).read(SECTION))
     tables = sec.getElementsByTagName("hp:tbl")
@@ -107,7 +108,7 @@ def test_tables_fit_text_width_and_declared_shape(name):
             assert sum(int(s.getAttribute("width")) for s in sizes) == width
 
 
-@pytest.mark.parametrize("name", MONTHLY)
+@pytest.mark.parametrize("name", ALL)
 def test_values_and_no_placeholder_brackets(name):
     body = example(name)
     xml = unzip(render_hwpx(body, Author("담당자A", None))).read(SECTION).decode("utf-8")
@@ -118,15 +119,16 @@ def test_values_and_no_placeholder_brackets(name):
     assert 'pageNum pos="BOTTOM_CENTER"' in xml
 
 
-def test_chart_picture_natural_size_equals_display_size():
-    z = unzip(render_hwpx(example("monthly_fake"), Author(None, None)))
+@pytest.mark.parametrize(("name", "height"), [("monthly_fake", DISPLAY_H), ("weekly_fake", DAILY_DISPLAY_H)])
+def test_chart_picture_natural_size_equals_display_size(name, height):
+    z = unzip(render_hwpx(example(name), Author(None, None)))
     img = Image.open(io.BytesIO(z.read(CHART)))
     assert round(img.info["dpi"][0]) == DPI
-    assert (img.width * 7200 // DPI, img.height * 7200 // DPI) == (DISPLAY_W, DISPLAY_H)
+    assert (img.width * 7200 // DPI, img.height * 7200 // DPI) == (DISPLAY_W, height)
     pic = minidom.parseString(z.read(SECTION)).getElementsByTagName("hp:pic")[0]
     for tag in ("hp:orgSz", "hp:curSz", "hp:sz"):
         e = pic.getElementsByTagName(tag)[0]
-        assert (int(e.getAttribute("width")), int(e.getAttribute("height"))) == (DISPLAY_W, DISPLAY_H)
+        assert (int(e.getAttribute("width")), int(e.getAttribute("height"))) == (DISPLAY_W, height)
 
 
 def test_first_month_has_no_empty_chart():
@@ -147,9 +149,57 @@ def test_same_body_gives_same_bytes():
     assert render_hwpx(body, Author("x", None)) == render_hwpx(body, Author("x", None))
 
 
-def test_weekly_is_unsupported():
+def test_other_kind_is_unsupported():
+    body = example("weekly_fake") | {"kind": "scrap"}
     with pytest.raises(UnsupportedReport):
-        render_hwpx(example("weekly_fake"), Author(None, None))
+        render_hwpx(body, Author(None, None))
+
+
+def weekly_xml(body):
+    return unzip(render_hwpx(body, Author(None, None))).read(SECTION).decode("utf-8")
+
+
+def test_weekly_has_daily_section_and_checks_without_relation():
+    body = example("weekly_fake")
+    xml = weekly_xml(body)
+    for text in ("2025년 4월 14일~20일 태양광 주간 운영실적 보고", "□ 일별 실적", "&lt; 일별 발전량 (MWh) &gt;", "이번 주", "전주 대비",
+                 "일사(MJ/㎡)", "SMP", body["smp"]["current"]["display"], body["checks"]["low_efficiency"]["label"]):  # fmt: skip
+        assert text in xml, text
+    for d in body["daily"]:
+        assert d["generation"]["display"] in xml and d["prev_same_weekday"]["display"] in xml
+    assert "정산액 관계" not in xml and "당월" not in xml
+
+
+def test_weekly_without_weather_drops_weather_columns():
+    body = copy.deepcopy(example("weekly_fake"))
+    for d in body["daily"]:
+        for k in ("irradiance", "precipitation"):
+            d[k] = {"value": None, "unit": d[k]["unit"], "status": "not_provided", "display": "미제공"}
+    xml = weekly_xml(body)
+    assert "일사(MJ/㎡)" not in xml and "미제공" not in xml and "□ 일별 실적" in xml
+
+
+def test_weekly_without_daily_section_has_no_daily_part_or_chart():
+    body = copy.deepcopy(example("weekly_fake"))
+    body["sections"]["included"].remove("daily")
+    z = unzip(render_hwpx(body, Author(None, None)))
+    assert "□ 일별 실적" not in z.read(SECTION).decode() and CHART not in z.namelist()
+
+
+def test_weekly_title_across_months():
+    body = copy.deepcopy(example("weekly_fake"))
+    body["period"] |= {"start": "2025-09-29", "end": "2025-10-05"}
+    assert "2025년 9월 29일~10월 5일 태양광 주간 운영실적 보고" in weekly_xml(body)
+
+
+@pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")
+@pytest.mark.parametrize("start", ["2023-11-06", "2025-04-14", "2026-08-24"])  # 첫 주(전주 없음)·기상 있음·기상 없음
+def test_real_weekly_body_renders(start):
+    body = build_report_body("weekly", start, alerts=AlertSnapshot("monitoring", "load-x", None, "rule-x", ()))
+    z = unzip(render_hwpx(body, Author(None, None)))
+    xml = z.read(SECTION).decode("utf-8")
+    minidom.parseString(xml)
+    assert body["summary_sentences"][0] in xml and "□ 일별 실적" in xml
 
 
 @pytest.mark.skipif(find_data_dir() is None, reason="제공 원본 없음(WATT_DATA_DIR)")

@@ -70,7 +70,7 @@ export default function BasisVerify({ doc, events }) {
     downloadPdf(doc.id, doc.title, { report: true }).catch((e) => setPdfError(PDF_ERROR_TEXT[e.code] ?? PDF_ERROR_TEXT.export_failed));
   }
 
-  function hwpx() { // 한글(HWPX)은 월간만
+  function hwpx() { // 한글(HWPX): 월간·주간
     setPdfError(null);
     downloadHwpx(doc.id, doc.title).catch((e) => setPdfError(HWPX_ERROR_TEXT[e.code] ?? HWPX_ERROR_TEXT.export_failed));
   }
@@ -152,7 +152,7 @@ export default function BasisVerify({ doc, events }) {
             <div className="rw-actions">
               <button type="button" className="h-btn h-btn--outline" onClick={printPage}><Printer size={16} aria-hidden="true" />근거 화면 인쇄</button>
               <button type="button" className="h-btn h-btn--primary" onClick={pdf}><FileText size={16} aria-hidden="true" />PDF 내려받기</button>
-              {doc.report_kind === "monthly" && <button type="button" className="h-btn h-btn--outline" onClick={hwpx}><FileDown size={16} aria-hidden="true" />한글(HWPX)</button>}
+              <button type="button" className="h-btn h-btn--outline" onClick={hwpx}><FileDown size={16} aria-hidden="true" />한글(HWPX)</button>
             </div>
             {pdfError && <span className="r-status r-status--warn" role="alert">{pdfError}</span>}
           </div>
